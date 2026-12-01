@@ -26,8 +26,9 @@
 Demande de Nathan : « analyse complète de toute l'application, problèmes et améliorations, surtout
 IA pour le module alimentation », puis « tu as toutes les autorisations, ne me demande rien ».
 - **Mesuré en production (lecture seule)** : du 1er au 8/11 toutes les journées sont complètes et
-  **tous les dîners sont saisis par l'IA** (photo 20 h 49, 21 h 08 ; voix 22 h 37, 20 h 24, 22 h 29,
-  21 h 16) ; à partir du 9/11, plus aucune saisie IA le soir → dîner 2 jours sur 20, journée
+  **6 dîners sur 8 sont saisis par l'IA** (photo le 01/11 à 20 h 49 ; dîner du 03 photographié le
+  04 à 10 h 45 ; voix 22 h 37, 20 h 24, 22 h 29, 21 h 16 les 04, 06, 07, 08 ; les 02 et 05 depuis la
+  bibliothèque) ; à partir du 9/11, plus aucune saisie IA le soir → dîner 2 jours sur 20, journée
   bouclée **0 fois** depuis sa sortie (`nutrition_day_closures` vide). Scans : 29 en août, 5, 5,
   11 en novembre ; voix 32 au total. Le même aliment revient sous plusieurs noms et valeurs /100 g
   selon le soir (« Harissa » 35 kcal / « Harissa (sauce au piment), préemballée » 76 ;
@@ -76,7 +77,13 @@ IA pour le module alimentation », puis « tu as toutes les autorisations, ne me
   protection des mots de passe divulgués désactivée ; `nutrition` sans `food_id` ni trace de
   l'origine (IA / bibliothèque) ; 128 lignes sans poids ; 1 ligne sans calories (« Latte protéiné »).
 - **Vérifié** : tsc, lint 0 erreur, Vitest 3 186 passés / 63 ignorés (+56), `check:bounded-reads`,
-  `check:offline-contract`, build ; `deno check` des 3 fonctions modifiées.
+  `check:offline-contract`, build ; `deno check` des 3 fonctions modifiées. CI de `main` 7/7 verte
+  (5e3bf5e), fonctions redéployées par la CI (scan-meal v29, parse-meal-text v14,
+  nutrition-analysis v7, food-lookup v9) et démarrées en production (appel anonyme refusé
+  proprement) ; publication Lovable lancée. SECURITY DEFINER : `award_reward_event`,
+  `compute_fitness_stats`, `compute_achievement_stats` lues et sûres (contrôle `auth.uid()`).
+- **Rapport illustré** (captures iPhone réelles, banc jetable non commité : vrai `MealScanSheet`,
+  réseau simulé, historique réel de novembre) : https://claude.ai/artifact/SzsxPSvwZBi4J9acLvzBSP
 
 ## Nutrition — repas habituels corrigés : variantes de nom, aliment-pivot, 5 derniers repas (2026-11-06, `main`)
 Signalement de Nathan : « il manque l'harissa pour le déjeuner et des fruits pour le goûter », puis

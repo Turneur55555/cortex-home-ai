@@ -1,9 +1,9 @@
 // Analyse IA d'un repas (photo, voix) : ancrage sur les aliments du joueur et
 // révision des aliments proposés — zéro React, zéro réseau.
 //
-// Mesure de production (01/12/2026) : du 1er au 8 novembre, TOUS les dîners
-// ont été saisis par l'IA (photo ou voix, entre 20 h 30 et 22 h 30) — c'est le
-// chemin du repas le plus difficile à saisir. Mais l'IA réinventait à chaque
+// Mesure de production (01/12/2026) : du 1er au 8 novembre, 6 dîners sur 8
+// ont été saisis par l'IA (photo ou voix, le soir ou le lendemain matin) — c'est
+// le chemin du repas le plus difficile à saisir. Mais l'IA réinventait à chaque
 // fois le nom et la valeur /100 g d'aliments que le journal connaît déjà :
 // « Harissa » à 35 kcal/100 g un soir, « Harissa (sauce au piment),
 // préemballée » à 76 le lendemain ; « Œuf entier » / « Œufs » / « Oeuf » ;
