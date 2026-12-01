@@ -62,3 +62,20 @@ export function sanitizeMealItem(item: unknown): MealItem {
     fats: safeNum(it.fats),
   };
 }
+
+/**
+ * Premier objet JSON d'un texte libre (réponse hors tool calling) : du premier
+ * « { » au dernier « } ». L'ancienne extraction non gourmande (`\{[\s\S]*?\}`)
+ * s'arrêtait à la première accolade fermante — celle du premier aliment — et
+ * ne lisait donc jamais un résultat `{ items: [...] }`.
+ */
+export function extractJsonObject(text: string): unknown {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}

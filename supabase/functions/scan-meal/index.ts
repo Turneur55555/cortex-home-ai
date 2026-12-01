@@ -6,10 +6,16 @@ import { checkRateLimit, recordRateLimit } from "../_shared/rate-limit.ts";
 import { MEAL_SLUGS, isMealSlug } from "../_shared/meals.ts";
 import {
   MEAL_ITEM_SCHEMA,
+  extractJsonObject,
   safeNum,
   sanitizeMealItem,
   type MealAnalysisResult,
 } from "../_shared/meal-items.ts";
+import {
+  knownFoodsPrompt,
+  sanitizeKnownFoods,
+  type KnownFoodInput,
+} from "../_shared/known-foods.ts";
 
 function buildCors(req: Request) {
   const origin = req.headers.get("origin") ?? "";
@@ -126,8 +132,11 @@ raisonnablement déductible de la préparation décrite.`;
 
 function extractFromAiResponse(aiJson: unknown): MealAnalysisResult | null {
   // Chemin 1 : tool_calls standard
-  const calls = (aiJson as { choices?: Array<{ message?: { tool_calls?: Array<{ function: { arguments: string } }> } }> })
-    ?.choices?.[0]?.message?.tool_calls;
+  const calls = (
+    aiJson as {
+      choices?: Array<{ message?: { tool_calls?: Array<{ function: { arguments: string } }> } }>;
+    }
+  )?.choices?.[0]?.message?.tool_calls;
 
   if (calls && calls.length > 0) {
     try {
@@ -158,26 +167,21 @@ function extractFromAiResponse(aiJson: unknown): MealAnalysisResult | null {
     typeof rawContent === "string"
       ? rawContent
       : Array.isArray(rawContent)
-      ? (rawContent as Array<{ text?: string }>).map((c) => c?.text ?? "").join("")
-      : "";
+        ? (rawContent as Array<{ text?: string }>).map((c) => c?.text ?? "").join("")
+        : "";
 
   if (text) {
-    const match = text.match(/\{[\s\S]*?\}/);
-    if (match) {
-      try {
-        const p = JSON.parse(match[0]);
-        if (Array.isArray(p?.items)) {
-          console.log("[scan-meal] parsed items via content fallback:", p.items.length);
-          return p as MealAnalysisResult;
-        }
-        if (typeof p?.calories === "number") {
-          return {
-            items: [sanitizeMealItem(p)],
-            meal: p.meal,
-            confidence: p.confidence,
-          };
-        }
-      } catch {/* ignore */}
+    const p = extractJsonObject(text) as Record<string, unknown> | null;
+    if (p && Array.isArray(p.items)) {
+      console.log("[scan-meal] parsed items via content fallback:", p.items.length);
+      return p as unknown as MealAnalysisResult;
+    }
+    if (p && typeof p.calories === "number") {
+      return {
+        items: [sanitizeMealItem(p)],
+        meal: typeof p.meal === "string" ? p.meal : undefined,
+        confidence: typeof p.confidence === "number" ? p.confidence : undefined,
+      };
     }
   }
 
@@ -187,32 +191,54 @@ function extractFromAiResponse(aiJson: unknown): MealAnalysisResult | null {
 
 // ─── Appels IA ────────────────────────────────────────────────────────────────
 
-async function callGemini(apiKey: string, b64: string, mt: string, userContext?: string): Promise<unknown> {
-  console.log("[scan-meal] → Gemini 2.5 Flash, b64 length:", b64.length, "context:", !!userContext);
-  const systemPrompt = userContext ? `${SYSTEM_PROMPT}\n\n${CONTEXT_INSTRUCTIONS}` : SYSTEM_PROMPT;
+function buildSystemPrompt(userContext: string | undefined, knownFoods: KnownFoodInput[]): string {
+  return [SYSTEM_PROMPT, userContext ? CONTEXT_INSTRUCTIONS : "", knownFoodsPrompt(knownFoods)]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+async function callGemini(
+  apiKey: string,
+  b64: string,
+  mt: string,
+  userContext: string | undefined,
+  knownFoods: KnownFoodInput[],
+): Promise<unknown> {
+  console.log(
+    "[scan-meal] → Gemini 2.5 Flash, b64 length:",
+    b64.length,
+    "context:",
+    !!userContext,
+    "known:",
+    knownFoods.length,
+  );
+  const systemPrompt = buildSystemPrompt(userContext, knownFoods);
   const userText = userContext
     ? `Description du plat par l'utilisateur : « ${userContext} »\nDécompose ce plat en CHAQUE ingrédient distinct (en priorisant cette description pour les identifier correctement, sans jamais nommer un seul élément pour tout le plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.`
     : "Décompose ce plat en CHAQUE ingrédient distinct (jamais un seul élément par plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.";
-  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-    method: "POST",
-    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(45_000),
-    body: JSON.stringify({
-      model: "gemini-2.5-flash",
-      messages: [
-        { role: "system", content: systemPrompt },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userText },
-            { type: "image_url", image_url: { url: `data:${mt};base64,${b64}` } },
-          ],
-        },
-      ],
-      tools: [MEAL_TOOL],
-      tool_choice: { type: "function", function: { name: "save_meal" } },
-    }),
-  });
+  const res = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(45_000),
+      body: JSON.stringify({
+        model: "gemini-2.5-flash",
+        messages: [
+          { role: "system", content: systemPrompt },
+          {
+            role: "user",
+            content: [
+              { type: "text", text: userText },
+              { type: "image_url", image_url: { url: `data:${mt};base64,${b64}` } },
+            ],
+          },
+        ],
+        tools: [MEAL_TOOL],
+        tool_choice: { type: "function", function: { name: "save_meal" } },
+      }),
+    },
+  );
 
   console.log("[scan-meal] Gemini status:", res.status);
   if (!res.ok) {
@@ -229,9 +255,22 @@ async function callGemini(apiKey: string, b64: string, mt: string, userContext?:
   return json;
 }
 
-async function callOpenAI(apiKey: string, b64: string, mt: string, userContext?: string): Promise<unknown> {
-  console.log("[scan-meal] → OpenAI GPT-4o, b64 length:", b64.length, "context:", !!userContext);
-  const systemPrompt = userContext ? `${SYSTEM_PROMPT}\n\n${CONTEXT_INSTRUCTIONS}` : SYSTEM_PROMPT;
+async function callOpenAI(
+  apiKey: string,
+  b64: string,
+  mt: string,
+  userContext: string | undefined,
+  knownFoods: KnownFoodInput[],
+): Promise<unknown> {
+  console.log(
+    "[scan-meal] → OpenAI GPT-4o, b64 length:",
+    b64.length,
+    "context:",
+    !!userContext,
+    "known:",
+    knownFoods.length,
+  );
+  const systemPrompt = buildSystemPrompt(userContext, knownFoods);
   const userText = userContext
     ? `Description du plat par l'utilisateur : « ${userContext} »\nDécompose ce plat en CHAQUE ingrédient distinct (en priorisant cette description pour les identifier correctement, sans jamais nommer un seul élément pour tout le plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.`
     : "Décompose ce plat en CHAQUE ingrédient distinct (jamais un seul élément par plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.";
@@ -253,7 +292,8 @@ async function callOpenAI(apiKey: string, b64: string, mt: string, userContext?:
       ],
       tools: [MEAL_TOOL],
       tool_choice: { type: "function", function: { name: "save_meal" } },
-      max_tokens: 1024,
+      // Une assiette décomposée ingrédient par ingrédient dépasse vite 1 024 jetons.
+      max_tokens: 2048,
     }),
   });
 
@@ -294,40 +334,59 @@ Deno.serve(async (req) => {
   try {
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-    console.log("[scan-meal] START — keys:", { gemini: !!GEMINI_API_KEY, openai: !!OPENAI_API_KEY });
+    console.log("[scan-meal] START — keys:", {
+      gemini: !!GEMINI_API_KEY,
+      openai: !!OPENAI_API_KEY,
+    });
 
     if (!GEMINI_API_KEY && !OPENAI_API_KEY) {
       return fail("Service IA indisponible (aucune clé API configurée).", "both keys absent");
     }
 
-    const SUPABASE_URL  = Deno.env.get("SUPABASE_URL")!;
-    const SUPABASE_ANON = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SUPABASE_ANON =
+      Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
     const supa = createClient(SUPABASE_URL, SUPABASE_ANON, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     });
 
     const { data: userData, error: userErr } = await supa.auth.getUser();
-    if (userErr || !userData.user) return fail("Non authentifié — reconnecte-toi.", userErr?.message);
+    if (userErr || !userData.user)
+      return fail("Non authentifié — reconnecte-toi.", userErr?.message);
     console.log("[scan-meal] auth ok:", userData.user.id);
 
     const rl = await checkRateLimit(supa, userData.user.id, "scan_meal", 20);
-    if (!rl.ok) return fail(`Limite atteinte (${rl.count}/20 scans par heure). Réessaie plus tard.`);
+    if (!rl.ok)
+      return fail(`Limite atteinte (${rl.count}/20 scans par heure). Réessaie plus tard.`);
 
     let body: Record<string, unknown>;
-    try { body = await req.json(); }
-    catch (e) { return fail("Corps invalide (JSON attendu).", e instanceof Error ? e.message : String(e)); }
+    try {
+      body = await req.json();
+    } catch (e) {
+      return fail("Corps invalide (JSON attendu).", e instanceof Error ? e.message : String(e));
+    }
 
-    const { image_base64, mime_type, user_context } = body;
-    if (!image_base64 || typeof image_base64 !== "string") return fail("Champ image_base64 manquant.");
+    const { image_base64, mime_type, user_context, known_foods } = body;
+    const knownFoods = sanitizeKnownFoods(known_foods);
+    if (!image_base64 || typeof image_base64 !== "string")
+      return fail("Champ image_base64 manquant.");
     if (image_base64.length < 100) return fail("Image vide ou corrompue.");
     if (image_base64.length > 12_000_000) return fail("Image trop volumineuse (max ~9 Mo).");
 
-    const mt = typeof mime_type === "string" && mime_type.startsWith("image/") ? mime_type : "image/jpeg";
+    const mt =
+      typeof mime_type === "string" && mime_type.startsWith("image/") ? mime_type : "image/jpeg";
     const userContext =
       typeof user_context === "string" && user_context.trim().length > 0
         ? user_context.trim().slice(0, 300)
         : undefined;
-    console.log("[scan-meal] mime:", mt, "b64 chars:", image_base64.length, "context:", !!userContext);
+    console.log(
+      "[scan-meal] mime:",
+      mt,
+      "b64 chars:",
+      image_base64.length,
+      "context:",
+      !!userContext,
+    );
 
     let aiJson: unknown = null;
     const aiErrors: string[] = [];
@@ -335,7 +394,7 @@ Deno.serve(async (req) => {
     if (GEMINI_API_KEY) {
       try {
         const t0 = Date.now();
-        aiJson = await callGemini(GEMINI_API_KEY, image_base64, mt, userContext);
+        aiJson = await callGemini(GEMINI_API_KEY, image_base64, mt, userContext, knownFoods);
         console.log("[scan-meal] Gemini ok, ms:", Date.now() - t0);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -348,7 +407,7 @@ Deno.serve(async (req) => {
     if (!aiJson && OPENAI_API_KEY) {
       try {
         const t0 = Date.now();
-        aiJson = await callOpenAI(OPENAI_API_KEY, image_base64, mt, userContext);
+        aiJson = await callOpenAI(OPENAI_API_KEY, image_base64, mt, userContext, knownFoods);
         console.log("[scan-meal] OpenAI ok, ms:", Date.now() - t0);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -369,7 +428,9 @@ Deno.serve(async (req) => {
 
     const parsed = extractFromAiResponse(aiJson);
     if (!parsed || !parsed.items || parsed.items.length === 0) {
-      return fail("L'IA n'a pas pu analyser cette image. Essaie avec une photo plus nette et mieux éclairée.");
+      return fail(
+        "L'IA n'a pas pu analyser cette image. Essaie avec une photo plus nette et mieux éclairée.",
+      );
     }
 
     // Sanity check + nettoyage de chaque item (bornes/typage communs)
@@ -377,17 +438,25 @@ Deno.serve(async (req) => {
 
     const result: MealAnalysisResult = {
       items,
-      meal:       isMealSlug(parsed.meal) ? parsed.meal : "dejeuner",
+      // Pas de repas inventé : sans indication du modèle, le client choisit
+      // (créneau ouvert, sinon l'heure). L'ancien repli « dejeuner » faisait
+      // ranger un dîner photographié à 21 h dans le déjeuner.
+      meal: isMealSlug(parsed.meal) ? parsed.meal : undefined,
       confidence: safeNum(parsed.confidence, 0.7),
     };
 
     const totalKcal = items.reduce((s, i) => s + i.calories, 0);
-    console.log("[scan-meal] SUCCESS:", items.length, "items,", Math.round(totalKcal), "kcal total");
+    console.log(
+      "[scan-meal] SUCCESS:",
+      items.length,
+      "items,",
+      Math.round(totalKcal),
+      "kcal total",
+    );
 
     await recordRateLimit(supa, userData.user.id, "scan_meal");
 
     return json200(result as unknown as Record<string, unknown>);
-
   } catch (e) {
     console.error("[scan-meal] unhandled exception:", e);
     return json200({ error: "Erreur inattendue lors de l'analyse. Réessaie." });

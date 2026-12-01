@@ -20,7 +20,63 @@
 > regroupés sous [`docs/archive/`](docs/archive/).
 
 ## Dernière mise à jour
-2026-11-06
+2026-12-01
+
+## Analyse complète + IA de l'alimentation : ancrage sur le journal, révision honnête, micronutriments réparés (2026-12-01)
+Demande de Nathan : « analyse complète de toute l'application, problèmes et améliorations, surtout
+IA pour le module alimentation », puis « tu as toutes les autorisations, ne me demande rien ».
+- **Mesuré en production (lecture seule)** : du 1er au 8/11 toutes les journées sont complètes et
+  **tous les dîners sont saisis par l'IA** (photo 20 h 49, 21 h 08 ; voix 22 h 37, 20 h 24, 22 h 29,
+  21 h 16) ; à partir du 9/11, plus aucune saisie IA le soir → dîner 2 jours sur 20, journée
+  bouclée **0 fois** depuis sa sortie (`nutrition_day_closures` vide). Scans : 29 en août, 5, 5,
+  11 en novembre ; voix 32 au total. Le même aliment revient sous plusieurs noms et valeurs /100 g
+  selon le soir (« Harissa » 35 kcal / « Harissa (sauce au piment), préemballée » 76 ;
+  « Œuf entier » / « Œufs » / « Oeuf » ; « Poulet » / « Poulet (blanc cuit) »).
+- **Ancrage de l'IA sur le journal** (`lib/nutrition/aiMealGrounding.ts`, pur, 20 tests) :
+  `buildKnownFoods` (aliments saisis ≥ 2 fois en g/ml sur 90 j, une entrée par identité + état de
+  cuisson, libellé le plus saisi, médiane /100 g, 60 max) envoyés en `known_foods` à `scan-meal` et
+  `parse-meal-text` (`_shared/known-foods.ts` : bornés, nettoyés, présentés comme DONNÉE) ; le
+  modèle réutilise le nom exact ; le client recalcule ensuite les macros de chaque aliment reconnu
+  depuis SES valeurs (`groundAiItems`). Rapprochement strict : même nom, ou même identité ET même
+  état cru/cuit — « Riz » n'est jamais rapproché de « Riz blanc, cru » (350 vs 130 kcal/100 g).
+  Pastille « Valeurs de ton journal » sur la ligne.
+- **Bug corrigé (donnée faussée)** : dans la révision photo/voix, corriger le poids gardait les kcal
+  de l'ancien poids → `base_*` /100 g enregistré faux (poulet 150 → 200 g : 124 kcal/100 g au lieu
+  de 165). Désormais les macros suivent le poids à l'écran et à la validation tant qu'ils n'ont pas
+  été modifiés à la main (`applyAiItemEdit`, `rescaleMacrosForGrams`). Le bloc de révision,
+  dupliqué à l'identique dans `MealScanSheet` et `VoiceLogSheet`, devient un composant unique
+  `AiMealItemsReview` (+ test d'écran). Au passage : la voix permettait « Ajouter » pendant une
+  édition (édition perdue) ; c'est bloqué comme pour la photo.
+- **Repas pré-sélectionné** : créneau d'où l'on part (Photo/Voix ouverts depuis la bibliothèque d'un
+  repas) → sinon devinette IA pour la voix seulement (« ce midi… ») → sinon l'heure. `scan-meal` ne
+  renvoie plus « dejeuner » par défaut (un dîner photographié à 21 h était rangé au déjeuner).
+- **Robustesse IA** : extraction JSON hors tool calling réparée (`extractJsonObject` : l'ancienne
+  regex non gourmande s'arrêtait au premier aliment) ; GPT-4o `max_tokens` 1 024 → 2 048.
+- **`nutrition-analysis` réparée** (calcul pur `nutrition-analysis/analysis.ts`, 12 tests) :
+  apport moyen par **journée complète** (INVARIANTS §6.1, copie serveur de la règle testée en
+  équivalence : `_shared/day-completion.ts`) — avant, ÷ tous les jours → carences fictives ;
+  catalogue `foods` (5 824 lignes) lu en entier page par page avec `count: exact` — avant, une
+  requête tronquée à 1 000 lignes ; journal 90 j paginé ; estimations IA par aliment en cache
+  30 jours (`ai_cache`, clé `nutrition-micros:v1:`) ; délais d'attente ; 20 analyses/h ; date de
+  Paris, jours futurs exclus. **Compléments** : la fonction lisait une table `reminders` qui
+  n'existe plus → aucun complément jamais pris en compte ; elle lit désormais `supplements`
+  (actifs) ; une dose en gélules (cas de Nathan : vitamine D, zinc, magnésium) n'est pas chiffrable
+  → nutriment « apport inconnu », jamais « carencé ». `parseDose` lisait « 1 gélule de 25 µg »
+  comme « 1 g ». L'écran affiche le nombre de journées complètes et les compléments à dose inconnue.
+- **Déploiement** : `nutrition-analysis` et `food-lookup` ajoutées à `deploy-functions.yml`
+  (code du dépôt vérifié identique à la production pour `food-lookup`). Garde-fou
+  `src/lib/edgeFunctionsDeployed.test.ts` (INVARIANTS §5) ; 6 exceptions connues restent déployées
+  à la main (`analyze-exercise`, `analyze-exercise-muscles`, `analyze-wardrobe-item`,
+  `estimate-body-fat-photo`, `scan-exercise`, `verify-exercise-rank`).
+- **Sécurité** : `reanalyze-orphans` (fonction temporaire de juin, publique `verify_jwt=false`,
+  jeton en clair dans son source) remplacée en production par une réponse 410 (v3, MCP).
+- **Constats laissés de côté** (voir le rapport) : `food-lookup` ne passe pas `deno check` (déjà le
+  cas sur `main` et en prod, sans effet au déploiement) ; 26 politiques RLS `auth.uid()` non
+  enveloppées (`auth_rls_initplan`), 8 fonctions SECURITY DEFINER exécutables par `authenticated`,
+  protection des mots de passe divulgués désactivée ; `nutrition` sans `food_id` ni trace de
+  l'origine (IA / bibliothèque) ; 128 lignes sans poids ; 1 ligne sans calories (« Latte protéiné »).
+- **Vérifié** : tsc, lint 0 erreur, Vitest 3 186 passés / 63 ignorés (+56), `check:bounded-reads`,
+  `check:offline-contract`, build ; `deno check` des 3 fonctions modifiées.
 
 ## Nutrition — repas habituels corrigés : variantes de nom, aliment-pivot, 5 derniers repas (2026-11-06, `main`)
 Signalement de Nathan : « il manque l'harissa pour le déjeuner et des fruits pour le goûter », puis

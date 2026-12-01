@@ -44,6 +44,8 @@ jobs:
             detect-exercise-similarities \
             admin-exercise-actions \
             nutrition-health-insight \
+            nutrition-analysis \
+            food-lookup \
             recipe-import \
             recipe-variants \
             book-recommendations \

@@ -179,6 +179,9 @@ export function NutritionTab() {
   const [historyOpen, setHistoryOpen] = useState(false);
   // Bibliothèque d'aliments : `meal` présent quand on l'ouvre depuis un créneau.
   const [library, setLibrary] = useState<{ meal?: MealSlug } | null>(null);
+  // Créneau d'où part une analyse IA (photo, voix) ouverte depuis la bibliothèque
+  // d'un repas : il est pré-sélectionné au lieu d'un repas deviné.
+  const [aiSlot, setAiSlot] = useState<MealSlug | null>(null);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
@@ -833,6 +836,7 @@ export function NutritionTab() {
         onClose={() => setCommandCenterOpen(false)}
         onAction={(action) => {
           setCommandCenterOpen(false);
+          if (action === "scan" || action === "voice") setAiSlot(null);
           if (action === "manual") setLibrary({});
           else if (action === "scan") setScanOpen(true);
           else if (action === "barcode") setBarcodeOpen(true);
@@ -864,6 +868,7 @@ export function NutritionTab() {
           initialMeal={library.meal}
           onClose={() => setLibrary(null)}
           onQuickAction={(action) => {
+            setAiSlot(library.meal ?? null);
             setLibrary(null);
             if (action === "scan") setScanOpen(true);
             else if (action === "barcode") setBarcodeOpen(true);
@@ -874,10 +879,14 @@ export function NutritionTab() {
       {goalsOpen && <GoalsSheet current={goals ?? null} onClose={() => setGoalsOpen(false)} />}
       {planOpen && <MealPlanSheet onClose={() => setPlanOpen(false)} />}
       {historyOpen && <NutritionHistorySheet onClose={() => setHistoryOpen(false)} />}
-      {scanOpen && <MealScanSheet onClose={() => setScanOpen(false)} date={date} />}
+      {scanOpen && (
+        <MealScanSheet onClose={() => setScanOpen(false)} date={date} initialMeal={aiSlot} />
+      )}
       {barcodeOpen && <BarcodeScannerSheet date={date} onClose={() => setBarcodeOpen(false)} />}
       {analysisOpen && <NutritionAnalysisSheet onClose={() => setAnalysisOpen(false)} />}
-      {voiceOpen && <VoiceLogSheet date={date} onClose={() => setVoiceOpen(false)} />}
+      {voiceOpen && (
+        <VoiceLogSheet date={date} onClose={() => setVoiceOpen(false)} initialMeal={aiSlot} />
+      )}
       {recipeImportOpen && <RecipeImportSheet onClose={() => setRecipeImportOpen(false)} />}
       {recipesListOpen && (
         <RecipesListSheet date={date} onClose={() => setRecipesListOpen(false)} />

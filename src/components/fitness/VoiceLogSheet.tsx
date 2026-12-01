@@ -1,30 +1,30 @@
-import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Mic, MicOff, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { FullscreenSheet as Sheet } from "@/components/shared/FormComponents";
-import { clampMacroSet, isMealSlug, type MealSlug } from "@/lib/nutrition/meals";
 import {
-  buildAiMealLogEntry,
-  formatDecimal,
-  parseDecimal,
-  safeGrams,
-} from "@/lib/nutrition/weight";
+  clampMacroSet,
+  detectMealFromHour,
+  isMealSlug,
+  type MealSlug,
+} from "@/lib/nutrition/meals";
+import { buildAiMealLogEntry } from "@/lib/nutrition/weight";
+import {
+  buildKnownFoods,
+  groundAiItems,
+  knownFoodsPayload,
+  resolveAnalyzedMeal,
+  type AiMealItem,
+} from "@/lib/nutrition/aiMealGrounding";
 import { useAddNutritionBatch } from "@/hooks/use-fitness";
+import { useNutritionHabitsHistory } from "@/hooks/useNutritionHabits";
 import { MealSelect } from "@/components/fitness/MealSelect";
-
-interface ParsedItem {
-  name: string;
-  grams: number;
-  calories: number;
-  proteins: number;
-  carbs: number;
-  fats: number;
-}
+import { AiMealItemsReview } from "@/components/fitness/AiMealItemsReview";
 
 interface ParseResult {
-  items: ParsedItem[];
+  items: AiMealItem[];
   meal?: string;
   confidence?: number;
   details?: string;
@@ -48,23 +48,33 @@ function getSpeechRecognition(): SpeechRecognitionType | null {
 interface VoiceLogSheetProps {
   date: string;
   onClose: () => void;
+  /** Créneau d'où le joueur est parti (ex. « Dîner ») : il prime sur tout le reste. */
+  initialMeal?: MealSlug | null;
 }
 
-export function VoiceLogSheet({ date, onClose }: VoiceLogSheetProps) {
+export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps) {
   const [recording, setRecording] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [manualText, setManualText] = useState("");
-  const [items, setItems] = useState<ParsedItem[]>([]);
+  const [items, setItems] = useState<AiMealItem[]>([]);
   const [parseResult, setParseResult] = useState<ParseResult | null>(null);
-  const [meal, setMeal] = useState<MealSlug>("dejeuner");
+  const [meal, setMeal] = useState<MealSlug>(() => initialMeal ?? detectMealFromHour());
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const addBatch = useAddNutritionBatch();
 
+  // Aliments déjà dans le journal : l'IA réutilise leur nom, et leurs macros
+  // sont recalculés depuis LEURS valeurs /100 g (voir aiMealGrounding.ts).
+  const { data: history } = useNutritionHabitsHistory();
+  const knownFoods = useMemo(() => buildKnownFoods(history ?? []), [history]);
+
   const parse = useMutation({
     mutationFn: async (text: string) => {
       const { data, error } = await supabase.functions.invoke("parse-meal-text", {
-        body: { text },
+        body: {
+          text,
+          ...(knownFoods.length > 0 ? { known_foods: knownFoodsPayload(knownFoods) } : {}),
+        },
       });
       if (error) throw new Error("Erreur de connexion au service IA. Vérifie ta connexion.");
       if (data?.error) throw new Error(data.error as string);
@@ -72,13 +82,27 @@ export function VoiceLogSheet({ date, onClose }: VoiceLogSheetProps) {
     },
     onSuccess: (d) => {
       setParseResult(d);
-      setItems(d.items ?? []);
-      const detectedMeal = d.meal ?? "";
-      if (isMealSlug(detectedMeal)) {
-        setMeal(detectedMeal);
-      }
-      const n = (d.items ?? []).length;
-      toast.success(`${n} aliment${n > 1 ? "s" : ""} identifié${n > 1 ? "s" : ""}`);
+      const grounded = groundAiItems(d.items ?? [], knownFoods);
+      setItems(grounded);
+      setEditingIdx(null);
+      // Le texte dicté peut dire le repas (« ce midi… ») : l'IA est crue,
+      // après le créneau ouvert et avant l'heure.
+      setMeal(
+        resolveAnalyzedMeal<MealSlug>({
+          fromSlot: initialMeal,
+          aiGuess: isMealSlug(d.meal ?? "") ? (d.meal as MealSlug) : null,
+          byHour: detectMealFromHour(),
+          trustAiGuess: true,
+        }),
+      );
+      const n = grounded.length;
+      const fromJournal = grounded.filter((i) => i.groundedOn).length;
+      toast.success(
+        `${n} aliment${n > 1 ? "s" : ""} identifié${n > 1 ? "s" : ""}` +
+          (fromJournal > 0
+            ? ` · ${fromJournal} reconnu${fromJournal > 1 ? "s" : ""} dans ton journal`
+            : ""),
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -145,57 +169,6 @@ export function VoiceLogSheet({ date, onClose }: VoiceLogSheetProps) {
     parse.mutate(text);
   };
 
-  const removeItem = (idx: number) => {
-    setItems((prev) => prev.filter((_, i) => i !== idx));
-    if (editingIdx === idx) {
-      setEditingIdx(null);
-      setEditDraft(null);
-    }
-  };
-
-  const updateItem = (idx: number, patch: Partial<ParsedItem>) =>
-    setItems((prev) => prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
-
-  // Brouillon d'édition en chaînes : accepte « 12,5 » (parseDecimal) et
-  // n'écrase l'item qu'à la validation, bornes DB appliquées (bugs B4/B9).
-  const [editDraft, setEditDraft] = useState<{
-    name: string;
-    grams: string;
-    calories: string;
-    proteins: string;
-    carbs: string;
-    fats: string;
-  } | null>(null);
-
-  const startEdit = (idx: number) => {
-    const it = items[idx];
-    if (!it) return;
-    setEditingIdx(idx);
-    setEditDraft({
-      name: it.name,
-      grams: formatDecimal(it.grams),
-      calories: formatDecimal(it.calories),
-      proteins: formatDecimal(it.proteins),
-      carbs: formatDecimal(it.carbs),
-      fats: formatDecimal(it.fats),
-    });
-  };
-
-  const commitEdit = (idx: number) => {
-    if (editDraft) {
-      const macros = clampMacroSet({
-        calories: parseDecimal(editDraft.calories) ?? 0,
-        proteins: parseDecimal(editDraft.proteins) ?? 0,
-        carbs: parseDecimal(editDraft.carbs) ?? 0,
-        fats: parseDecimal(editDraft.fats) ?? 0,
-      });
-      const grams = safeGrams(parseDecimal(editDraft.grams)) ?? 0;
-      updateItem(idx, { name: editDraft.name.trim() || "Aliment", grams, ...macros });
-    }
-    setEditingIdx(null);
-    setEditDraft(null);
-  };
-
   const confirm = () => {
     if (items.length === 0) return;
     addBatch.mutate(
@@ -210,16 +183,6 @@ export function VoiceLogSheet({ date, onClose }: VoiceLogSheetProps) {
       { onSuccess: () => onClose() },
     );
   };
-
-  const totals = items.reduce(
-    (acc, i) => ({
-      calories: acc.calories + i.calories,
-      proteins: acc.proteins + i.proteins,
-      carbs: acc.carbs + i.carbs,
-      fats: acc.fats + i.fats,
-    }),
-    { calories: 0, proteins: 0, carbs: 0, fats: 0 },
-  );
 
   const reset = () => {
     setTranscript("");
@@ -323,109 +286,15 @@ export function VoiceLogSheet({ date, onClose }: VoiceLogSheetProps) {
               <p className="text-[11px] italic text-muted-foreground">{parseResult.details}</p>
             )}
 
-            <ul className="space-y-2">
-              {items.map((item, idx) => (
-                <li key={idx} className="rounded-xl border border-border bg-card">
-                  {editingIdx === idx ? (
-                    <div className="space-y-2 p-3">
-                      <input
-                        type="text"
-                        value={editDraft?.name ?? item.name}
-                        onChange={(e) =>
-                          setEditDraft((d) => (d ? { ...d, name: e.target.value } : d))
-                        }
-                        autoComplete="off"
-                        className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-base outline-none focus:border-primary"
-                      />
-                      <div>
-                        <label className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                          Poids (g)
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={editDraft?.grams ?? ""}
-                          onChange={(e) =>
-                            setEditDraft((d) => (d ? { ...d, grams: e.target.value } : d))
-                          }
-                          autoComplete="off"
-                          className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-base outline-none focus:border-primary"
-                        />
-                      </div>
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {(["calories", "fats", "carbs", "proteins"] as const).map((field) => (
-                          <div key={field}>
-                            <label className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                              {field === "calories"
-                                ? "kcal"
-                                : field === "fats"
-                                  ? "lip"
-                                  : field === "carbs"
-                                    ? "gluc"
-                                    : "prot"}
-                            </label>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={editDraft?.[field] ?? ""}
-                              onChange={(e) =>
-                                setEditDraft((d) => (d ? { ...d, [field]: e.target.value } : d))
-                              }
-                              autoComplete="off"
-                              className="w-full rounded-lg border border-border bg-surface px-2 py-2 text-base outline-none focus:border-primary"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => commitEdit(idx)}
-                        className="w-full rounded-lg bg-primary/10 py-3 text-sm font-semibold text-primary active:scale-[0.98]"
-                      >
-                        Valider
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 p-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{item.name}</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {safeGrams(item.grams) != null ? `${formatDecimal(item.grams)} g · ` : ""}
-                          {Math.round(item.calories)} kcal · L{Math.round(item.fats * 10) / 10} G
-                          {Math.round(item.carbs * 10) / 10} P{Math.round(item.proteins * 10) / 10}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => startEdit(idx)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground active:bg-muted"
-                        aria-label="Modifier"
-                      >
-                        <span className="text-sm">✎</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(idx)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground active:bg-destructive/10 active:text-destructive"
-                        aria-label="Retirer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            {/* Totals */}
-            <div className="rounded-xl bg-surface px-3 py-2 text-center text-xs">
-              <span className="font-bold text-primary">{Math.round(totals.calories)}</span> kcal · L
-              {Math.round(totals.fats * 10) / 10} G{Math.round(totals.carbs * 10) / 10} P
-              {Math.round(totals.proteins * 10) / 10}
-            </div>
+            <AiMealItemsReview
+              items={items}
+              onItemsChange={setItems}
+              editingIdx={editingIdx}
+              onEditingIdxChange={setEditingIdx}
+            />
 
             {/* Meal selector */}
-            <MealSelect value={meal} onChange={setMeal} />
+            <MealSelect value={meal} onChange={setMeal} disabled={editingIdx != null} />
 
             <div className="flex gap-2">
               <button
@@ -438,7 +307,7 @@ export function VoiceLogSheet({ date, onClose }: VoiceLogSheetProps) {
               <button
                 type="button"
                 onClick={confirm}
-                disabled={addBatch.isPending}
+                disabled={addBatch.isPending || editingIdx != null}
                 className="inline-flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-gradient-primary text-sm font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
               >
                 {addBatch.isPending && <Loader2 className="h-4 w-4 animate-spin" />}

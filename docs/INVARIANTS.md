@@ -293,6 +293,12 @@ La base fait foi. Migration → merge → `npm run gen:types` → commit. **Jama
   (partage natif, repli en téléchargement, résultat explicite) et son cadre d'export signé
   (`components/share/ShareExportFrame`). Aucun autre fichier n'importe `html-to-image`.
   → vérifié par `src/lib/share/singleCapturePath.test.ts`
+- **Une fonction serveur appelée par l'app est redéployée par la CI** : toute fonction de
+  `supabase/functions/` nommée dans `src/` figure dans `.github/workflows/deploy-functions.yml`,
+  sauf une liste d'exceptions connues qui ne peut que diminuer. (Jusqu'au 01/12/2026,
+  `nutrition-analysis` et `food-lookup` n'y étaient pas : leur code du dépôt n'atteignait jamais
+  la production.)
+  → vérifié par `src/lib/edgeFunctionsDeployed.test.ts`
 - **Aucun test désactivé** hors des deux fichiers d'intégration env-gated
   (`security/rls.test.ts`, `nutrition/nutritionMealCheck.test.ts`) — la CI échoue sinon.
 - Mobile first, toujours.
@@ -313,6 +319,13 @@ n'est jamais stockée.
 `averageOverCompleteDays`), `src/lib/fitness/adaptiveTdee.ts` (`completeDates`)
 → vérifié par `lib/nutrition/dayCompletion.test.ts`, `lib/fitness/adaptiveTdee.test.ts`
 (« journées nutrition incomplètes »)
+
+Même règle côté serveur pour l'analyse des micronutriments (`nutrition-analysis`) : apport moyen
+par journée COMPLÈTE, jamais divisé par la période. L'edge function ne pouvant pas importer `src/`,
+elle garde une copie de la règle, dont l'équivalence avec celle du client est testée.
+→ `supabase/functions/_shared/day-completion.ts`, `supabase/functions/nutrition-analysis/analysis.ts`
+→ vérifié par `supabase/functions/_shared/day-completion.test.ts` (équivalence client ⇄ serveur),
+`supabase/functions/nutrition-analysis/analysis.test.ts`
 
 ---
 

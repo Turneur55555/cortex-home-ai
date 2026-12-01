@@ -5,10 +5,12 @@ import { checkRateLimit, recordRateLimit } from "../_shared/rate-limit.ts";
 import { MEAL_SLUGS, isMealSlug } from "../_shared/meals.ts";
 import {
   MEAL_ITEM_SCHEMA,
+  extractJsonObject,
   safeNum,
   sanitizeMealItem,
   type MealAnalysisResult,
 } from "../_shared/meal-items.ts";
+import { knownFoodsPrompt, sanitizeKnownFoods } from "../_shared/known-foods.ts";
 
 function buildCors(req: Request) {
   const origin = req.headers.get("origin") ?? "";
@@ -34,7 +36,8 @@ const MEAL_TOOL = {
   type: "function",
   function: {
     name: "save_meal",
-    description: "Enregistrer la liste détaillée de chaque aliment mentionné dans le texte avec ses macros",
+    description:
+      "Enregistrer la liste détaillée de chaque aliment mentionné dans le texte avec ses macros",
     parameters: {
       type: "object",
       properties: {
@@ -77,8 +80,11 @@ Règles :
 - Retourne STRICTEMENT via tool calling, jamais de texte libre.`;
 
 function extractFromAiResponse(aiJson: unknown): ParseResult | null {
-  const calls = (aiJson as { choices?: Array<{ message?: { tool_calls?: Array<{ function: { arguments: string } }> } }> })
-    ?.choices?.[0]?.message?.tool_calls;
+  const calls = (
+    aiJson as {
+      choices?: Array<{ message?: { tool_calls?: Array<{ function: { arguments: string } }> } }>;
+    }
+  )?.choices?.[0]?.message?.tool_calls;
 
   if (calls && calls.length > 0) {
     try {
@@ -97,20 +103,18 @@ function extractFromAiResponse(aiJson: unknown): ParseResult | null {
     typeof rawContent === "string"
       ? rawContent
       : Array.isArray(rawContent)
-      ? (rawContent as Array<{ text?: string }>).map((c) => c?.text ?? "").join("")
-      : "";
+        ? (rawContent as Array<{ text?: string }>).map((c) => c?.text ?? "").join("")
+        : "";
 
   if (text) {
-    const match = text.match(/\{[\s\S]*?\}/);
-    if (match) {
-      try {
-        const p = JSON.parse(match[0]);
-        if (Array.isArray(p?.items)) return p as ParseResult;
-      } catch {/* ignore */}
-    }
+    const p = extractJsonObject(text) as Record<string, unknown> | null;
+    if (p && Array.isArray(p.items)) return p as unknown as ParseResult;
   }
 
-  console.error("[parse-meal-text] aucun résultat parseable, raw:", JSON.stringify(aiJson).slice(0, 600));
+  console.error(
+    "[parse-meal-text] aucun résultat parseable, raw:",
+    JSON.stringify(aiJson).slice(0, 600),
+  );
   return null;
 }
 
@@ -125,7 +129,8 @@ Deno.serve(async (req) => {
     });
 
   const fail = (userMsg: string, internalDetails?: unknown) => {
-    if (internalDetails !== undefined) console.error("[parse-meal-text] FAIL:", userMsg, internalDetails);
+    if (internalDetails !== undefined)
+      console.error("[parse-meal-text] FAIL:", userMsg, internalDetails);
     else console.warn("[parse-meal-text] FAIL:", userMsg);
     return json200({ error: userMsg });
   };
@@ -134,43 +139,56 @@ Deno.serve(async (req) => {
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     if (!GEMINI_API_KEY) return fail("Service IA indisponible (clé API manquante).", "key absent");
 
-    const SUPABASE_URL  = Deno.env.get("SUPABASE_URL")!;
-    const SUPABASE_ANON = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SUPABASE_ANON =
+      Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
     const supa = createClient(SUPABASE_URL, SUPABASE_ANON, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     });
 
     const { data: userData, error: userErr } = await supa.auth.getUser();
-    if (userErr || !userData.user) return fail("Non authentifié — reconnecte-toi.", userErr?.message);
+    if (userErr || !userData.user)
+      return fail("Non authentifié — reconnecte-toi.", userErr?.message);
 
     const rl = await checkRateLimit(supa, userData.user.id, "parse_meal_text", 30);
-    if (!rl.ok) return fail(`Limite atteinte (${rl.count}/30 analyses par heure). Réessaie plus tard.`);
+    if (!rl.ok)
+      return fail(`Limite atteinte (${rl.count}/30 analyses par heure). Réessaie plus tard.`);
 
     let body: Record<string, unknown>;
-    try { body = await req.json(); }
-    catch (e) { return fail("Corps invalide (JSON attendu).", e instanceof Error ? e.message : String(e)); }
+    try {
+      body = await req.json();
+    } catch (e) {
+      return fail("Corps invalide (JSON attendu).", e instanceof Error ? e.message : String(e));
+    }
 
-    const { text } = body;
+    const { text, known_foods } = body;
+    const knownFoods = sanitizeKnownFoods(known_foods);
     if (!text || typeof text !== "string") return fail("Champ text manquant.");
     if (text.trim().length < 3) return fail("Texte trop court pour être analysé.");
     if (text.length > 2000) return fail("Texte trop long (max 2000 caractères).");
 
     console.log("[parse-meal-text] text:", text.slice(0, 200));
 
-    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${GEMINI_API_KEY}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(30_000),
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: text },
-        ],
-        tools: [MEAL_TOOL],
-        tool_choice: { type: "function", function: { name: "save_meal" } },
-      }),
-    });
+    const res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${GEMINI_API_KEY}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(30_000),
+        body: JSON.stringify({
+          model: "gemini-2.5-flash",
+          messages: [
+            {
+              role: "system",
+              content: [SYSTEM_PROMPT, knownFoodsPrompt(knownFoods)].filter(Boolean).join("\n\n"),
+            },
+            { role: "user", content: text },
+          ],
+          tools: [MEAL_TOOL],
+          tool_choice: { type: "function", function: { name: "save_meal" } },
+        }),
+      },
+    );
 
     if (!res.ok) {
       const errBody = await res.text();
@@ -182,23 +200,24 @@ Deno.serve(async (req) => {
     const parsed = extractFromAiResponse(aiJson);
 
     if (!parsed || !parsed.items || parsed.items.length === 0) {
-      return fail("Je n'ai pas pu identifier d'aliments dans ce texte. Précise par exemple : '100 g de poulet, 80 g de riz'.");
+      return fail(
+        "Je n'ai pas pu identifier d'aliments dans ce texte. Précise par exemple : '100 g de poulet, 80 g de riz'.",
+      );
     }
 
     const items = parsed.items.map(sanitizeMealItem);
 
     const result: ParseResult = {
       items,
-      meal:       isMealSlug(parsed.meal) ? parsed.meal : undefined,
+      meal: isMealSlug(parsed.meal) ? parsed.meal : undefined,
       confidence: safeNum(parsed.confidence, 0.8),
-      details:    typeof parsed.details === "string" ? parsed.details.slice(0, 500) : undefined,
+      details: typeof parsed.details === "string" ? parsed.details.slice(0, 500) : undefined,
     };
 
     console.log("[parse-meal-text] SUCCESS:", items.length, "items");
     await recordRateLimit(supa, userData.user.id, "parse_meal_text");
 
     return json200(result as unknown as Record<string, unknown>);
-
   } catch (e) {
     console.error("[parse-meal-text] unhandled exception:", e);
     return json200({ error: "Erreur inattendue lors de l'analyse. Réessaie." });

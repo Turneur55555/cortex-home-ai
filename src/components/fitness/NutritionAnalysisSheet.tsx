@@ -80,10 +80,25 @@ export function NutritionAnalysisSheet({ onClose }: { onClose: () => void }) {
                 />
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                {data.meals_analyzed} repas analysés sur {data.period_days} jours.{" "}
-                {data.coverage < 50
-                  ? "Couverture faible : logge plus de repas pour fiabiliser l'analyse."
-                  : "Bonne base de données."}
+                {data.complete_days != null ? (
+                  <>
+                    Moyenne sur {data.complete_days} journée{data.complete_days > 1 ? "s" : ""}{" "}
+                    complète{data.complete_days > 1 ? "s" : ""} (dîner saisi ou journée bouclée) sur{" "}
+                    {data.period_days} jours — {data.meals_analyzed} aliments analysés.{" "}
+                    {data.complete_days === 0
+                      ? "Aucune journée complète : saisis ton dîner ou boucle ta journée pour obtenir une analyse."
+                      : data.coverage < 50
+                        ? "Couverture faible : les signaux restent à confirmer."
+                        : "Bonne base de données."}
+                  </>
+                ) : (
+                  <>
+                    {data.meals_analyzed} repas analysés sur {data.period_days} jours.{" "}
+                    {data.coverage < 50
+                      ? "Couverture faible : logge plus de repas pour fiabiliser l'analyse."
+                      : "Bonne base de données."}
+                  </>
+                )}
               </p>
             </div>
 
@@ -157,6 +172,29 @@ export function NutritionAnalysisSheet({ onClose }: { onClose: () => void }) {
             </div>
 
             {/* Compléments pris en compte */}
+            {(data.supplements_unquantified?.length ?? 0) > 0 && (
+              <div className="rounded-2xl border border-border bg-card/50 p-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <Pill className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-semibold">Compléments à dose inconnue</span>
+                </div>
+                <p className="mb-2 text-[11px] text-muted-foreground">
+                  Indique la dose en mg ou µg dans tes compléments pour qu'ils comptent. En
+                  attendant, ces nutriments ne sont jamais signalés comme manquants.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.supplements_unquantified!.map((s, i) => (
+                    <span
+                      key={i}
+                      className="rounded-full border border-white/8 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium"
+                    >
+                      {s.name} · {s.nutrient}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {data.supplements_considered.length > 0 && (
               <div className="rounded-2xl border border-border bg-card/50 p-4">
                 <div className="mb-2 flex items-center gap-2">
