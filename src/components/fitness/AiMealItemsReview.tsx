@@ -222,7 +222,9 @@ export function AiMealItemsReview({
                     {item.groundedOn && (
                       <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary">
                         <BookCheck className="h-3 w-3" aria-hidden />
-                        Valeurs de ton journal
+                        {item.groundedBy === "catalog"
+                          ? "Valeurs de la table CIQUAL"
+                          : "Valeurs de ton journal"}
                       </p>
                     )}
                   </div>

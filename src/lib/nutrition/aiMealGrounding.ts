@@ -25,7 +25,7 @@
 
 import { foodIdentity, foodKey, type NutritionHistoryRow } from "./habits";
 import { clampMacroSet, type MacroSet } from "./meals";
-import { resolveConsumedGrams } from "./weight";
+import { buildAiMealLogEntry, resolveConsumedGrams } from "./weight";
 
 /** Un aliment du journal, tel qu'on le décrit à l'IA (valeurs pour 100 g). */
 export interface KnownFood {
@@ -51,6 +51,22 @@ export interface AiMealItem {
    * absent quand les macros sont l'estimation du modèle.
    */
   groundedOn?: string;
+  /** D'où viennent les valeurs : ton journal, ou la table CIQUAL. */
+  groundedBy?: "journal" | "catalog";
+  /** Aliment du catalogue `foods` (enregistré dans `nutrition.food_id`). */
+  foodId?: string;
+  /** Correspondance CIQUAL proposée par le serveur (`_shared/catalog-grounding.ts`). */
+  catalog?: CatalogMatch;
+}
+
+/** Valeurs CIQUAL d'un aliment, choisies par le serveur parmi des candidats de la base. */
+export interface CatalogMatch {
+  food_id: string;
+  name: string;
+  kcal100: number;
+  proteins100: number;
+  carbs100: number;
+  fats100: number;
 }
 
 export const KNOWN_FOODS_RULES = {
@@ -109,7 +125,7 @@ export function cookingState(name: string | null | undefined): CookingState {
 }
 
 /** Clé de regroupement : même identité ET même état de cuisson. */
-function groundingKey(name: string | null | undefined): string {
+export function groundingKey(name: string | null | undefined): string {
   const identity = foodIdentity(name);
   return identity ? `${identity}|${cookingState(name)}` : "";
 }
@@ -258,16 +274,33 @@ export function groundAiItems(
   items: ReadonlyArray<AiMealItem>,
   known: ReadonlyArray<KnownFood>,
 ): AiMealItem[] {
-  return items.map((item) => {
+  return items.map((raw) => {
+    const { catalog, ...item } = raw;
     if (!(item.grams > 0)) return { ...item };
+    // 1. Ton journal d'abord : tes noms, tes valeurs.
     const food = findKnownFood(item.name, known);
-    if (!food) return { ...item };
-    return {
-      ...item,
-      name: food.name,
-      ...macrosFromKnown(food, item.grams),
-      groundedOn: food.name,
-    } as AiMealItem;
+    if (food) {
+      return {
+        ...item,
+        name: food.name,
+        ...macrosFromKnown(food, item.grams),
+        groundedOn: food.name,
+        groundedBy: "journal",
+      } as AiMealItem;
+    }
+    // 2. Sinon la table CIQUAL, quand le serveur y a trouvé le même aliment.
+    if (catalog && catalog.kcal100 > 0 && catalog.kcal100 <= 900) {
+      const asKnown: KnownFood = { ...catalog, uses: 0 };
+      return {
+        ...item,
+        name: catalog.name,
+        ...macrosFromKnown(asKnown, item.grams),
+        groundedOn: catalog.name,
+        groundedBy: "catalog",
+        foodId: catalog.food_id,
+      } as AiMealItem;
+    }
+    return { ...item };
   });
 }
 
@@ -333,7 +366,11 @@ export function applyAiItemEdit(original: AiMealItem, draft: AiItemDraftValues):
     (macrosUntouched || rescaled != null);
 
   const next: AiMealItem = { name, grams, ...macros } as AiMealItem;
-  if (stillGrounded) next.groundedOn = original.groundedOn;
+  if (stillGrounded) {
+    next.groundedOn = original.groundedOn;
+    if (original.groundedBy) next.groundedBy = original.groundedBy;
+    if (original.foodId) next.foodId = original.foodId;
+  }
   return next;
 }
 
@@ -351,4 +388,67 @@ export function resolveAnalyzedMeal<T extends string>(input: {
   if (input.fromSlot) return input.fromSlot;
   if (input.trustAiGuess && input.aiGuess) return input.aiGuess;
   return input.byHour;
+}
+
+/**
+ * Nom proposé pour enregistrer un repas analysé dans « Mes repas » : ses deux
+ * aliments les plus caloriques (« Ramen végétarien + Œufs »), sans ce qui est
+ * entre parenthèses ni après la virgule, 60 caractères au plus.
+ */
+export function defaultSavedMealName(items: ReadonlyArray<AiMealItem>): string {
+  const short = (n: string) =>
+    n
+      .replace(/\([^)]*\)/g, " ")
+      .split(",")[0]
+      .replace(/\s+/g, " ")
+      .trim();
+  const names = [...items]
+    .sort((a, b) => b.calories - a.calories)
+    .map((i) => short(i.name))
+    .filter(Boolean)
+    .filter((n, idx, all) => all.indexOf(n) === idx)
+    .slice(0, 2);
+  const joined = names.join(" + ") || "Mon repas";
+  return joined.length > 60 ? `${joined.slice(0, 59).trimEnd()}…` : joined;
+}
+
+/** Ligne de repas enregistré (`create_saved_meal`), au contrat du journal. */
+export interface SavedMealItemDraft {
+  food_id: null;
+  name: string;
+  calories: number | null;
+  proteins: number | null;
+  carbs: number | null;
+  fats: number | null;
+  base_calories: number | null;
+  base_proteins: number | null;
+  base_carbs: number | null;
+  base_fats: number | null;
+  serving_count: number;
+  consumed_quantity: number | null;
+  consumed_unit: string | null;
+  consumed_grams_per_unit: null;
+}
+
+/** Lignes de repas enregistré, au même contrat que le journal (poids de référence + /100 g). */
+export function savedMealItemsFromAi(items: ReadonlyArray<AiMealItem>): SavedMealItemDraft[] {
+  return items.map((item) => {
+    const e = buildAiMealLogEntry({ ...item, ...clampMacroSet(item) });
+    return {
+      food_id: null,
+      name: e.name,
+      calories: e.calories,
+      proteins: e.proteins,
+      carbs: e.carbs,
+      fats: e.fats,
+      base_calories: e.base_calories,
+      base_proteins: e.base_proteins,
+      base_carbs: e.base_carbs,
+      base_fats: e.base_fats,
+      serving_count: 1,
+      consumed_quantity: e.consumed_quantity,
+      consumed_unit: e.consumed_unit,
+      consumed_grams_per_unit: null,
+    };
+  });
 }

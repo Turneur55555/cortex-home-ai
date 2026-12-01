@@ -50,6 +50,8 @@ import {
 } from "@/hooks/use-fitness";
 import { useNutritionTotals } from "@/hooks/useNutritionTotals";
 import { useNutritionHabits } from "@/hooks/useNutritionHabits";
+import { useAutoSaveFrequentFoods } from "@/hooks/useAutoSaveFrequentFoods";
+import { shouldOfferQuickAi } from "@/lib/nutrition/quickAiOffer";
 import { useClosedNutritionDates, useSetNutritionDayClosed } from "@/hooks/useNutritionDayClosures";
 import {
   DAY_COMPLETING_MEAL,
@@ -147,6 +149,8 @@ export function NutritionTab() {
   const copyMeal = useCopyNutritionMeal();
   const deleteMeal = useDeleteNutritionMeal();
   const { habitualMeals } = useNutritionHabits(date);
+  // Tout aliment saisi au moins deux fois rejoint « Mes aliments ».
+  useAutoSaveFrequentFoods();
   const { closedDates } = useClosedNutritionDates();
   const setDayClosed = useSetNutritionDayClosed();
 
@@ -245,7 +249,6 @@ export function NutritionTab() {
         name: saveGroupName.trim() || g.label,
         meal: mealSlug,
         items: g.items.map((m) => ({
-          food_id: null,
           name: m.name ?? "Aliment",
           calories: m.calories,
           proteins: m.proteins ?? null,
@@ -259,6 +262,7 @@ export function NutritionTab() {
           consumed_quantity: m.consumed_quantity ?? null,
           consumed_unit: m.consumed_unit ?? null,
           consumed_grams_per_unit: m.consumed_grams_per_unit ?? null,
+          food_id: m.food_id ?? null,
         })),
       },
       {
@@ -294,6 +298,8 @@ export function NutritionTab() {
                 consumed_quantity: m.consumed_quantity ?? null,
                 consumed_unit: m.consumed_unit ?? null,
                 consumed_grams_per_unit: m.consumed_grams_per_unit ?? null,
+                entry_source: m.entry_source ?? null,
+                food_id: m.food_id ?? null,
               }),
           },
           duration: 6000,
@@ -307,7 +313,7 @@ export function NutritionTab() {
     const habit = habitualMeals[slot];
     if (!habit) return;
     addBatch.mutate(
-      habit.items.map((it) => ({ date, meal: slot, ...it.entry })),
+      habit.items.map((it) => ({ date, meal: slot, ...it.entry, entry_source: "habit" })),
       {
         onSuccess: (created) => {
           vibrate(30);
@@ -521,6 +527,8 @@ export function NutritionTab() {
                                 consumed_quantity: m.consumed_quantity ?? null,
                                 consumed_unit: m.consumed_unit ?? null,
                                 consumed_grams_per_unit: m.consumed_grams_per_unit ?? null,
+                                entry_source: m.entry_source ?? null,
+                                food_id: m.food_id ?? null,
                               });
                             }}
                             disabled={readd.isPending}
@@ -798,6 +806,18 @@ export function NutritionTab() {
                     pending={addBatch.isPending}
                     onAddHabit={() => slot.slug && addHabitualMeal(slot.slug)}
                     onChoose={() => slot.slug && setLibrary({ meal: slot.slug })}
+                    quickAi={shouldOfferQuickAi({
+                      meal: slot.slug,
+                      date,
+                      today,
+                      hour: new Date().getHours(),
+                    })}
+                    onQuickAi={(mode) => {
+                      if (!slot.slug) return;
+                      setAiSlot(slot.slug);
+                      if (mode === "scan") setScanOpen(true);
+                      else setVoiceOpen(true);
+                    }}
                   />
                 ) : null,
               )}
@@ -1052,6 +1072,8 @@ function EmptyMealSlot({
   pending,
   onAddHabit,
   onChoose,
+  quickAi = false,
+  onQuickAi,
 }: {
   index: number;
   label: string;
@@ -1060,6 +1082,9 @@ function EmptyMealSlot({
   pending: boolean;
   onAddHabit: () => void;
   onChoose: () => void;
+  /** Photo / Dicter en un appui (dîner du soir, dîner oublié) — lib/nutrition/quickAiOffer.ts. */
+  quickAi?: boolean;
+  onQuickAi?: (mode: "scan" | "voice") => void;
 }) {
   const Icon = visual.icon;
   return (
@@ -1146,6 +1171,32 @@ function EmptyMealSlot({
             </li>
           ))}
         </ul>
+      )}
+      {quickAi && onQuickAi && (
+        // Le dîner change tous les soirs : la photo ou la voix sont le chemin
+        // le plus court (6 dîners sur 8 saisis ainsi du 1er au 8/11).
+        <div className="flex gap-2 px-3 pb-3 pl-[4.25rem]">
+          <motion.button
+            whileTap={PRESS_SMALL}
+            type="button"
+            onClick={() => onQuickAi("scan")}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-primary text-xs font-bold text-primary-foreground shadow-glow"
+            aria-label={`Photographier : ${label}`}
+          >
+            <Camera className="h-4 w-4" />
+            Photo
+          </motion.button>
+          <motion.button
+            whileTap={PRESS_SMALL}
+            type="button"
+            onClick={() => onQuickAi("voice")}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-border text-xs font-semibold text-foreground"
+            aria-label={`Dicter : ${label}`}
+          >
+            <Mic className="h-4 w-4" />
+            Dicter
+          </motion.button>
+        </div>
       )}
     </motion.div>
   );

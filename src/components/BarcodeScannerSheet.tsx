@@ -328,6 +328,7 @@ export function BarcodeScannerSheet({ date, onClose }: { date: string; onClose: 
     if (!product || !per100 || !calc || calc.error) return;
     try {
       await addNutrition.mutateAsync({
+        entry_source: "barcode",
         date,
         name: `${product.product_name || "Produit"} (${Math.round(calc.totalGrams)} g)`,
         meal,

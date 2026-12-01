@@ -14,15 +14,19 @@ import {
 import { buildAiMealLogEntry } from "@/lib/nutrition/weight";
 import {
   buildKnownFoods,
+  defaultSavedMealName,
   groundAiItems,
   knownFoodsPayload,
   resolveAnalyzedMeal,
+  savedMealItemsFromAi,
   type AiMealItem,
 } from "@/lib/nutrition/aiMealGrounding";
 import { useAddNutritionBatch } from "@/hooks/use-fitness";
+import { useCreateSavedMeal } from "@/hooks/use-saved-meals";
 import { useNutritionHabitsHistory } from "@/hooks/useNutritionHabits";
 import { MealSelect } from "@/components/fitness/MealSelect";
 import { AiMealItemsReview } from "@/components/fitness/AiMealItemsReview";
+import { AiSaveAsMealOption } from "@/components/fitness/AiSaveAsMealOption";
 
 interface ScanResponse {
   items: AiMealItem[];
@@ -48,6 +52,10 @@ export function MealScanSheet({ onClose, date, initialMeal }: MealScanSheetProps
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [context, setContext] = useState("");
   const addBatch = useAddNutritionBatch();
+  const createSavedMeal = useCreateSavedMeal();
+  // Un plat qu'on refait se rajoute ensuite depuis « Mes repas », sans nouvelle analyse.
+  const [saveAsMeal, setSaveAsMeal] = useState(false);
+  const [savedMealName, setSavedMealName] = useState("");
 
   // Aliments déjà dans le journal : l'IA réutilise leur nom, et leurs macros
   // sont recalculés depuis LEURS valeurs /100 g (voir aiMealGrounding.ts).
@@ -91,6 +99,8 @@ export function MealScanSheet({ onClose, date, initialMeal }: MealScanSheetProps
       setScanResult(d);
       const grounded = groundAiItems(d.items ?? [], knownFoods);
       setItems(grounded);
+      setSaveAsMeal(false);
+      setSavedMealName(defaultSavedMealName(grounded));
       // Une photo ne dit rien de l'heure du repas : le créneau ouvert, sinon
       // l'heure, l'emportent sur la devinette du modèle.
       setMeal(
@@ -134,9 +144,26 @@ export function MealScanSheet({ onClose, date, initialMeal }: MealScanSheetProps
         // modifie pas — base_* dérivé pour 100 g à partir de ce même poids
         // par buildAiMealLogEntry, pour que la réouverture (WeightEditModal)
         // retrouve exactement cette valeur. Même contrat que VoiceLogSheet.
-        return { date, meal, ...buildAiMealLogEntry({ ...item, ...m }) };
+        return {
+          date,
+          meal,
+          ...buildAiMealLogEntry({ ...item, ...m }),
+          entry_source: "ai_photo",
+          food_id: item.foodId ?? null,
+        };
       }),
-      { onSuccess: () => onClose() },
+      {
+        onSuccess: () => {
+          if (saveAsMeal) {
+            createSavedMeal.mutate({
+              name: savedMealName.trim() || defaultSavedMealName(items),
+              meal,
+              items: savedMealItemsFromAi(items),
+            });
+          }
+          onClose();
+        },
+      },
     );
   };
 
@@ -218,6 +245,14 @@ export function MealScanSheet({ onClose, date, initialMeal }: MealScanSheetProps
               onItemsChange={setItems}
               editingIdx={editingIdx}
               onEditingIdxChange={setEditingIdx}
+            />
+
+            <AiSaveAsMealOption
+              checked={saveAsMeal}
+              onCheckedChange={setSaveAsMeal}
+              name={savedMealName}
+              onNameChange={setSavedMealName}
+              disabled={editingIdx != null}
             />
 
             {/* Confirm */}

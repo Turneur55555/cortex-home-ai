@@ -214,6 +214,7 @@ export function NutritionSheet({ date, onClose, prefill }: NutritionSheetProps) 
     try {
       const isFood = !!(baseFood && grams != null);
       await add.mutateAsync({
+        entry_source: "manual",
         date,
         name: form.name.trim(),
         meal: form.meal,

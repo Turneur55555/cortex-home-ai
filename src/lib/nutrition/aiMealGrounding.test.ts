@@ -4,6 +4,7 @@ import {
   applyAiItemEdit,
   buildKnownFoods,
   cookingState,
+  defaultSavedMealName,
   findKnownFood,
   groundAiItems,
   knownFoodsPayload,
@@ -179,6 +180,7 @@ describe("groundAiItems", () => {
       carbs: 3.6,
       fats: 1.4,
       groundedOn: "Harissa (sauce au piment), préemballée",
+      groundedBy: "journal",
     });
     expect(poulet.calories).toBe(330);
     expect(poulet.proteins).toBe(62);
@@ -347,5 +349,99 @@ describe("contrat", () => {
         expect(Number.isFinite(v)).toBe(true);
       }
     }
+  });
+});
+
+describe("defaultSavedMealName", () => {
+  it("les deux aliments les plus caloriques, noms courts", () => {
+    expect(
+      defaultSavedMealName([
+        { name: "Œufs", grams: 110, calories: 162, proteins: 14, carbs: 1, fats: 11 },
+        { name: "Ramen végétarien", grams: 800, calories: 608, proteins: 20, carbs: 115, fats: 5 },
+        { name: "Tofu ferme", grams: 75, calories: 80, proteins: 8, carbs: 2, fats: 5 },
+      ]),
+    ).toBe("Ramen végétarien + Œufs");
+    expect(
+      defaultSavedMealName([
+        {
+          name: "Harissa (sauce au piment), préemballée",
+          grams: 50,
+          calories: 38,
+          proteins: 1,
+          carbs: 4,
+          fats: 1,
+        },
+      ]),
+    ).toBe("Harissa");
+    expect(defaultSavedMealName([])).toBe("Mon repas");
+  });
+});
+
+describe("groundAiItems — table CIQUAL", () => {
+  const catalog = {
+    food_id: "f-patate",
+    name: "Patate douce, cuite",
+    kcal100: 79.1,
+    proteins100: 1.4,
+    carbs100: 16.3,
+    fats100: 0.2,
+  };
+
+  it("un aliment inconnu du journal prend les valeurs CIQUAL choisies par le serveur", () => {
+    const [item] = groundAiItems(
+      [
+        {
+          name: "Patate douce",
+          grams: 300,
+          calories: 258,
+          proteins: 4.8,
+          carbs: 60.3,
+          fats: 0.3,
+          catalog,
+        },
+      ],
+      [],
+    );
+    expect(item).toEqual({
+      name: "Patate douce, cuite",
+      grams: 300,
+      calories: 237,
+      proteins: 4.2,
+      carbs: 48.9,
+      fats: 0.6,
+      groundedOn: "Patate douce, cuite",
+      groundedBy: "catalog",
+      foodId: "f-patate",
+    });
+  });
+
+  it("ton journal passe avant le catalogue", () => {
+    const known = buildKnownFoods(HISTORY);
+    const [item] = groundAiItems(
+      [{ name: "Harissa", grams: 50, calories: 18, proteins: 0.8, carbs: 1.3, fats: 0.4, catalog }],
+      known,
+    );
+    expect(item.groundedBy).toBe("journal");
+    expect(item.foodId).toBeUndefined();
+    expect("catalog" in item).toBe(false);
+  });
+
+  it("une valeur CIQUAL impossible est ignorée", () => {
+    const [item] = groundAiItems(
+      [
+        {
+          name: "X",
+          grams: 100,
+          calories: 10,
+          proteins: 0,
+          carbs: 0,
+          fats: 0,
+          catalog: { ...catalog, kcal100: 0 },
+        },
+      ],
+      [],
+    );
+    expect(item.groundedBy).toBeUndefined();
+    expect(item.calories).toBe(10);
   });
 });

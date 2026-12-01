@@ -22,6 +22,43 @@
 ## Dernière mise à jour
 2026-12-01
 
+## Nutrition IA, suite : Mes aliments automatiques, dîner en un geste, CIQUAL, origine des saisies (2026-12-01, `main`)
+Demande de Nathan : « fais les prochaines améliorations à part la 5, et je veux que chaque aliment
+saisi au moins deux fois soit enregistré dans mes aliments et sauvegardé ».
+- **Mes aliments automatiques** : `lib/nutrition/autoSaveFoods.ts` (`foodsToAutoSave`, pur, 6 tests)
+  + `hooks/useAutoSaveFrequentFoods.ts` (monté dans `NutritionTab`, 4 tests). Historique COMPLET
+  (`fetchAllRows`, depuis juin : 1 542 lignes, ~120 aliments ≥ 2 saisies pour 12 dans « Mes
+  aliments ») ; un aliment saisi au poids ≥ 2 fois devient un `food_custom_foods` (valeurs /100 g
+  médianes du libellé le plus saisi, `default_serving_grams` = poids habituel). Regroupement
+  identité + état de cuisson comme l'ancrage IA. Jamais de doublon : liste locale + liste serveur
+  relue avant chaque passe, passes sérialisées ; un aliment déjà enregistré automatiquement sur
+  l'appareil ne revient pas s'il est supprimé (`localStorage`). Jamais d'écrasement d'un aliment
+  existant. Portions (scoop…) exclues (pas de /100 g). `useCustomFoods` passe de 100 à 500.
+  `useAddNutritionBatch` invalide `nutrition_habits` et `nutrition_full_history`.
+- **Dîner en un geste** : `lib/nutrition/quickAiOffer.ts` (dîner du jour dès 18 h, dîner vide d'un
+  jour passé) → la carte « Dîner » vide affiche Photo / Dicter, ouverts sur le créneau Dîner.
+- **Repas IA → Mes repas** : case « Enregistrer aussi dans Mes repas » sous la révision photo/voix
+  (`AiSaveAsMealOption`, nom proposé `defaultSavedMealName`, lignes `savedMealItemsFromAi`).
+- **CIQUAL** : `_shared/catalog-grounding.ts` (4 tests) — pour un aliment inconnu du journal, la
+  base propose ≤ 15 candidats CIQUAL (mots du nom), un appel Gemini court choisit l'identifiant du
+  même aliment au même état ou aucun (il ne peut inventer aucun chiffre) ; le client recalcule
+  depuis les valeurs CIQUAL (journal prioritaire), pastille « Valeurs de la table CIQUAL ». Les
+  correspondances exactes de nom ne marchaient presque jamais (« Banane, chair sans peau, crue »).
+- **Origine des saisies** : migration `20261201120000_nutrition_entry_origin.sql` (`entry_source`,
+  `food_id`, nullables, sans CHECK ni FK — table offline, INVARIANTS §1.7), liste fermée côté client
+  `lib/nutrition/entrySource.ts`. Renseignée par photo (`ai_photo` + `food_id` CIQUAL), voix,
+  bibliothèque (+ `food_id` catalogue), favoris, code-barres, habitude, recette, copie, saisie
+  manuelle ; conservée par « Annuler ». `nutrition-analysis` lit les micros d'une ligne reliée au
+  catalogue directement par `food_id`. `log_saved_meal` (RPC) ne la renseigne pas encore.
+- **Incident CI** : la régénération de `types.ts` après la migration était annulée — le générateur
+  récent type `Json` non nul dans les insertions (`useOutfitGenerator`, `lib/activity.ts`) ;
+  corrigé (`NonNullable<Json>`, compatible avant/après), `migrate.yml` relancé → types commités par
+  la CI (526e59b). « RLS Regression Tests » échoue faute de secrets GitHub (SUPABASE_URL,
+  SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY) — préexistant, à configurer par Nathan.
+- **Vérifié** : tsc, lint 0 erreur, Vitest 3 210 passés (+24), lectures bornées, contrat offline,
+  build, `deno check` ; captures iPhone (banc jetable, données réelles : patate douce CIQUAL 79,1
+  kcal/100 g, carte Dîner à 21 h).
+
 ## Analyse complète + IA de l'alimentation : ancrage sur le journal, révision honnête, micronutriments réparés (2026-12-01)
 Demande de Nathan : « analyse complète de toute l'application, problèmes et améliorations, surtout
 IA pour le module alimentation », puis « tu as toutes les autorisations, ne me demande rien ».

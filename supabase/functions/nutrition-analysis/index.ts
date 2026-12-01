@@ -251,10 +251,11 @@ Deno.serve(async (req) => {
       calories: number | null;
       date: string;
       meal: string | null;
+      food_id: string | null;
     }>((from, to) =>
       admin
         .from("nutrition")
-        .select("id, name, calories, date, meal", { count: "exact" })
+        .select("id, name, calories, date, meal, food_id", { count: "exact" })
         .eq("user_id", user.id)
         .gte("date", sinceStr)
         .lte("date", today)
@@ -293,6 +294,21 @@ Deno.serve(async (req) => {
     const profiles = new Map<string, MicroProfile>();
     const enrichCache: Record<string, Record<string, number>> = {};
     const needAi: string[] = [];
+
+    // Aliment relié au catalogue à la saisie (nutrition.food_id, depuis le
+    // 01/12/2026) : ses micros viennent directement de CETTE ligne de `foods`,
+    // sans rapprochement par le nom.
+    const foodsById = new Map(foodList.map((f) => [String(f.id), f]));
+    for (const row of relevant) {
+      const food = row.food_id ? foodsById.get(row.food_id) : undefined;
+      const key = `id:${row.food_id}`;
+      if (!food || profiles.has(key)) continue;
+      const kcal100 = Number(food.calories);
+      const micros = microsFromFood(food);
+      if (Number.isFinite(kcal100) && kcal100 > 0 && Object.keys(micros).length > 0) {
+        profiles.set(key, { kcal100, micros, source: food.source === "usda" ? "usda" : "catalog" });
+      }
+    }
 
     for (const name of distinctNames) {
       const food = matchFood(name, foodList);
@@ -395,7 +411,9 @@ Deno.serve(async (req) => {
     }
 
     const summary = summarizeIntake({
-      rows: mealList,
+      rows: mealList.map((m) =>
+        m.food_id && profiles.has(`id:${m.food_id}`) ? { ...m, name: `id:${m.food_id}` } : m,
+      ),
       completeDates: complete,
       profiles,
       supplementsDaily: supDaily,

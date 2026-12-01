@@ -247,6 +247,7 @@ export function RecipeDetailSheet({
     const scaled = scaleServings(p, s);
     addNutrition.mutate(
       {
+        entry_source: "recipe",
         date,
         meal,
         name: recipe.name,

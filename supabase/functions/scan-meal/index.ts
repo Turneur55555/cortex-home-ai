@@ -16,6 +16,7 @@ import {
   sanitizeKnownFoods,
   type KnownFoodInput,
 } from "../_shared/known-foods.ts";
+import { matchCatalog, normalizeFoodName } from "../_shared/catalog-grounding.ts";
 
 function buildCors(req: Request) {
   const origin = req.headers.get("origin") ?? "";
@@ -434,7 +435,19 @@ Deno.serve(async (req) => {
     }
 
     // Sanity check + nettoyage de chaque item (bornes/typage communs)
-    const items = parsed.items.map(sanitizeMealItem);
+    const sanitized = parsed.items.map(sanitizeMealItem);
+
+    // Aliments inconnus du journal : valeurs CIQUAL quand le même aliment y
+    // figure (la base propose, l'IA choisit — _shared/catalog-grounding.ts).
+    const knownNames = new Set(knownFoods.map((f) => normalizeFoodName(f.name)));
+    const catalog = GEMINI_API_KEY
+      ? await matchCatalog(supa, GEMINI_API_KEY, sanitized, (n) =>
+          knownNames.has(normalizeFoodName(n)),
+        )
+      : sanitized.map(() => null);
+    const items = sanitized.map((item, i) =>
+      catalog[i] ? { ...item, catalog: catalog[i] } : item,
+    );
 
     const result: MealAnalysisResult = {
       items,

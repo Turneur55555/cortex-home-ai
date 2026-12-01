@@ -39,6 +39,7 @@ export function FavoritesSheet({ date, onClose }: { date: string; onClose: () =>
   const logFavorite = (fav: NutritionFavorite) => {
     const meal = mealByFav[fav.id] ?? fav.meal ?? "collation";
     addMeal.mutate({
+      entry_source: "favorite",
       date,
       name: fav.name,
       meal,

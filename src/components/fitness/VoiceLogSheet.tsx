@@ -13,15 +13,19 @@ import {
 import { buildAiMealLogEntry } from "@/lib/nutrition/weight";
 import {
   buildKnownFoods,
+  defaultSavedMealName,
   groundAiItems,
   knownFoodsPayload,
   resolveAnalyzedMeal,
+  savedMealItemsFromAi,
   type AiMealItem,
 } from "@/lib/nutrition/aiMealGrounding";
 import { useAddNutritionBatch } from "@/hooks/use-fitness";
+import { useCreateSavedMeal } from "@/hooks/use-saved-meals";
 import { useNutritionHabitsHistory } from "@/hooks/useNutritionHabits";
 import { MealSelect } from "@/components/fitness/MealSelect";
 import { AiMealItemsReview } from "@/components/fitness/AiMealItemsReview";
+import { AiSaveAsMealOption } from "@/components/fitness/AiSaveAsMealOption";
 
 interface ParseResult {
   items: AiMealItem[];
@@ -62,6 +66,10 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const addBatch = useAddNutritionBatch();
+  const createSavedMeal = useCreateSavedMeal();
+  // Un plat qu'on refait se rajoute ensuite depuis « Mes repas », sans nouvelle analyse.
+  const [saveAsMeal, setSaveAsMeal] = useState(false);
+  const [savedMealName, setSavedMealName] = useState("");
 
   // Aliments déjà dans le journal : l'IA réutilise leur nom, et leurs macros
   // sont recalculés depuis LEURS valeurs /100 g (voir aiMealGrounding.ts).
@@ -84,6 +92,8 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
       setParseResult(d);
       const grounded = groundAiItems(d.items ?? [], knownFoods);
       setItems(grounded);
+      setSaveAsMeal(false);
+      setSavedMealName(defaultSavedMealName(grounded));
       setEditingIdx(null);
       // Le texte dicté peut dire le repas (« ce midi… ») : l'IA est crue,
       // après le créneau ouvert et avant l'heure.
@@ -178,9 +188,26 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
         // Même contrat que MealScanSheet : le poids estimé par l'IA devient
         // le poids de référence du journal (consumed_quantity/consumed_unit),
         // base_* dérivé pour 100 g à partir de ce même poids.
-        return { date, meal, ...buildAiMealLogEntry({ ...item, ...m }) };
+        return {
+          date,
+          meal,
+          ...buildAiMealLogEntry({ ...item, ...m }),
+          entry_source: "ai_voice",
+          food_id: item.foodId ?? null,
+        };
       }),
-      { onSuccess: () => onClose() },
+      {
+        onSuccess: () => {
+          if (saveAsMeal) {
+            createSavedMeal.mutate({
+              name: savedMealName.trim() || defaultSavedMealName(items),
+              meal,
+              items: savedMealItemsFromAi(items),
+            });
+          }
+          onClose();
+        },
+      },
     );
   };
 
@@ -291,6 +318,14 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
               onItemsChange={setItems}
               editingIdx={editingIdx}
               onEditingIdxChange={setEditingIdx}
+            />
+
+            <AiSaveAsMealOption
+              checked={saveAsMeal}
+              onCheckedChange={setSaveAsMeal}
+              name={savedMealName}
+              onNameChange={setSavedMealName}
+              disabled={editingIdx != null}
             />
 
             {/* Meal selector */}

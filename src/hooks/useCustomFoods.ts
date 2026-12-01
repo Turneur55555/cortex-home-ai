@@ -48,7 +48,7 @@ export function useCustomFoods() {
             .select("*")
             .eq("user_id", userId)
             .order("updated_at", { ascending: false })
-            .limit(100);
+            .limit(500);
           if (!error && data) {
             await hydrateEntitiesFromServer("food_custom_foods", userId, data as CustomFoodRow[]);
           }
@@ -60,7 +60,7 @@ export function useCustomFoods() {
       const local = await customFoodsRepo.list(userId);
       const sorted = [...local]
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-        .slice(0, 100);
+        .slice(0, 500);
       return sorted.map((r) => ({
         id: r.id,
         name: r.name,

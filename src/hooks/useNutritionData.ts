@@ -158,6 +158,9 @@ export function useAddNutritionBatch(options: { silent?: boolean } = {}) {
         });
         qc.invalidateQueries({ queryKey: ["nutrition", date] });
       }
+      // Habitudes, ancrage de l'IA et « Mes aliments » automatiques relisent l'historique.
+      qc.invalidateQueries({ queryKey: ["nutrition_habits"] });
+      qc.invalidateQueries({ queryKey: ["nutrition_full_history"] });
       qc.invalidateQueries({ queryKey: ["user_activity"] });
       qc.invalidateQueries({ queryKey: ["activity_streak"] });
     },
@@ -215,7 +218,7 @@ export function useCopyNutritionDay() {
       if (rows.length === 0) throw new Error("Aucun repas à copier ce jour-là");
       for (const r of rows) {
         const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(user.id, { ...rest, date: to } as Omit<
+        await nutritionRepo.create(user.id, { ...rest, date: to, entry_source: "copy" } as Omit<
           NutritionRow,
           "id" | "user_id" | "created_at" | "updated_at"
         >);
@@ -265,7 +268,7 @@ export function useCopyNutritionMeal() {
       if (rows.length === 0) throw new Error("Aucun aliment à copier pour ce repas");
       for (const r of rows) {
         const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(user.id, { ...rest, date: to } as Omit<
+        await nutritionRepo.create(user.id, { ...rest, date: to, entry_source: "copy" } as Omit<
           NutritionRow,
           "id" | "user_id" | "created_at" | "updated_at"
         >);

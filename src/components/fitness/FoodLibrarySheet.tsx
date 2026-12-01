@@ -41,6 +41,7 @@ import {
 import { foodKey } from "@/lib/nutrition/habits";
 import { detectMealFromHour, isMealSlug, MEAL_LABELS, type MealSlug } from "@/lib/nutrition/meals";
 import type { FoodSuggestion } from "@/services/foodSuggestion";
+import { catalogFoodIdOf } from "@/lib/nutrition/entrySource";
 
 type LibraryTab = "all" | "mine" | "favorites" | "meals";
 
@@ -322,6 +323,8 @@ function FoodItemList({
         consumed_quantity: grams,
         consumed_unit: "g",
         consumed_grams_per_unit: null,
+        entry_source: "library",
+        food_id: catalogFoodIdOf(expandedFood),
       },
       { onSuccess: () => setExpandedId(null) },
     );
@@ -452,6 +455,7 @@ function FavoritesList({
 
   const logFavorite = (fav: NutritionFavorite) => {
     addMeal.mutate({
+      entry_source: "favorite",
       date,
       name: fav.name,
       meal: mealFor(fav),
