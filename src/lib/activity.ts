@@ -16,7 +16,7 @@ export function logActivity(type: ActivityType, label: string, metadata: Json = 
       if (!user) return;
       const { error } = await supabase
         .from("user_activity")
-        .insert({ user_id: user.id, type, label, metadata });
+        .insert({ user_id: user.id, type, label, metadata: (metadata ?? {}) as NonNullable<Json> });
       if (error) console.warn("[logActivity]", error.message);
     } catch {
       /* silencieux */

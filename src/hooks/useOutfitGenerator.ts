@@ -108,7 +108,7 @@ export async function saveOutfitRecord(
     user_id: authUserId,
     occasion: input.context,
     score: input.outfit.score,
-    score_breakdown: input.outfit.breakdown as unknown as Json,
+    score_breakdown: input.outfit.breakdown as unknown as NonNullable<Json>,
     ai_explanation: input.outfit.explanation,
     worn_at: input.wornAt ?? (input.wornNow ? new Date().toISOString() : null),
   });
