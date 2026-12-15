@@ -255,6 +255,17 @@ Même chemin pour un cours enregistré d'un toucher (« J'y étais », `useLogCo
 → vérifié par `lib/offline/logDoneWorkoutOffline.test.tsx` (ordre et forme de la file),
 `hooks/useSessionReward.test.tsx`
 
+### 3.6 La carte joueur ne monte pas sans progrès réel
+
+Les stats de la carte (`lib/fitness/rpg/playerCard.ts`) se remplissent avec les séries, mais à
+chaque palier (50, 60, 70…) le +1 suivant exige une **marque battue** dans le groupe (meilleur score
+de points d'un exercice). Un cours ne perce jamais un palier ; une stat ne baisse jamais. Sans cette
+règle, la carte récompenserait les séances recopiées. La carte est un calcul client : elle ne
+verse jamais d'XP (§3.1).
+→ `src/lib/fitness/rpg/playerCard.ts`
+→ vérifié par `playerCard.test.ts` (« au palier, seules les marques battues font monter », « un
+cours remplit ses zones mais ne perce jamais un palier »)
+
 ---
 
 ## 4. Lectures Supabase

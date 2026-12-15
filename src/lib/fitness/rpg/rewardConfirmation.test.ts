@@ -120,7 +120,13 @@ describe("câblage de l'écran de récompense", () => {
   });
 
   it("le montant d'XP n'est jamais rendu tant que la récompense n'est pas confirmée", () => {
-    expect(screen).toContain("{hasXp && !rewardPending && (");
+    // Deux rendus de l'XP depuis le combat contre le fantôme (15/12/2026) : la ligne discrète
+    // sous le verdict, et le grand « +XP » sans combat. Tous deux derrière la barrière.
+    expect(screen).toContain("{hasXp && !rewardPending && showFight && (");
+    expect(screen).toContain("{hasXp && !rewardPending && !showFight && (");
+    expect(screen.match(/totalXp\b/g)?.length).toBe(
+      (screen.match(/const \{ totalXp/g)?.length ?? 0) + 2,
+    );
   });
 
   it("un état honnête est proposé pour chacun des deux cas d'attente", () => {

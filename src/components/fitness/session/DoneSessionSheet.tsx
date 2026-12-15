@@ -331,6 +331,24 @@ function ExerciseRow({
                   }))
                 }
               />
+              {/* +1 rep en un geste (15/12/2026) : sans lui, une séance pré-remplie reste
+                  identique à la précédente et le combat contre le fantôme finit toujours nul. */}
+              <button
+                type="button"
+                aria-label={`Une répétition de plus, série ${index + 1}`}
+                onClick={() =>
+                  onChange((e) => ({
+                    ...e,
+                    included: true,
+                    sets: e.sets.map((s, i) =>
+                      i === index ? { ...s, reps: plusOneRep(s.reps) } : s,
+                    ),
+                  }))
+                }
+                className="font-card flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-[16px] font-bold text-emerald-300 active:scale-95"
+              >
+                +1
+              </button>
               <button
                 type="button"
                 aria-label={`Retirer la série ${index + 1}`}
@@ -364,6 +382,12 @@ function ExerciseRow({
       )}
     </li>
   );
+}
+
+/** « 10 » → « 11 » ; vide ou illisible → « 1 ». */
+function plusOneRep(reps: string): string {
+  const n = Number.parseInt(reps.trim(), 10);
+  return String(Number.isFinite(n) && n >= 0 ? n + 1 : 1);
 }
 
 function SetField({

@@ -12,11 +12,16 @@ import {
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
+import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthCard";
 import {
-  buildStrengthCard,
-  strengthWindowStart,
-  type StrengthCard,
-} from "@/lib/fitness/rpg/strengthCard";
+  buildFight,
+  buildPlayerCard,
+  statChangesForWorkout,
+  type Fight,
+  type PlayerCardInput,
+  type PlayerCardModel,
+  type StatChange,
+} from "@/lib/fitness/rpg/playerCard";
 
 const CATEGORY_CACHE_PREFIX = "cortex.referenceCategories.v1:";
 
@@ -38,33 +43,35 @@ function writeCategoryCache(userId: string, map: Record<string, string | null>) 
   }
 }
 
-interface LocalStrengthData {
+interface LocalTrainingData {
   workouts: Awaited<ReturnType<typeof workoutsRepo.list>>;
   exercises: Awaited<ReturnType<typeof exercisesRepo.list>>;
   sets: Awaited<ReturnType<typeof exerciseSetsRepo.list>>;
 }
 
 /**
- * La carte de force de l'Accueil (`lib/fitness/rpg/strengthCard.ts`).
+ * L'historique d'entraînement qui nourrit la carte joueur (`lib/fitness/rpg/playerCard.ts`).
  *
  * - Les séances viennent du STORE LOCAL (offline-first) : les 200 séances les plus récentes y sont
- *   hydratées avec leurs exercices et séries, ce qui couvre la fenêtre de 6 mois de la carte. La
- *   carte s'affiche donc hors connexion, en salle.
+ *   hydratées avec leurs exercices et séries. La carte s'affiche hors connexion, en salle, et
+ *   l'écran de fin de séance voit la séance qui vient d'être close avant même sa synchronisation.
  * - Le groupe musculaire vient du référentiel (`exercise_reference.category`), lu UNE fois pour les
- *   seules références que le joueur utilise (lecture paginée bornée, INVARIANTS §4.1) et gardé en
- *   cache local : hors connexion, le dernier classement connu sert ; sans aucun cache, la règle
- *   retombe sur les mots-clés du nom.
+ *   seules références utilisées (lecture paginée bornée, INVARIANTS §4.1), gardé en cache local ;
+ *   sans aucun cache, la règle retombe sur les mots-clés du nom.
  */
-export function useStrengthCard(): { isLoading: boolean; card: StrengthCard | null } {
+function useTrainingInput(): { isLoading: boolean; input: PlayerCardInput | null } {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const today = useLocalToday();
 
   const local = useQuery({
     ...OFFLINE_FIRST_QUERY_OPTIONS,
-    queryKey: ["fitness", "strength_card", userId],
+    queryKey: ["fitness", "player_card", userId],
     enabled: !!userId,
-    queryFn: async (): Promise<LocalStrengthData> => {
+    // Lecture IndexedDB peu coûteuse : toujours fraîche au montage (fin de séance, retour Accueil).
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: async (): Promise<LocalTrainingData> => {
       await refreshWorkoutsFromServer(userId!);
       const [workouts, exercises, sets] = await Promise.all([
         workoutsRepo.list(userId!),
@@ -77,15 +84,15 @@ export function useStrengthCard(): { isLoading: boolean; card: StrengthCard | nu
 
   const referenceIds = useMemo(() => {
     if (!local.data) return [] as string[];
-    const from = strengthWindowStart(today);
     const inWindow = new Set(
-      local.data.workouts.filter((w) => w.date >= from && w.date <= today).map((w) => w.id),
+      local.data.workouts
+        .filter((w) => w.date >= STRENGTH_FLOOR_DATE && w.date <= today)
+        .map((w) => w.id),
     );
     const ids = new Set<string>();
     for (const ex of local.data.exercises) {
-      if (inWindow.has(ex.workout_id) && ex.exercise_reference_id) {
+      if (inWindow.has(ex.workout_id) && ex.exercise_reference_id)
         ids.add(ex.exercise_reference_id);
-      }
     }
     return [...ids].sort();
   }, [local.data, today]);
@@ -107,7 +114,7 @@ export function useStrengthCard(): { isLoading: boolean; card: StrengthCard | nu
               .select("id, category", { count: "exact" })
               .in("id", chunk)
               .order("id"),
-          { label: "exercise_reference (catégories de la carte)" },
+          { label: "exercise_reference (catégories de la carte joueur)" },
         );
         const merged = { ...cached };
         for (const r of rows) merged[r.id] = r.category;
@@ -119,19 +126,40 @@ export function useStrengthCard(): { isLoading: boolean; card: StrengthCard | nu
     },
   });
 
-  const card = useMemo(() => {
+  const input = useMemo((): PlayerCardInput | null => {
     if (!local.data) return null;
-    const categoryMap = new Map<string, string | null>(
-      Object.entries(categories.data ?? (userId ? readCategoryCache(userId) : {})),
-    );
-    return buildStrengthCard({
+    return {
       workouts: local.data.workouts,
       exercises: local.data.exercises,
       sets: local.data.sets,
-      categoryByReferenceId: categoryMap,
+      categoryByReferenceId: new Map(
+        Object.entries(categories.data ?? (userId ? readCategoryCache(userId) : {})),
+      ),
       todayDate: today,
-    });
+    };
   }, [local.data, categories.data, userId, today]);
 
-  return { isLoading: local.isLoading, card };
+  return { isLoading: local.isLoading, input };
+}
+
+/** La carte joueur complète (Accueil, page Progression). */
+export function usePlayerCard(): { isLoading: boolean; card: PlayerCardModel | null } {
+  const { isLoading, input } = useTrainingInput();
+  const card = useMemo(() => (input ? buildPlayerCard(input) : null), [input]);
+  return { isLoading, card };
+}
+
+/** Le combat d'une séance contre son fantôme, et ce qu'elle a fait bouger sur la carte. */
+export function useSessionFight(workoutId: string): {
+  isLoading: boolean;
+  fight: Fight | null;
+  changes: StatChange[];
+} {
+  const { isLoading, input } = useTrainingInput();
+  const fight = useMemo(() => (input ? buildFight(input, workoutId) : null), [input, workoutId]);
+  const changes = useMemo(
+    () => (input ? statChangesForWorkout(input, workoutId) : []),
+    [input, workoutId],
+  );
+  return { isLoading, fight, changes };
 }

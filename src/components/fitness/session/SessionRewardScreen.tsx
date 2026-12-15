@@ -12,6 +12,10 @@ import {
   rankThemeByKey,
 } from "@/components/rpg/rankTheme";
 import { useSessionReward } from "@/hooks/useSessionReward";
+import { useAuth } from "@/hooks/use-auth";
+import { useSessionFight } from "@/hooks/usePlayerCard";
+import { useProfile } from "@/hooks/useProfile";
+import { GhostFightPanel } from "@/components/fitness/session/GhostFightPanel";
 import { Portal } from "@/components/Portal";
 import { buildTitleTransition } from "@/lib/fitness/rpg/sessionReward";
 import { nextGradeLabel } from "@/lib/fitness/rpg/titleProgress";
@@ -107,6 +111,13 @@ export function SessionRewardScreen({
   const gradeUp = titleTransition.gradeUp;
   const rankChanged = gradeUp && beforeRankKey !== rankKey;
 
+  // Combat contre le fantôme (15/12/2026) : il prend la place du trophée et du gros « +XP ».
+  // Une montée de grade garde sa cinématique complète (rare, et c'est elle la nouvelle).
+  const { user } = useAuth();
+  const { fight, changes } = useSessionFight(workoutId);
+  const { pseudo, avatarUrl } = useProfile(user?.email?.split("@")[0] ?? "Toi");
+  const showFight = !!fight && !gradeUp;
+
   const steps = useMemo<CelebrationPhase[]>(() => {
     if (!gradeUp) return ["next"];
     return rankChanged
@@ -162,87 +173,113 @@ export function SessionRewardScreen({
             />
           )}
 
-          {/* Hero — illustration du rang */}
-          <Section delay={0.05}>
-            <div className="relative text-center">
-              {trophySrc ? (
-                <div className="relative mx-auto flex h-[300px] w-[300px] items-center justify-center">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-4 rounded-full blur-2xl"
-                    style={{
-                      background: `radial-gradient(circle, ${theme.glow} 0%, transparent 72%)`,
-                    }}
-                  />
-                  {/* Effets du RankTheme (halo qui respire + éclat diagonal,
-                    cadencés par RANK_AMBIANCE) pendant la célébration. */}
-                  {celebrating && (
+          {/* Hero — le combat contre ton fantôme, sinon l'illustration du rang */}
+          {showFight ? (
+            <Section delay={0.05}>
+              <div className="relative pt-3">
+                <GhostFightPanel
+                  fight={fight}
+                  changes={changes}
+                  pseudo={pseudo}
+                  avatarUrl={avatarUrl}
+                />
+              </div>
+            </Section>
+          ) : (
+            <Section delay={0.05}>
+              <div className="relative text-center">
+                {trophySrc ? (
+                  <div className="relative mx-auto flex h-[300px] w-[300px] items-center justify-center">
                     <div
                       aria-hidden
-                      className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
-                      style={
-                        {
-                          "--rank-halo-duration": `${ambiance.haloDuration}s`,
-                          "--rank-sweep-duration": `${ambiance.sweepDuration}s`,
-                          "--primary-glow-soft": theme.glow,
-                        } as React.CSSProperties
-                      }
-                    >
-                      <div
-                        className="absolute inset-0 animate-rank-breathe"
-                        style={{
-                          background: `radial-gradient(60% 60% at 50% 50%, ${theme.glow} 0%, transparent 75%)`,
-                        }}
-                      />
-                      <div className="absolute inset-0 rank-glint-layer" />
-                    </div>
-                  )}
-                  <AnimatePresence mode="wait">
-                    <motion.img
-                      key={displayedRankKey}
-                      src={trophySrc}
-                      alt={`Récompense — ${titleTransition.after.title.label}`}
-                      loading="eager"
-                      decoding="async"
-                      initial={{ opacity: 0, scale: 0.85 }}
-                      animate={{
-                        opacity: 1,
-                        scale: celebrating && !settled ? [1, 1.05, 1] : 1,
-                      }}
-                      exit={{ opacity: 0, scale: 0.85 }}
-                      transition={
-                        celebrating && !settled
-                          ? {
-                              scale: {
-                                duration: ambiance.haloDuration / 2,
-                                repeat: Infinity,
-                                ease: "easeInOut",
-                              },
-                              opacity: { duration: 0.4 },
-                            }
-                          : { duration: 0.4, ease: EASE }
-                      }
-                      className="relative h-full w-full object-contain"
+                      className="pointer-events-none absolute inset-4 rounded-full blur-2xl"
                       style={{
-                        filter: `drop-shadow(0 16px 28px ${theme.glow})`,
-                        WebkitMaskImage:
-                          "radial-gradient(closest-side, black 82%, transparent 100%)",
-                        maskImage: "radial-gradient(closest-side, black 82%, transparent 100%)",
+                        background: `radial-gradient(circle, ${theme.glow} 0%, transparent 72%)`,
                       }}
                     />
-                  </AnimatePresence>
-                </div>
-              ) : (
-                <div className="text-5xl">🏆</div>
-              )}
-              <h2 className="mt-1 text-lg font-bold tracking-tight text-white">
-                Séance terminée !
-              </h2>
-            </div>
-          </Section>
+                    {/* Effets du RankTheme (halo qui respire + éclat diagonal,
+                    cadencés par RANK_AMBIANCE) pendant la célébration. */}
+                    {celebrating && (
+                      <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
+                        style={
+                          {
+                            "--rank-halo-duration": `${ambiance.haloDuration}s`,
+                            "--rank-sweep-duration": `${ambiance.sweepDuration}s`,
+                            "--primary-glow-soft": theme.glow,
+                          } as React.CSSProperties
+                        }
+                      >
+                        <div
+                          className="absolute inset-0 animate-rank-breathe"
+                          style={{
+                            background: `radial-gradient(60% 60% at 50% 50%, ${theme.glow} 0%, transparent 75%)`,
+                          }}
+                        />
+                        <div className="absolute inset-0 rank-glint-layer" />
+                      </div>
+                    )}
+                    <AnimatePresence mode="wait">
+                      <motion.img
+                        key={displayedRankKey}
+                        src={trophySrc}
+                        alt={`Récompense — ${titleTransition.after.title.label}`}
+                        loading="eager"
+                        decoding="async"
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{
+                          opacity: 1,
+                          scale: celebrating && !settled ? [1, 1.05, 1] : 1,
+                        }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={
+                          celebrating && !settled
+                            ? {
+                                scale: {
+                                  duration: ambiance.haloDuration / 2,
+                                  repeat: Infinity,
+                                  ease: "easeInOut",
+                                },
+                                opacity: { duration: 0.4 },
+                              }
+                            : { duration: 0.4, ease: EASE }
+                        }
+                        className="relative h-full w-full object-contain"
+                        style={{
+                          filter: `drop-shadow(0 16px 28px ${theme.glow})`,
+                          WebkitMaskImage:
+                            "radial-gradient(closest-side, black 82%, transparent 100%)",
+                          maskImage: "radial-gradient(closest-side, black 82%, transparent 100%)",
+                        }}
+                      />
+                    </AnimatePresence>
+                  </div>
+                ) : (
+                  <div className="text-5xl">🏆</div>
+                )}
+                <h2 className="mt-1 text-lg font-bold tracking-tight text-white">
+                  Séance terminée !
+                </h2>
+              </div>
+            </Section>
+          )}
 
           {/* XP totale gagnée */}
-          {hasXp && !rewardPending && (
+          {hasXp && !rewardPending && showFight && (
+            <Section delay={0.5}>
+              <p className="mt-4 text-center text-[12px] text-white/55">
+                <b className="font-bold" style={{ color: theme.secondary }}>
+                  +{totalXp} XP
+                </b>
+                {titleTransition.after.isMax
+                  ? " · Grade suprême atteint"
+                  : ` · encore ${titleTransition.after.xpToNext.toLocaleString("fr-FR")} XP avant ${nextGradeLabel(titleTransition.after)}`}
+              </p>
+            </Section>
+          )}
+
+          {hasXp && !rewardPending && !showFight && (
             <Section delay={0.15}>
               <div className="mt-4 text-center">
                 <div
@@ -389,7 +426,7 @@ export function SessionRewardScreen({
                 </AnimatePresence>
               </div>
             </Section>
-          ) : (
+          ) : showFight ? null : (
             <Section delay={0.28}>
               <div className="mt-5 rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                 <MasteryBar

@@ -209,6 +209,21 @@ describe("DoneSessionSheet", () => {
     ]);
   });
 
+  it("« +1 » ajoute une répétition à la série, en un appui", async () => {
+    await render();
+    await click(buttonByText("Tirage poitrine"));
+    await click(document.body.querySelector('[aria-label="Une répétition de plus, série 1"]'));
+    expect(
+      document.body.querySelector<HTMLInputElement>('input[aria-label="Répétitions, série 1"]')
+        ?.value,
+    ).toBe("11");
+    await click(buttonByText("Valider la séance"));
+    expect(mutateAsync.mock.calls[0][0].exercises[0].sets).toEqual([
+      { reps: 11, weight: 60 },
+      { reps: 10, weight: 60 },
+    ]);
+  });
+
   it("un échec d'écriture ne ferme rien et n'annonce rien (la mutation affiche son erreur)", async () => {
     mutateAsync.mockRejectedValueOnce(new Error("Une séance est déjà en cours."));
     await render();

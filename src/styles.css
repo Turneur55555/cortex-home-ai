@@ -1,6 +1,10 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource/barlow-condensed/latin-800.css";
+@import "@fontsource/barlow-condensed/latin-900.css";
+@import "@fontsource/anton/latin-400.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -414,5 +418,16 @@
          plus grand (gros chiffres de séance) garde la taille du parent. */
       font-size: max(16px, 1em);
     }
+  }
+}
+
+/* Carte joueur (15/12/2026) — typographies de jeu : chiffres condensés façon carte de
+   football, affiche de combat pour le verdict de fin de séance. */
+@layer utilities {
+  .font-card {
+    font-family: "Barlow Condensed", "Inter", ui-sans-serif, system-ui, sans-serif;
+  }
+  .font-poster {
+    font-family: "Anton", "Barlow Condensed", "Inter", ui-sans-serif, sans-serif;
   }
 }

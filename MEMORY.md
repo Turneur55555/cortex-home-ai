@@ -20,7 +20,45 @@
 > regroupés sous [`docs/archive/`](docs/archive/).
 
 ## Dernière mise à jour
-2026-12-01
+2026-12-15
+
+## Carte joueur : la carte FIFA, la fiche manager, le combat contre le fantôme (2026-12-15, `main`)
+Demande de Nathan : « une vraie carte joueur avec un graphique à la FIFA / Football Manager / jeux
+de boxe, mon personnage c'est moi, esprit de farm, des points plutôt que des kg ». Maquettes en
+images (3 variantes, données réelles), puis « j'adore les 3, construis-les ».
+- **Règle pure `lib/fitness/rpg/playerCard.ts`** (15 tests) : 6 stats (PEC, DOS, ÉPA, BRA, JAM,
+  ABS) qui partent de 40 à la première séance retenue (jamais avant le 01/02/2026). Chaque série
+  validée remplit la jauge de son groupe (`gaugeNeed` = 4 + 0,35 × (note − 40)) ; un cours remplit
+  10 points dans chaque groupe de ses `muscleZones` (anciens Lagree sans zones : jambes + abdos).
+  **Paliers tous les 10** : le +1 suivant n'arrive qu'à la séance où une marque du groupe est battue
+  (un cours ne perce jamais). Une stat ne baisse jamais. **Points** = 1RM estimé × 10 (60 × 10 →
+  800, 60 × 11 → 820), poids du corps = reps × 10 ; ils ne se comparent qu'au sein d'un exercice.
+  **Combat** : une séance de muscu contre la précédente du même nom ; un exercice commun = un round.
+  Aussi : attributs sur 20, rapport de l'entraîneur (séances recopiées, point faible, dernier
+  record), courbe hebdomadaire, plus long plateau, `statChangesForWorkout`, `liveDuel`.
+- **Hook `usePlayerCard` / `useSessionFight`** (remplace `useStrengthCard`, supprimé) : store local
+  offline-first + catégories du référentiel en cache, relu à chaque montage.
+- **Accueil** : `ProfileHeroCard` devient la carte joueur (photo de profil, note, blason
+  `RankIllustration`, 6 stats + jauges, radar contre il y a 30 jours `PlayerRadar`, « Prochain +1 »
+  en points avec la charge en petit). Le Titre/Grade et l'XP restent sur la page Progression.
+- **Page Progression** : `PlayerSheet` en tête (fiche manager), rang et promotions inchangés dessous.
+- **Fin de séance** : `SessionRewardScreen` montre `GhostFightPanel` (rounds en points, verdict,
+  stats bougées) à la place du trophée et du grand « +XP » ; l'XP reste en une ligne, toujours
+  derrière la barrière de confirmation (§3.2). Une montée de grade garde sa cinématique complète.
+  Pas de fantôme (premier passage, cours) : écran d'avant.
+- **Pendant la séance** : `GhostDuelStrip` sur chaque carte d'exercice de muscu (fantôme, toi, à
+  battre). **« Je l'ai faite »** : bouton « +1 » par série.
+- Polices de jeu ajoutées (`@fontsource/barlow-condensed`, `@fontsource/anton`, utilitaires
+  `font-card` et `font-poster`).
+- **Constats de production à l'origine des paliers** : depuis le 03/11, 7 séances Épaule
+  identiques d'affilée (shoulder press 60 × 10), 6 Pectoraux et 5 Dos ; aucun record depuis le
+  16/11. Note de Nathan au 15/12 : 66 (PEC 80, DOS 70, ÉPA 70, BRA 67, JAM 60, ABS 50).
+- **Défaut existant repéré, non corrigé** : `familyClassification.ts` ne reconnaît pas
+  « Shoulder press » (seulement « développé militaire/épaules », « overhead press ») → classé en
+  isolation, rang par exercice gonflé.
+- **Vérifié** : tsc, lint 0 erreur, Vitest 3 226 passés (en UTC ; 3 tests `adaptiveTdee` échouent
+  en Europe/Paris, déjà le cas sur `main`, dépendance au fuseau), bounded-reads, contrat offline,
+  build ; captures iPhone sur un banc jetable (composants réels, chiffres réels du 15/12).
 
 ## Nutrition IA, suite : Mes aliments automatiques, dîner en un geste, CIQUAL, origine des saisies (2026-12-01, `main`)
 Demande de Nathan : « fais les prochaines améliorations à part la 5, et je veux que chaque aliment

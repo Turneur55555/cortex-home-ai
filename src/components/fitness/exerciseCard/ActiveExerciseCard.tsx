@@ -87,6 +87,7 @@ import {
 } from "../session/ActiveSegmentCard";
 import type { RankKey, RankState } from "@/lib/fitness/exerciseRanks";
 import { RankFlag } from "@/components/rpg/RankFlag";
+import { GhostDuelStrip } from "@/components/fitness/exerciseCard/GhostDuelStrip";
 import {
   ExerciseCardConfirmDelete,
   ExerciseCardContainer,
@@ -547,6 +548,14 @@ function MuscuExerciseCard({
           detail="Toutes les séries associées seront supprimées."
           onCancel={() => setConfirmDeleteEx(false)}
           onConfirm={handleDeleteExercise}
+        />
+      )}
+
+      {lastSession && lastSession.sets.length > 0 && (
+        <GhostDuelStrip
+          current={sortedSets}
+          ghostSets={lastSession.sets}
+          ghostDate={lastSession.date}
         />
       )}
 

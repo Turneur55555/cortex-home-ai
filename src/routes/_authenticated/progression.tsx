@@ -9,6 +9,7 @@ import { titleProgressForXp, nextGradeLabel } from "@/lib/fitness/rpg/titleProgr
 import { formatXp } from "@/lib/fitness/rpg/grade";
 import { RankIllustration } from "@/components/rpg/RankIllustration";
 import { PromotionHistoryTimeline } from "@/components/profile/rpg/PromotionHistoryTimeline";
+import { PlayerSheet } from "@/components/rpg/playerCard/PlayerSheet";
 import { EASE_OUT } from "@/components/rpg/premium/tokens";
 import {
   rankGlowShadow,
@@ -27,7 +28,7 @@ import {
 export const Route = createFileRoute("/_authenticated/progression")({
   head: () => ({
     meta: [
-      { title: "Progression RPG — ICORTEX" },
+      { title: "Ta fiche — ICORTEX" },
       { name: "description", content: "Ta fiche de progression RPG complète." },
     ],
   }),
@@ -91,11 +92,17 @@ function ProgressionPage() {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <h1 className="ml-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Progression RPG
+          Ta fiche
         </h1>
       </div>
 
       <div className="flex flex-col gap-5 px-5">
+        {/* ── LA FICHE JOUEUR (15/12/2026) : attributs, courbe, rapport ── */}
+        <PlayerSheet rankKey={progress.title.key} />
+
+        <h2 className="-mb-2 mt-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          Ton rang
+        </h2>
         {/* ── EN-TÊTE : illustration + rang + grade ─────────────── */}
         {/* Pas de carte : l'asset flotte directement sur le fond de page —
             aucun panneau/fond/ombre/bordure/padding/coin arrondi derrière lui
