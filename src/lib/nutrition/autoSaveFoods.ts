@@ -22,7 +22,7 @@ import { buildKnownFoods, comparableName, groundingKey } from "./aiMealGrounding
 import { computeTypicalGrams, foodKey, type NutritionHistoryRow } from "./habits";
 
 /** Ce qu'on insère dans `food_custom_foods` (valeurs pour 100 g). */
-export interface CustomFoodDraft {
+interface CustomFoodDraft {
   name: string;
   calories: number;
   proteins: number;
@@ -31,7 +31,7 @@ export interface CustomFoodDraft {
   default_serving_grams: number | null;
 }
 
-export const AUTO_SAVE_MIN_USES = 2;
+const AUTO_SAVE_MIN_USES = 2;
 
 /**
  * Aliments à ajouter à « Mes aliments » : saisis au moins deux fois au poids,

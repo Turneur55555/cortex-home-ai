@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-const supabase = supabaseTyped as any;
 import { recipeMacros, perServing, scaleServings, type MacroTotals } from "@/lib/nutrition/recipes";
 import type { ImportedRecipe, RecipeSourceKind } from "@/lib/nutrition/recipeImport";
 import { entityKey, getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+const supabase = supabaseTyped as any;
 
 /**
  * CRUD des recettes Nutrition V2 (react-query) — offline-first (cf.
@@ -71,7 +71,7 @@ interface RecipeIngredientRow {
   updated_at: string;
 }
 
-export interface RecipeIngredient extends RecipeIngredientRow {
+interface RecipeIngredient extends RecipeIngredientRow {
   /** Macros per_100g héritées de l'item lié (jointure) — présent seulement quand récupéré en ligne. */
   items?: {
     calories_per_100g: number | null;
@@ -232,7 +232,7 @@ export interface RecipeIngredientPatch {
   category?: string | null;
 }
 
-export interface RecipeUpdatePatch {
+interface RecipeUpdatePatch {
   id: string;
   name?: string;
   servings?: number;

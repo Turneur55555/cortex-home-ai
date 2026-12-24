@@ -16,7 +16,7 @@
 // - les quantités ne changent JAMAIS de valeur ; seules les unités étrangères
 //   (oz, lb, cup, °F...) sont converties vers les unités Cortex (g, ml, °C).
 
-export type DetectedLanguage = "fr" | "en" | "es" | "unknown";
+type DetectedLanguage = "fr" | "en" | "es" | "unknown";
 
 /** Mots très fréquents et discriminants par langue (accents retirés côté comparaison). */
 const MARKERS: Record<Exclude<DetectedLanguage, "unknown">, readonly string[]> = {
@@ -70,11 +70,6 @@ export function detectLanguage(...texts: Array<string | null | undefined>): Dete
   if (!best || best.score === 0) return "unknown";
   if (second && best.score === second.score) return "unknown";
   return best.lang;
-}
-
-/** `true` si le contenu ne nécessite aucune traduction. */
-export function isFrenchContent(...texts: Array<string | null | undefined>): boolean {
-  return detectLanguage(...texts) === "fr";
 }
 
 /**
@@ -159,7 +154,7 @@ function nonFrenchTokens(text: string | null | undefined): string[] {
 }
 
 /** Champs générés par l'IA, contrôlés pour la conformité de langue. */
-export interface TranslatableRecipeFields {
+interface TranslatableRecipeFields {
   title: string;
   notes?: string | null;
   aiSummary?: string | null;
@@ -178,11 +173,6 @@ export function findNonFrenchTerms(fields: TranslatableRecipeFields): string[] {
     push(ing.unit ?? null);
   }
   return [...found];
-}
-
-/** `true` si la fiche générée est réellement en français (hors légende originale). */
-export function isFrenchExtraction(fields: TranslatableRecipeFields): boolean {
-  return findNonFrenchTerms(fields).length === 0;
 }
 
 /**

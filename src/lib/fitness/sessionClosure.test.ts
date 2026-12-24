@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   SessionClosureConflictError,
-  ongoingSessionClosure,
   resetSessionClosureLockForTests,
   runExclusiveSessionClosure,
 } from "./sessionClosure";
@@ -99,7 +98,6 @@ describe("runExclusiveSessionClosure", () => {
       await gate.promise;
     });
     // Aucun `await` entre les deux appels : le verrou doit déjà être posé.
-    expect(ongoingSessionClosure("w1")).toBe("finish");
     const second = runExclusiveSessionClosure("w1", "cancel", async () => undefined);
     await expect(second).rejects.toBeInstanceOf(SessionClosureConflictError);
     gate.resolve();
@@ -120,7 +118,6 @@ describe("runExclusiveSessionClosure", () => {
     ).rejects.toThrow("Non authentifié");
 
     // Le verrou est libéré : l'utilisateur peut retaper « Terminer ».
-    expect(ongoingSessionClosure("w1")).toBeNull();
     await expect(runExclusiveSessionClosure("w1", "finish", async () => "terminé")).resolves.toBe(
       "terminé",
     );

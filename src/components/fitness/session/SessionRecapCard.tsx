@@ -16,7 +16,7 @@ import type { SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
  * `variant="export"` : même carte, densité légèrement augmentée, pour le
  * rendu 9:16 capturé lors du partage.
  */
-export interface SessionRecapCardProps {
+interface SessionRecapCardProps {
   recap: SessionRecap;
   dateLabel: string;
   /** Nombre de records personnels battus pendant cette séance (système

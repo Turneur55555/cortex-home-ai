@@ -27,7 +27,6 @@
     "src/hooks/useCollections.ts::recipe_collection_recipes": 2,
     "src/hooks/useCollections.ts::recipe_collections": 1,
     "src/hooks/useDailyActivity.ts::daily_activity": 2,
-    "src/hooks/useDisciplineMetadataSample.ts::workouts": 1,
     "src/hooks/useDisciplineSegmentHistory.ts::workouts": 1,
     "src/hooks/useExerciseAdmin.ts::exercise_media": 2,
     "src/hooks/useMealPlan.ts::meal_plans": 2,

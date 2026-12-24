@@ -4,7 +4,7 @@
  * (`src/hooks/useNetworkStatus.ts`) s'appuie dessus.
  */
 
-export type NetworkListener = (isOnline: boolean) => void;
+type NetworkListener = (isOnline: boolean) => void;
 
 /** `navigator.onLine` est un indicateur best-effort (pas de vraie vérification de connectivité) — suffisant pour piloter la sync queue. */
 export function getIsOnline(): boolean {

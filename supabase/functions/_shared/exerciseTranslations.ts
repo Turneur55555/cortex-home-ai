@@ -33,7 +33,7 @@ import { normalizeForMatch } from "./textNormalize.ts";
  * Exemples fournis par Nathan inclus tels quels (Bench Press, Lat Pulldown,
  * Seated Cable Row, Face Pull, Romanian Deadlift).
  */
-export const EXACT_NAME_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
+const EXACT_NAME_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
   "bench press": "Développé couché",
   "barbell bench press": "Développé couché barre",
   "dumbbell bench press": "Développé couché haltères",
@@ -309,7 +309,7 @@ const PHRASE_TRANSLATIONS_EN_TO_FR: Array<[string, string]> = [
 ];
 
 /** Muscle principal/secondaire (`target`, `muscle_group`, `body_part`) EN->FR. */
-export const MUSCLE_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
+const MUSCLE_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
   chest: "pectoraux",
   pectorals: "pectoraux",
   pecs: "pectoraux",
@@ -377,7 +377,7 @@ export const MUSCLE_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
 };
 
 /** Équipement (`equipment`) EN->FR. */
-export const EQUIPMENT_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
+const EQUIPMENT_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
   barbell: "barre",
   "ez barbell": "barre EZ",
   dumbbell: "haltère",

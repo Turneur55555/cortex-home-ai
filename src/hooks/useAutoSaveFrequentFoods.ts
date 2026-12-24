@@ -23,7 +23,7 @@ import { autoSaveMemoryKey, foodsToAutoSave } from "@/lib/nutrition/autoSaveFood
  *   jamais : si le joueur le supprime de « Mes aliments », il ne revient pas.
  */
 
-export const NUTRITION_FULL_HISTORY_KEY = ["nutrition_full_history"] as const;
+const NUTRITION_FULL_HISTORY_KEY = ["nutrition_full_history"] as const;
 
 const MEMORY_PREFIX = "cortex.autoSavedFoods.v1:";
 

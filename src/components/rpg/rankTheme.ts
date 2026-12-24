@@ -22,7 +22,7 @@ import {
 } from "@/lib/fitness/exerciseRanks";
 
 /** Alias public : le thème d'un rang, c'est son jeu de couleurs officiel. */
-export type RankTheme = RankTierColors;
+type RankTheme = RankTierColors;
 
 const TIERS_BY_KEY = new Map<RankKey, RankTier>(RANK_TIERS.map((tier) => [tier.key, tier]));
 
@@ -51,14 +51,6 @@ export function rankRingInset(primary: string, alphaHex = "30"): string {
  */
 export function rankRingOutset(color: string, alphaHex = "b3", width = 1.5): string {
   return `0 0 0 ${width}px ${color}${alphaHex}`;
-}
-
-/**
- * Sillon gravé dans la plaque (fond d'une barre de progression) : creux sombre + arête basse
- * qui accroche la lumière secondaire du rang.
- */
-export function rankGrooveShadow(secondary: string): string {
-  return `inset 0 2px 6px rgba(0,0,0,0.78), inset 0 -1px 0 ${secondary}22`;
 }
 
 /**

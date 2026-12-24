@@ -60,7 +60,7 @@ const STATUS_TO_FREQUENCY: Record<RecoveryStatus, number | null> = {
   unknown: null,
 };
 
-export type LibExerciseData = {
+type LibExerciseData = {
   name: string;
   muscles: LibMuscleSlug[];
   frequency: number;

@@ -13,7 +13,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export interface CatalogMatch {
+interface CatalogMatch {
   food_id: string;
   name: string;
   kcal100: number;

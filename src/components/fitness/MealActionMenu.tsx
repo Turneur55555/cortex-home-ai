@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MoreVertical, BookmarkPlus, Copy, Trash2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-export type MealMenuAction = "copy-yesterday" | "save-as-template" | "delete";
+type MealMenuAction = "copy-yesterday" | "save-as-template" | "delete";
 
 /**
  * Menu ⋮ d'un repas. Rendu via Radix Popover (Portal dans document.body) :

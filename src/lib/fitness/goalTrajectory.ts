@@ -31,17 +31,17 @@ import { computeLeanMass, isValidBodyFatPercent, type ConfidenceLevel } from "./
  */
 export const MAINTENANCE_ZONE_PERCENT = 1.5;
 
-export type GoalTrajectoryStatus = "ok" | "unavailable" | "already_at_target";
+type GoalTrajectoryStatus = "ok" | "unavailable" | "already_at_target";
 
 /** En-dessous de cet écart (kg), la cible est considérée atteinte — évite un statut "ok" avec une durée de 0 semaine pour un écart déjà nul. */
 const AT_TARGET_EPSILON_KG = 0.2;
 
-export interface MaintenanceZone {
+interface MaintenanceZone {
   minKg: number;
   maxKg: number;
 }
 
-export interface GoalTrajectoryResult {
+interface GoalTrajectoryResult {
   status: GoalTrajectoryStatus;
   /** Kg par semaine au poids ACTUEL — signé (négatif = perte). Recalculé, jamais une valeur figée à la création de l'objectif. `null` pour `maintenance` (voir `maintenanceZoneKg`) ou si aucun rythme/poids exploitable. */
   weeklyTargetChangeKg: number | null;
@@ -170,9 +170,9 @@ export function computeGoalTrajectory(input: {
 // Projection Body Fat cible — TOUJOURS théorique (§13/§14/§15 du brief)
 // ---------------------------------------------------------------------
 
-export type BodyFatProjectionStatus = "ok" | "unavailable" | "invalid_goal";
+type BodyFatProjectionStatus = "ok" | "unavailable" | "invalid_goal";
 
-export interface BodyFatTargetProjection {
+interface BodyFatTargetProjection {
   status: BodyFatProjectionStatus;
   /** Poids théorique si la masse maigre actuelle était parfaitement conservée — `leanMassKg / (1 - targetBF/100)`. JAMAIS le poids futur exact (§14/§15). */
   projectedWeightAtTargetBFKg: number | null;

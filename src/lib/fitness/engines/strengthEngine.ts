@@ -39,7 +39,7 @@ import type {
 // sont construits par le moteur HYROX lui-même (buildHyroxPrepSegments/
 // buildCardioRunSegment, réutilisent ses standards de charge/distance par
 // niveau) — StrengthWorkoutEngine ne réimplémente aucune connaissance HYROX.
-export type TrainingMode = "force" | "force_cardio" | "hyrox_prep";
+type TrainingMode = "force" | "force_cardio" | "hyrox_prep";
 
 /** Discipline à laquelle rattacher les blocs générés pour ce training_mode
  *  (workout_segments.discipline — voir useStartHybridStrengthWorkout,

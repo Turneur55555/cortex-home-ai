@@ -1,4 +1,4 @@
-export interface ScoreBreakdown {
+interface ScoreBreakdown {
   frequence: number;
   nutrition: number;
   engagement: number;
@@ -21,7 +21,7 @@ export interface WeeklyReportSummary {
   score_breakdown?: ScoreBreakdown;
 }
 
-export interface FitnessData {
+interface FitnessData {
   top_exercises: Array<{ name: string; sets: number; reps: number }>;
   total_volume: number;
   charge_progression: Array<{ exercise: string; delta_pct: number }>;
@@ -31,7 +31,7 @@ export interface FitnessData {
   neglected_muscles: string[];
 }
 
-export interface NutritionData {
+interface NutritionData {
   avg_calories: number;
   avg_proteins: number;
   avg_carbs: number;
@@ -41,7 +41,7 @@ export interface NutritionData {
   worst_days: string[];
 }
 
-export interface BodyData {
+interface BodyData {
   weight_start: number | null;
   weight_end: number | null;
   weight_delta: number | null;
@@ -49,7 +49,7 @@ export interface BodyData {
   physical_progress_estimate: string;
 }
 
-export interface AIAnalysis {
+interface AIAnalysis {
   strengths: string[];
   weaknesses: string[];
   risks: string[];

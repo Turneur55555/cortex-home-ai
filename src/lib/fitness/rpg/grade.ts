@@ -11,12 +11,7 @@
 // que traduire `levelInRank` (1..5) en libellé pour l'UI.
 // ============================================================
 
-import {
-  RANK_TIERS,
-  LEVELS_PER_RANK,
-  type RankKey,
-  type RankState,
-} from "@/lib/fitness/exerciseRanks";
+import { LEVELS_PER_RANK, type RankKey } from "@/lib/fitness/exerciseRanks";
 
 /**
  * Grades nommés à l'intérieur d'une famille (positions 1..5), propres à
@@ -37,22 +32,6 @@ export const GRADE_NAMES: Record<RankKey, readonly [string, string, string, stri
 export function gradeName(rankKey: RankKey, levelInRank: number): string {
   const idx = Math.max(1, Math.min(LEVELS_PER_RANK, levelInRank)) - 1;
   return GRADE_NAMES[rankKey][idx];
-}
-
-/**
- * Libellé du grade suivant : soit le grade suivant dans la même famille,
- * soit le premier grade de la famille suivante ("Écuyer Guerrier"), soit
- * `null` si c'est déjà le grade suprême.
- */
-export function nextGradeLabel(rank: RankState): string | null {
-  if (rank.isMax) return null;
-  if (rank.levelInRank < LEVELS_PER_RANK) {
-    return gradeName(rank.rank.key, rank.levelInRank + 1);
-  }
-  const familyIdx = RANK_TIERS.findIndex((r) => r.key === rank.rank.key);
-  const nextFamily = RANK_TIERS[familyIdx + 1];
-  if (!nextFamily) return null;
-  return `${GRADE_NAMES[nextFamily.key][0]} ${nextFamily.label}`;
 }
 
 /** Formatage FR d'une XP entière avec espace fine insécable comme séparateur. */

@@ -123,9 +123,9 @@ export type MicroProfile = {
   source: "catalog" | "usda" | "ai";
 };
 
-export type NutrientStatus = "ok" | "low" | "deficient" | "unknown";
+type NutrientStatus = "ok" | "low" | "deficient" | "unknown";
 
-export interface NutrientSummary {
+interface NutrientSummary {
   key: string;
   label: string;
   unit: string;
@@ -136,7 +136,7 @@ export interface NutrientSummary {
   status: NutrientStatus;
 }
 
-export interface IntakeSummary {
+interface IntakeSummary {
   nutrients: NutrientSummary[];
   signals: NutrientSummary[];
   /** Part (0..1) des aliments des journées complètes dont on connaît les micros. */

@@ -106,7 +106,7 @@ export type TodayCardKind = "loading" | "active" | "done" | "none" | "free" | "r
  * comme un reproche : pas de compteur, pas de croix, et seulement sur les `CATCH_UP_DAYS`
  * derniers jours de la semaine en cours (mesure : rattrapages faits à J+2 et J+3).
  */
-export interface TodayCatchUp {
+interface TodayCatchUp {
   /** « Hier · Épaule », « Lundi · Dos ». */
   label: string;
   detail: string;
@@ -252,7 +252,7 @@ export function describeLastTime(reference: SessionReference, todayDate: string)
 
 // ── La prochaine séance prévue ──────────────────────────────────────────
 
-export interface NextTraining {
+interface NextTraining {
   date: string;
   /** 1 = demain … 7 = même jour de la semaine prochaine. */
   daysFromToday: number;
@@ -311,7 +311,7 @@ function doneButton(target: DoneSessionTarget): TodayButton {
  * ou libre, une séance sauvegardée pas encore chargée (jamais confondue avec « supprimée »), ou
  * une séance sans aucune source de pré-remplissage.
  */
-export function doneTargetForDay(
+function doneTargetForDay(
   day: WeekDayView,
   templatesById: ReadonlyMap<string, TemplateSummary> | null,
   workouts: readonly TodayWorkout[],
@@ -338,7 +338,7 @@ function catchUpDayLabel(dateYMD: string, todayDate: string): string {
  * passé sans séance — et qu'on sait pré-remplir. Un seul à la fois : une fois rattrapé, le
  * précédent prend sa place s'il y en a un.
  */
-export function resolveCatchUp(
+function resolveCatchUp(
   week: readonly WeekDayView[],
   todayDate: string,
   templatesById: ReadonlyMap<string, TemplateSummary> | null,

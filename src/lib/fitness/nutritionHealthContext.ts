@@ -22,7 +22,7 @@ import type { GoalProgressState } from "./goalProgress";
  * de "valeur zéro" (§7/§62 du brief), sans jamais halluciner pour combler
  * un trou.
  */
-export type DataQuality =
+type DataQuality =
   | "missing"
   | "insufficient_data"
   | "low_confidence"
@@ -30,7 +30,7 @@ export type DataQuality =
   | "high_confidence"
   | "stale";
 
-export interface MetabolismFacts {
+interface MetabolismFacts {
   bmrKcal: number | null;
   neatKcal: number | null;
   eatKcal: number | null;
@@ -44,7 +44,7 @@ export interface MetabolismFacts {
   divergenceSuspected: boolean;
 }
 
-export interface NutritionFacts {
+interface NutritionFacts {
   caloriesConsumedTodayKcal: number | null;
   calorieGoalKcal: number | null;
   calorieRecommendationKcal: number | null;
@@ -62,7 +62,7 @@ export interface NutritionFacts {
   fatLocked: boolean;
 }
 
-export interface BodyCompositionFacts {
+interface BodyCompositionFacts {
   weightKg: number | null;
   weightSmoothedKg: number | null;
   bodyFatPercent: number | null;
@@ -76,7 +76,7 @@ export interface BodyCompositionFacts {
   dataQuality: DataQuality;
 }
 
-export interface PhysicalGoalFacts {
+interface PhysicalGoalFacts {
   goal: CalorieStrategyGoal;
   targetRate: FatLossRate | MuscleGainRate | null;
   startingWeightKg: number | null;
@@ -88,16 +88,16 @@ export interface PhysicalGoalFacts {
   estimatedDurationWeeks: number | null;
 }
 
-export interface ProgressFacts {
+interface ProgressFacts {
   state: GoalProgressState;
 }
 
-export interface AutomationFacts {
+interface AutomationFacts {
   calorieMode: "manual" | "automatic";
   macroMode: "manual" | "automatic";
 }
 
-export interface DataQualityFacts {
+interface DataQualityFacts {
   /** Étiquettes courtes signalant explicitement ce qui manque/est incertain — jamais deviné par l'IA (§7). */
   flags: string[];
 }
@@ -213,10 +213,10 @@ export function buildNutritionHealthAnalysisContext(input: {
 // Contrat de sortie — jamais du Markdown libre incontrôlé (§9 du brief)
 // ---------------------------------------------------------------------
 
-export type NutritionHealthAnalysisStatus = "good" | "attention" | "insufficient_data";
-export type NutritionHealthInsightSeverity = "info" | "attention";
+type NutritionHealthAnalysisStatus = "good" | "attention" | "insufficient_data";
+type NutritionHealthInsightSeverity = "info" | "attention";
 
-export interface NutritionHealthInsight {
+interface NutritionHealthInsight {
   type: string;
   title: string;
   explanation: string;

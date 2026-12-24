@@ -63,7 +63,7 @@ export type SenseiAnswers = Record<string, SenseiAnswerValue>;
  *  aucun moteur existant n'a besoin d'être modifié pour ça. */
 export type SenseiContext = Record<string, unknown>;
 
-export interface SenseiQuestionOption {
+interface SenseiQuestionOption {
   value: string;
   label: string;
 }
@@ -88,7 +88,7 @@ export interface SenseiQuestionSpec {
 
 // ---- Résultat de génération ----
 
-export interface WorkoutTemplateExercise {
+interface WorkoutTemplateExercise {
   name: string;
   sets: string;
   reps: string;
@@ -245,7 +245,7 @@ export interface SessionView {
 
 // ---- Présentation dans l'historique ----
 
-export interface HistoryPresentation {
+interface HistoryPresentation {
   /** 'strength' réutilise WorkoutCard tel quel sans aucune modification —
    *  c'est la SEULE variante qui contourne SessionView, pour ne rien
    *  casser sur la musculation. Toute autre discipline utilise
@@ -257,7 +257,7 @@ export interface HistoryPresentation {
 
 // ---- Contrat commun des moteurs ----
 
-export interface EngineDescriptor {
+interface EngineDescriptor {
   id: DisciplineId;
   label: string;
   /** true tant qu'aucun moteur réel n'est branché — l'UI doit afficher

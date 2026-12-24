@@ -573,20 +573,20 @@ function computeMacroStrategyLocked(
 // automatiquement `nutrition_goals.proteins/carbs/fats`.
 // ---------------------------------------------------------------------
 
-export interface MacroComparisonEntry {
+interface MacroComparisonEntry {
   current: number | null;
   recommended: number | null;
   /** `recommended - current`, en grammes. `null` si l'un des deux manque. */
   differenceG: number | null;
 }
 
-export interface MacroComparison {
+interface MacroComparison {
   proteins: MacroComparisonEntry;
   carbs: MacroComparisonEntry;
   fats: MacroComparisonEntry;
 }
 
-export interface CurrentMacros {
+interface CurrentMacros {
   proteins: number | null;
   carbs: number | null;
   fats: number | null;
@@ -647,7 +647,7 @@ export function clampAutomaticProteinTarget(
   return Math.min(upperBound, Math.max(lowerBound, rawTargetProteinG));
 }
 
-export type AutoMacroAdjustmentReason =
+type AutoMacroAdjustmentReason =
   | "manual_mode"
   | "recommendation_unavailable"
   | "all_macros_locked"
@@ -655,7 +655,7 @@ export type AutoMacroAdjustmentReason =
   | "already_aligned"
   | "eligible";
 
-export interface AutoMacroAdjustmentResult {
+interface AutoMacroAdjustmentResult {
   eligible: boolean;
   reasons: AutoMacroAdjustmentReason[];
   /** Valeurs à appliquer si `eligible` (locked ou non — la RPC réécrit les trois pour rester atomique), sinon `null`. */

@@ -9,7 +9,7 @@ import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase
  * Colonnes de `body_tracking` présentes en base mais pas encore dans les types
  * générés (voir src/integrations/supabase/db.ts).
  */
-export type BodyMeasurementDriftColumns = {
+type BodyMeasurementDriftColumns = {
   body_fat_method: string | null;
   body_fat_formula: string | null;
   body_fat_min_percent: number | null;
@@ -19,11 +19,9 @@ export type BodyMeasurementDriftColumns = {
   neck: number | null;
 };
 
-export type BodyMeasurementRow = Tables<"body_tracking"> & BodyMeasurementDriftColumns;
-export type BodyMeasurementInsert = TablesInsert<"body_tracking"> &
-  Partial<BodyMeasurementDriftColumns>;
-export type BodyMeasurementUpdate = TablesUpdate<"body_tracking"> &
-  Partial<BodyMeasurementDriftColumns>;
+type BodyMeasurementRow = Tables<"body_tracking"> & BodyMeasurementDriftColumns;
+type BodyMeasurementInsert = TablesInsert<"body_tracking"> & Partial<BodyMeasurementDriftColumns>;
+type BodyMeasurementUpdate = TablesUpdate<"body_tracking"> & Partial<BodyMeasurementDriftColumns>;
 
 export function useBodyMeasurements() {
   return useQuery({

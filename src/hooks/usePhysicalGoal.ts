@@ -22,7 +22,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * trouvé dans le store local avant de créer le nouveau, sans appel réseau.
  */
 
-export interface PhysicalGoalRow {
+interface PhysicalGoalRow {
   id: string;
   user_id: string;
   goal: string;
@@ -40,9 +40,9 @@ export interface PhysicalGoalRow {
   completed_at: string | null;
 }
 
-export const physicalGoalsRepo = createOfflineRepository<PhysicalGoalRow>("physical_goals");
+const physicalGoalsRepo = createOfflineRepository<PhysicalGoalRow>("physical_goals");
 
-export interface PhysicalGoal {
+interface PhysicalGoal {
   id: string;
   goal: CalorieStrategyGoal;
   targetRate: FatLossRate | MuscleGainRate | null;
@@ -121,29 +121,7 @@ export function usePhysicalGoal() {
   });
 }
 
-/** Historique (objectifs terminés/annulés) — pas de grosse UI dédiée (§46 du brief), utilisé pour un affichage compact si besoin. */
-export function usePhysicalGoalHistory() {
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
-  return useQuery({
-    ...OFFLINE_FIRST_QUERY_OPTIONS,
-    queryKey: ["physical_goals", "history", userId],
-    enabled: !!userId,
-    staleTime: 60_000,
-    queryFn: async (): Promise<PhysicalGoal[]> => {
-      if (!userId) return [];
-      await refreshFromServer(userId);
-      const local = await physicalGoalsRepo.list(userId);
-      return local
-        .filter((g) => g.status !== "active")
-        .sort((a, b) => b.started_at.localeCompare(a.started_at))
-        .slice(0, 20)
-        .map(mapRow);
-    },
-  });
-}
-
-export interface CreatePhysicalGoalInput {
+interface CreatePhysicalGoalInput {
   goal: CalorieStrategyGoal;
   targetRate: FatLossRate | MuscleGainRate | null;
   startedAt: string;

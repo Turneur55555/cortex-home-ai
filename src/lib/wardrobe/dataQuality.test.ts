@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectWardrobeFixes, remainingDuplicateNames, type QualityItem } from "./dataQuality";
+import { detectWardrobeFixes, type QualityItem } from "./dataQuality";
 import { agreeColor, suggestWardrobeName } from "./naming";
 
 function item(id: string, patch: Partial<QualityItem>): QualityItem {
@@ -174,7 +174,10 @@ describe("detectWardrobeFixes — dressing réel", () => {
     // Le polo Fred Perry, déclaré noir, rejoint les polos noirs : seul le nom reste à départager.
     expect(left.map((f) => f.key)).toEqual(["name:polo-fp"]);
     expect(left[0].patch).toEqual({ name: "Polo noir Fred Perry" });
-    expect(remainingDuplicateNames(fixed)).toEqual([]);
+    const names = fixed.map((i) =>
+      (i.id === "polo-fp" ? left[0].patch?.name : i.name)?.toLowerCase(),
+    );
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it("respecte un nom personnalisé", () => {

@@ -51,7 +51,7 @@ export const COURSES: Readonly<Record<CourseKey, Course>> = {
   },
 };
 
-export function isCourseKey(value: unknown): value is CourseKey {
+function isCourseKey(value: unknown): value is CourseKey {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(COURSES, value);
 }
 

@@ -11,7 +11,7 @@
 
 import type { NeatMethod } from "./neat";
 
-export interface TDEEComponents {
+interface TDEEComponents {
   /** kcal/j, ou `null` si le profil métabolique est incomplet. */
   bmr: number | null;
   /** kcal/j, ou `null` si aucune méthode NEAT n'est exploitable (voir neat.ts). */
@@ -22,7 +22,7 @@ export interface TDEEComponents {
   tef: number;
 }
 
-export type TDEEStatus = "complete" | "incomplete";
+type TDEEStatus = "complete" | "incomplete";
 
 /**
  * Niveau de confiance — indicateur RELATIF de la qualité des données
@@ -33,7 +33,7 @@ export type TDEEStatus = "complete" | "incomplete";
  *  - "medium" : NEAT Cortex-native (profil déclaratif) — cas par défaut ;
  *  - "low"    : NEAT estimé à partir des pas (double estimation : pas → MET).
  */
-export type TDEEConfidence = "high" | "medium" | "low";
+type TDEEConfidence = "high" | "medium" | "low";
 
 export interface DailyTDEE {
   /** Somme des 4 composantes, ou `null` si `status === "incomplete"`. */
@@ -116,27 +116,3 @@ export function computeDailyTDEE(input: TDEEInput): DailyTDEE {
 // des calories réellement ingérées, pas de l'objectif déclaré) — d'où le
 // nom "gap" et non "deficit réel".
 // ---------------------------------------------------------------------
-
-export interface CalorieGoalGap {
-  /** objectif − TDEE. Négatif = déficit cible, positif = surplus cible. */
-  gapKcal: number;
-}
-
-/**
- * Écart cible = objectif calorique − TDEE modélisé. `null` si le TDEE
- * n'est pas complet ou si aucun objectif calorique n'est défini — jamais
- * une comparaison approximative avec un TDEE ou un objectif inconnu.
- */
-export function computeCalorieGoalGap(
-  tdeeTotalKcal: number | null,
-  calorieGoalKcal: number | null | undefined,
-): CalorieGoalGap | null {
-  if (
-    tdeeTotalKcal == null ||
-    typeof calorieGoalKcal !== "number" ||
-    !Number.isFinite(calorieGoalKcal)
-  ) {
-    return null;
-  }
-  return { gapKcal: Math.round(calorieGoalKcal - tdeeTotalKcal) };
-}

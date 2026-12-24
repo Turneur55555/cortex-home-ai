@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-const supabase = supabaseTyped as any;
 import {
   buildShoppingList,
   type PlannedIngredient,
@@ -12,6 +11,7 @@ import {
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+const supabase = supabaseTyped as any;
 
 /**
  * Planning de repas Nutrition V2 + génération de liste de courses depuis le
@@ -28,7 +28,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  */
 const db = supabase;
 
-export interface MealPlanEntry {
+interface MealPlanEntry {
   id: string;
   user_id: string;
   date: string;
@@ -142,7 +142,7 @@ export function useMealPlan(
   });
 }
 
-export interface AddMealPlanInput {
+interface AddMealPlanInput {
   date: string;
   meal: string;
   recipe_id?: string | null;

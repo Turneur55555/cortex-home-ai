@@ -54,7 +54,7 @@ export interface GoalProgressInput {
   windowCalendarDays: number;
 }
 
-export interface GoalProgressResult {
+interface GoalProgressResult {
   state: GoalProgressState;
   reason: string;
   observedWeeklyTrendKg: number | null;
@@ -143,7 +143,7 @@ export function evaluateGoalProgress(input: GoalProgressInput): GoalProgressResu
 // ---------------------------------------------------------------------
 
 /** Écart maximal (kg) entre le poids LISSÉ et la cible pour suggérer une complétion — jamais basé sur une pesée brute isolée. */
-export const GOAL_COMPLETION_WEIGHT_TOLERANCE_KG = 0.5;
+const GOAL_COMPLETION_WEIGHT_TOLERANCE_KG = 0.5;
 
 /**
  * Ne fait que SUGGÉRER qu'un objectif poids semble atteint — n'écrit

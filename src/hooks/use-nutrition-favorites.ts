@@ -24,7 +24,7 @@ export type NutritionFavorite = {
   updated_at: string;
 };
 
-export type NewFavorite = Pick<
+type NewFavorite = Pick<
   NutritionFavorite,
   "name" | "meal" | "calories" | "proteins" | "carbs" | "fats"
 >;

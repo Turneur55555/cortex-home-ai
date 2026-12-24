@@ -5,7 +5,7 @@ import { isoDayOf, planDayLabel, resolveWeeklyPlan } from "@/lib/fitness/weeklyP
 import { generateOutfits, type GeneratedOutfit } from "@/lib/wardrobe/outfitEngine";
 import type { WardrobePersonalization } from "@/hooks/useWardrobeInsights";
 
-export interface DressingTrainingDay {
+interface DressingTrainingDay {
   /** « Épaule », « Dos + Bras »… ; null hors jour d'entraînement. */
   label: string | null;
   isTraining: boolean;

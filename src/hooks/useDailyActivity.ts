@@ -73,7 +73,7 @@ export function useActivityForDate(dateYMD: string) {
   });
 }
 
-export interface RestingHrHistoryPoint {
+interface RestingHrHistoryPoint {
   date: string;
   restingHr: number;
 }
@@ -122,7 +122,7 @@ export function useRestingHrHistory(days = 60) {
   });
 }
 
-export interface ManualDailyActivityInput {
+interface ManualDailyActivityInput {
   date: string;
   steps?: number | null;
   restingHr?: number | null;

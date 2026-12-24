@@ -24,7 +24,7 @@ interface PendingEntry {
   reject: (err: unknown) => void;
 }
 
-export interface PendingIdResolver {
+interface PendingIdResolver {
   /** À appeler dès que l'id optimiste est assigné, AVANT le début de la
    *  création réelle — garantit qu'aucun `resolve()` concurrent ne peut
    *  jamais rater l'entrée. */
@@ -46,7 +46,7 @@ export interface PendingIdResolver {
  * (cf. `lib/fitness/workoutSyncDependencies.ts`) — sans redéclarer « tmp- »
  * de son côté.
  */
-export const OPTIMISTIC_ID_PREFIX = "tmp-";
+const OPTIMISTIC_ID_PREFIX = "tmp-";
 
 /** Cet id est-il un id optimiste, pas encore résolu vers son id réel ? */
 export function isOptimisticId(id: string): boolean {

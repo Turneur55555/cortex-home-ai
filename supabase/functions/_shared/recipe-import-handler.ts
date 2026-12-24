@@ -17,19 +17,19 @@
 // (recipe-import-instagram.ts). Les autres sont déclarées avec `null` dans
 // SOURCE_HANDLERS — ajouter une source future = une entrée ici, rien d'autre.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkRateLimit, recordRateLimit } from "./rate-limit.ts";
-import { RecipeImportError, type RecipeExtraction, type RecipeSourceKind, type SourceHandler } from "./recipe-import.ts";
+import { checkRateLimit,recordRateLimit } from "./rate-limit.ts";
+import { RecipeImportError,type RecipeExtraction,type RecipeSourceKind,type SourceHandler } from "./recipe-import.ts";
 import { instagramSourceHandler } from "./recipe-import-instagram.ts";
 import {
-  bumpReanalysisHistory,
-  createUserRecipeFromExtraction,
-  findCachedRecipe,
-  findUserRecipe,
-  refreshCachedRecipe,
-  saveCachedRecipe,
+bumpReanalysisHistory,
+createUserRecipeFromExtraction,
+findCachedRecipe,
+findUserRecipe,
+refreshCachedRecipe,
+saveCachedRecipe,
 } from "./recipe-db.ts";
 
-export const SOURCE_HANDLERS: Record<RecipeSourceKind, SourceHandler | null> = {
+const SOURCE_HANDLERS: Record<RecipeSourceKind, SourceHandler | null> = {
   instagram: instagramSourceHandler,
   tiktok: null,
   "youtube-shorts": null,
@@ -38,7 +38,7 @@ export const SOURCE_HANDLERS: Record<RecipeSourceKind, SourceHandler | null> = {
   "recipe-url": null,
 };
 
-export const SOURCE_LABELS: Record<RecipeSourceKind, string> = {
+const SOURCE_LABELS: Record<RecipeSourceKind, string> = {
   instagram: "Instagram",
   tiktok: "TikTok",
   "youtube-shorts": "YouTube Shorts",
@@ -47,7 +47,7 @@ export const SOURCE_LABELS: Record<RecipeSourceKind, string> = {
   "recipe-url": "Site de recettes",
 };
 
-export function isRecipeSourceKind(v: unknown): v is RecipeSourceKind {
+function isRecipeSourceKind(v: unknown): v is RecipeSourceKind {
   return (
     typeof v === "string" &&
     (["instagram", "tiktok", "youtube-shorts", "local-video", "photo", "recipe-url"] as const).includes(
@@ -56,7 +56,7 @@ export function isRecipeSourceKind(v: unknown): v is RecipeSourceKind {
   );
 }
 
-export interface RecipeImportDeps {
+interface RecipeImportDeps {
   /** Client Supabase authentifié comme l'utilisateur courant (RLS active). */
   userSupa: SupabaseClient;
   /** Client service_role (bypass RLS) pour le cache global — `null` si la clé n'est pas configurée (dégrade sans cache global). */

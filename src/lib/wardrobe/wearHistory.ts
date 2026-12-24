@@ -93,7 +93,7 @@ export function findForgottenItems(
     .map((item) => item.id);
 }
 
-export interface HistoryDay {
+interface HistoryDay {
   date: string;
   outfits: WornOutfit[];
 }
@@ -114,7 +114,7 @@ export function groupHistoryByDay(history: WornOutfit[]): HistoryDay[] {
     }));
 }
 
-export interface HistorySummary {
+interface HistorySummary {
   /** Tenues portées sur les 30 derniers jours (aujourd'hui compris). */
   outfitsLast30Days: number;
   /** Jours distincts avec au moins une tenue notée, sur 30 jours. */

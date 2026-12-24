@@ -12,7 +12,7 @@
  */
 export const KEYBOARD_INSET_THRESHOLD_PX = 120;
 
-export interface ViewportMetrics {
+interface ViewportMetrics {
   /** `window.innerHeight` — hauteur du layout viewport. */
   layoutHeight: number;
   /** `visualViewport.height` — hauteur réellement visible. */
@@ -32,7 +32,7 @@ export function computeKeyboardInset({
 }
 
 /** Variable CSS globale lue par les feuilles du bas (`AppSheet`, `Sheet`). */
-export const KEYBOARD_INSET_CSS_VAR = "--keyboard-inset";
+const KEYBOARD_INSET_CSS_VAR = "--keyboard-inset";
 
 /**
  * Publie la hauteur du clavier dans `--keyboard-inset` sur `<html>` et la

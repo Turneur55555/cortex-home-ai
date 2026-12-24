@@ -5,11 +5,7 @@ import {
   computeLegends,
   computeForgotten,
   computePlateaus,
-  computeSpecializations,
-  computeBadges,
-  computeLongestStreak,
   projectVolumeToRankTier,
-  computeBadgeCollection,
   type WorkoutLike,
 } from "./chronicles";
 
@@ -120,43 +116,6 @@ describe("computePlateaus", () => {
   });
 });
 
-describe("computeSpecializations", () => {
-  it("agrège le volume par catégorie et note en étoiles relatives", () => {
-    // 6 séances pour dépasser le seuil de séries.
-    const many = Array.from({ length: 6 }, (_, i) =>
-      w(`s${i}`, `2026-05-0${i + 1}`, [
-        { id: `p${i}`, name: "Développé couché", weight: 80, sets: null, reps: 10 },
-        { id: `q${i}`, name: "Squat", weight: 40, sets: null, reps: 5 },
-      ]),
-    );
-    const specs = computeSpecializations(many);
-    const pecs = specs.find((s) => s.id === "pecs")!;
-    expect(pecs.stars).toBe(5); // volume dominant
-    const jambes = specs.find((s) => s.id === "jambes")!;
-    expect(jambes.stars).toBeGreaterThanOrEqual(1);
-    expect(specs[0].volume).toBeGreaterThanOrEqual(specs[specs.length - 1].volume);
-  });
-});
-
-describe("computeLongestStreak / computeBadges", () => {
-  it("mesure la plus longue suite de jours consécutifs", () => {
-    const days = ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-10"].map((d, i) =>
-      w(`d${i}`, d, []),
-    );
-    expect(computeLongestStreak(days)).toBe(3);
-  });
-
-  it("n'attribue que les badges réellement gagnés", () => {
-    const badges = computeBadges(HISTORY);
-    const ids = badges.map((b) => b.id);
-    expect(ids).toContain("first-100"); // DC à 100 kg en w3
-    expect(ids).toContain("first-ton"); // w1 = 1300 kg
-    expect(ids).not.toContain("streak-3"); // séances espacées d'une semaine
-    expect(ids).not.toContain("prs-3"); // max 1 PR par séance
-    expect(computeBadges([])).toHaveLength(0);
-  });
-});
-
 describe("projectVolumeToRankTier", () => {
   it("projette un volume sur l'échelle à 30 paliers, croissante et bornée", () => {
     expect(projectVolumeToRankTier(0)).toEqual({ tierIndex: 0, masteryPercent: 0 });
@@ -174,35 +133,5 @@ describe("projectVolumeToRankTier", () => {
     );
     expect(mid.masteryPercent).toBeGreaterThanOrEqual(0);
     expect(mid.masteryPercent).toBeLessThanOrEqual(100);
-  });
-});
-
-describe("computeBadgeCollection", () => {
-  it("catégorise en paliers verrouillés/débloqués depuis les données réelles", () => {
-    const coll = computeBadgeCollection(HISTORY);
-    const force = coll.categories.find((c) => c.id === "force")!;
-    // Série la plus lourde = 100 kg → 60 kg et « Premier 100 kg » débloqués,
-    // 200 et 300 verrouillés.
-    expect(force.tiers.find((t) => t.id === "force-100")!.unlocked).toBe(true);
-    expect(force.tiers.find((t) => t.id === "force-200")!.unlocked).toBe(false);
-    expect(force.nextHint).toContain("200 kg");
-    expect(force.current).toBe("100 kg");
-
-    const volume = coll.categories.find((c) => c.id === "volume")!;
-    // Tonnage carrière = 1300 (w1) + 720 (w2) + 600+500 (w3)… > 1 t.
-    expect(volume.tiers.find((t) => t.id === "volume-1000")!.unlocked).toBe(true);
-    expect(volume.tiers.find((t) => t.id === "volume-100000")!.unlocked).toBe(false);
-
-    // Cohérence des totaux globaux.
-    const sumUnlocked = coll.categories.reduce((s, c) => s + c.unlockedCount, 0);
-    expect(coll.unlocked).toBe(sumUnlocked);
-    expect(coll.total).toBe(coll.categories.reduce((s, c) => s + c.tiers.length, 0));
-  });
-
-  it("sur un historique vide, tout est verrouillé mais visible", () => {
-    const coll = computeBadgeCollection([]);
-    expect(coll.unlocked).toBe(0);
-    expect(coll.total).toBeGreaterThan(0);
-    expect(coll.categories.every((c) => c.tiers.every((t) => !t.unlocked))).toBe(true);
   });
 });

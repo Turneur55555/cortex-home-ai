@@ -8,7 +8,7 @@
 
 import { exerciseDifficulty } from "./exerciseRanks";
 
-export interface ExerciseBadgeSource {
+interface ExerciseBadgeSource {
   category?: string | null;
   equipment?: string | null;
 }

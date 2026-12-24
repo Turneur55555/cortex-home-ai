@@ -15,7 +15,6 @@ const SCREENS_THAT_MUST_RENDER_MEAL_SELECT = [
   "src/components/fitness/MealScanSheet.tsx", // Scanner un repas (photo)
   "src/components/fitness/RecipeDetailSheet.tsx", // Fiche recette (module Recettes) — ajout au journal
   "src/components/fitness/MealPlanSheet.tsx", // Planning de repas
-  "src/components/fitness/FavoritesSheet.tsx", // Favoris
   "src/components/fitness/FoodLibrarySheet.tsx", // Bibliothèque d'aliments (Tous/Mes aliments/Favoris/Repas)
   "src/components/fitness/SavedMealsList.tsx", // Repas enregistrés — implémentation partagée
   "src/components/fitness/MealEditor.tsx", // Éditeur de repas (création/édition unifiées)

@@ -13,13 +13,13 @@ export type ExerciseFamily =
   | "isolation"
   | "poids_de_corps";
 
-export interface RatioFamilyStandard {
+interface RatioFamilyStandard {
   unit: "ratio";
   /** Ratio 1RM estimé / poids de corps marquant le DÉBUT de Guerrier, Héros, Colosse, Olympien, Titan. */
   boundaries: [number, number, number, number, number];
 }
 
-export interface RepsFamilyStandard {
+interface RepsFamilyStandard {
   unit: "reps";
   /** Répétitions strictes à poids de corps marquant le DÉBUT de chaque rang au-delà de Mortel. */
   boundaries: [number, number, number, number, number];
@@ -38,13 +38,13 @@ export interface SessionInput {
   sets: SessionSetInput[];
 }
 
-export interface RankScoreWeights {
+interface RankScoreWeights {
   relativeStrength: number;
   volume: number;
   repQuality: number;
 }
 
-export interface MasteryWeights {
+interface MasteryWeights {
   overload: number;
   reps: number;
   tonnageTrend: number;
@@ -61,7 +61,7 @@ export interface MasteryWeights {
  * gate, Titan nettement plus exigeant — ce sont les deux seuls rangs
  * qui doivent représenter une vraie référence, pas juste un bon niveau.
  */
-export interface ConfirmationGate {
+interface ConfirmationGate {
   /** Tier (0..29) à partir duquel cette gate s'applique. */
   fromTierIndex: number;
   /** Nb de séances qualifiantes (>= fromTierIndex) requises. */
@@ -74,12 +74,12 @@ export interface ConfirmationGate {
   lookbackSessions: number;
 }
 
-export interface ConfirmationRules {
+interface ConfirmationRules {
   /** Triées par fromTierIndex décroissant (Titan avant Olympien). */
   gates: ConfirmationGate[];
 }
 
-export interface InactivityDecay {
+interface InactivityDecay {
   masteryDecayStartDays: number;
   rankDecayStartDays: number;
   maxRankDropPerEvent: number;

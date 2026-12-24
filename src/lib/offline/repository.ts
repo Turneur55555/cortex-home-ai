@@ -68,7 +68,7 @@ type RowRespectsOfflineContract<R> = (typeof OFFLINE_CONTRACT_COLUMNS)[number] e
  * depuis la base (source de vérité unique, cf. CLAUDE.md +
  * `supabase-types.yml`) — aucune seconde liste à maintenir à la main.
  */
-export type OfflineCompatibleTableName = {
+type OfflineCompatibleTableName = {
   [K in keyof PublicTables]: RowRespectsOfflineContract<PublicTables[K]["Row"]> extends true
     ? K & string
     : never;
@@ -112,7 +112,7 @@ export function buildUpdatePayload<T>(patch: Partial<T>): Partial<T> {
  * l'appelant, seul à connaître la sémantique de son patch, qui déclare la
  * contrainte.
  */
-export interface OfflineUpdateOptions {
+interface OfflineUpdateOptions {
   /**
    * N'AUTORISE PAS la fusion de ce patch dans un `create` encore en attente :
    * enfile une opération `update` SÉPARÉE, qui partira donc APRÈS tout ce qui
@@ -164,7 +164,7 @@ export interface OfflineUpdateOptions {
   dependsOnRecords?: SyncDependencyRef[];
 }
 
-export interface OfflineRepository<T extends BaseRow> {
+interface OfflineRepository<T extends BaseRow> {
   /** Table locale (clé logique dans IndexedDB). */
   table: string;
   /** Table Supabase réelle correspondante. */
@@ -433,7 +433,7 @@ export function createOfflineRepository<T extends BaseRow>(
  *   3. elle n'est pas déjà marquée supprimée localement ;
  *   4. elle tombe dans le périmètre prouvé complet (`reconcileWithin`).
  */
-export interface HydrationOptions<T> {
+interface HydrationOptions<T> {
   /**
    * Périmètre PROUVÉ COMPLET par l'appelant — prédicat évalué sur la ligne
    * LOCALE. Absent (cas par défaut) : hydratation strictement additive,
@@ -442,7 +442,7 @@ export interface HydrationOptions<T> {
   reconcileWithin?: (row: T) => boolean;
 }
 
-export interface HydrationResult {
+interface HydrationResult {
   /**
    * Ids des enregistrements locaux retirés parce que prouvés absents du
    * serveur. Vide si `reconcileWithin` n'était pas fourni. Permet à

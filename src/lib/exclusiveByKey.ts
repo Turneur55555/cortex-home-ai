@@ -10,13 +10,9 @@
  * `runExclusively(key, task)` enchaîne les tâches d'une même clé : la
  * suivante part quand la précédente est terminée, et voit donc son écriture.
  *
- * Même PRINCIPE que `activeWorkoutStart.ts` (clé = utilisateur, séances) et
- * `setNumberAllocation.ts` (clé = exercice, séries) — volontairement un module
- * distinct : ces deux-là sont des sections critiques du moteur de séance,
- * vérifiées et gelées, qu'on ne détourne pas ; et une table de chaînes
- * PARTAGÉE ferait attendre l'écriture d'un planning derrière le démarrage
- * d'une séance, sans aucun rapport entre les deux. Chaque domaine garde donc
- * sa propre table, en passant par cette fonction.
+ * Une table de chaînes PARTAGÉE ferait attendre l'écriture d'un planning derrière le démarrage d'une
+ * séance, sans aucun rapport entre les deux : chaque domaine (séances, séries, planning, journées
+ * nutrition) crée donc son propre exécuteur.
  *
  * Strictement local, sans réseau : rien ne devient impossible hors connexion.
  * Ne couvre pas deux appareils ni deux onglets — aucun verrou en mémoire ne le
@@ -24,7 +20,7 @@
  */
 
 /** Une table de chaînes par domaine : voir `createExclusiveRunner`. */
-export type ExclusiveRunner = <T>(key: string, task: () => Promise<T>) => Promise<T>;
+type ExclusiveRunner = <T>(key: string, task: () => Promise<T>) => Promise<T>;
 
 /**
  * Crée un exécuteur exclusif DOMAINE-SPÉCIFIQUE. Chaque appel renvoie sa propre

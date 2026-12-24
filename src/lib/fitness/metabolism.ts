@@ -49,7 +49,7 @@ export function computeBMI(weightKg: number, heightCm: number): number | null {
   return Math.round((weightKg / (heightM * heightM)) * 10) / 10;
 }
 
-export type BMICategory = "insuffisance" | "normal" | "surpoids" | "obesite";
+type BMICategory = "insuffisance" | "normal" | "surpoids" | "obesite";
 
 /** Catégorie OMS standard à partir de l'IMC. */
 export function bmiCategory(bmi: number): BMICategory {

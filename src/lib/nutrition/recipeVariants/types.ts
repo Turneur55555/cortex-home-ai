@@ -12,7 +12,7 @@ export type RecipeVariantRequestType =
   | "more_protein"
   | "custom";
 
-export interface RecipeVariantIngredient {
+interface RecipeVariantIngredient {
   name: string;
   quantity: number;
   unit: string;
@@ -20,7 +20,7 @@ export interface RecipeVariantIngredient {
   category: IngredientCategory | null;
 }
 
-export interface RecipeVariantMacros {
+interface RecipeVariantMacros {
   calories: number;
   proteins: number;
   carbs: number;

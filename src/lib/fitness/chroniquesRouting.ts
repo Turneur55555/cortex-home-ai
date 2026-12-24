@@ -24,7 +24,7 @@ export const chroniquesSearchSchema = z.object({
   seance: z.string().min(1).optional().catch(undefined),
 });
 
-export type ChroniquesSearch = z.infer<typeof chroniquesSearchSchema>;
+type ChroniquesSearch = z.infer<typeof chroniquesSearchSchema>;
 
 /**
  * Ce que `SeancesTab` reçoit : l'état des Chroniques vit dans l'URL, jamais dans un état local.

@@ -53,7 +53,7 @@ export function totalReps(sets: ReadonlyArray<WorkingSet> | null | undefined): n
   if (!sets || sets.length === 0) return 0;
   return sets.reduce((acc, s) => (isValidSet(s) ? acc + (s.reps as number) : acc), 0);
 }
-export interface SetsSummary {
+interface SetsSummary {
   setCount: number;
   tonnage: number;
   best1RM: number | null;
@@ -103,7 +103,7 @@ export function summarizeSets(sets: ReadonlyArray<WorkingSet> | null | undefined
 //                qui effacerait une valeur valide saisie auparavant.
 // ============================================================
 
-export type SetFieldName = "reps" | "weight";
+type SetFieldName = "reps" | "weight";
 
 /**
  * Bornes RÉELLES des colonnes, vérifiées en base (`information_schema.columns`,
@@ -118,7 +118,7 @@ export const SET_FIELD_LIMITS: Record<SetFieldName, { max: number; decimals: num
   weight: { max: 9999.99, decimals: 2 },
 };
 
-export type ParsedSetField =
+type ParsedSetField =
   | { kind: "cleared" }
   | { kind: "value"; value: number }
   | { kind: "invalid"; reason: "not-a-number" | "negative" | "out-of-range" };
@@ -172,7 +172,7 @@ export function parseSetFieldInput(field: SetFieldName, raw: string): ParsedSetF
 // stockée avant d'écrire.
 // ============================================================
 
-export interface ExerciseHistorySummary {
+interface ExerciseHistorySummary {
   sets: number | null;
   reps: number | null;
   weight: number | null;

@@ -28,7 +28,7 @@
  * `markStale()` rouvre explicitement la fenêtre.
  */
 
-export interface ServerRefreshGate {
+interface ServerRefreshGate {
   /**
    * Exécute `task` si la fenêtre est ouverte pour cette clé. Deux appels
    * concurrents partagent le MÊME aller-retour (déduplication en vol) : les 4

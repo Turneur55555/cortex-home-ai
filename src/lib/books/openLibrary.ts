@@ -10,7 +10,7 @@ type OpenLibraryDoc = {
   cover_i?: unknown;
 };
 
-export const OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json";
+const OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json";
 
 export function openLibrarySearchUrl(query: string): string {
   const params = new URLSearchParams({
@@ -21,7 +21,7 @@ export function openLibrarySearchUrl(query: string): string {
   return `${OPEN_LIBRARY_SEARCH_URL}?${params.toString()}`;
 }
 
-export function openLibraryCoverUrl(coverId: number, size: "S" | "M" | "L" = "M"): string {
+function openLibraryCoverUrl(coverId: number, size: "S" | "M" | "L" = "M"): string {
   return `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg`;
 }
 

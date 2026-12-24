@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  estimateBodyFatFromMeasurements,
-  requiredMeasurementsForSex,
-  type NavyMeasurementsInput,
-} from "./bodyFatMeasurements";
+import { estimateBodyFatFromMeasurements, type NavyMeasurementsInput } from "./bodyFatMeasurements";
 
 const homme = (overrides: Partial<NavyMeasurementsInput>): NavyMeasurementsInput => ({
   sex: "homme",
@@ -21,15 +17,6 @@ const femme = (overrides: Partial<NavyMeasurementsInput>): NavyMeasurementsInput
   neckCm: 33, // ~13 in
   hipCm: 96.5, // ~38 in
   ...overrides,
-});
-
-describe("requiredMeasurementsForSex (§4 du brief)", () => {
-  it("homme : taille + tour de taille + tour de cou uniquement", () => {
-    expect(requiredMeasurementsForSex("homme")).toEqual(["waistCm", "neckCm"]);
-  });
-  it("femme : + tour de hanches", () => {
-    expect(requiredMeasurementsForSex("femme")).toEqual(["waistCm", "neckCm", "hipCm"]);
-  });
 });
 
 describe("estimateBodyFatFromMeasurements — formule homme (§25 du brief)", () => {

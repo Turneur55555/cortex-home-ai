@@ -42,7 +42,7 @@
  */
 
 /** Les deux façons de clore une séance active. */
-export type SessionClosureKind = "finish" | "cancel";
+type SessionClosureKind = "finish" | "cancel";
 
 /**
  * Refus explicite d'une seconde clôture. C'est une VRAIE erreur, remontée à
@@ -135,11 +135,6 @@ export async function runExclusiveSessionClosure<T>(
   } finally {
     inFlight.delete(workoutId);
   }
-}
-
-/** Une clôture est-elle actuellement engagée pour cette séance ? */
-export function ongoingSessionClosure(workoutId: string): SessionClosureKind | null {
-  return inFlight.get(workoutId) ?? null;
 }
 
 /** Remet le verrou à zéro — réservé aux tests (aucun appelant applicatif). */

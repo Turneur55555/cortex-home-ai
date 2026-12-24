@@ -119,7 +119,7 @@ export function isUnverifiableAuthFailure(error: unknown): boolean {
   return typeof message === "string" && /failed to fetch|network|fetch failed/i.test(message);
 }
 
-export interface OfflineFallbackInput {
+interface OfflineFallbackInput {
   /** Session renvoyée par Supabase (souvent `null` dans le cas traité ici). */
   session: Session | null;
   /** Erreur éventuelle renvoyée/levée par `getSession()`/`refreshSession()`. */
@@ -130,7 +130,7 @@ export interface OfflineFallbackInput {
   storedSession: Session | null;
 }
 
-export type OfflineFallbackReason =
+type OfflineFallbackReason =
   | "supabase-session" // Supabase a répondu : rien à faire.
   | "offline-fallback" // Vérification impossible → on repart du stockage.
   | "no-stored-session" // Rien en stockage → vraie absence de session.

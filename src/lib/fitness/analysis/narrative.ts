@@ -16,7 +16,7 @@ import type {
   TrainingObjective,
 } from "./types";
 
-export interface NarrativeInput {
+interface NarrativeInput {
   exerciseName: string;
   objective: TrainingObjective;
   isGenericModel: boolean;

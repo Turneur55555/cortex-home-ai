@@ -7,7 +7,7 @@
  *   seulement accepté s'il est corroboré (même base vue ailleurs, ou source qui annonce une saga).
  */
 
-export type SeriesGuess = { series: string; volume: number };
+type SeriesGuess = { series: string; volume: number };
 
 const VOLUME_WORD = String.raw`(?:tome|t\.?|vol(?:ume)?\.?|book|livre|part(?:ie)?|episode|épisode|cycle|n°|no\.?)`;
 const NUM = String.raw`(\d{1,4}(?:[.,]\d)?)`;
@@ -53,7 +53,7 @@ export function parseExplicitVolume(text: string): SeriesGuess | null {
 }
 
 /** Sous-titre réduit au numéro : « Tome 2 », « Vol. 3 », « Book 4 ». */
-export function parseBareVolume(text: string): number | null {
+function parseBareVolume(text: string): number | null {
   const m = text.trim().match(new RegExp(String.raw`^${VOLUME_WORD}\s*${NUM}$`, "iu"));
   return m ? toNumber(m[1]) : null;
 }

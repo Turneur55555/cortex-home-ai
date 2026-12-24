@@ -8,9 +8,9 @@
  */
 
 /** Nom logique d'une entité offline (ex: "nutrition_favorites", "recipes"). */
-export type EntityTable = string;
+type EntityTable = string;
 
-export type SyncStatus = "pending" | "syncing" | "synced" | "failed" | "conflict";
+type SyncStatus = "pending" | "syncing" | "synced" | "failed" | "conflict";
 
 /**
  * Enregistrement métier tel que stocké dans IndexedDB (store `entities`).
@@ -150,10 +150,6 @@ export interface SyncOperation<T = Record<string, unknown>> {
 }
 
 export type ConflictResolutionStrategy = "keep-local" | "keep-server";
-// Point d'extension explicite : une future fusion champ par champ pourra
-// ajouter 'merge' ici sans casser les appelants existants (switch exhaustif
-// à mettre à jour à ce moment-là).
-export type ExtensibleConflictResolutionStrategy = ConflictResolutionStrategy | "merge";
 
 /**
  * Cause d'un conflit (02/09/2026, correctif PGRST116) :

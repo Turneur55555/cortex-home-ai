@@ -20,7 +20,7 @@ import type {
  *      peut être appliquée directement — pas un vrai conflit).
  */
 
-export interface ConflictCheckInput<T> {
+interface ConflictCheckInput<T> {
   entity: OfflineEntity<T>;
   /** `baseUpdatedAt` connu au moment où la modification locale a été faite (snapshot pris à l'écriture). */
   baseUpdatedAt: string | null;

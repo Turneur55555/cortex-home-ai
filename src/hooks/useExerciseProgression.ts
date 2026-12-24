@@ -40,7 +40,7 @@ export interface ExerciseBest {
   oneRM: number;
 }
 
-export interface ExerciseProgressionSnapshot {
+interface ExerciseProgressionSnapshot {
   isLoading: boolean;
   /** null tant que l'historique/le poids de corps ne sont pas chargés — ne
    *  jamais retomber sur un rang par défaut ("Mortel") pendant ce délai. */

@@ -17,9 +17,9 @@
 // renseigné. C'est ce qui permet de "préparer sans implémenter".
 // ============================================================
 
-export type WearableProvider = "apple_health" | "garmin" | "polar" | "coros" | "suunto" | "strava";
+type WearableProvider = "apple_health" | "garmin" | "polar" | "coros" | "suunto" | "strava";
 
-export interface WearableActivitySample {
+interface WearableActivitySample {
   provider: WearableProvider;
   /** Format YYYY-MM-DD. */
   date: string;

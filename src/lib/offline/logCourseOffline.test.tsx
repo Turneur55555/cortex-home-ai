@@ -68,7 +68,7 @@ vi.mock("@/services/exerciseResolution", () => ({
 import { workoutsRepo } from "@/hooks/use-fitness";
 import { useLogCourseFromTemplate, type WorkoutTemplateRow } from "@/hooks/useWorkoutTemplates";
 import { localDateYMD } from "@/lib/dates";
-import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutGuard";
+import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutStart";
 import { COURSES } from "@/lib/fitness/courses";
 import { resetOfflineDbForTests } from "./db";
 import { listAllOperations } from "./syncQueue";

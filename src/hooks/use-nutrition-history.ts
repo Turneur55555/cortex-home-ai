@@ -6,7 +6,7 @@ import { DAY_COMPLETING_MEAL, type DayTotals } from "@/lib/nutrition/dayCompleti
 // Historique nutritionnel agrégé par jour (pour tendances & moyennes).
 // Les moyennes ne comptent que les journées COMPLÈTES : voir
 // `lib/nutrition/dayCompletion.ts::averageOverCompleteDays`.
-export type DayNutrition = DayTotals & {
+type DayNutrition = DayTotals & {
   /** Au moins un aliment saisi au dîner ce jour-là (journée complète d'office). */
   hasDinner: boolean;
 };

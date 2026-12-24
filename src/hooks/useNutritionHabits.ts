@@ -24,7 +24,7 @@ import {
  */
 
 /** Fenêtre d'historique : assez large pour un repas peu saisi (le dîner : 7 jours sur 60). */
-export const HABITS_WINDOW_DAYS = 90;
+const HABITS_WINDOW_DAYS = 90;
 /**
  * Plafond de lecture (invariant 4.1). Tri du plus récent au plus ancien : un
  * historique plus dense que le plafond perd ses jours les PLUS ANCIENS, jamais
@@ -32,7 +32,7 @@ export const HABITS_WINDOW_DAYS = 90;
  */
 const HABITS_READ_LIMIT = 1000;
 
-export const NUTRITION_HABITS_KEY = ["nutrition_habits"] as const;
+const NUTRITION_HABITS_KEY = ["nutrition_habits"] as const;
 
 export function useNutritionHabitsHistory() {
   const { user } = useAuth();

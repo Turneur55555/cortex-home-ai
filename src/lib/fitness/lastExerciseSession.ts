@@ -33,7 +33,7 @@ export interface LastSession {
 
 /** Formes minimales attendues — volontairement structurelles, pour que ce
  *  module ne dépende d'aucun type de hook ni de la base. */
-export interface LastSessionSourceRows {
+interface LastSessionSourceRows {
   workouts: ReadonlyArray<{ id: string; date: string | null; status: string | null }>;
   exercises: ReadonlyArray<{
     id: string;

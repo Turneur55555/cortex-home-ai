@@ -41,12 +41,12 @@ const STRENGTH_DISCIPLINE = "muscu";
  * externes (Apple Health, Apple Watch, Garmin, Whoop, Fitbit…) sans encore
  * les implémenter. Seul "computed" existe aujourd'hui.
  */
-export type CalorieEstimateSource = "computed" | "device";
+type CalorieEstimateSource = "computed" | "device";
 
 /** Méthode ayant produit l'estimation — utile pour l'audit/debug, jamais affiché tel quel à l'utilisateur. */
-export type CalorieEstimateMethod = "reps_active_time" | "met_duration";
+type CalorieEstimateMethod = "reps_active_time" | "met_duration";
 
-export interface CalorieEstimate {
+interface CalorieEstimate {
   kcal: number;
   source: CalorieEstimateSource;
   method: CalorieEstimateMethod;
@@ -172,7 +172,7 @@ export function estimateSessionCalories(
   return { kcal, source: "computed", method: "met_duration", confidence: "estimate" };
 }
 
-export interface DailyEAT {
+interface DailyEAT {
   /** Somme des estimations valides du jour, kcal. 0 si aucune séance. */
   kcal: number;
   /** Nombre de séances enregistrées ce jour-là (données valides ou non). */

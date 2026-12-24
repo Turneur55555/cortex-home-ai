@@ -17,13 +17,13 @@
 // si les deux divergent.
 // ============================================================
 
-export type RankKey = "mortel" | "guerrier" | "heros" | "colosse" | "olympien" | "titan";
+type RankKey = "mortel" | "guerrier" | "heros" | "colosse" | "olympien" | "titan";
 
 export const RANK_KEYS: RankKey[] = ["mortel", "guerrier", "heros", "colosse", "olympien", "titan"];
 export const LEVELS_PER_RANK = 5;
-export const TOTAL_TIERS = RANK_KEYS.length * LEVELS_PER_RANK; // 30
+ // 30
 
-export type ExerciseFamily =
+type ExerciseFamily =
   | "squat_presse_jambes"
   | "deadlift_tirage_hanche"
   | "developpe_couche"
@@ -63,7 +63,7 @@ interface RankEngineConfig {
 }
 
 // ── Miroir exact de rank/config.ts (DEFAULT_RANK_ENGINE_CONFIG) ────────
-export const DEFAULT_RANK_ENGINE_CONFIG: RankEngineConfig = {
+const DEFAULT_RANK_ENGINE_CONFIG: RankEngineConfig = {
   rankScoreWeights: { relativeStrength: 0.7, volume: 0.15, repQuality: 0.15 },
   confirmation: {
     gates: [
@@ -85,7 +85,7 @@ export const DEFAULT_RANK_ENGINE_CONFIG: RankEngineConfig = {
 };
 
 // ── Miroir exact de exerciseCatalog.ts (normalize) ──────────────────────
-export function normalize(s: string): string {
+function normalize(s: string): string {
   return (s ?? "")
     .toString()
     .normalize("NFD")
@@ -122,7 +122,7 @@ const FAMILY_RULES: FamilyRule[] = [
     family: "isolation",
   },
 ];
-export function classifyExerciseFamily(name: string): ExerciseFamily {
+function classifyExerciseFamily(name: string): ExerciseFamily {
   const n = normalize(name);
   for (const rule of FAMILY_RULES) {
     if (rule.pattern.test(n)) return rule.family;
@@ -131,7 +131,7 @@ export function classifyExerciseFamily(name: string): ExerciseFamily {
 }
 
 // ── Miroir exact de strength.ts (estimate1RM, Epley) ────────────────────
-export function estimate1RM(weight: number | null | undefined, reps: number | null | undefined): number | null {
+function estimate1RM(weight: number | null | undefined, reps: number | null | undefined): number | null {
   if (weight == null || reps == null) return null;
   if (!Number.isFinite(weight) || !Number.isFinite(reps)) return null;
   if (weight <= 0 || reps <= 0) return null;
@@ -141,7 +141,7 @@ export function estimate1RM(weight: number | null | undefined, reps: number | nu
 }
 
 // ── Miroir exact de rank/engine.ts ──────────────────────────────────────
-export interface SessionSetInput {
+interface SessionSetInput {
   reps: number | null;
   weight: number | null;
 }
@@ -247,7 +247,7 @@ function computeRankScorePosition(
   return clamp(strengthPos + modifierContribution, 0, 30);
 }
 
-export interface RankResult {
+interface RankResult {
   family: ExerciseFamily;
   confirmedTierIndex: number;
   sessionsConsidered: number;

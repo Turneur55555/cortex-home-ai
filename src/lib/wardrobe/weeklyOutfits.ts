@@ -23,7 +23,7 @@ import {
 import { daysBetween, type WornOutfit } from "./wearHistory";
 
 /** Taille du réservoir de tenues par jour, pour « Autre tenue ». */
-export const WEEK_DAY_POOL_SIZE = 9;
+const WEEK_DAY_POOL_SIZE = 9;
 
 export interface WeekDayPreference {
   context?: OutfitContext;
@@ -31,7 +31,7 @@ export interface WeekDayPreference {
   reroll?: number;
 }
 
-export type WeekDayStatus = "worn" | "planned" | "missed" | "unavailable";
+type WeekDayStatus = "worn" | "planned" | "missed" | "unavailable";
 
 export interface WeekDayPlan {
   date: string;
@@ -50,7 +50,7 @@ export interface WeekDayPlan {
   reason: string | null;
 }
 
-export interface PlanWeekInput {
+interface PlanWeekInput {
   weekStart: string;
   today: string;
   items: OutfitScoringItem[];

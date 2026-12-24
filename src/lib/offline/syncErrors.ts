@@ -51,7 +51,7 @@ export const UNIQUE_VIOLATION_PG_ERROR_CODE = "23505";
  * rien ne pourra la satisfaire : elle est alors bloquée (c'est ce qui
  * termine la boucle infinie du bug prod, sans casser la reprise FIFO).
  */
-export const DEPENDENCY_PG_ERROR_CODES = new Set([
+const DEPENDENCY_PG_ERROR_CODES = new Set([
   "23503", // foreign_key_violation
 ]);
 
@@ -76,12 +76,12 @@ export const DEPENDENCY_PG_ERROR_CODES = new Set([
  * la file contient encore autre chose, bloquante quand plus rien ne peut
  * lever la condition.
  */
-export const STATE_DEPENDENT_UNIQUE_CONSTRAINTS = new Set([
+const STATE_DEPENDENT_UNIQUE_CONSTRAINTS = new Set([
   "workouts_one_active_per_user",
   "physical_goals_one_active_per_user",
 ]);
 
-export interface SyncFailureContext {
+interface SyncFailureContext {
   /**
    * Reste-t-il, au moment de l'échec, d'autres opérations dans la file de
    * cet utilisateur (hors celle qui vient d'échouer) ? Si oui, l'une
@@ -174,7 +174,7 @@ export function extractConstraintName(error: Pick<SyncErrorDetails, "message">):
  * est donc `(exercise_id, set_number)`. La classification ne dépend ainsi
  * jamais du seul texte anglais d'un message serveur.
  */
-export type UniqueViolationKind = "remappable-sequence" | "state-dependent" | "definitive";
+type UniqueViolationKind = "remappable-sequence" | "state-dependent" | "definitive";
 
 export function classifyUniqueViolation(
   error: Pick<SyncErrorDetails, "message">,
@@ -266,7 +266,7 @@ export function describeSyncFailure(
  * L'utilisateur lit le message ; le reste est du diagnostic (affiché en
  * second plan par le panneau).
  */
-export function firstErrorSegment(lastError: string): string {
+function firstErrorSegment(lastError: string): string {
   const [first] = lastError.split(" | ");
   return first.trim() || lastError;
 }

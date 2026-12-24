@@ -45,7 +45,7 @@ type ShareNavigator = Navigator & {
   share?: (data: ShareData) => Promise<void>;
 };
 
-export async function renderPng(node: HTMLElement, options: ShareImageOptions): Promise<Blob> {
+async function renderPng(node: HTMLElement, options: ShareImageOptions): Promise<Blob> {
   const dataUrl = await toPng(node, {
     pixelRatio: options.pixelRatio ?? 2,
     backgroundColor: options.backgroundColor,

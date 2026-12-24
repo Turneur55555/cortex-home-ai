@@ -58,7 +58,7 @@ vi.mock("@/lib/offline/networkStatus", async (importOriginal) => {
 // Imports après les mocks (obligatoire avec vi.mock hoisté).
 import { assertNoActiveWorkout, workoutsRepo } from "@/hooks/use-fitness";
 import { startActiveWorkoutExclusively } from "@/lib/fitness/activeWorkoutStart";
-import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutGuard";
+import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutStart";
 import { resetOfflineDbForTests } from "./db";
 import { listAllOperations } from "./syncQueue";
 

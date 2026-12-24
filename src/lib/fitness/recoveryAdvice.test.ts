@@ -4,7 +4,6 @@ import {
   MUSCLE_AI_NAME,
   worstStatus,
   selectionRecovery,
-  readyAlternatives,
   buildAiRecoveryContext,
 } from "./recoveryAdvice";
 
@@ -46,13 +45,6 @@ describe("selectionRecovery", () => {
   it("dédoublonne par label", () => {
     const r = selectionRecovery(["pectoraux", "pectoraux"], map);
     expect(r.fatigued).toHaveLength(1);
-  });
-});
-
-describe("readyAlternatives", () => {
-  it("ne renvoie que les muscles prêts", () => {
-    const alts = readyAlternatives(["pectoraux", "dos"], map);
-    expect(alts.map((a) => a.id)).toEqual(["dos"]);
   });
 });
 

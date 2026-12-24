@@ -9,7 +9,7 @@
  * Aucun import React, aucune dépendance DOM ici.
  */
 
-export interface Rect {
+interface Rect {
   x: number;
   y: number;
   width: number;

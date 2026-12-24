@@ -4,21 +4,21 @@
 
 import JSZip from "jszip";
 
-export interface ParsedBodyRow {
+interface ParsedBodyRow {
   date: string; // yyyy-mm-dd
   weight?: number;
   body_fat?: number;
   muscle_mass?: number;
 }
 
-export interface ParsedWorkoutRow {
+interface ParsedWorkoutRow {
   date: string;
   name: string;
   duration_minutes: number;
   notes?: string;
 }
 
-export interface ParsedActivityRow {
+interface ParsedActivityRow {
   date: string;
   steps?: number;
   distance_m?: number;

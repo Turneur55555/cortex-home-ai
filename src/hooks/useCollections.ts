@@ -41,7 +41,7 @@ const supabase = supabaseTyped as any;
  */
 const db = supabase;
 
-export const DEFAULT_COLLECTION_NAMES = [
+const DEFAULT_COLLECTION_NAMES = [
   "Meal Prep",
   "Sèche",
   "Prise de masse",

@@ -12,7 +12,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * lecture locale (IndexedDB) d'abord, rafraîchie depuis Supabase si en ligne.
  */
 
-export interface CustomFoodRow {
+interface CustomFoodRow {
   id: string;
   user_id: string;
   food_id: string | null;

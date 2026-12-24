@@ -33,9 +33,9 @@ export const WARDROBE_FILTERS = [
 ] as const;
 
 export type WardrobeFilterKey = (typeof WARDROBE_FILTERS)[number]["key"];
-export type WardrobeCategory = Exclude<WardrobeFilterKey, "all"> | "other";
+type WardrobeCategory = Exclude<WardrobeFilterKey, "all"> | "other";
 
-export interface WardrobeItem {
+interface WardrobeItem {
   id: string;
   user_id: string;
   name: string | null;
@@ -160,7 +160,7 @@ export const WARDROBE_ADD_CATEGORIES: Array<{
 ];
 
 /** Formats acceptés par le bucket Storage privé `wardrobe` (cf. migration backfill). */
-export const WARDROBE_ALLOWED_MIME_TYPES = [
+const WARDROBE_ALLOWED_MIME_TYPES = [
   "image/jpeg",
   "image/png",
   "image/webp",
@@ -418,13 +418,13 @@ export function reconcileWardrobeColor(analysis: WardrobeAnalysisResult): Wardro
 export const WARDROBE_CONFIDENCE_HIGH = 0.75;
 export const WARDROBE_CONFIDENCE_MEDIUM = 0.4;
 
-export interface WardrobePrefillField<T> {
+interface WardrobePrefillField<T> {
   value: T | null;
   /** true si la valeur vient de Cortex avec une confiance seulement moyenne — à signaler discrètement. */
   suggested: boolean;
 }
 
-export interface WardrobePrefill {
+interface WardrobePrefill {
   category: WardrobePrefillField<WardrobeAddCategoryKey>;
   subcategory: WardrobePrefillField<string>;
   name: WardrobePrefillField<string>;
@@ -667,7 +667,7 @@ export function useWardrobeItem(id: string | undefined) {
   });
 }
 
-export interface UpdateWardrobeItemInput {
+interface UpdateWardrobeItemInput {
   id: string;
   category: WardrobeAddCategoryKey;
   name?: string;
@@ -692,7 +692,7 @@ export interface UpdateWardrobeItemInput {
  * pièce d'un autre utilisateur ; `.eq("user_id", authUserId)` est une
  * défense en profondeur, pas la seule barrière.
  */
-export async function updateWardrobeItemRecord(
+async function updateWardrobeItemRecord(
   authUserId: string,
   input: UpdateWardrobeItemInput,
 ): Promise<void> {

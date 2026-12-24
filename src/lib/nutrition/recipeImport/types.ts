@@ -54,7 +54,7 @@ export const INGREDIENT_CATEGORIES = [
 
 export type IngredientCategory = (typeof INGREDIENT_CATEGORIES)[number];
 
-export interface ImportedIngredient {
+interface ImportedIngredient {
   name: string;
   /** Quantité affichée (ex. 2). */
   quantity: number;
@@ -66,7 +66,7 @@ export interface ImportedIngredient {
   category: IngredientCategory | null;
 }
 
-export interface ImportedMacros {
+interface ImportedMacros {
   calories: number;
   proteins: number;
   carbs: number;

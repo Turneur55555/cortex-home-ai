@@ -38,8 +38,8 @@ export const scalePer100 = (v: number | null, grams: number): number | null =>
   v == null ? null : Math.round(((v * grams) / 100) * 10) / 10;
 
 // Bornes DB (contraintes CHECK de public.nutrition).
-export const MAX_CALORIES = 10000;
-export const MAX_MACRO = 1000;
+const MAX_CALORIES = 10000;
+const MAX_MACRO = 1000;
 
 export interface MacroSet {
   calories: number;

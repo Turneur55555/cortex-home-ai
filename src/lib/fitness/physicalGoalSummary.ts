@@ -19,9 +19,9 @@
 
 import { daysBetweenYMD } from "@/lib/fitness/todayCard";
 
-export type GoalKind = "fat_loss" | "maintenance" | "muscle_gain";
+type GoalKind = "fat_loss" | "maintenance" | "muscle_gain";
 
-export const GOAL_LABELS: Record<GoalKind, string> = {
+const GOAL_LABELS: Record<GoalKind, string> = {
   fat_loss: "Perte de gras",
   muscle_gain: "Prise de masse",
   maintenance: "Maintien",
@@ -39,7 +39,7 @@ export interface GoalSummaryInput {
   todayDate: string;
 }
 
-export interface GoalSummary {
+interface GoalSummary {
   label: string;
   /** Semaines COMPLÈTES depuis le début (0 la première semaine). */
   weeksSince: number;

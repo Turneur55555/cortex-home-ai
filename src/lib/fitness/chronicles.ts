@@ -17,8 +17,7 @@ import { buildGroups, sessionMuscleActivation } from "./workoutGrouping";
 import type { ExerciseLike } from "./workoutGrouping";
 import { estimateSessionCalories } from "./eat";
 import { plausibleDurationMinutes } from "./sessionDuration";
-import { formatTonnage } from "./strength";
-import { MUSCLE_META, type MuscleId } from "./muscleMapping";
+import { type MuscleId } from "./muscleMapping";
 
 /** Forme minimale d'une séance consommée par ce module (sur-ensemble
  *  structurel de WorkoutRow — seuls ces champs sont lus). */
@@ -104,7 +103,7 @@ export function computeRecordsBySession(
 
 // ─── 3. Hall of Fame ──────────────────────────────────────────────────────────
 
-export type HallOfFame = {
+type HallOfFame = {
   /** Plus gros tonnage sur une séance (kg). */
   bestTonnage: { value: number; date: string; workoutName: string } | null;
   /** Plus grosse dépense estimée sur une séance (kcal). */
@@ -204,9 +203,9 @@ export function computeHallOfFame(
 
 // ─── 4. Les Légendes ──────────────────────────────────────────────────────────
 
-export type LegendLevel = "Légendaire" | "Maîtrisé" | "Confirmé" | "En apprentissage";
+type LegendLevel = "Légendaire" | "Maîtrisé" | "Confirmé" | "En apprentissage";
 
-export type LegendCard = {
+type LegendCard = {
   key: string;
   name: string;
   imagePath: string | null;
@@ -294,7 +293,7 @@ export function computeLegends(workouts: WorkoutLike[], limit = 6): LegendCard[]
 
 // ─── 5. Techniques oubliées ───────────────────────────────────────────────────
 
-export type ForgottenExercise = {
+type ForgottenExercise = {
   key: string;
   name: string;
   daysSince: number;
@@ -349,7 +348,7 @@ export function computeForgotten(
 
 // ─── 6. Le potentiel caché (plateaux) ─────────────────────────────────────────
 
-export type PlateauExercise = {
+type PlateauExercise = {
   key: string;
   name: string;
   /** Semaines écoulées depuis la dernière amélioration de la charge max. */
@@ -451,41 +450,6 @@ export const SPECIALIZATION_GROUPS: Array<{ id: string; title: string; muscles: 
   { id: "tronc", title: "Bastion du Tronc", muscles: ["abdos", "obliques"] },
 ];
 
-const SPECIALIZATION_MIN_SETS = 6;
-
-export function computeSpecializations(workouts: WorkoutLike[]): Specialization[] {
-  const totals = new Map<MuscleId, { volume: number; sets: number }>();
-  for (const w of workouts.filter(isMuscu)) {
-    for (const a of sessionMuscleActivation(w.exercises ?? [])) {
-      const entry = totals.get(a.id) ?? { volume: 0, sets: 0 };
-      entry.volume += a.volume;
-      entry.sets += a.sets;
-      totals.set(a.id, entry);
-    }
-  }
-  // Sanity : MUSCLE_META garantit que chaque id agrégé est un MuscleId connu.
-  void MUSCLE_META;
-
-  const cards = SPECIALIZATION_GROUPS.map((grp) => {
-    let volume = 0;
-    let sets = 0;
-    for (const m of grp.muscles) {
-      const t = totals.get(m);
-      if (t) {
-        volume += t.volume;
-        sets += t.sets;
-      }
-    }
-    return { id: grp.id, title: grp.title, volume: Math.round(volume), sets, stars: 0 };
-  }).filter((c) => c.sets >= SPECIALIZATION_MIN_SETS && c.volume > 0);
-
-  const maxVolume = Math.max(...cards.map((c) => c.volume), 1);
-  for (const c of cards) {
-    c.stars = Math.max(1, Math.round((c.volume / maxVolume) * 5));
-  }
-  return cards.sort((a, b) => b.volume - a.volume);
-}
-
 // ─── Les Légendes — rang par groupe musculaire (module Chroniques) ───────────
 //
 // Variante de computeSpecializations() qui ne filtre JAMAIS une famille : les
@@ -528,128 +492,6 @@ export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[]
 
 // ─── 8. Galerie des Records (badges) ─────────────────────────────────────────
 
-export type ChronicleBadge = {
-  id: string;
-  emoji: string;
-  label: string;
-  detail: string;
-};
-
-/** Plus longue suite de JOURS CALENDAIRES consécutifs avec ≥1 séance. */
-export function computeLongestStreak(workouts: WorkoutLike[]): number {
-  const days = Array.from(new Set(workouts.map((w) => w.date))).sort();
-  let best = 0;
-  let run = 0;
-  let prev: Date | null = null;
-  for (const d of days) {
-    const cur = new Date(d + "T12:00:00");
-    if (prev != null && Math.round((cur.getTime() - prev.getTime()) / 86_400_000) === 1) {
-      run += 1;
-    } else {
-      run = 1;
-    }
-    if (run > best) best = run;
-    prev = cur;
-  }
-  return best;
-}
-
-export function computeBadges(workouts: WorkoutLike[]): ChronicleBadge[] {
-  const muscu = sortAsc(workouts.filter(isMuscu));
-  const badges: ChronicleBadge[] = [];
-
-  // Premier 100 kg — première série ≥ 100 kg (date réelle).
-  let first100: { date: string; exercise: string } | null = null;
-  // Première tonne — première séance dont le tonnage dépasse 1000 kg.
-  let firstTon: { date: string } | null = null;
-  let totalSeries = 0;
-  let maxPrsOneSession = 0;
-
-  const recordsBySession = computeRecordsBySession(muscu);
-  for (const w of muscu) {
-    const groups = buildGroups(w.exercises ?? []);
-    let volume = 0;
-    for (const g of groups) {
-      volume += g.volume;
-      totalSeries += g.totalSeries;
-      if (first100 == null) {
-        for (const s of g.series) {
-          if (s.weight != null && s.weight >= 100) {
-            first100 = { date: w.date, exercise: g.name };
-            break;
-          }
-        }
-      }
-    }
-    if (firstTon == null && volume >= 1000) firstTon = { date: w.date };
-    const prs = (recordsBySession.get(w.id) ?? []).filter((r) => !r.isNew).length;
-    if (prs > maxPrsOneSession) maxPrsOneSession = prs;
-  }
-
-  if (first100) {
-    badges.push({
-      id: "first-100",
-      emoji: "🏆",
-      label: "Premier 100 kg",
-      detail: first100.exercise,
-    });
-  }
-  if (firstTon) {
-    badges.push({ id: "first-ton", emoji: "🥇", label: "Première tonne", detail: "En une séance" });
-  }
-
-  const streak = computeLongestStreak(workouts);
-  for (const t of [10, 7, 3]) {
-    if (streak >= t) {
-      badges.push({
-        id: `streak-${t}`,
-        emoji: "🔥",
-        label: `${t} jours d'affilée`,
-        detail: `Meilleure série : ${streak} jours`,
-      });
-      break; // seul le meilleur palier atteint est affiché
-    }
-  }
-
-  for (const t of [5, 3]) {
-    if (maxPrsOneSession >= t) {
-      badges.push({
-        id: `prs-${t}`,
-        emoji: "⚡",
-        label: `${t} PR en une séance`,
-        detail: `Record : ${maxPrsOneSession} PR`,
-      });
-      break;
-    }
-  }
-
-  for (const t of [1000, 500, 100]) {
-    if (totalSeries >= t) {
-      badges.push({
-        id: `series-${t}`,
-        emoji: "💪",
-        label: `${t} séries`,
-        detail: `${totalSeries} séries au total`,
-      });
-      break;
-    }
-  }
-
-  for (const t of [100, 50, 10]) {
-    if (workouts.length >= t) {
-      badges.push({
-        id: `sessions-${t}`,
-        emoji: "🎖️",
-        label: `${t} séances`,
-        detail: `${workouts.length} séances au total`,
-      });
-      break;
-    }
-  }
-
-  return badges;
-}
-
 // ─── LOT C3 — Projection sur l'échelle de rangs RPG existante ─────────────────
 //
 // Purement PRÉSENTATIONNELLE : projette un volume cumulé sur la MÊME échelle
@@ -683,161 +525,3 @@ export function projectVolumeToRankTier(volumeKg: number): {
 // lourde, tonnage carrière, séances, streak, PR/séance, séries). Aucune
 // nouvelle métrique métier — uniquement un re-seuillage pour l'affichage
 // (paliers verrouillés visibles mais assombris + progression globale).
-
-export type BadgeTier = {
-  id: string;
-  label: string;
-  unlocked: boolean;
-};
-
-export type BadgeCategory = {
-  id: string;
-  title: string;
-  emoji: string;
-  /** Valeur actuelle formatée (ex. "182 kg", "37 t", "42 séances"). */
-  current: string;
-  /** Phrase de progression vers le prochain palier verrouillé (null si tout est débloqué). */
-  nextHint: string | null;
-  tiers: BadgeTier[];
-  unlockedCount: number;
-};
-
-export type BadgeCollection = {
-  categories: BadgeCategory[];
-  unlocked: number;
-  total: number;
-};
-
-function buildCategory(
-  id: string,
-  title: string,
-  emoji: string,
-  value: number,
-  currentLabel: string,
-  tiers: Array<{ threshold: number; label: string }>,
-  remaining: (missing: number, nextLabel: string) => string,
-): BadgeCategory {
-  const rows: BadgeTier[] = tiers.map((t) => ({
-    id: `${id}-${t.threshold}`,
-    label: t.label,
-    unlocked: value >= t.threshold,
-  }));
-  const unlockedCount = rows.filter((r) => r.unlocked).length;
-  const next = tiers.find((t) => value < t.threshold);
-  const nextHint = next ? remaining(next.threshold - value, next.label) : null;
-  return { id, title, emoji, current: currentLabel, nextHint, tiers: rows, unlockedCount };
-}
-
-export function computeBadgeCollection(workouts: WorkoutLike[]): BadgeCollection {
-  const muscu = workouts.filter(isMuscu);
-  const recordsBySession = computeRecordsBySession(muscu);
-
-  let heaviestSet = 0;
-  let careerTonnage = 0;
-  let totalSeries = 0;
-  let maxPrsOneSession = 0;
-
-  for (const w of muscu) {
-    for (const g of buildGroups(w.exercises ?? [])) {
-      careerTonnage += g.volume;
-      totalSeries += g.totalSeries;
-      for (const s of g.series) {
-        if (s.weight != null && s.weight > heaviestSet) heaviestSet = s.weight;
-      }
-    }
-    const prs = (recordsBySession.get(w.id) ?? []).filter((r) => !r.isNew).length;
-    if (prs > maxPrsOneSession) maxPrsOneSession = prs;
-  }
-
-  const totalSessions = workouts.length;
-  const streak = computeLongestStreak(workouts);
-
-  const categories: BadgeCategory[] = [
-    buildCategory(
-      "force",
-      "Force",
-      "🏋️",
-      heaviestSet,
-      heaviestSet > 0 ? `${heaviestSet} kg` : "—",
-      [
-        { threshold: 60, label: "60 kg" },
-        { threshold: 100, label: "Premier 100 kg" },
-        { threshold: 200, label: "200 kg" },
-        { threshold: 300, label: "300 kg" },
-      ],
-      (missing, next) => `Encore ${missing} kg avant « ${next} ».`,
-    ),
-    buildCategory(
-      "volume",
-      "Volume",
-      "🏔️",
-      careerTonnage,
-      careerTonnage > 0 ? formatTonnage(careerTonnage) : "—",
-      [
-        { threshold: 1_000, label: "Première tonne" },
-        { threshold: 10_000, label: "10 tonnes" },
-        { threshold: 50_000, label: "50 tonnes" },
-        { threshold: 100_000, label: "100 tonnes" },
-      ],
-      (missing, next) => `Encore ${formatTonnage(missing)} avant « ${next} ».`,
-    ),
-    buildCategory(
-      "discipline",
-      "Discipline",
-      "🎖️",
-      totalSessions,
-      `${totalSessions} séances`,
-      [
-        { threshold: 10, label: "10 séances" },
-        { threshold: 50, label: "50 séances" },
-        { threshold: 100, label: "100 séances" },
-        { threshold: 200, label: "200 séances" },
-      ],
-      (missing, next) => `Plus que ${missing} séances avant « ${next} ».`,
-    ),
-    buildCategory(
-      "regularite",
-      "Régularité",
-      "🔥",
-      streak,
-      streak > 0 ? `${streak} jours d'affilée` : "—",
-      [
-        { threshold: 3, label: "3 jours d'affilée" },
-        { threshold: 7, label: "7 jours d'affilée" },
-        { threshold: 14, label: "14 jours d'affilée" },
-        { threshold: 30, label: "30 jours d'affilée" },
-      ],
-      (missing, next) => `Encore ${missing} jours enchaînés avant « ${next} ».`,
-    ),
-    buildCategory(
-      "intensite",
-      "Intensité",
-      "⚡",
-      maxPrsOneSession,
-      maxPrsOneSession > 0 ? `${maxPrsOneSession} PR en une séance` : "—",
-      [
-        { threshold: 2, label: "2 PR en une séance" },
-        { threshold: 3, label: "3 PR en une séance" },
-        { threshold: 5, label: "5 PR en une séance" },
-      ],
-      (missing, next) => `Encore ${missing} PR dans la même séance avant « ${next} ».`,
-    ),
-    buildCategory(
-      "endurance",
-      "Endurance",
-      "💪",
-      totalSeries,
-      `${totalSeries} séries`,
-      [
-        { threshold: 100, label: "100 séries" },
-        { threshold: 500, label: "500 séries" },
-        { threshold: 1_000, label: "1000 séries" },
-      ],
-      (missing, next) => `Encore ${missing} séries avant « ${next} ».`,
-    ),
-  ];
-
-  const unlocked = categories.reduce((s, c) => s + c.unlockedCount, 0);
-  const total = categories.reduce((s, c) => s + c.tiers.length, 0);
-  return { categories, unlocked, total };
-}

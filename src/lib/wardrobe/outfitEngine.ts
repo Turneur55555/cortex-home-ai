@@ -68,7 +68,7 @@ export interface OutfitScoringItem {
   sleeve_length?: string | null;
 }
 
-export interface OutfitScoreBreakdown {
+interface OutfitScoreBreakdown {
   category: number;
   usage: number;
   formality: number;
@@ -407,7 +407,7 @@ function isLayer(item: OutfitScoringItem): boolean {
  * 1 = manches adaptées ; 0 = haut à manches courtes, saison froide, aucune
  * couche dans la tenue. Sans `sleeve_length` renseignée : 1 (jamais pénalisé à tort).
  */
-export function sleeveFit(
+function sleeveFit(
   pieces: OutfitScoringItem[],
   context: OutfitContext,
   season: WardrobeSeason | null,
@@ -429,7 +429,7 @@ const PAIRING_RULES: Array<{ top: string; bottom: string; fit: number }> = [
   { top: "chemise", bottom: "legging", fit: 0.4 },
 ];
 
-export function pairingFit(pieces: OutfitScoringItem[]): number {
+function pairingFit(pieces: OutfitScoringItem[]): number {
   let fit = 1;
   for (const top of pieces.filter((i) => i.category === "top")) {
     if (top.subcategory === "chemise" && normalizeText(top.material ?? "") === "maille") continue;

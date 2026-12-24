@@ -74,7 +74,7 @@ export interface RangeableQuery {
   }>;
 }
 
-export interface PagedReadOptions {
+interface PagedReadOptions {
   /** Taille de page. Par défaut `PAGE_SIZE`. */
   pageSize?: number;
   /**

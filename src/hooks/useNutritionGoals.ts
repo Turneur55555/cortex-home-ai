@@ -31,7 +31,7 @@ function isTargetRate(value: unknown): value is FatLossRate | MuscleGainRate {
  * décrivent une catégorie métier stable (jamais un coefficient) — même
  * principe que `metabolic_profile.activity_level`.
  */
-export interface NutritionGoalsWithStrategy extends NutritionGoals {
+interface NutritionGoalsWithStrategy extends NutritionGoals {
   goal: CalorieStrategyGoal | null;
   targetRate: FatLossRate | MuscleGainRate | null;
   /** `manual` par défaut — jamais activé automatiquement hors action explicite de l'utilisateur. */
@@ -327,7 +327,7 @@ export function useApplyMacroGoal() {
   });
 }
 
-export interface CalorieGoalAdjustmentEntry {
+interface CalorieGoalAdjustmentEntry {
   createdAt: string;
   mode: "manual_apply" | "automatic";
   previousCalories: number | null;
@@ -363,7 +363,7 @@ export function useLastCalorieGoalAdjustment() {
   });
 }
 
-export interface MacroGoalAdjustmentEntry {
+interface MacroGoalAdjustmentEntry {
   createdAt: string;
   mode: "manual_apply" | "automatic";
   previousProteins: number | null;

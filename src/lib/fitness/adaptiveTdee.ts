@@ -106,13 +106,13 @@ export interface NutritionLogInput {
 export type AdaptiveTdeeStatus = "insufficient_data" | "early_estimate" | "established";
 export type AdaptiveTdeeConfidence = "low" | "medium" | "high";
 
-export interface AdaptiveTdeeWindow {
+interface AdaptiveTdeeWindow {
   startDate: string | null;
   endDate: string | null;
   calendarDays: number;
 }
 
-export interface AdaptiveTdeeWeight {
+interface AdaptiveTdeeWeight {
   measurementCount: number;
   startTrendKg: number | null;
   endTrendKg: number | null;
@@ -120,13 +120,13 @@ export interface AdaptiveTdeeWeight {
   weeklyTrendKg: number | null;
 }
 
-export interface AdaptiveTdeeNutrition {
+interface AdaptiveTdeeNutrition {
   loggedDays: number;
   coverage: number;
   averageCalories: number | null;
 }
 
-export interface AdaptiveTdeeComparison {
+interface AdaptiveTdeeComparison {
   modeledTdeeKcal: number;
   deltaKcal: number;
   deltaPercent: number;
@@ -149,7 +149,7 @@ export interface AdaptiveTdeeResult {
   reason: string;
 }
 
-export interface AdaptiveTdeeInput {
+interface AdaptiveTdeeInput {
   weightSamples: ReadonlyArray<WeightSampleInput>;
   nutritionLogs: ReadonlyArray<NutritionLogInput>;
   /** TDEE modélisé du jour (computeDailyTDEE(...).totalKcal) — pour comparaison uniquement. */

@@ -28,8 +28,8 @@ import {
 import { suggestMissingPieces, type MissingPieceSuggestion } from "@/lib/wardrobe/missingPieces";
 import { planWeek, type WeekDayPlan, type WeekDayPreference } from "@/lib/wardrobe/weeklyOutfits";
 
-export const HISTORY_WINDOW_DAYS = 120;
-export const HISTORY_MAX_ROWS = 300;
+const HISTORY_WINDOW_DAYS = 120;
+const HISTORY_MAX_ROWS = 300;
 const LIKED_MAX_ROWS = 300;
 
 interface OutfitHistoryRow {
@@ -40,7 +40,7 @@ interface OutfitHistoryRow {
   outfit_items: Array<{ wardrobe_item_id: string; position: number | null }> | null;
 }
 
-export function mapHistoryRow(row: OutfitHistoryRow): WornOutfit | null {
+function mapHistoryRow(row: OutfitHistoryRow): WornOutfit | null {
   if (!row.worn_at) return null;
   const itemIds = [...(row.outfit_items ?? [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
@@ -56,7 +56,7 @@ export function mapHistoryRow(row: OutfitHistoryRow): WornOutfit | null {
 }
 
 /** Tenues portées sur la fenêtre glissante, de la plus récente à la plus ancienne. */
-export function useOutfitHistory() {
+function useOutfitHistory() {
   const { user } = useAuth();
   const today = useLocalToday();
 
@@ -88,7 +88,7 @@ interface LikedRow {
 }
 
 /** Pièces de chaque tenue aimée 👍 (les plus récentes d'abord). */
-export function useLikedOutfitItems() {
+function useLikedOutfitItems() {
   const { user } = useAuth();
 
   return useQuery({
@@ -216,7 +216,7 @@ function useWeekPreferences(weekStart: string) {
   return { prefs, update };
 }
 
-export interface WeeklyOutfits {
+interface WeeklyOutfits {
   weekStart: string;
   today: string;
   days: WeekDayPlan[];

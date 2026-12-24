@@ -11,7 +11,7 @@ import type { MuscleId } from "../muscleMapping";
 import type { RelevanceLabel, RelevanceScore, TrainingObjective } from "./types";
 import type { RoleMap } from "./muscleRoles";
 
-export interface RelevanceInput {
+interface RelevanceInput {
   exerciseName: string;
   roles: RoleMap;
   objective: TrainingObjective;

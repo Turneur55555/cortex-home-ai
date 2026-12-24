@@ -10,7 +10,7 @@
 import { normalize } from "./exerciseCatalog";
 import { resolveMuscleRoles } from "./analysis/muscleRoles";
 
-export interface SimilarCandidate {
+interface SimilarCandidate {
   name: string;
   group: string;
 }

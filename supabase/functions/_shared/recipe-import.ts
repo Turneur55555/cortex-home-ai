@@ -69,8 +69,6 @@ export const RECIPE_TAGS = [
   "Quick Recipe",
 ] as const;
 
-export type RecipeTag = (typeof RECIPE_TAGS)[number];
-
 export interface RecipeExtraction {
   title: string;
   imageUrl: string | null;
@@ -102,7 +100,7 @@ export interface SourceHandler {
 // ─── Erreurs typées — un code par famille de cause, pour un message précis ────
 // côté utilisateur (voir RecipeImportSheet.tsx qui affiche `error.message`).
 
-export type RecipeImportErrorCode =
+type RecipeImportErrorCode =
   | "invalid_url"
   | "private_post"
   | "deleted_post"

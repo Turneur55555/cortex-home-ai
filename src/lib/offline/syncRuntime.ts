@@ -28,7 +28,7 @@ import type { ConflictRecord, SyncOperation } from "./types";
  * observable branché côté React par `useSyncExternalStore`.
  */
 
-export interface SyncRuntimeSnapshot {
+interface SyncRuntimeSnapshot {
   isSyncing: boolean;
   pendingCount: number;
   failedCount: number;

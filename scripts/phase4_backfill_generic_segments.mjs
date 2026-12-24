@@ -126,7 +126,7 @@ export function canonicalizeExerciseLabel(rawLabel) {
 // ============================================================
 // Exécution
 // ============================================================
-export async function main() {
+async function main() {
   const supabase = getSupabaseClient();
 
   const report = {

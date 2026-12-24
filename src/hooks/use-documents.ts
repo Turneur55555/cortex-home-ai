@@ -39,7 +39,7 @@ export type FitnessJournalEntry = {
 };
 
 // Réponse de l'edge function analyze-pdf — pure analyse, n'écrit jamais en base.
-export type AnalysisResult = {
+type AnalysisResult = {
   summary: string;
   key_insights: string[];
   alerts: string[];
@@ -55,11 +55,11 @@ export type AnalysisResult = {
 };
 
 // Réponse du RPC transactionnel deposit_document_analysis.
-export type ModuleDepositReport = {
+type ModuleDepositReport = {
   written: Array<Record<string, unknown>>;
   skipped: Array<Record<string, unknown>>;
 };
-export type DepositReport = Partial<
+type DepositReport = Partial<
   Record<"body" | "nutrition" | "supplements" | "fitness_template", ModuleDepositReport>
 >;
 

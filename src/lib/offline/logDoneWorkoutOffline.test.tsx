@@ -67,7 +67,7 @@ import {
   workoutsRepo,
 } from "@/hooks/use-fitness";
 import { localDateYMD, addDaysYMD } from "@/lib/dates";
-import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutGuard";
+import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutStart";
 import { resetOfflineDbForTests } from "./db";
 import { listAllOperations } from "./syncQueue";
 

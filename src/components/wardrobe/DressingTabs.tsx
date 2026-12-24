@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
-export type DressingTab = "aujourdhui" | "vestiaire" | "style";
+type DressingTab = "aujourdhui" | "vestiaire" | "style";
 
 const TABS: Array<{ key: DressingTab; label: string; to: string }> = [
   { key: "aujourdhui", label: "Aujourd'hui", to: "/dressing" },

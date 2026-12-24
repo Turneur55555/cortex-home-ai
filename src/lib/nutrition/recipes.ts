@@ -13,7 +13,7 @@ export interface MacroTotals {
   fat: number;
 }
 
-export interface IngredientMacroInput {
+interface IngredientMacroInput {
   /** Masse normalisée de l'ingrédient (g). null/0 -> contribution nulle. */
   grams: number | null | undefined;
   caloriesPer100g?: number | null;
@@ -26,7 +26,7 @@ const num = (v: number | null | undefined): number =>
   v != null && Number.isFinite(v) && v > 0 ? v : 0;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-export const EMPTY_MACROS: MacroTotals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+const EMPTY_MACROS: MacroTotals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 
 /** Macros d'un seul ingrédient (per_100g × grams / 100). */
 function ingredientMacros(input: IngredientMacroInput): MacroTotals {

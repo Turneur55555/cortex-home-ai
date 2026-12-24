@@ -25,13 +25,13 @@ const supabase = supabaseTyped as any;
  * Colonnes présentes en base (projet bcwfvpwxzlmkxobvbtzp) mais absentes du
  * `types.ts` généré (dérive documentée, cf. src/integrations/supabase/db.ts).
  */
-export type NutritionRow = Tables<"nutrition"> & {
+type NutritionRow = Tables<"nutrition"> & {
   updated_at?: string;
   recipe_id?: string | null;
 };
 
 /** Insert journal nutrition — `recipe_id` inclus (voir NutritionRow). */
-export type NutritionInsert = Omit<TablesInsert<"nutrition">, "user_id"> & {
+type NutritionInsert = Omit<TablesInsert<"nutrition">, "user_id"> & {
   recipe_id?: string | null;
 };
 

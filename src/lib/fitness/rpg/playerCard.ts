@@ -34,7 +34,7 @@ import {
   groupForCategory,
   groupFromName,
   type StrengthGroup,
-} from "@/lib/fitness/rpg/strengthCard";
+} from "@/lib/fitness/rpg/strengthGroups";
 
 // ── Groupes ─────────────────────────────────────────────────────────────
 
@@ -117,16 +117,16 @@ const ZONE_GROUPS: Record<string, PlayerGroup> = {
 // ── Réglages (éditer ici, jamais le moteur) ─────────────────────────────
 
 export const BASE_STAT = 40;
-export const MAX_STAT = 99;
-export const PALIER_EVERY = 10;
-export const COURSE_GAUGE_POINTS = 10;
+const MAX_STAT = 99;
+const PALIER_EVERY = 10;
+const COURSE_GAUGE_POINTS = 10;
 
 /** Séries nécessaires pour passer de `value` à `value + 1`. */
 export function gaugeNeed(value: number): number {
   return Math.max(1, Math.ceil(4 + (value - BASE_STAT) * 0.35));
 }
 
-export function isPalier(value: number): boolean {
+function isPalier(value: number): boolean {
   return value % PALIER_EVERY === 0 && value < MAX_STAT;
 }
 
@@ -145,7 +145,7 @@ export function setPoints(
   return Math.round(reps * 10);
 }
 
-export interface BestSet {
+interface BestSet {
   points: number;
   weight: number | null;
   reps: number;
@@ -356,7 +356,7 @@ function emptyStats(): Record<PlayerGroup, SimStat> {
   ) as Record<PlayerGroup, SimStat>;
 }
 
-export function overallOf(values: readonly number[]): number {
+function overallOf(values: readonly number[]): number {
   if (values.length === 0) return BASE_STAT;
   return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 }
@@ -452,10 +452,10 @@ function simulate(sessions: readonly Session[], stopBeforeId?: string): SimResul
 
 // ── Combat ──────────────────────────────────────────────────────────────
 
-export type RoundResult = "win" | "draw" | "loss";
-export type FightResult = "V" | "N" | "D";
+type RoundResult = "win" | "draw" | "loss";
+type FightResult = "V" | "N" | "D";
 
-export interface FightRound {
+interface FightRound {
   name: string;
   group: PlayerGroup | null;
   me: BestSet & { sets: number };
@@ -589,14 +589,14 @@ export interface NextUp {
   setsLeft?: number;
 }
 
-export interface Attribute {
+interface Attribute {
   key: "regularite" | "volume" | "progression" | "endurance";
   label: string;
   value: number;
   detail: string;
 }
 
-export interface ReportLine {
+interface ReportLine {
   tone: "ok" | "warn";
   title: string;
   detail: string;
@@ -835,7 +835,7 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
 }
 
 /** La plus longue fenêtre où la note globale n'a presque pas bougé. */
-export function longestPlateau(
+function longestPlateau(
   history: ReadonlyArray<{ date: string; overall: number }>,
 ): { from: string; to: string; gain: number } | null {
   let best: { from: string; to: string; gain: number; len: number } | null = null;

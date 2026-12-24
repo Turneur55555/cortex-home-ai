@@ -5,7 +5,7 @@ import { expect, type Page } from "@playwright/test";
  * Surcharge possible via les variables d'env E2E_EMAIL / E2E_PASSWORD.
  * Sinon on génère un email unique par run (utilisé pour le test signup).
  */
-export const SHARED_EMAIL =
+const SHARED_EMAIL =
   process.env.E2E_EMAIL ?? `e2e+${Date.now()}@icortex-test.local`;
 export const SHARED_PASSWORD = process.env.E2E_PASSWORD ?? "Test1234!Strong";
 
@@ -26,7 +26,7 @@ export async function signUp(page: Page, email: string, password: string) {
   await page.getByTestId("auth-submit").click();
 }
 
-export async function signIn(page: Page, email: string, password: string) {
+async function signIn(page: Page, email: string, password: string) {
   await gotoLogin(page);
   await page.getByTestId("auth-tab-login").click();
   await page.getByTestId("auth-email").fill(email);

@@ -4,10 +4,10 @@
 // responsabilité de recipe-variant-engine.ts — ce module ne fait que parler à
 // l'IA et parser sa réponse brute.
 import { INGREDIENT_CATEGORIES } from "./recipe-import.ts";
-import type { RecipeVariantRequestType, RecipeVariantSourceSnapshot } from "./recipe-variants.ts";
+import type { RecipeVariantRequestType,RecipeVariantSourceSnapshot } from "./recipe-variants.ts";
 import { RecipeVariantError } from "./recipe-variants.ts";
 
-export const RECIPE_VARIANTS_TOOL = {
+const RECIPE_VARIANTS_TOOL = {
   type: "function",
   function: {
     name: "save_recipe_variants",

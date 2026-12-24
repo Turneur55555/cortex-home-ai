@@ -42,7 +42,7 @@ export type { BiologicalSex };
  * précisément comment une estimation historique a été produite si une
  * seconde formule est ajoutée plus tard (§8 du brief).
  */
-export type BodyFatFormula = "navy_v1";
+type BodyFatFormula = "navy_v1";
 
 const INCHES_PER_CM = 1 / 2.54;
 
@@ -54,13 +54,6 @@ function isValidPositiveFinite(value: number | null | undefined): value is numbe
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
-/** Mensurations requises selon le sexe (§4 du brief) — jamais demander une donnée inutile au calcul. */
-export function requiredMeasurementsForSex(
-  sex: BiologicalSex,
-): Array<"waistCm" | "neckCm" | "hipCm"> {
-  return sex === "femme" ? ["waistCm", "neckCm", "hipCm"] : ["waistCm", "neckCm"];
-}
-
 export interface NavyMeasurementsInput {
   sex: BiologicalSex | null;
   heightCm: number | null;
@@ -70,9 +63,9 @@ export interface NavyMeasurementsInput {
   hipCm: number | null;
 }
 
-export type BodyFatEstimationStatus = "ok" | "missing_data" | "invalid_measurements";
+type BodyFatEstimationStatus = "ok" | "missing_data" | "invalid_measurements";
 
-export interface BodyFatEstimationResult {
+interface BodyFatEstimationResult {
   status: BodyFatEstimationStatus;
   /** Arrondi à 1 décimale — `null` si `status !== "ok"`, jamais NaN. */
   bodyFatPercent: number | null;

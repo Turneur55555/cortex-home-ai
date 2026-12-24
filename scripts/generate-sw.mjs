@@ -18,8 +18,8 @@ import { access, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { resolvePublicDir } from "./build-output.mjs";
 
-export const PUBLIC_DIR = resolvePublicDir();
-export const SW_DEST = resolve(PUBLIC_DIR, "sw.js");
+const PUBLIC_DIR = resolvePublicDir();
+const SW_DEST = resolve(PUBLIC_DIR, "sw.js");
 
 /** Extrait les chemins des <script src> / <link href> injectés par Vite dans le shell offline. */
 export async function shellAssetUrls(offlineShellPath) {

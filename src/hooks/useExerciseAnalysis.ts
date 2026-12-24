@@ -7,7 +7,7 @@ import { useTrainingObjective } from "@/hooks/useTrainingObjective";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 import { analyzeExercise, type ExerciseAnalysis } from "@/lib/fitness/analysis";
 
-export interface ExerciseAnalysisResult {
+interface ExerciseAnalysisResult {
   isLoading: boolean;
   analysis: ExerciseAnalysis | null;
   sessionCount: number;

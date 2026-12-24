@@ -13,7 +13,7 @@
 import { RANK_TIERS, type RankKey } from "@/lib/fitness/exerciseRanks";
 import { GRADE_NAMES_BY_TITLE, LEVELS_PER_TITLE } from "./titleConfig";
 
-export type PromotionRow = {
+type PromotionRow = {
   tier_index: number;
   xp_at_promotion: number;
   created_at: string;

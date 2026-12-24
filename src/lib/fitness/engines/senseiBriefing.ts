@@ -40,7 +40,7 @@ export interface SenseiBriefing {
   };
 }
 
-export interface BuildSenseiBriefingInput {
+interface BuildSenseiBriefingInput {
   /** Triés du plus récent au plus ancien (ordre natif de useWorkouts()). */
   workouts: Array<{ date: string; discipline?: string | null }>;
   bestPR: { name: string; weight: number } | null;

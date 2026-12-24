@@ -27,7 +27,7 @@ import { createServerRefreshGate } from "./serverRefreshWindow";
  *   60 s après. Aucune donnée locale n'est perdue ni écrasée entre-temps —
  *   la `queryFn` lit toujours le store local complet.
  */
-export const WORKOUTS_SERVER_REFRESH_WINDOW_MS = 60_000;
+const WORKOUTS_SERVER_REFRESH_WINDOW_MS = 60_000;
 
 export const workoutsServerRefreshGate = createServerRefreshGate({
   windowMs: WORKOUTS_SERVER_REFRESH_WINDOW_MS,

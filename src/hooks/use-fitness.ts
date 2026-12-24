@@ -15,7 +15,7 @@ import { identityKey } from "@/lib/fitness/recentExercises";
 import { verifyExerciseRanksForSession } from "@/hooks/useVerifyExerciseRanksForSession";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import { HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
-import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutGuard";
+import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutStart";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
 import { allocateSetNumber, nextSetNumber } from "@/lib/fitness/setNumberAllocation";
@@ -82,7 +82,7 @@ export {
 
 // ---------- Offline repositories (workouts / exercises / exercise_sets) ----------
 
-export interface WorkoutRow {
+interface WorkoutRow {
   id: string;
   user_id: string;
   name: string;
@@ -101,7 +101,7 @@ export interface WorkoutRow {
   updated_at: string;
 }
 
-export interface ExerciseRow {
+interface ExerciseRow {
   id: string;
   user_id: string;
   workout_id: string;
@@ -119,7 +119,7 @@ export interface ExerciseRow {
   updated_at: string;
 }
 
-export interface ExerciseSetRow {
+interface ExerciseSetRow {
   id: string;
   user_id: string;
   exercise_id: string;
@@ -1653,7 +1653,7 @@ export function useCancelWorkout() {
 }
 
 /** Source pour « Refaire en live » : une séance passée avec ses exercices/séries. */
-export type RepeatSourceWorkout = {
+type RepeatSourceWorkout = {
   name: string | null;
   gym_location?: string | null;
   exercises?: Array<{

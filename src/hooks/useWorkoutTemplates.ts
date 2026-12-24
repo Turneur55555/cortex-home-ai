@@ -47,7 +47,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 const TEMPLATES_KEY = ["fitness", "workout_templates"];
 const ACTIVE_KEY = ["fitness", "active_workout"];
 
-export interface WorkoutTemplateExerciseRow {
+interface WorkoutTemplateExerciseRow {
   id: string;
   user_id: string;
   template_id: string;
@@ -73,7 +73,7 @@ export interface WorkoutTemplateExerciseRow {
  *  — c'est ce qui permet de reconstruire l'ordre RÉEL (force + blocs
  *  entremêlés) en fusionnant les deux listes, voir `orderedTemplateItems`
  *  (lib/fitness/workoutTemplates.ts). */
-export interface WorkoutTemplateSegmentRow {
+interface WorkoutTemplateSegmentRow {
   id: string;
   user_id: string;
   template_id: string;
@@ -103,7 +103,7 @@ export interface WorkoutTemplateRow {
   segments: WorkoutTemplateSegmentRow[];
 }
 
-export interface TemplateRow {
+interface TemplateRow {
   id: string;
   user_id: string;
   name: string;
@@ -140,7 +140,7 @@ interface TemplateSegmentInsert {
 
 /** Entrée éditable d'un exercice de modèle — utilisée pour créer/mettre à
  *  jour un modèle depuis l'éditeur (position dérivée de l'ordre du tableau). */
-export interface TemplateExerciseInput {
+interface TemplateExerciseInput {
   name: string;
   superset_group?: number | null;
   default_sets?: number | null;
@@ -151,7 +151,7 @@ export interface TemplateExerciseInput {
 
 /** Musculation hybride (2026-08-19) — entrée éditable d'un bloc métrique de
  *  modèle (voir WorkoutTemplateSegmentRow). */
-export interface TemplateSegmentInput {
+interface TemplateSegmentInput {
   label: string;
   discipline: DisciplineId;
   metricKey?: string | null;
@@ -199,11 +199,11 @@ export function orderedTemplateItems(template: WorkoutTemplateRow): TemplateItem
   );
 }
 
-export const templatesRepo = createOfflineRepository<TemplateRow>("workout_templates");
-export const templateExercisesRepo = createOfflineRepository<WorkoutTemplateExerciseRow>(
+const templatesRepo = createOfflineRepository<TemplateRow>("workout_templates");
+const templateExercisesRepo = createOfflineRepository<WorkoutTemplateExerciseRow>(
   "workout_template_exercises",
 );
-export const templateSegmentsRepo = createOfflineRepository<WorkoutTemplateSegmentRow>(
+const templateSegmentsRepo = createOfflineRepository<WorkoutTemplateSegmentRow>(
   "workout_template_segments",
 );
 

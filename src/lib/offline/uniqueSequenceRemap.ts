@@ -69,7 +69,7 @@ export interface UniqueSequenceRule {
 /** `SMALLINT` PostgreSQL — borne haute de `exercise_sets.set_number`. */
 const SMALLINT_MAX = 32_767;
 
-export const UNIQUE_SEQUENCE_RULES: ReadonlyMap<string, UniqueSequenceRule> = new Map([
+const UNIQUE_SEQUENCE_RULES: ReadonlyMap<string, UniqueSequenceRule> = new Map([
   [
     "exercise_sets",
     {

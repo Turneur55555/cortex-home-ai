@@ -20,17 +20,17 @@
 // — poser un secret `ADMIN_EMAIL` sur le dashboard Supabase en serait une.
 // Le secret `ADMIN_EMAIL`, s'il est posé plus tard, reste prioritaire (permet
 // de changer l'email sans redéployer de code).
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient,type SupabaseClient } from "@supabase/supabase-js";
 
 const DEFAULT_ADMIN_EMAIL = "Turneur555@gmail.com";
 
-export interface AdminAuthResult {
+interface AdminAuthResult {
   ok: true;
   userId: string;
   email: string;
 }
 
-export interface AdminAuthFailure {
+interface AdminAuthFailure {
   ok: false;
   status: number;
   error: string;

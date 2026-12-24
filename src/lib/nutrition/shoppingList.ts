@@ -28,7 +28,7 @@ export interface StockLevel {
   quantity?: number | null;
 }
 
-export interface NeededIngredient {
+interface NeededIngredient {
   itemId: string | null;
   name: string;
   unit: string | null;
@@ -65,7 +65,7 @@ function keyOf(
  * Agrège les ingrédients planifiés en besoins totaux.
  * needed = quantity × servings, sommé par clé.
  */
-export function aggregateNeeds(
+function aggregateNeeds(
   planned: ReadonlyArray<PlannedIngredient> | null | undefined,
 ): NeededIngredient[] {
   const map = new Map<string, NeededIngredient>();

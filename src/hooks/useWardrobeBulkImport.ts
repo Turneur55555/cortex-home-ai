@@ -39,12 +39,12 @@ export { WARDROBE_MAX_FILE_SIZE_BYTES };
 export type { BulkImportProgress, BulkWardrobeProposal };
 
 /** Concurrence bornée — ne jamais lancer plus de N appels Vision/détourage en parallèle. */
-export const WARDROBE_BULK_CONCURRENCY = 3;
+const WARDROBE_BULK_CONCURRENCY = 3;
 
 /** Import massif conçu pour 20-50+ photos (cf. mission Phase 5.1). */
-export const WARDROBE_BULK_MAX_FILES = 80;
+const WARDROBE_BULK_MAX_FILES = 80;
 
-export interface BulkFileRejection {
+interface BulkFileRejection {
   fileName: string;
   message: string;
 }

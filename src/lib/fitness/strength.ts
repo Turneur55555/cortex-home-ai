@@ -47,7 +47,7 @@ type DetailedSet = {
  * on les utilise comme source de vérité ; sinon on retombe sur les colonnes
  * agrégées legacy (sets/reps/weight) de la ligne `exercises`.
  */
-export function exerciseTonnage(ex: {
+function exerciseTonnage(ex: {
   sets?: number | null;
   reps?: number | null;
   weight?: number | null;
@@ -111,7 +111,7 @@ type ActiveTimeSet = {
  * réellement effectuées — jamais du temps de repos. Une série non validée
  * (`completed === false`) ne compte pour aucun temps actif.
  */
-export function setActiveSeconds(s: ActiveTimeSet, secondsPerRep: number): number {
+function setActiveSeconds(s: ActiveTimeSet, secondsPerRep: number): number {
   if (s.completed === false) return 0;
   const explicitDuration = Number(s.duration_seconds);
   if (Number.isFinite(explicitDuration) && explicitDuration > 0) return explicitDuration;

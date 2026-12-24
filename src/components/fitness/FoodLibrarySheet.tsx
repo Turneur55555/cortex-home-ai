@@ -46,7 +46,7 @@ import { catalogFoodIdOf } from "@/lib/nutrition/entrySource";
 type LibraryTab = "all" | "mine" | "favorites" | "meals";
 
 /** Les autres façons d'ajouter, proposées en raccourci en tête de la bibliothèque. */
-export type LibraryQuickAction = "scan" | "barcode" | "voice";
+type LibraryQuickAction = "scan" | "barcode" | "voice";
 
 interface FoodLibrarySheetProps {
   date: string;

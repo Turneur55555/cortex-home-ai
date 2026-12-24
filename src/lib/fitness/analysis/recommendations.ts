@@ -13,7 +13,7 @@ import type {
   TrainingObjective,
 } from "./types";
 
-export interface RecommendationInput {
+interface RecommendationInput {
   comparison: ComparisonReport;
   objective: TrainingObjective;
   /** Moyenne des répétitions du top set. */

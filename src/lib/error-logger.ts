@@ -11,7 +11,7 @@ function generateSupportId(): string {
 
 // ─── types ───────────────────────────────────────────────────────────────────
 
-export type LogLevel = "info" | "warn" | "error" | "critical";
+type LogLevel = "info" | "warn" | "error" | "critical";
 
 type LogPayload = {
   level?: LogLevel;

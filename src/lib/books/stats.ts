@@ -1,6 +1,6 @@
 import type { Book } from "./types";
 
-export type ReadingStats = {
+type ReadingStats = {
   readCount: number;
   readingCount: number;
   toReadCount: number;

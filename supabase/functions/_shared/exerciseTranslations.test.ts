@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe,expect,it } from "vitest";
 import {
-  exactTranslateExerciseName,
-  translateExerciseNameToFrench,
-  translateMuscleToFrench,
-  translateEquipmentToFrench,
-  extractEquipmentFromFrenchLabel,
-} from "./exerciseTranslations";
+exactTranslateExerciseName,
+translateExerciseNameToFrench,
+translateMuscleToFrench,
+translateEquipmentToFrench,
+extractEquipmentFromFrenchLabel,
+} from "./exerciseTranslations.ts";
 
 describe("exactTranslateExerciseName", () => {
   it("traduit les exemples fournis par Nathan", () => {

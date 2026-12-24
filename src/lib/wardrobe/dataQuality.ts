@@ -42,9 +42,9 @@ export interface WardrobePatch {
   seasons?: string[];
 }
 
-export type WardrobeFixKind = "name" | "subcategory" | "color" | "seasons";
+type WardrobeFixKind = "name" | "subcategory" | "color" | "seasons";
 
-export interface WardrobeFixChoice {
+interface WardrobeFixChoice {
   label: string;
   patch: WardrobePatch;
 }
@@ -62,7 +62,7 @@ export interface WardrobeFix {
   choices: WardrobeFixChoice[];
 }
 
-export const ALL_SEASONS = ["printemps", "ete", "automne", "hiver"];
+const ALL_SEASONS = ["printemps", "ete", "automne", "hiver"];
 
 /** Minuscules, sans accent, tout ce qui n'est pas une lettre/chiffre réduit à une espace. */
 function letters(value: string): string {
@@ -109,7 +109,7 @@ const NAME_COLOR_WORDS: Array<{ word: string; color: string }> = (() => {
 })();
 
 /** Couleur nommée dans un nom (« Polo noir » → noir), ou null. */
-export function colorInName(name: string): string | null {
+function colorInName(name: string): string | null {
   const padded = ` ${letters(name)} `;
   for (const { word, color } of NAME_COLOR_WORDS) {
     if (padded.includes(` ${word} `)) return color;
@@ -307,24 +307,6 @@ export function detectWardrobeFixes(items: QualityItem[]): WardrobeFix[] {
   }
 
   return fixes;
-}
-
-/** Noms encore en double après corrections (à départager à la main), groupés. */
-export function remainingDuplicateNames(items: QualityItem[]): string[] {
-  const fixes = detectWardrobeFixes(items);
-  const renamed = new Map(
-    fixes.filter((f) => f.patch?.name).map((f) => [f.itemId, f.patch!.name!] as const),
-  );
-  const counts = new Map<string, { label: string; n: number }>();
-  for (const item of items) {
-    const label = renamed.get(item.id) ?? item.name ?? "";
-    const key = letters(label);
-    if (!key) continue;
-    const entry = counts.get(key) ?? { label, n: 0 };
-    entry.n++;
-    counts.set(key, entry);
-  }
-  return [...counts.values()].filter((c) => c.n > 1).map((c) => c.label);
 }
 
 /** Pièces dont la photo n'est pas encore détourée (Remise à niveau). */

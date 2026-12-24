@@ -25,13 +25,13 @@ const KCAL_PER_GRAM = {
   fats: 9,
 } as const;
 
-export interface MacroGrams {
+interface MacroGrams {
   proteins: number | null | undefined;
   carbs: number | null | undefined;
   fats: number | null | undefined;
 }
 
-export interface DailyTEF {
+interface DailyTEF {
   totalKcal: number;
   proteinTEF: number;
   carbsTEF: number;

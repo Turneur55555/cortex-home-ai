@@ -30,13 +30,6 @@ export interface OfflineSignOutSummary {
   conflictCount: number;
 }
 
-const EMPTY_SUMMARY: OfflineSignOutSummary = {
-  pendingCount: 0,
-  failedCount: 0,
-  blockedCount: 0,
-  conflictCount: 0,
-};
-
 /**
  * Un conflit archivé (`resolution` renseignée) n'est PAS un conflit en
  * attente : `listConflicts` ne renvoie de toute façon que les conflits
@@ -97,10 +90,6 @@ async function ensureFreshSyncPass(userId: string, maxAttempts = 10): Promise<vo
 export async function attemptSyncBeforeSignOut(userId: string): Promise<OfflineSignOutSummary> {
   await ensureFreshSyncPass(userId);
   return getOfflineSignOutSummary(userId);
-}
-
-export function emptyOfflineSignOutSummary(): OfflineSignOutSummary {
-  return { ...EMPTY_SUMMARY };
 }
 
 function plural(count: number, singular: string, pluralForm: string): string {

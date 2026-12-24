@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe,expect,it } from "vitest";
 import {
-  stripDemoQualifiers,
-  deduplicateDatasetRecords,
-  type DedupInput,
-} from "./exerciseDatasetDedup";
+stripDemoQualifiers,
+deduplicateDatasetRecords,
+type DedupInput,
+} from "./exerciseDatasetDedup.ts";
 
 describe("stripDemoQualifiers", () => {
   it("retire les marqueurs d'angle caméra", () => {

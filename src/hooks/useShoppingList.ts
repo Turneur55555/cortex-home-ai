@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
-const supabase = supabaseTyped as any;
 import {
   buildShoppingList,
   type PlannedIngredient,
@@ -13,6 +12,7 @@ import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offlin
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { useAuth } from "@/hooks/use-auth";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+const supabase = supabaseTyped as any;
 
 /**
  * Liste de courses depuis des recettes sélectionnées (module "Recettes" —
@@ -187,19 +187,6 @@ export function useToggleShoppingItem() {
     mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
       if (!user) throw new Error("Non authentifié");
       await shoppingListRepo.update(id, user.id, { done });
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: shoppingListKey }),
-    onError: (e: Error) => toast.error(e.message),
-  });
-}
-
-export function useDeleteShoppingItem() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await shoppingListRepo.remove(id, user.id);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: shoppingListKey }),
     onError: (e: Error) => toast.error(e.message),

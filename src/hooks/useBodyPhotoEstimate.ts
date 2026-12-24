@@ -56,7 +56,7 @@ function base64ToBlob(b64: string, mime: string): Blob {
   return new Blob([arr], { type: mime });
 }
 
-export interface SaveBodyPhotoAnalysisInput {
+interface SaveBodyPhotoAnalysisInput {
   date: string;
   weightKg: number | null;
   estimate: PhotoBodyFatEstimate;
@@ -188,7 +188,7 @@ export function useSaveBodyPhotoAnalysis() {
   });
 }
 
-export interface BodyPhotoAnalysisMeta {
+interface BodyPhotoAnalysisMeta {
   id: string;
   bodyTrackingId: string;
   frontPath: string;

@@ -7,8 +7,6 @@ const Popover = PopoverPrimitive.Root;
 
 const PopoverTrigger = PopoverPrimitive.Trigger;
 
-const PopoverAnchor = PopoverPrimitive.Anchor;
-
 /**
  * Rendu via PopoverPrimitive.Portal dans document.body — échappe à tout
  * ancêtre `overflow-hidden`/`overflow-clip` (ex: les lignes swipeable de
@@ -34,4 +32,4 @@ const PopoverContent = React.forwardRef<
 ));
 PopoverContent.displayName = PopoverPrimitive.Content.displayName;
 
-export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent };
+export { Popover, PopoverTrigger, PopoverContent };

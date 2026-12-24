@@ -27,7 +27,7 @@ function belongsToCanonicalProject(value: string | undefined): boolean {
   return !!value && value.includes(SUPABASE_PROJECT_REF);
 }
 
-export function enforceCanonicalSupabaseEnv(): void {
+function enforceCanonicalSupabaseEnv(): void {
   const env = typeof process !== "undefined" ? process.env : undefined;
   if (!env) return;
 

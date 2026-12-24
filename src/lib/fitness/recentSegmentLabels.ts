@@ -13,7 +13,7 @@
 // liste "récents" est vide.
 // ============================================================
 
-export interface SegmentWorkoutLike {
+interface SegmentWorkoutLike {
   metadata: { segments?: ReadonlyArray<{ label?: string | null }> } | null;
 }
 

@@ -180,10 +180,10 @@ export type NeatMethod =
   | "wearable_active_calories"
   | "steps_estimate"
   | "insufficient_data";
-export type NeatSource = "profile" | "wearable" | "computed" | "none";
-export type NeatConfidence = "medium" | "high" | "insufficient";
+type NeatSource = "profile" | "wearable" | "computed" | "none";
+type NeatConfidence = "medium" | "high" | "insufficient";
 
-export interface NeatResult {
+interface NeatResult {
   /** null uniquement quand method === "insufficient_data" — jamais un NEAT inventé. */
   kcal: number | null;
   method: NeatMethod;
@@ -191,7 +191,7 @@ export interface NeatResult {
   confidence: NeatConfidence;
 }
 
-export interface NeatInput {
+interface NeatInput {
   /** BMR du jour (computeBMR) — source du calcul Cortex-native, méthode principale. */
   bmr: number | null | undefined;
   /** Catégorie d'activité quotidienne HORS SPORT déclarée (metabolic_profile.activity_level). */

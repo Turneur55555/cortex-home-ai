@@ -15,7 +15,7 @@ import { canonicalWardrobeColor, canonicalWardrobeSubcategory } from "@/lib/ward
  */
 
 /** Écrit UNIQUEMENT les champs fournis (à la différence de `updateWardrobeItemRecord`). */
-export async function patchWardrobeItemRecord(
+async function patchWardrobeItemRecord(
   authUserId: string,
   itemId: string,
   patch: WardrobePatch & { processed_storage_path?: string },
@@ -50,7 +50,7 @@ async function requireUserId(): Promise<string> {
   return user.id;
 }
 
-export interface WardrobeFixToApply {
+interface WardrobeFixToApply {
   itemId: string;
   patch: WardrobePatch;
 }
@@ -80,7 +80,7 @@ export function useApplyWardrobeFixes() {
 }
 
 /** Télécharge l'original, le détoure dans le navigateur, publie `processed.webp`. */
-export async function detourWardrobeItem(
+async function detourWardrobeItem(
   authUserId: string,
   item: Pick<WardrobeItemView, "id" | "storage_path">,
 ): Promise<void> {

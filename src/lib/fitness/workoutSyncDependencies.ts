@@ -25,7 +25,7 @@ import { isOptimisticId } from "@/lib/offline/pendingOptimisticId";
 
 /** Formes minimales attendues — volontairement structurelles, pour que ce
  *  module ne dépende d'aucun type de hook. */
-export interface WorkoutChildRows {
+interface WorkoutChildRows {
   exercises: ReadonlyArray<{ id: string; workout_id: string }>;
   exerciseSets: ReadonlyArray<{ id: string; exercise_id: string }>;
   workoutSegments: ReadonlyArray<{ id: string; workout_id: string }>;

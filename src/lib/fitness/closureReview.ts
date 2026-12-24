@@ -24,7 +24,7 @@
 
 import { MAX_PLAUSIBLE_SESSION_MINUTES } from "@/lib/fitness/sessionDuration";
 
-export interface ReviewableSet {
+interface ReviewableSet {
   id: string;
   set_number: number;
   reps: number | null;
@@ -39,7 +39,7 @@ export interface ReviewableExercise {
 }
 
 /** Une série saisie mais pas cochée — ce que le récap montre au joueur. */
-export interface PendingSet {
+interface PendingSet {
   setId: string;
   exerciseName: string;
   /** Rang de la série dans l'exercice, tel que l'écran l'affiche (1, 2, 3…). */
@@ -48,7 +48,7 @@ export interface PendingSet {
   weight: number | null;
 }
 
-export interface ClosureReview {
+interface ClosureReview {
   /** Séries cochées. */
   validatedSets: number;
   /** Séries non cochées qui portent des répétitions exploitables. */
@@ -142,10 +142,7 @@ export function applyClosureDecision<
   };
 }
 
-export type DurationInput =
-  | { kind: "empty" }
-  | { kind: "value"; minutes: number }
-  | { kind: "invalid" };
+type DurationInput = { kind: "empty" } | { kind: "value"; minutes: number } | { kind: "invalid" };
 
 /**
  * Lecture de la durée saisie dans le récap : « 45 », « 45 min », « 1h10 », « 1 h », « 1h05 ».

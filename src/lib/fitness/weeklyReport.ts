@@ -40,7 +40,7 @@ import { addDaysYMD, localDateYMD, localWeekStartYMD } from "@/lib/dates";
 import { computeRecordsBySession, type SessionRecord } from "@/lib/fitness/chronicles";
 import { buildSessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
-import { formatKg, type TodayWorkout } from "@/lib/fitness/todayCard";
+import { type TodayWorkout } from "@/lib/fitness/todayCard";
 import type { ExerciseLike } from "@/lib/fitness/workoutGrouping";
 import {
   buildWeekView,
@@ -61,7 +61,7 @@ export type ReportWorkout = TodayWorkout & {
 /** Une ligne du plan avec de quoi dater sa dernière modification. `weekly_plan_days` s'y range tel quel. */
 export type ReportPlanRow = PlanDayRow;
 
-export interface WeeklyReportInput {
+interface WeeklyReportInput {
   /** Lundi de la semaine voulue, yyyy-MM-dd (date locale). */
   weekStart: string;
   workouts: readonly ReportWorkout[];
@@ -70,7 +70,7 @@ export interface WeeklyReportInput {
 
 // ── Sorties ─────────────────────────────────────────────────────────────
 
-export interface ReportRecord {
+interface ReportRecord {
   key: string;
   name: string;
   weight: number;
@@ -450,9 +450,6 @@ export function weekReportTeaser(input: {
     subtitle: `Semaine ${report.weekNumber} · ${parts.join(", ")}`,
   };
 }
-
-/** « 18 420 kg » — pour l'affichage du volume. */
-export const describeVolume = (volumeKg: number): string => `${formatKg(volumeKg)} kg`;
 
 /** « 4 h 10 » ; moins d'une heure : « 45 min ». */
 export function describeMinutes(minutes: number): string {

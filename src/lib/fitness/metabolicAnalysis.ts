@@ -27,10 +27,7 @@ import type {
  * qualité des données, jamais un pourcentage scientifique (ex. "95 %
  * fiable" est explicitement interdit par le brief Phase 3C §9).
  */
-export const CONFIDENCE_COPY: Record<
-  AdaptiveTdeeConfidence,
-  { label: string; description: string }
-> = {
+const CONFIDENCE_COPY: Record<AdaptiveTdeeConfidence, { label: string; description: string }> = {
   low: {
     label: "Faible",
     description:
@@ -47,7 +44,7 @@ export const CONFIDENCE_COPY: Record<
   },
 };
 
-export const CALIBRATION_STATE_COPY: Record<AdaptiveTdeeCalibrationState, string> = {
+const CALIBRATION_STATE_COPY: Record<AdaptiveTdeeCalibrationState, string> = {
   model_only: "Modèle initial",
   calibrating: "Calibration en cours",
   adapted: "Calibré",
@@ -75,7 +72,7 @@ const MODELED_COMPONENT_LABELS: Record<
 // Types
 // ---------------------------------------------------------------------
 
-export interface ModeledComponentRow {
+interface ModeledComponentRow {
   key: keyof DailyTDEE["components"];
   label: string;
   acronym: string;
@@ -83,25 +80,25 @@ export interface ModeledComponentRow {
   kcal: number | null;
 }
 
-export interface ModeledAnalysis {
+interface ModeledAnalysis {
   status: DailyTDEE["status"];
   totalKcal: number | null;
   components: ModeledComponentRow[];
 }
 
 /** Progression vers un TDEE observé "établi" — critères, jamais une date fabriquée (Phase 3C §7). */
-export interface CalibrationProgressCriterion {
+interface CalibrationProgressCriterion {
   current: number;
   required: number;
 }
 
-export interface CalibrationProgress {
+interface CalibrationProgress {
   weighIns: CalibrationProgressCriterion;
   nutritionCoveragePercent: CalibrationProgressCriterion;
   calendarDays: CalibrationProgressCriterion;
 }
 
-export type ObservedAnalysis =
+type ObservedAnalysis =
   | {
       available: false;
       reason: string;
@@ -118,7 +115,7 @@ export type ObservedAnalysis =
       confidence: { label: string; description: string };
     };
 
-export interface CalibrationAnalysis {
+interface CalibrationAnalysis {
   state: AdaptiveTdeeCalibrationState;
   stateLabel: string;
   adaptiveTdeeKcal: number | null;

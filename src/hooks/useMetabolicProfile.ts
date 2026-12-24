@@ -5,7 +5,7 @@ import { db } from "@/integrations/supabase/db";
 import { isBiologicalSex, type BiologicalSex } from "@/lib/fitness/metabolism";
 import { isNeatActivityLevel, type NeatActivityLevel } from "@/lib/fitness/neat";
 
-export interface MetabolicProfile {
+interface MetabolicProfile {
   sex: BiologicalSex | null;
   age: number | null;
   /** Catégorie métier stable (voir lib/fitness/neat.ts) — jamais un coefficient numérique. */
@@ -42,7 +42,7 @@ export function useMetabolicProfile() {
   });
 }
 
-export interface MetabolicProfileInput {
+interface MetabolicProfileInput {
   sex: BiologicalSex;
   age: number;
   /** Catégorie d'activité quotidienne HORS SPORT (voir lib/fitness/neat.ts) — optionnel. */

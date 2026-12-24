@@ -19,7 +19,7 @@ import type { RankState } from "@/lib/fitness/exerciseRanks";
  * reconnu (curls, extensions, écartés, abdos...) — présenté comme "Polyvalent"
  * plutôt que comme une fausse spécialisation.
  */
-export const CHARACTER_CLASS_LABELS: Record<ExerciseFamily, string> = {
+const CHARACTER_CLASS_LABELS: Record<ExerciseFamily, string> = {
   squat_presse_jambes: "Maître des Fondations",
   deadlift_tirage_hanche: "Maître des Hanches",
   developpe_couche: "Maître des Poussées",
@@ -29,7 +29,7 @@ export const CHARACTER_CLASS_LABELS: Record<ExerciseFamily, string> = {
   isolation: "Maître Polyvalent",
 };
 
-export interface CharacterClassFamilyShare {
+interface CharacterClassFamilyShare {
   family: ExerciseFamily;
   className: string;
   volume: number;

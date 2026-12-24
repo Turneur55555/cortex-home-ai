@@ -1,3 +1,5 @@
+import { createExclusiveRunner } from "@/lib/exclusiveByKey";
+
 /**
  * CHANTIER 8 (A1, volet 3) — ATTRIBUTION DU NUMÉRO DE SÉRIE.
  *
@@ -54,35 +56,7 @@ export function nextSetNumber(params: {
 }
 
 /**
- * Chaîne de promesses par exercice — une seule allocation en vol à la fois
- * pour un exercice donné. L'entrée est retirée dès que la chaîne est
- * retombée au repos : la table ne grossit pas avec le nombre d'exercices
- * rencontrés dans la session.
+ * Exécute l'allocation + l'écriture d'une série en exclusion mutuelle PAR EXERCICE : l'allocation
+ * suivante voit toujours la série précédente déjà écrite.
  */
-const chains = new Map<string, Promise<unknown>>();
-
-/**
- * Exécute `task` en EXCLUSION MUTUELLE pour cet exercice : le calcul du numéro
- * et l'écriture qui le consomme forment une section critique, si bien que la
- * lecture suivante voit toujours l'écriture précédente.
- *
- * Strictement LOCAL et sans réseau : une séance reste entièrement utilisable
- * hors ligne. La sérialisation est par exercice, jamais globale — ajouter une
- * série à un exercice n'attend jamais un autre exercice.
- *
- * Un échec de `task` est propagé à SON appelant et n'empoisonne pas la chaîne :
- * l'allocation suivante démarre normalement.
- */
-export function allocateSetNumber<T>(exerciseId: string, task: () => Promise<T>): Promise<T> {
-  const previous = chains.get(exerciseId) ?? Promise.resolve();
-  // `catch` sur le maillon précédent uniquement : l'erreur a déjà été rendue à
-  // son propre appelant, elle ne doit ni se propager ici ni interrompre la file.
-  const result = previous.then(task, task);
-  const chained = result.catch(() => undefined);
-  chains.set(exerciseId, chained);
-  void chained.then(() => {
-    // Ne libère que si personne ne s'est enchaîné entre-temps.
-    if (chains.get(exerciseId) === chained) chains.delete(exerciseId);
-  });
-  return result;
-}
+export const allocateSetNumber = createExclusiveRunner();

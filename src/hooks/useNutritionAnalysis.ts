@@ -12,7 +12,7 @@ export interface AnalysisNutrient {
   status: "ok" | "low" | "deficient" | "unknown";
 }
 
-export interface NutritionAnalysisResult {
+interface NutritionAnalysisResult {
   ok: boolean;
   period_days: number;
   /** Aliments des journées complètes (les seuls qui comptent, INVARIANTS §6.1). */

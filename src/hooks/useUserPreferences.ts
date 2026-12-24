@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 
-export interface UserPreferences {
+interface UserPreferences {
   animations_enabled: boolean;
   height_cm: number | null;
 }

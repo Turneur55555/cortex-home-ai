@@ -24,13 +24,13 @@ import { normalize } from "@/lib/fitness/exerciseCatalog";
  * série-par-série dans ExerciseAnalysisSheet.
  */
 
-export interface ExerciseSessionSet {
+interface ExerciseSessionSet {
   set_number: number;
   reps: number | null;
   weight: number | null;
 }
 
-export interface ExerciseSession {
+interface ExerciseSession {
   workoutId: string;
   date: string;
   sets: ExerciseSessionSet[];

@@ -29,7 +29,7 @@ export interface DailyActivityRow {
   hrv_ms: number | null;
 }
 
-export interface SourcedValue<T> {
+interface SourcedValue<T> {
   value: T;
   source: string;
 }

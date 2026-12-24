@@ -17,7 +17,7 @@ import { DAY_NAMES, isoDayOf, weekDates } from "./weeklyPlan";
 /** Créneaux montrés par semaine : deux cours sont payés plein (plafond 100 XP / 50 XP). */
 export const COURSE_SLOTS_PER_WEEK = 2;
 
-export interface CourseWeekWorkout {
+interface CourseWeekWorkout {
   id: string;
   date: string;
   status: string;
@@ -39,7 +39,7 @@ export type CourseWeekSlot =
     }
   | { kind: "open" };
 
-export interface CourseWeek {
+interface CourseWeek {
   slots: CourseWeekSlot[];
   doneCount: number;
 }

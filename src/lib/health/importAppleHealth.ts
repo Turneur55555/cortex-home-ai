@@ -36,7 +36,7 @@ async function upsertChunks<T>(
   return { inserted, errors };
 }
 
-export interface ImportSummary {
+interface ImportSummary {
   body: number;
   workouts: number;
   activity: number;

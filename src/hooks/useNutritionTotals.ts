@@ -5,14 +5,14 @@ import type { useNutritionGoals } from "./useNutritionGoals";
 type NutritionData = ReturnType<typeof useNutrition>["data"];
 type NutritionGoalsData = ReturnType<typeof useNutritionGoals>["data"];
 
-export type NutritionTotals = {
+type NutritionTotals = {
   calories: number;
   proteins: number;
   carbs: number;
   fats: number;
 };
 
-export type NutritionRemaining = {
+type NutritionRemaining = {
   calories: number | null;
   proteins: number | null;
   carbs: number | null;

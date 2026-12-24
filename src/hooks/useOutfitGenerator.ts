@@ -82,7 +82,7 @@ export function useGenerateOutfits() {
   return { generate, resolveItem, isLoading, isError, wardrobeCount: items?.length ?? 0 };
 }
 
-export interface SaveOutfitInput {
+interface SaveOutfitInput {
   outfit: GeneratedOutfit;
   context: OutfitContext;
   /** "Utiliser cette tenue" (§8) — marque la tenue comme portée maintenant. */
@@ -152,7 +152,7 @@ export function useSaveOutfit() {
   });
 }
 
-export interface SaveOutfitFeedbackInput {
+interface SaveOutfitFeedbackInput {
   outfitId: string;
   liked: boolean;
 }

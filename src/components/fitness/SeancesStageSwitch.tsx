@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { BookOpen, Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type SeancesStage = "arene" | "chroniques";
+type SeancesStage = "arene" | "chroniques";
 
 /**
  * Les deux étages de « Séances » : l'Arène (on s'entraîne) et les Chroniques (on relit ce

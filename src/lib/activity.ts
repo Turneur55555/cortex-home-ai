@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 
-export type ActivityType = "workout" | "meal" | "goal" | "body";
+type ActivityType = "workout" | "meal" | "goal" | "body";
 
 /**
  * Journalise un événement dans user_activity (section « Activité récente » du Profil).

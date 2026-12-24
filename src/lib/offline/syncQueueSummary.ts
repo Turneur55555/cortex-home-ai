@@ -35,7 +35,7 @@ export interface SyncQueueSummaryInput {
   conflictCount: number;
 }
 
-export interface SyncQueueSummary {
+interface SyncQueueSummary {
   /** Ligne principale du bloc Profil. */
   label: string;
   /** Ligne secondaire, `null` quand elle n'apporte rien. */

@@ -9,7 +9,7 @@
 // jamais bloquer une génération de séance (voir courseEngine.ts).
 // ============================================================
 
-export interface HeartRateZone {
+interface HeartRateZone {
   zone: 1 | 2 | 3 | 4 | 5;
   label: string;
   minBpm: number;
@@ -55,7 +55,7 @@ export function formatZoneRange(
 /** Nom de la zone seul (sans bpm), pour l'afficher quand la FC max n'est
  *  pas connue. Convenance : `describeZone` choisit automatiquement entre
  *  ce fallback et `formatZoneRange` selon que la FC max est fournie. */
-export function zoneLabel(zoneNumber: 1 | 2 | 3 | 4 | 5): string {
+function zoneLabel(zoneNumber: 1 | 2 | 3 | 4 | 5): string {
   return ZONE_BOUNDS.find((z) => z.zone === zoneNumber)?.label ?? `Z${zoneNumber}`;
 }
 

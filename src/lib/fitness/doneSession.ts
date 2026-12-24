@@ -48,7 +48,7 @@ export interface DoneSessionTarget {
 }
 
 /** Une série telle qu'elle est stockée. */
-export interface SourceSet {
+interface SourceSet {
   set_number?: number | null;
   reps: number | null | undefined;
   weight: number | null | undefined;
@@ -56,7 +56,7 @@ export interface SourceSet {
 }
 
 /** Un exercice d'une séance de l'historique (`useWorkouts` s'y range tel quel). */
-export interface SourceExercise {
+interface SourceExercise {
   name: string | null;
   position?: number | null;
   image_path?: string | null;
@@ -91,7 +91,7 @@ export interface SourceTemplate {
 // ── Brouillon ───────────────────────────────────────────────────────────
 
 /** Une série en cours de confirmation — en texte, tel que dans le champ. */
-export interface DoneSetDraft {
+interface DoneSetDraft {
   reps: string;
   weight: string;
 }
@@ -308,9 +308,9 @@ export function canPrefillDoneSession(input: {
 // ── Durée proposée ──────────────────────────────────────────────────────
 
 /** En dessous, une durée enregistrée n'est pas celle d'un entraînement (saisie express « 1 min »). */
-export const MIN_REAL_SESSION_MINUTES = 10;
+const MIN_REAL_SESSION_MINUTES = 10;
 
-export interface DurationSuggestion {
+interface DurationSuggestion {
   minutes: number;
   /** Le fait d'où elle vient : la séance du même nom, ou la dernière séance tout court. */
   from: { kind: "same-name" | "last-session"; date: string };
@@ -368,7 +368,7 @@ export interface DoneSessionPayload {
   }[];
 }
 
-export type DoneSessionValidation =
+type DoneSessionValidation =
   | { ok: true; payload: DoneSessionPayload; totalSets: number; volumeKg: number }
   | {
       ok: false;
@@ -378,7 +378,7 @@ export type DoneSessionValidation =
     };
 
 /** Une série : vide (ignorée), exploitable, ou à corriger. */
-export type ParsedDoneSet =
+type ParsedDoneSet =
   | { kind: "empty" }
   | { kind: "set"; reps: number; weight: number }
   | { kind: "invalid" }
@@ -474,7 +474,7 @@ export function describeDoneSessionError(
 // ── Rattrapage ──────────────────────────────────────────────────────────
 
 /** Combien de jours en arrière on propose de rattraper une séance prévue (mesure : J+2, J+3). */
-export const CATCH_UP_DAYS = 3;
+const CATCH_UP_DAYS = 3;
 
 /** Le jour le plus ancien qu'on propose encore de rattraper. */
 export function oldestCatchUpDate(todayDate: string): string {
@@ -484,7 +484,7 @@ export function oldestCatchUpDate(todayDate: string): string {
 // ── Affichage ───────────────────────────────────────────────────────────
 
 /** « 62,5 » — format français, sans zéro inutile. */
-export function formatSetWeight(kg: number): string {
+function formatSetWeight(kg: number): string {
   return kg.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 }
 

@@ -39,13 +39,13 @@ import type { WearableSnapshot } from "@/lib/fitness/engines/wearableTypes";
 import type { AutoProfileWorkout } from "@/lib/fitness/engines/senseiAutoProfile";
 import { MuscleQuestionField, buildMuscuSenseiContext } from "./MuscleQuestionField";
 
-export type CustomQuestionRendererProps = {
+type CustomQuestionRendererProps = {
   value: SenseiAnswerValue;
   onChange: (value: SenseiAnswerValue) => void;
   recoveryMap: Map<MuscleId, MuscleRecovery>;
 };
 
-export type CustomQuestionRenderer = (props: CustomQuestionRendererProps) => ReactElement;
+type CustomQuestionRenderer = (props: CustomQuestionRendererProps) => ReactElement;
 
 export const CUSTOM_QUESTION_RENDERERS: Record<string, CustomQuestionRenderer> = {
   "muscu.muscles": ({ value, onChange, recoveryMap }) => (
@@ -72,7 +72,7 @@ export interface SenseiRuntimeInputs {
   workouts?: ReadonlyArray<AutoProfileWorkout> | null;
 }
 
-export type ContextBuilder = (
+type ContextBuilder = (
   answers: Record<string, SenseiAnswerValue>,
   inputs: SenseiRuntimeInputs,
 ) => SenseiContext;

@@ -58,7 +58,7 @@ type Level = "débutant" | "intermédiaire" | "avancé";
  *  (senseiAutoProfile.ts), exportée pour que StrengthWorkoutEngine puisse
  *  composer avec les standards HYROX (stationSegment) sans redéfinir de
  *  charges/distances par niveau — voir buildHyroxPrepSegments ci-dessous. */
-export type HyroxLevel = Level;
+type HyroxLevel = Level;
 
 export const STATION_IDS = [
   "Running",

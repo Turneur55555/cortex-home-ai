@@ -57,21 +57,21 @@ import { normalize, EXERCISE_CATALOG } from "@/lib/fitness/exerciseCatalog";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
 import { identityKey } from "@/lib/fitness/recentExercises";
 
-export type AutoLevel = "débutant" | "intermédiaire" | "avancé";
-export type AutoGoal = "hypertrophie" | "force" | "endurance" | "perte de poids";
-export type ExerciseTrend = "progression" | "stagnation" | "regression" | "nouveau";
-export type ExercisePace = "rapide" | "normale";
-export type MuscleTrainingStatus = "neglige" | "sous-entraine" | "equilibre" | "surentraine";
-export type FatigueLevel = "faible" | "modérée" | "élevée";
+type AutoLevel = "débutant" | "intermédiaire" | "avancé";
+type AutoGoal = "hypertrophie" | "force" | "endurance" | "perte de poids";
+type ExerciseTrend = "progression" | "stagnation" | "regression" | "nouveau";
+type ExercisePace = "rapide" | "normale";
+type MuscleTrainingStatus = "neglige" | "sous-entraine" | "equilibre" | "surentraine";
+type FatigueLevel = "faible" | "modérée" | "élevée";
 
-export interface AutoProfileSet {
+interface AutoProfileSet {
   reps: number | null;
   weight: number | null;
   completed?: boolean | null;
   rest_seconds?: number | null;
 }
 
-export interface AutoProfileExercise {
+interface AutoProfileExercise {
   name: string;
   exercise_sets?: AutoProfileSet[] | null;
   /** Colonnes résumé (pré set-by-set) — repli uniquement si `exercise_sets`
@@ -93,7 +93,7 @@ export interface AutoProfileWorkout {
 
 /** Progression d'un exercice suivi individuellement (pas une moyenne
  *  globale) — voir en-tête de fichier. */
-export interface ExerciseProgress {
+interface ExerciseProgress {
   name: string;
   muscles: MuscleId[];
   trend: ExerciseTrend;
@@ -114,7 +114,7 @@ export interface ExerciseProgress {
 
 /** Exercice jamais pratiqué par l'utilisateur mais issu du catalogue —
  *  candidat pour combler un manque (muscle négligé/sous-entraîné). */
-export interface NeverDoneExercise {
+interface NeverDoneExercise {
   name: string;
   muscles: MuscleId[];
 }
@@ -122,7 +122,7 @@ export interface NeverDoneExercise {
 /** Volume hebdomadaire moyen (tonnage) par groupe musculaire, sur les
  *  semaines réellement entraînées, avec statut RELATIF aux propres
  *  muscles de l'utilisateur (pas de comparaison inter-utilisateurs). */
-export interface MuscleVolumeEntry {
+interface MuscleVolumeEntry {
   muscle: MuscleId;
   weeklyVolume: number;
   status: MuscleTrainingStatus;
@@ -130,7 +130,7 @@ export interface MuscleVolumeEntry {
 
 /** Résumé d'une séance récente — sert uniquement à éviter que Sensei
  *  reprenne quasiment la même séance à chaque génération. */
-export interface RecentSession {
+interface RecentSession {
   date: string;
   exerciseNames: string[];
   avgReps: number;
@@ -140,13 +140,13 @@ export interface RecentSession {
  *  "famille" au sens le plus fiable qu'on puisse déduire sans référentiel
  *  externe de variantes), celui qui donne le meilleur résultat actuellement
  *  (progression > stagnation > régression), et les alternatives testées. */
-export interface BestVariantGroup {
+interface BestVariantGroup {
   muscles: MuscleId[];
   bestExercise: string;
   alternatives: string[];
 }
 
-export interface FatigueAssessment {
+interface FatigueAssessment {
   level: FatigueLevel;
   /** Raisons factuelles courtes, directement affichables — jamais de texte
    *  générique, uniquement ce qui a réellement contribué au score. */

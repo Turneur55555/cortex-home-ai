@@ -54,7 +54,7 @@ export async function runWithConcurrency<T>(
 
 // ─── Détection de doublons (avertissement uniquement) ───────────────────────
 
-export interface WardrobeDuplicateKey {
+interface WardrobeDuplicateKey {
   subcategory: string | null;
   primaryColor: string | null;
   brand: string | null;
@@ -104,9 +104,9 @@ export function findDuplicateMatches<T extends WardrobeDuplicateKey & { id: stri
 
 // ─── Modèle de proposition (jamais persisté avant validation) ──────────────
 
-export type BulkJobStatus = "en_attente" | "analyse" | "detourage" | "prete" | "erreur" | "validee";
+type BulkJobStatus = "en_attente" | "analyse" | "detourage" | "prete" | "erreur" | "validee";
 
-export type BulkJobErrorStage = "analyse" | "detourage" | "validation" | null;
+type BulkJobErrorStage = "analyse" | "detourage" | "validation" | null;
 
 export interface BulkWardrobeProposal {
   jobId: string;

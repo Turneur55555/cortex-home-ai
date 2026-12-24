@@ -28,11 +28,11 @@ import type { BrowserContext, Request, Route } from "@playwright/test";
  * env-gated.
  */
 
-export const STUB_USER_ID = "00000000-0000-4000-8000-000000000001";
+const STUB_USER_ID = "00000000-0000-4000-8000-000000000001";
 export const STUB_EMAIL = "offline-e2e@example.test";
 export const STUB_PASSWORD = "Test1234!Strong";
 
-export interface StubWrite {
+interface StubWrite {
   method: string;
   /** Chemin PostgREST appelé, ex. `/rest/v1/supplements?on_conflict=id&select=*`. */
   path: string;
@@ -42,7 +42,7 @@ export interface StubWrite {
   body: Record<string, unknown>;
 }
 
-export interface SupabaseStub {
+interface SupabaseStub {
   /** Écritures PostgREST reçues, dans l'ordre. */
   readonly writes: StubWrite[];
   /** Requêtes sortantes NON prévues (bloquées) — doit rester vide. */

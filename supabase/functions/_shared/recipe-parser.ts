@@ -4,11 +4,11 @@
 // AVANT sanitation. La sanitation/bornage + score de confiance final sont la
 // responsabilité de la Nutrition Engine (nutrition-engine.ts) — ce module ne
 // fait que parler à l'IA et parser sa réponse.
-import { INGREDIENT_CATEGORIES, RECIPE_TAGS, RecipeImportError } from "./recipe-import.ts";
+import { INGREDIENT_CATEGORIES,RECIPE_TAGS,RecipeImportError } from "./recipe-import.ts";
 import type { InstagramContent } from "./instagram-provider.ts";
-import { buildLanguageDirective, detectLanguage } from "./recipe-language.ts";
+import { buildLanguageDirective,detectLanguage } from "./recipe-language.ts";
 
-export const RECIPE_TOOL = {
+const RECIPE_TOOL = {
   type: "function",
   function: {
     name: "save_recipe",
@@ -83,7 +83,7 @@ export const RECIPE_TOOL = {
   },
 } as const;
 
-export const RECIPE_SYSTEM_PROMPT = `Tu es un nutritionniste expert qui reconstitue une fiche recette complète à partir du contenu d'un post de réseau social (image/miniature, légende, transcription audio si disponible).
+const RECIPE_SYSTEM_PROMPT = `Tu es un nutritionniste expert qui reconstitue une fiche recette complète à partir du contenu d'un post de réseau social (image/miniature, légende, transcription audio si disponible).
 
 Méthode :
 1. Identifie le plat et son nombre de portions probable.

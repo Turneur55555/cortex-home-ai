@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 const STORAGE_KEY = "icortex.auth.diagnostics.v1";
 const MAX_ENTRIES = 200;
 
-export interface AuthDiagnosticEntry {
+interface AuthDiagnosticEntry {
   ts: string;
   event: string;
   path?: string;
@@ -104,7 +104,7 @@ export function summarizeSession(session: Session | null | undefined) {
   };
 }
 
-export function getAuthStorageSnapshot() {
+function getAuthStorageSnapshot() {
   if (!isBrowser()) {
     return {
       browser: false,
@@ -142,11 +142,11 @@ export function logAuthEvent(event: string, detail?: unknown) {
   writeEntries([...readEntries(), entry]);
 }
 
-export function getAuthDiagnosticsLog() {
+function getAuthDiagnosticsLog() {
   return readEntries();
 }
 
-export function clearAuthDiagnosticsLog() {
+function clearAuthDiagnosticsLog() {
   if (!isBrowser() || !storageAvailable(window.localStorage)) return;
   window.localStorage.removeItem(STORAGE_KEY);
 }

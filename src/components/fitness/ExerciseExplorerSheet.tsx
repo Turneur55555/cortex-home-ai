@@ -120,7 +120,7 @@ async function fileToCompressedBase64(file: File): Promise<{ base64: string; mim
   }
 }
 
-export interface ExerciseExplorerSheetProps {
+interface ExerciseExplorerSheetProps {
   /** "catalog" : tap principal ouvre la fiche. "picker" : tap principal
    *  sélectionne l'exercice immédiatement (onPick). Le reste de l'écran —
    *  recherche, liste, menu "..." — est strictement identique dans les

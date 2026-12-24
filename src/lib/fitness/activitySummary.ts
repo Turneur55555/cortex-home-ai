@@ -5,7 +5,7 @@ import { estimateSessionCalories, type WorkoutForEAT } from "./eat";
 
 export type WorkoutForSummary = WorkoutForEAT;
 
-export interface WeeklyActivitySummary {
+interface WeeklyActivitySummary {
   sessionCount: number;
   caloriesBurned: number;
 }

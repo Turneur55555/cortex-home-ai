@@ -38,7 +38,7 @@ export interface RewardServerSnapshot {
  */
 export type RewardConfirmation = "confirmed" | "syncing" | "awaiting-server";
 
-export interface RewardConfirmationInput {
+interface RewardConfirmationInput {
   /** Instantané serveur relu sur la séance (null tant qu'aucune lecture n'a abouti). */
   snapshot: RewardServerSnapshot | null | undefined;
   /** Une opération de synchronisation subsiste-t-elle pour cette séance ? */

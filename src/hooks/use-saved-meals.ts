@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-const supabase = supabaseTyped as any;
 import type { Json } from "@/integrations/supabase/types";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+const supabase = supabaseTyped as any;
 
 // Repas enregistrés — modèles multi-aliments réutilisables en 1 tap.
 // Client typé : `saved_meals`/`saved_meal_items` et les RPC figurent dans
@@ -28,7 +28,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 // `saved_meal_items` (disponible seulement en ligne) — `saved_meal_items`
 // est donc optionnel sur `SavedMeal`.
 
-export type SavedMealItem = {
+type SavedMealItem = {
   id: string;
   food_id: string | null;
   name: string;
@@ -68,7 +68,7 @@ interface SavedMealRow {
 
 const savedMealsRepo = createOfflineRepository<SavedMealRow>("saved_meals");
 
-export type NewSavedMealItem = {
+type NewSavedMealItem = {
   food_id?: string | null;
   name: string;
   calories: number | null;

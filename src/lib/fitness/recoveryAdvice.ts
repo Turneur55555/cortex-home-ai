@@ -46,7 +46,7 @@ export function worstStatus(ids: MuscleId[], map: Map<MuscleId, MuscleRecovery>)
   return worst ?? "unknown";
 }
 
-export type RecoveryNote = { label: string; hoursRemaining: number | null };
+type RecoveryNote = { label: string; hoursRemaining: number | null };
 
 /** Muscles sélectionnés encore fatigués / en récupération, dédupliqués par label. */
 export function selectionRecovery(
@@ -68,22 +68,6 @@ export function selectionRecovery(
     }
   }
   return { fatigued, recovering };
-}
-
-/** Parmi des groupes candidats, ceux qui sont 'ready' — alternatives à proposer. */
-export function readyAlternatives(
-  candidates: MuscleId[],
-  map: Map<MuscleId, MuscleRecovery>,
-): Array<{ id: MuscleId; label: string }> {
-  const out: Array<{ id: MuscleId; label: string }> = [];
-  const seen = new Set<MuscleId>();
-  for (const id of candidates) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const rec = map.get(id);
-    if (rec && rec.status === "ready") out.push({ id, label: rec.label });
-  }
-  return out;
 }
 
 export type AiRecoveryItem = {

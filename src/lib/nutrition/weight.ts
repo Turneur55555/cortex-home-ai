@@ -120,7 +120,7 @@ export function buildGramPresets(
 
 // ─── Calcul nutritionnel (grammes → macros) ────────────────────────────────
 
-export interface Per100g {
+interface Per100g {
   calories: number | null;
   proteins: number | null;
   carbs: number | null;
@@ -128,7 +128,7 @@ export interface Per100g {
   fiber?: number | null;
 }
 
-export interface WeightCalcResult extends MacroValues {
+interface WeightCalcResult extends MacroValues {
   totalGrams: number;
   fiber: number | null;
   error?: string;
@@ -221,7 +221,7 @@ function keyFor(food: { id?: string | null; name?: string | null } | string): st
   return LS_PREFIX + raw.toLowerCase().trim();
 }
 
-export function loadSavedWeight(food: Parameters<typeof keyFor>[0]): number | null {
+function loadSavedWeight(food: Parameters<typeof keyFor>[0]): number | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(keyFor(food));
@@ -275,7 +275,7 @@ export function safeGrams(g: number | null | undefined): number | null {
   return g != null && Number.isFinite(g) && g > 0 ? Math.round(g * 10) / 10 : null;
 }
 
-export interface AiMealItemInput {
+interface AiMealItemInput {
   name: string;
   grams: number | null | undefined;
   calories: number;
@@ -284,7 +284,7 @@ export interface AiMealItemInput {
   fats: number;
 }
 
-export interface AiMealLogEntry {
+interface AiMealLogEntry {
   name: string;
   calories: number;
   proteins: number;

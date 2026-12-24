@@ -228,7 +228,7 @@ function createRealImporter(config: {
   };
 }
 
-export const instagramImporter = createRealImporter({
+const instagramImporter = createRealImporter({
   kind: "instagram",
   label: "Instagram",
   canHandle: (input) => input.kind === "url" && INSTAGRAM_RE.test(input.value.trim()),

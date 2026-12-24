@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export const TEMPLATE_ICONS: Record<string, LucideIcon> = {
+const TEMPLATE_ICONS: Record<string, LucideIcon> = {
   Dumbbell,
   Flame,
   ArrowUp,
@@ -45,7 +45,7 @@ export function TemplateIcon({ icon, className }: { icon: string; className?: st
 }
 
 /** #6c63ff = couleur par défaut de la palette curée (première option, "primary"). */
-export const TEMPLATE_COLORS: Record<string, string> = {
+const TEMPLATE_COLORS: Record<string, string> = {
   primary: "#6c63ff",
   red: "#ef4444",
   orange: "#f97316",

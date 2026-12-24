@@ -10,7 +10,7 @@
 import { DAY_COMPLETING_MEAL } from "./dayCompletion";
 
 /** À partir de cette heure, le dîner du jour se saisit plutôt en photo. */
-export const QUICK_AI_EVENING_HOUR = 18;
+const QUICK_AI_EVENING_HOUR = 18;
 
 /**
  * Le créneau vide propose-t-il Photo / Dicter en un appui ?

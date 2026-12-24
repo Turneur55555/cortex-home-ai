@@ -31,7 +31,7 @@ export interface DedupInput {
   equipment?: string | null;
 }
 
-export interface DedupResult<T extends DedupInput> {
+interface DedupResult<T extends DedupInput> {
   kept: T[];
   skipped: Array<{ record: T; duplicateOfId: string; reason: string }>;
 }

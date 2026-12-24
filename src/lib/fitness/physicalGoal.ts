@@ -15,14 +15,12 @@
 import type { CalorieStrategyGoal, FatLossRate, MuscleGainRate } from "./calorieStrategy";
 import { isValidBodyFatPercent, type BodyFatMethod } from "./bodyComposition";
 
-export type PhysicalGoalStatus = "active" | "completed" | "cancelled";
-
-export type TargetRate = FatLossRate | MuscleGainRate;
+type TargetRate = FatLossRate | MuscleGainRate;
 
 /** Bornes plausibles pour un poids corporel — mêmes bornes que `body_tracking.weight` (une seule définition dans le projet). */
-export const PHYSICAL_GOAL_WEIGHT_RANGE = { MIN: 20, MAX: 500 } as const;
+const PHYSICAL_GOAL_WEIGHT_RANGE = { MIN: 20, MAX: 500 } as const;
 
-export interface PhysicalGoalStartingSnapshot {
+interface PhysicalGoalStartingSnapshot {
   startedAt: string;
   startingWeightKg: number | null;
   startingBodyFatPercent: number | null;
@@ -30,7 +28,7 @@ export interface PhysicalGoalStartingSnapshot {
   startingLeanMassKg: number | null;
 }
 
-export interface PhysicalGoalTargets {
+interface PhysicalGoalTargets {
   targetWeightKg: number | null;
   targetBodyFatPercent: number | null;
 }
@@ -42,9 +40,7 @@ export interface PhysicalGoalInput {
   starting: Pick<PhysicalGoalStartingSnapshot, "startingWeightKg" | "startingBodyFatPercent">;
 }
 
-export type PhysicalGoalValidationResult =
-  | { status: "valid" }
-  | { status: "invalid"; reasons: string[] };
+type PhysicalGoalValidationResult = { status: "valid" } | { status: "invalid"; reasons: string[] };
 
 function isValidWeight(value: number | null): value is number {
   return (

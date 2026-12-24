@@ -11,7 +11,7 @@ import { OBJECTIVE_LABELS, ROLE_LABELS, type ExerciseAnalysis } from "@/lib/fitn
  * fiche ou revenir sur l'exercice ne relance PAS d'appel réseau.
  */
 
-export interface DeepAIResult {
+interface DeepAIResult {
   text: string | null;
   isLoading: boolean;
   error: string | null;

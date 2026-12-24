@@ -21,7 +21,7 @@
 // (jamais de fiche inventée dans ce cas ; le client bascule sur l'ajout
 // manuel Phase 3, intégralement fonctionnel sans IA).
 import { createClient } from "@supabase/supabase-js";
-import { checkRateLimit, recordRateLimit } from "../_shared/rate-limit.ts";
+import { checkRateLimit,recordRateLimit } from "../_shared/rate-limit.ts";
 
 function buildCors(req: Request) {
   const origin = req.headers.get("origin") ?? "";
@@ -231,7 +231,7 @@ interface RawAnalysis {
   description?: unknown;
 }
 
-export interface WardrobeAnalysisResult {
+interface WardrobeAnalysisResult {
   category: Category;
   category_confidence: number;
   subcategory: (typeof SUBCATEGORIES)[number] | null;

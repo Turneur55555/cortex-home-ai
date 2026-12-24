@@ -4,7 +4,7 @@
 // volontaire de src/lib/nutrition/recipeVariants/types.ts (frontend), comme
 // recipe-import.ts / meal-items.ts (les deux runtimes ne partagent pas de
 // bundler).
-import type { IngredientCategory, RecipeMacrosExtraction } from "./recipe-import.ts";
+import type { IngredientCategory,RecipeMacrosExtraction } from "./recipe-import.ts";
 
 export type RecipeVariantRequestType = "dairy_free_vegan" | "dairy_free_remove" | "more_protein" | "custom";
 
@@ -40,7 +40,7 @@ export interface RecipeVariantResult {
   perServing: RecipeMacrosExtraction;
 }
 
-export type RecipeVariantErrorCode = "invalid_input" | "ai_error" | "timeout" | "rate_limited" | "server_error";
+type RecipeVariantErrorCode = "invalid_input" | "ai_error" | "timeout" | "rate_limited" | "server_error";
 
 export class RecipeVariantError extends Error {
   code: RecipeVariantErrorCode;

@@ -16,19 +16,6 @@
 /** Diviseur de la courbe serveur (sqrt(xp / DIVISOR) + 1). */
 export const XP_LEVEL_DIVISOR = 50;
 
-/**
- * Barème d'XP (miroir informatif du barème serveur, source de vérité dans
- * la migration `20260717120000_rpg_character_xp_backbone.sql`). Exposé ici
- * pour l'affichage/les tests ; l'attribution réelle est 100 % serveur.
- */
-export const CHARACTER_XP = {
-  muscuWorkout: 100,
-  supportWorkout: 25,
-  supportWeeklyCap: 75,
-  muscuPR: 50,
-  streak: 15,
-} as const;
-
 /** Niveau atteint pour une XP donnée — identique au calcul serveur. */
 export function characterLevelForXp(xp: number): number {
   const safe = Math.max(0, xp);
@@ -47,7 +34,7 @@ export function xpAtNextLevel(level: number): number {
   return XP_LEVEL_DIVISOR * l ** 2;
 }
 
-export interface CharacterLevelProgress {
+interface CharacterLevelProgress {
   level: number;
   xp: number;
   /** XP au début du niveau courant. */

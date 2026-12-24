@@ -148,8 +148,7 @@ Trois niveaux, complémentaires, aucun ne remplace les autres :
    rapprochés lisent tous deux l'état d'avant la première écriture ;
 3. **serveur** — index unique partiel `workouts_one_active_per_user`, seul recours contre la
    course entre deux appareils.
-   → `src/hooks/use-fitness.ts` (`assertNoActiveWorkout`), `src/lib/fitness/activeWorkoutStart.ts`,
-   `src/lib/fitness/activeWorkoutGuard.ts`
+   → `src/hooks/use-fitness.ts` (`assertNoActiveWorkout`), `src/lib/fitness/activeWorkoutStart.ts`
    → vérifié par `activeWorkoutStart.test.ts`, `offline/activeWorkoutStartOffline.test.ts`
 
 ### 2.2 `set_number` — allocation locale sérialisée + remappage serveur

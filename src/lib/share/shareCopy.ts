@@ -12,7 +12,7 @@
 import { BRAND_NAME } from "@/lib/brand";
 import { formatKg } from "@/lib/fitness/todayCard";
 
-export interface ShareCopy {
+interface ShareCopy {
   /** Titre de la feuille de partage native. */
   title: string;
   /** Phrase qui accompagne l'image. */

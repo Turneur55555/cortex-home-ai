@@ -6,7 +6,7 @@ import { lazy, type ComponentType, type LazyExoticComponent } from "react";
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- signature générique de React.lazy
-export type PreloadableComponent<T extends ComponentType<any>> = LazyExoticComponent<T> & {
+type PreloadableComponent<T extends ComponentType<any>> = LazyExoticComponent<T> & {
   preload: () => Promise<unknown>;
 };
 

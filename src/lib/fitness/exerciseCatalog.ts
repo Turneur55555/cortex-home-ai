@@ -1,4 +1,4 @@
-export type CatalogExercise = {
+type CatalogExercise = {
   name: string;
   group: string;
   // Additif (dataset externe hasaneyldrm/exercises-dataset, voir
@@ -16,14 +16,6 @@ export function normalize(s: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-}
-
-export function searchExercises(query: string, catalog: CatalogExercise[]): CatalogExercise[] {
-  const q = normalize(query);
-  if (!q) return catalog;
-  return catalog.filter(
-    (e) => normalize(e.name).includes(q) || (e.aliases ?? []).some((a) => normalize(a).includes(q)),
-  );
 }
 
 export const CATALOG_GROUPS: string[] = [

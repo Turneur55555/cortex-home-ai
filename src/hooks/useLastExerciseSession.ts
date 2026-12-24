@@ -69,7 +69,7 @@ import {
  */
 export type { LastSession, LastSessionSet };
 
-export interface LastExerciseSessionQuery {
+interface LastExerciseSessionQuery {
   name: string;
   exerciseReferenceId?: string | null;
 }

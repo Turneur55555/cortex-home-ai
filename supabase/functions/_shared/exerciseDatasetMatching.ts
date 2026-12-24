@@ -24,20 +24,18 @@
 // catégorie seule ne puisse jamais déclencher une fusion automatique sans un
 // minimum de correspondance de nom (garde-fou vérifié par test).
 import {
-  exactTranslateExerciseName,
-  translateExerciseNameToFrench,
-  translateMuscleToFrench,
-  translateEquipmentToFrench,
-  extractEquipmentFromFrenchLabel,
+exactTranslateExerciseName,
+translateExerciseNameToFrench,
+translateMuscleToFrench,
+translateEquipmentToFrench,
+extractEquipmentFromFrenchLabel,
 } from "./exerciseTranslations.ts";
 import { normalizeForMatch as normalize } from "./textNormalize.ts";
-
-export type MatchDecision = "auto_merge" | "needs_review" | "create_new";
 
 /** Réexporté pour compatibilité — voir `textNormalize.ts` pour l'implémentation. */
 export { normalizeForMatch } from "./textNormalize.ts";
 
-export interface ExistingExerciseConfigForMatch {
+interface ExistingExerciseConfigForMatch {
   muscle_group?: string | null;
   secondary_muscles?: string[] | null;
   equipment?: string | null;
@@ -70,7 +68,7 @@ export interface DatasetRecordForMatch {
  * pouvoir afficher "Nom : 86 %", "Muscle principal : 100 %", etc. pour
  * chaque correspondance ambiguë, pas seulement le score global.
  */
-export interface MatchBreakdown {
+interface MatchBreakdown {
   name: number;
   musclePrimary: number;
   secondaryMuscles: number;
@@ -78,16 +76,12 @@ export interface MatchBreakdown {
   category: number;
 }
 
-export interface MatchResult {
+interface MatchResult {
   existingId: string;
   score: number;
   reasons: string[];
   breakdown: MatchBreakdown;
 }
-
-/** Seuils de décision — voir doc pour la justification empirique. */
-export const AUTO_MERGE_THRESHOLD = 0.82;
-export const CREATE_NEW_THRESHOLD = 0.35;
 
 /** Poids des signaux (somme = 1). Le nom reste dominant par construction. */
 const WEIGHT_NAME = 0.55;
@@ -310,25 +304,6 @@ export function scoreCandidate(
   return { existingId: existing.id, score, reasons, breakdown };
 }
 
-/** Meilleure correspondance parmi tous les exercices existants d'une discipline. */
-export function findBestMatch(
-  existingRows: ExistingExerciseForMatch[],
-  dataset: DatasetRecordForMatch,
-): MatchResult | null {
-  let best: MatchResult | null = null;
-  for (const row of existingRows) {
-    const result = scoreCandidate(row, dataset);
-    if (!best || result.score > best.score) best = result;
-  }
-  return best;
-}
-
-export function classifyMatch(score: number): MatchDecision {
-  if (score >= AUTO_MERGE_THRESHOLD) return "auto_merge";
-  if (score <= CREATE_NEW_THRESHOLD) return "create_new";
-  return "needs_review";
-}
-
 /**
  * Convertit un exercice EXISTANT (`ExistingExerciseForMatch`) en un
  * pseudo-enregistrement dataset comparable, pour réutiliser `scoreCandidate`
@@ -367,34 +342,3 @@ export function scoreExercisePair(
   return scoreCandidate(a, toComparableRecord(b));
 }
 
-/**
- * Génère l'ensemble des alias français/anglais à persister sur
- * `exercise_reference.aliases` pour qu'une recherche dans les deux langues
- * retrouve l'exercice (ex. "lat pulldown" ET "tirage vertical" retrouvent la
- * même ligne). Utilisée par l'edge function au moment de l'écriture — pure,
- * ne fait aucune I/O. Ne renvoie que des valeurs non vides, dédupliquées,
- * jamais le nom canonique lui-même (redondant avec `exercise_reference.name`).
- */
-export function buildAliasesForDatasetRecord(
-  dataset: DatasetRecordForMatch,
-  canonicalName: string,
-): string[] {
-  const candidates = [
-    dataset.nameEn,
-    dataset.nameFr,
-    exactTranslateExerciseName(dataset.nameEn),
-    translateExerciseNameToFrench(dataset.nameEn),
-    ...(dataset.datasetAliases ?? []),
-  ];
-  const canonicalKey = normalize(canonicalName);
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    const key = normalize(candidate);
-    if (!key || key === canonicalKey || seen.has(key)) continue;
-    seen.add(key);
-    result.push(candidate);
-  }
-  return result;
-}

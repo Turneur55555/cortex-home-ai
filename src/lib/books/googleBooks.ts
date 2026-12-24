@@ -1,6 +1,6 @@
 import type { BookSearchResult } from "./types";
 
-export const GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes";
+const GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes";
 
 export function googleBooksSearchUrl(query: string): string {
   const params = new URLSearchParams({

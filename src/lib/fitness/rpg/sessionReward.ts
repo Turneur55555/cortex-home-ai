@@ -7,7 +7,7 @@
 // n'est décidée ici (le serveur est l'autorité) — on ne fait que présenter.
 // ============================================================
 
-import { characterLevelForXp, characterLevelProgress } from "./characterLevel";
+import { characterLevelProgress } from "./characterLevel";
 import { titleProgressForXp, type TitleProgress } from "./titleProgress";
 
 /** Une ligne d'XP versée pour la séance (miroir de la table `xp_events`). */
@@ -85,34 +85,6 @@ export interface LevelTransition {
 }
 
 /**
- * Transition de niveau entre l'XP d'avant la séance et celle d'après.
- * Utilisé en repli uniquement (séances antérieures à la migration
- * `20260718120000`, sans `xp_before`/`xp_after` stockés côté serveur) —
- * `xpBefore` y est reconstruit en retirant l'XP de la séance de `xpAfter`,
- * ce qui suppose qu'aucune autre source d'XP n'a été versée depuis. Le
- * niveau est recalculé depuis l'XP (miroir serveur), jamais transmis tel quel.
- */
-export function buildLevelTransition(xpBefore: number, xpAfter: number): LevelTransition {
-  const before = Math.max(0, Math.floor(xpBefore));
-  const after = Math.max(before, Math.floor(xpAfter));
-  const levelBefore = characterLevelForXp(before);
-  const levelAfter = characterLevelForXp(after);
-  const progressBefore = characterLevelProgress(before).progress;
-  // Si on a changé de niveau, la barre "après" se lit dans le NOUVEAU niveau.
-  const progressAfter = characterLevelProgress(after).progress;
-  return {
-    xpBefore: before,
-    xpAfter: after,
-    levelBefore,
-    levelAfter,
-    leveledUp: levelAfter > levelBefore,
-    levelsGained: Math.max(0, levelAfter - levelBefore),
-    progressBefore,
-    progressAfter,
-  };
-}
-
-/**
  * Transition de niveau à partir des compteurs AUTORITATIFS versés côté
  * serveur (`workouts.xp_before/xp_after/level_before/level_after`, migration
  * `20260718120000`). Chemin nominal de l'écran de récompense : aucune
@@ -139,7 +111,7 @@ export function buildLevelTransitionFromServer(
   };
 }
 
-export interface TitleTransition {
+interface TitleTransition {
   before: TitleProgress;
   after: TitleProgress;
   /** true si le Titre OU le Grade a changé pendant la séance. */

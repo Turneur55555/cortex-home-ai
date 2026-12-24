@@ -45,7 +45,7 @@ const NEXT_RANK_MAX_EXTRA_REPS = 40;
  * - `gate` : Olympien et Titan se CONFIRMENT dans le temps (`config.confirmation.gates`) — on dit
  *   alors ce qui manque, en faits : expérience, séances au niveau, ou étalement.
  */
-export type NextRankTarget =
+type NextRankTarget =
   | {
       kind: "set";
       tierIndex: number;
@@ -279,7 +279,7 @@ export function evaluateLiveRank(input: LiveRankInput): LiveRank {
 
 // ── Historique par exercice ──────────────────────────────────────────────────
 
-export interface RankHistoryWorkout {
+interface RankHistoryWorkout {
   id: string;
   date: string;
   exercises?: ReadonlyArray<{
@@ -321,7 +321,7 @@ export function rankHistoryByExercise(
 
 // ── Libellés ──────────────────────────────────────────────────────────────────
 
-export interface TierLabel {
+interface TierLabel {
   rankKey: RankKey;
   rankLabel: string;
   /** « Glorieux Héros » — grade nommé puis famille, comme `nextGradeLabel`. */
@@ -390,7 +390,7 @@ export interface ExerciseLiveSnapshot {
   bestWeight: number | null;
 }
 
-export type SessionHighlight =
+type SessionHighlight =
   | { kind: "rankUp"; key: string; tierIndex: number }
   | { kind: "record"; key: string; weight: number };
 

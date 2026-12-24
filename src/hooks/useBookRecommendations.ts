@@ -8,7 +8,7 @@ import {
 import { searchBooks } from "@/hooks/useBookSearch";
 import type { Book, BookSuggestion } from "@/lib/books/types";
 
-export type EnrichedSuggestion = BookSuggestion & { coverUrl: string | null; pages: number | null };
+type EnrichedSuggestion = BookSuggestion & { coverUrl: string | null; pages: number | null };
 
 /** Demande des idées de lecture à l'IA, retire les doublons, puis ajoute les couvertures. */
 export function useBookRecommendations() {

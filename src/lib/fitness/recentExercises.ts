@@ -30,7 +30,7 @@ export type RecentExercise = {
   lastWeight: number | null;
 };
 
-export interface WorkoutExerciseLike {
+interface WorkoutExerciseLike {
   name: string;
   sets: number | null;
   reps: number | null;
@@ -41,7 +41,7 @@ export interface WorkoutExerciseLike {
   exercise_reference_id?: string | null;
 }
 
-export interface WorkoutLike {
+interface WorkoutLike {
   exercises?: ReadonlyArray<WorkoutExerciseLike> | null;
 }
 

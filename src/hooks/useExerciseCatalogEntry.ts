@@ -33,9 +33,9 @@ export interface ExerciseVariantRef {
   name: string;
 }
 
-export type ExerciseCatalogOrigin = "cortex" | "dataset" | "merged";
+type ExerciseCatalogOrigin = "cortex" | "dataset" | "merged";
 
-export interface ExerciseCatalogEntry {
+interface ExerciseCatalogEntry {
   id: string;
   name: string;
   category: string | null;
@@ -61,7 +61,7 @@ function escapeForIlike(value: string): string {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
-export interface CatalogMediaEntry {
+interface CatalogMediaEntry {
   primaryPhotoUrl: string | null;
   primaryGifUrl: string | null;
   hasGif: boolean;

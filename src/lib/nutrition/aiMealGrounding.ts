@@ -60,7 +60,7 @@ export interface AiMealItem {
 }
 
 /** Valeurs CIQUAL d'un aliment, choisies par le serveur parmi des candidats de la base. */
-export interface CatalogMatch {
+interface CatalogMatch {
   food_id: string;
   name: string;
   kcal100: number;
@@ -69,7 +69,7 @@ export interface CatalogMatch {
   fats100: number;
 }
 
-export const KNOWN_FOODS_RULES = {
+const KNOWN_FOODS_RULES = {
   /** Plafond de la liste envoyée à l'IA (prompt court, ~4 Ko). */
   limit: 60,
   /** Un aliment saisi une seule fois n'est pas encore « un aliment du joueur ». */
@@ -114,7 +114,7 @@ const COOKED_WORDS = new Set([
   "cooked",
 ]);
 
-export type CookingState = "raw" | "cooked" | "unspecified";
+type CookingState = "raw" | "cooked" | "unspecified";
 
 /** État de cuisson lu dans le nom (le même aliment cru et cuit n'a pas la même valeur). */
 export function cookingState(name: string | null | undefined): CookingState {
@@ -322,7 +322,7 @@ export function rescaleMacrosForGrams(item: AiMealItem, grams: number | null): M
 }
 
 /** Valeurs saisies dans la ligne d'édition (déjà converties ; `null` = vide ou illisible). */
-export interface AiItemDraftValues {
+interface AiItemDraftValues {
   name: string;
   grams: number | null;
   calories: number | null;
@@ -413,7 +413,7 @@ export function defaultSavedMealName(items: ReadonlyArray<AiMealItem>): string {
 }
 
 /** Ligne de repas enregistré (`create_saved_meal`), au contrat du journal. */
-export interface SavedMealItemDraft {
+interface SavedMealItemDraft {
   food_id: null;
   name: string;
   calories: number | null;

@@ -4,7 +4,7 @@ import { computePRs } from "@/utils/fitness/exercise-stats";
 import { computeBroadActivity } from "@/lib/profile/muscleVolume";
 import { RankAggregator, type RankAggregate } from "@/components/fitness/RankAggregator";
 
-export interface ProfileRPGDataValue {
+interface ProfileRPGDataValue {
   rankAggregate: RankAggregate;
   topExercises: string[];
   nameByKey: Map<string, string>;

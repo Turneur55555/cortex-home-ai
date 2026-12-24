@@ -80,7 +80,7 @@ export const HABIT_RULES = {
 } as const;
 
 /** Ce qu'il faut insérer dans le journal pour reprendre l'aliment (sans date ni repas). */
-export interface HabitualEntry {
+interface HabitualEntry {
   name: string;
   calories: number | null;
   proteins: number | null;
@@ -97,7 +97,7 @@ export interface HabitualEntry {
   consumed_grams_per_unit: number | null;
 }
 
-export interface HabitualItem {
+interface HabitualItem {
   /** Identité de l'aliment (`foodIdentity`), variantes de nom réunies. */
   key: string;
   /** Journées (parmi celles regardées) où l'aliment figurait à ce repas. */

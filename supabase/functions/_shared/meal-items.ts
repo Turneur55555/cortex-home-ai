@@ -8,7 +8,7 @@
 // estimé en interne par le modèle (étape de raisonnement) mais jamais
 // exposé dans le schéma de sortie — donc systématiquement perdu.
 
-export interface MealItem {
+interface MealItem {
   name: string;
   grams: number;
   calories: number;

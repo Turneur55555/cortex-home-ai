@@ -40,7 +40,7 @@ export const MIN_OCCURRENCES = 2;
 /** Pas de suggestion pour ce qui a été fait hier ou aujourd'hui. */
 export const MIN_DAYS_SINCE = 2;
 
-export interface SessionSuggestion {
+interface SessionSuggestion {
   /** Nom d'affichage (celui de la séance la plus récente de ce nom). */
   name: string;
   /** La séance à refaire : la dernière de ce nom qui porte des séries. */

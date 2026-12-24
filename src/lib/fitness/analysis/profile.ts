@@ -10,7 +10,7 @@
 import type { TrainingObjective } from "./types";
 
 /** Une ligne de mensuration (sous-ensemble de body_tracking). */
-export interface BodyRow {
+interface BodyRow {
   date: string;
   weight?: number | null;
   body_fat?: number | null;
@@ -27,7 +27,7 @@ export interface ProfileInput {
   avgReps?: number | null;
 }
 
-export interface UserProfileContext {
+interface UserProfileContext {
   objective: TrainingObjective;
   /** true si l'objectif a été choisi explicitement (vs inféré). */
   explicit: boolean;

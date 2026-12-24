@@ -72,7 +72,7 @@ export function inferMuscleGroupFromName(name: string): string | null {
   return null;
 }
 
-export interface MuscleGroupSource {
+interface MuscleGroupSource {
   category?: string | null;
   config?: { muscle_group?: string | null } | null;
 }

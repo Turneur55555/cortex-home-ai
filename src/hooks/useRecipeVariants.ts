@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
-const supabase = supabaseTyped as any;
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import type {
   RecipeVariant,
@@ -9,6 +8,7 @@ import type {
   RecipeVariantSourceSnapshot,
 } from "@/lib/nutrition/recipeVariants/types";
 import { RECIPES_KEY, type RecipeWithMacros } from "@/hooks/useRecipes";
+const supabase = supabaseTyped as any;
 
 /**
  * "Proposer des variantes" (module Recettes) — génération IA (endpoint
@@ -46,7 +46,7 @@ function toSourceSnapshot(recipe: RecipeWithMacros): RecipeVariantSourceSnapshot
   };
 }
 
-export interface GenerateVariantsArgs {
+interface GenerateVariantsArgs {
   recipe: RecipeWithMacros;
   requestType: RecipeVariantRequestType;
   /** Requis uniquement pour `requestType: "custom"`. */
@@ -94,7 +94,7 @@ export function useGenerateRecipeVariants() {
   });
 }
 
-export interface SaveVariantArgs {
+interface SaveVariantArgs {
   sourceRecipeId: string;
   variant: RecipeVariant;
 }

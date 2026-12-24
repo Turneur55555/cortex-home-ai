@@ -16,12 +16,12 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   scoreExercisePair,
   type ExistingExerciseForMatch,
-} from "@/lib/fitness/exerciseDatasetMatching";
+} from "../../supabase/functions/_shared/exerciseDatasetMatching.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const admin = supabase as any;
 
-export interface ExerciseMediaRow {
+interface ExerciseMediaRow {
   id: string;
   exercise_reference_id: string;
   media_type: "image" | "gif" | "video";
@@ -54,7 +54,7 @@ export interface ExerciseRow {
   created_at: string;
 }
 
-export interface SimilarityPairRow {
+interface SimilarityPairRow {
   id: string;
   exercise_id_a: string;
   exercise_id_b: string;
@@ -66,7 +66,7 @@ export interface SimilarityPairRow {
   exerciseB?: ExerciseRow;
 }
 
-export interface MergeLogRow {
+interface MergeLogRow {
   id: string;
   kept_exercise_id: string;
   archived_exercise_id: string;
@@ -103,7 +103,7 @@ export function deriveExerciseOrigin(
   return row.dataset_source ? "dataset" : "cortex";
 }
 
-export interface CompletenessResult {
+interface CompletenessResult {
   percent: number;
   missing: string[];
 }
@@ -135,7 +135,7 @@ export function computeCompleteness(
   return { percent, missing };
 }
 
-export interface LibraryStats {
+interface LibraryStats {
   total: number;
   cortex: number;
   dataset: number;
@@ -421,7 +421,7 @@ export function useImportDataset() {
   });
 }
 
-export interface DetectSimilaritiesSummary {
+interface DetectSimilaritiesSummary {
   exercisesAnalyzed: number;
   pairsFound: number;
   dryRun: boolean;

@@ -7,14 +7,14 @@
 import { summarizeSets, topSet, type WorkingSet } from "./sets";
 
 /** Une séance: une date + les séries effectuées sur l'exercice. */
-export interface SessionInput {
+interface SessionInput {
   date: string; // ISO (yyyy-mm-dd)
   sets: WorkingSet[];
   workoutId?: string;
 }
 
 /** Statistiques agrégées d'une séance, avec flags de record. */
-export interface SessionStat {
+interface SessionStat {
   date: string;
   workoutId?: string;
   setCount: number;

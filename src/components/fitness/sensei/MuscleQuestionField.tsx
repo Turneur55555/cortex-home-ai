@@ -16,7 +16,6 @@ import { BatteryWarning } from "lucide-react";
 import { MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
 import { RECOVERY_COLORS, RECOVERY_LABELS, type MuscleRecovery } from "@/lib/fitness/recovery";
 import {
-  MUSCLE_AI_NAME,
   worstStatus,
   selectionRecovery,
   buildAiRecoveryContext,
@@ -35,7 +34,7 @@ type MuscleOption = MuscleDomainOption | MuscleAliasOption | MuscleCardioOption;
 
 // Only the major groups shown in the coach UI — not all 14 MUSCLE_META entries.
 // Labels are sourced from MUSCLE_META so they stay in sync with the domain.
-export const MUSCLE_OPTIONS: MuscleOption[] = [
+const MUSCLE_OPTIONS: MuscleOption[] = [
   { id: "pectoraux", label: MUSCLE_META.pectoraux.label },
   { id: "dos", label: MUSCLE_META.dos.label },
   { id: "epaules", label: MUSCLE_META.epaules.label },
@@ -60,20 +59,6 @@ export function resolveMuscleIds(selected: string[]): MuscleId[] {
     const opt = MUSCLE_OPTIONS.find((o) => o.id === id);
     return opt ? optionMuscleIds(opt) : [];
   });
-}
-
-export function hasCardio(selected: string[]): boolean {
-  return selected.some((id) => {
-    const opt = MUSCLE_OPTIONS.find((o) => o.id === id);
-    return opt != null && "isCardio" in opt;
-  });
-}
-
-// Noms de groupes attendus par l'edge (minuscules), dédupliqués. + "cardio" si sélectionné.
-export function aiMuscleNames(selected: string[]): string[] {
-  const names = resolveMuscleIds(selected).map((id) => MUSCLE_AI_NAME[id]);
-  if (hasCardio(selected)) names.push("cardio");
-  return [...new Set(names)];
 }
 
 // Le profil brut calcule des candidats "jamais pratiqués" sur TOUS les

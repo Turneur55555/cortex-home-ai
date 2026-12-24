@@ -158,7 +158,7 @@ const KEYWORD_RULES: Array<{ category: IngredientCategory; keywords: string[] }>
 ];
 
 /** Devine une catégorie à partir du nom de l'ingrédient — `"Divers"` par défaut. */
-export function guessIngredientCategory(name: string | null | undefined): IngredientCategory {
+function guessIngredientCategory(name: string | null | undefined): IngredientCategory {
   const n = (name ?? "").toLowerCase();
   for (const rule of KEYWORD_RULES) {
     if (rule.keywords.some((kw) => n.includes(kw))) return rule.category;

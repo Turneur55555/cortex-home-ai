@@ -22,7 +22,7 @@
  * de la durée — voir eat.ts.
  */
 
-export type WorkoutIntensity = "light" | "moderate" | "intense" | "cardio";
+type WorkoutIntensity = "light" | "moderate" | "intense" | "cardio";
 
 const MET_BY_INTENSITY: Record<WorkoutIntensity, number> = {
   light: 3.5,
@@ -33,7 +33,7 @@ const MET_BY_INTENSITY: Record<WorkoutIntensity, number> = {
 
 const DEFAULT_BODYWEIGHT_KG = 70;
 
-export interface EstimateCaloriesInput {
+interface EstimateCaloriesInput {
   /** Durée réelle de la séance en minutes. */
   durationMinutes: number;
   /** Tonnage total (kg) — Σ reps × poids. */
@@ -86,7 +86,7 @@ export function estimateWorkoutCalories({
  */
 export const CONSERVATIVE_SECONDS_PER_REP = 2.5;
 
-export interface EstimateStrengthCaloriesInput {
+interface EstimateStrengthCaloriesInput {
   /** Temps actif cumulé (secondes) — somme des séries validées, voir
    *  `workoutActiveSeconds` dans strength.ts. Jamais de temps de repos. */
   activeSeconds: number;

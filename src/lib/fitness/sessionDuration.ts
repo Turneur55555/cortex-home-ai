@@ -44,7 +44,7 @@ function toMs(value: string | number | Date | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-export interface FinishDurationInput {
+interface FinishDurationInput {
   /** Début de la séance (`created_at`). */
   startedAt: string | number | Date;
   /** Maintenant — l'instant de la clôture. */

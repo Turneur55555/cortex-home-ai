@@ -22,7 +22,7 @@ import {
   type LevelTransition,
 } from "@/lib/fitness/rpg/sessionReward";
 
-export interface SessionRewardData {
+interface SessionRewardData {
   isLoading: boolean;
   /**
    * CHANTIER 4 (CRIT-03) — état RÉEL de la récompense. `totalXp`,

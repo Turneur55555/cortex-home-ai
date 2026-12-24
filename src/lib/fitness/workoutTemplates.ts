@@ -4,12 +4,12 @@
 // pas un moteur d'analyse.
 // ============================================================
 
-export interface SupersetGroupable {
+interface SupersetGroupable {
   supersetWithPrevious: boolean;
 }
 
 /** Ligne d'exercice telle qu'issue d'une séance passée (table `exercises`). */
-export interface PastWorkoutExerciseLike {
+interface PastWorkoutExerciseLike {
   name: string;
   sets: number | null;
   reps: number | null;
@@ -88,7 +88,7 @@ export function workoutToTemplateSeed(
 // Domaine pur : ne connaît que la FORME des lignes (pas les types
 // Supabase/hooks), pour rester testable sans dépendance React/réseau.
 
-export interface OrderedExerciseItem {
+interface OrderedExerciseItem {
   kind: "exercise";
   position: number;
   name: string;
@@ -99,7 +99,7 @@ export interface OrderedExerciseItem {
   notes: string | null;
 }
 
-export interface OrderedSegmentItem {
+interface OrderedSegmentItem {
   kind: "segment";
   position: number;
   label: string;
@@ -108,7 +108,7 @@ export interface OrderedSegmentItem {
   metrics: Record<string, number | string>;
 }
 
-export type OrderedTemplateItem = OrderedExerciseItem | OrderedSegmentItem;
+type OrderedTemplateItem = OrderedExerciseItem | OrderedSegmentItem;
 
 /** Fusionne exercices + blocs d'un modèle, triés par `position` — un
  *  template force-only (segments vides) ne retourne que des items

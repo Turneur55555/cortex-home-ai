@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogFoodIdOf, ENTRY_SOURCES } from "./entrySource";
+import { catalogFoodIdOf } from "./entrySource";
 
 const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
@@ -13,11 +13,5 @@ describe("catalogFoodIdOf", () => {
     expect(catalogFoodIdOf({ id: ID, source: "custom" })).toBeNull();
     expect(catalogFoodIdOf({ id: "used:poulet", source: "local" })).toBeNull();
     expect(catalogFoodIdOf({ id: null })).toBeNull();
-  });
-});
-
-describe("ENTRY_SOURCES", () => {
-  it("liste fermée, sans doublon", () => {
-    expect(new Set(ENTRY_SOURCES).size).toBe(ENTRY_SOURCES.length);
   });
 });

@@ -74,7 +74,7 @@ export const DAY_INITIALS: Record<IsoDay, string> = {
   7: "D",
 };
 
-export type PlanDayKind = "rest" | "muscles" | "template";
+type PlanDayKind = "rest" | "muscles" | "template";
 
 // ── Forme stockée, forme lue ────────────────────────────────────────────
 
@@ -195,13 +195,13 @@ export type PlanDayInput =
  * `blocked`, donc le point d'attention du Profil, pour un simple changement de
  * planning.
  */
-export interface PlanRowContent {
+interface PlanRowContent {
   kind: PlanDayKind;
   muscle_groups: PlanGroupId[];
   template_id: string | null;
 }
 
-export type NormalizedPlanInput =
+type NormalizedPlanInput =
   | { ok: true; content: PlanRowContent }
   | { ok: false; reason: "no-groups" | "no-template" };
 
@@ -476,7 +476,7 @@ export function summarizeTemplate(template: TemplateLike): TemplateSummary {
   };
 }
 
-export type TemplateRefState = "ok" | "deleted" | "pending";
+type TemplateRefState = "ok" | "deleted" | "pending";
 
 /**
  * Où en est la séance sauvegardée d'un jour « template » ?
@@ -566,7 +566,7 @@ export function describePlannedWeek(plannedDays: number, load: PlannedLoad): str
   return `${sessions} · au moins ${sets}`;
 }
 
-export interface PlanDayDescription {
+interface PlanDayDescription {
   /** Pour la bande de la semaine (~45 px de large). */
   short: string;
   /** Pour la liste de réglage et les lecteurs d'écran. */

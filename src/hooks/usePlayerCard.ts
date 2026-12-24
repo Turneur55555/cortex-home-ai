@@ -12,7 +12,7 @@ import {
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
-import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthCard";
+import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthGroups";
 import {
   buildFight,
   buildPlayerCard,

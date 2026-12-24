@@ -34,7 +34,7 @@
 // le statut est explicitement "insufficient_data" — jamais une valeur
 // inventée pour combler le vide.
 
-export type SystemicRecoveryStatus = "insufficient_data" | "reduced" | "normal" | "recovered";
+type SystemicRecoveryStatus = "insufficient_data" | "reduced" | "normal" | "recovered";
 
 export const SYSTEMIC_RECOVERY_THRESHOLDS = {
   /** Mesures de FC repos antérieures minimales pour établir une baseline personnelle. */
@@ -50,12 +50,12 @@ export const SYSTEMIC_RECOVERY_THRESHOLDS = {
   SIGNIFICANT_DELTA_BPM: 3,
 } as const;
 
-export interface RestingHrSample {
+interface RestingHrSample {
   date: string;
   restingHr: number;
 }
 
-export interface SystemicRecoveryResult {
+interface SystemicRecoveryResult {
   status: SystemicRecoveryStatus;
   latestRestingHr: number | null;
   latestDate: string | null;

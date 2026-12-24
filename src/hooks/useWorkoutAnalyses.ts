@@ -19,7 +19,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 export const WORKOUT_ANALYSES_QUERY_ROOT = ["fitness", "workout_analyses"] as const;
 
-export interface WorkoutAnalysisRow {
+interface WorkoutAnalysisRow {
   id: string;
   user_id: string;
   workout_id: string;
@@ -28,7 +28,7 @@ export interface WorkoutAnalysisRow {
   updated_at: string;
 }
 
-export const workoutAnalysesRepo = createOfflineRepository<WorkoutAnalysisRow>("workout_analyses");
+const workoutAnalysesRepo = createOfflineRepository<WorkoutAnalysisRow>("workout_analyses");
 
 async function refreshFromServer(userId: string): Promise<void> {
   if (!getIsOnline()) return;

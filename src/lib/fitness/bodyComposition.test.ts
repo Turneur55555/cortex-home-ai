@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  areBodyFatMethodsComparable,
-  bodyFatRangeMidpoint,
-  computeBodyCompositionSnapshot,
-  computeBodyCompositionTrend,
   computeFatMass,
   computeLeanMass,
   getBodyFatConfidence,
@@ -13,20 +9,7 @@ import {
   resolveBodyFatMethod,
   BODY_FAT_METHOD_CONFIDENCE,
   BODY_FAT_METHODS,
-  type BodyCompositionMeasurement,
 } from "./bodyComposition";
-
-const measurement = (
-  overrides: Partial<BodyCompositionMeasurement>,
-): BodyCompositionMeasurement => ({
-  date: "2026-06-01",
-  weightKg: 80,
-  bodyFatPercent: 20,
-  bodyFatMinPercent: null,
-  bodyFatMaxPercent: null,
-  method: "bioimpedance",
-  ...overrides,
-});
 
 describe("computeFatMass / computeLeanMass — calculs de base (§40 du brief)", () => {
   it("80 kg / 20% → 16 kg de masse grasse, 64 kg de masse maigre", () => {
@@ -88,16 +71,6 @@ describe("isValidBodyFatPercent", () => {
     expect(isValidBodyFatPercent(NaN)).toBe(false);
     expect(isValidBodyFatPercent(Infinity)).toBe(false);
     expect(isValidBodyFatPercent(null)).toBe(false);
-  });
-});
-
-describe("bodyFatRangeMidpoint", () => {
-  it("15-17% → 16%", () => {
-    expect(bodyFatRangeMidpoint(15, 17)).toBe(16);
-  });
-  it("un seul bord manquant → null", () => {
-    expect(bodyFatRangeMidpoint(15, null)).toBeNull();
-    expect(bodyFatRangeMidpoint(null, 17)).toBeNull();
   });
 });
 
@@ -177,140 +150,5 @@ describe("describeBodyFatProvenance (Phase 10 — correctif de clôture §3)", (
     expect(getBodyFatConfidence("manual")).toBe("low");
     expect(describeBodyFatProvenance(true)).toBe("imported_document");
     expect(describeBodyFatProvenance(false)).toBe("direct_entry");
-  });
-});
-
-describe("computeBodyCompositionSnapshot", () => {
-  it("Body Fat + poids disponibles → masse grasse/maigre calculées", () => {
-    const snap = computeBodyCompositionSnapshot(measurement({}));
-    expect(snap.fatMassKg).toBe(16);
-    expect(snap.leanMassKg).toBe(64);
-    expect(snap.confidence).toBe("medium");
-  });
-
-  it("§45 — Body Fat disponible mais poids absent → BF affichable, masses indisponibles", () => {
-    const snap = computeBodyCompositionSnapshot(measurement({ weightKg: null }));
-    expect(snap.bodyFatPercent).toBe(20);
-    expect(snap.fatMassKg).toBeNull();
-    expect(snap.leanMassKg).toBeNull();
-  });
-
-  it("aucun Body Fat → confidence null, pas de fausse confiance", () => {
-    const snap = computeBodyCompositionSnapshot(measurement({ bodyFatPercent: null }));
-    expect(snap.confidence).toBeNull();
-    expect(snap.fatMassKg).toBeNull();
-  });
-
-  it("intervalle (min/max) détecté", () => {
-    const snap = computeBodyCompositionSnapshot(
-      measurement({
-        bodyFatPercent: null,
-        bodyFatMinPercent: 15,
-        bodyFatMaxPercent: 17,
-        method: "photo_estimate",
-      }),
-    );
-    expect(snap.isRange).toBe(true);
-    expect(snap.bodyFatMinPercent).toBe(15);
-    expect(snap.bodyFatMaxPercent).toBe(17);
-  });
-
-  it("méthode null (mesure historique) → confidence low si BF présent", () => {
-    const snap = computeBodyCompositionSnapshot(measurement({ method: null }));
-    expect(snap.confidence).toBe("low");
-  });
-});
-
-describe("areBodyFatMethodsComparable (§44 du brief)", () => {
-  it("bioimpedance → bioimpedance : comparable", () => {
-    expect(areBodyFatMethodsComparable("bioimpedance", "bioimpedance")).toBe(true);
-  });
-  it("dexa → bioimpedance : non comparable", () => {
-    expect(areBodyFatMethodsComparable("dexa", "bioimpedance")).toBe(false);
-  });
-  it("méthode inconnue des deux côtés : non comparable (jamais présumé fiable)", () => {
-    expect(areBodyFatMethodsComparable(null, null)).toBe(false);
-  });
-  it("une seule méthode connue : non comparable", () => {
-    expect(areBodyFatMethodsComparable("dexa", null)).toBe(false);
-  });
-});
-
-describe("computeBodyCompositionTrend — historique (§41/§44)", () => {
-  it("aucune mesure → null", () => {
-    expect(computeBodyCompositionTrend([])).toBeNull();
-  });
-
-  it("une seule mesure → non comparable, pas de tendance", () => {
-    const trend = computeBodyCompositionTrend([measurement({})]);
-    expect(trend!.comparable).toBe(false);
-    expect(trend!.previous).toBeNull();
-  });
-
-  it("plusieurs mesures, même méthode → tendance directe calculée", () => {
-    const rows: BodyCompositionMeasurement[] = [
-      measurement({
-        date: "2026-07-01",
-        weightKg: 78,
-        bodyFatPercent: 15.9,
-        method: "bioimpedance",
-      }),
-      measurement({
-        date: "2026-06-15",
-        weightKg: 79,
-        bodyFatPercent: 16.5,
-        method: "bioimpedance",
-      }),
-      measurement({
-        date: "2026-06-01",
-        weightKg: 80,
-        bodyFatPercent: 17.2,
-        method: "bioimpedance",
-      }),
-    ];
-    const trend = computeBodyCompositionTrend(rows);
-    expect(trend!.comparable).toBe(true);
-    expect(trend!.bodyFatChangePercent).toBeCloseTo(-0.6, 5);
-    expect(trend!.fatMassChangeKg).not.toBeNull();
-    expect(trend!.leanMassChangeKg).not.toBeNull();
-  });
-
-  it("méthodes différentes entre les deux dernières mesures → non comparable, signalé", () => {
-    const rows: BodyCompositionMeasurement[] = [
-      measurement({ date: "2026-07-01", method: "dexa", bodyFatPercent: 15 }),
-      measurement({ date: "2026-06-01", method: "bioimpedance", bodyFatPercent: 17 }),
-    ];
-    const trend = computeBodyCompositionTrend(rows);
-    expect(trend!.comparable).toBe(false);
-    expect(trend!.reason).toMatch(/différentes/);
-    expect(trend!.bodyFatChangePercent).toBeNull();
-  });
-
-  it("ordre des dates respecté : compare les deux plus RÉCENTES avec BF, ignore les lignes sans BF", () => {
-    const rows: BodyCompositionMeasurement[] = [
-      measurement({ date: "2026-07-10", bodyFatPercent: null, method: "bioimpedance" }), // ignorée (pas de BF)
-      measurement({ date: "2026-07-01", bodyFatPercent: 16, method: "bioimpedance" }),
-      measurement({ date: "2026-06-01", bodyFatPercent: 18, method: "bioimpedance" }),
-    ];
-    const trend = computeBodyCompositionTrend(rows);
-    expect(trend!.latest.date).toBe("2026-07-01");
-    expect(trend!.previous!.date).toBe("2026-06-01");
-  });
-
-  it("robustesse : poids absent sur une des deux mesures → change en masse indisponible mais BF change calculé", () => {
-    const rows: BodyCompositionMeasurement[] = [
-      measurement({
-        date: "2026-07-01",
-        weightKg: null,
-        bodyFatPercent: 16,
-        method: "bioimpedance",
-      }),
-      measurement({ date: "2026-06-01", weightKg: 80, bodyFatPercent: 18, method: "bioimpedance" }),
-    ];
-    const trend = computeBodyCompositionTrend(rows);
-    expect(trend!.comparable).toBe(true);
-    expect(trend!.bodyFatChangePercent).toBe(-2);
-    expect(trend!.fatMassChangeKg).toBeNull();
-    expect(trend!.leanMassChangeKg).toBeNull();
   });
 });

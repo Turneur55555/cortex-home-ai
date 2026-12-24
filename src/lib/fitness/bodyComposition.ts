@@ -98,7 +98,7 @@ export function getBodyFatConfidence(method: BodyFatMethod | null | undefined): 
 // définition contradictoire (§15/§16 du brief).
 // ---------------------------------------------------------------------
 
-export const BODY_FAT_VALID_RANGE = { MIN: 1, MAX: 70 } as const;
+const BODY_FAT_VALID_RANGE = { MIN: 1, MAX: 70 } as const;
 
 export function isValidBodyFatPercent(value: number | null | undefined): value is number {
   return (
@@ -167,7 +167,7 @@ export function resolveBodyFatMethod(
 // "document importé" (fait vérifiable), JAMAIS "Visbody" (qui serait une
 // déduction non confirmée). Les 18 autres lignes n'ont aucun document lié
 // → provenance "saisie directe". Aucune marque n'a été inventée.
-export type BodyFatProvenance = "direct_entry" | "imported_document";
+type BodyFatProvenance = "direct_entry" | "imported_document";
 
 /** `hasSourceDocument` = `body_tracking.source_document_id != null` pour la ligne considérée. */
 export function describeBodyFatProvenance(hasSourceDocument: boolean): BodyFatProvenance {
@@ -202,68 +202,9 @@ export function computeLeanMass(
   return Math.round((weightKg - fatMass) * 10) / 10;
 }
 
-/** Point médian d'un intervalle Body Fat (ex. 15–17 % → 16 %) — utilisé uniquement si réellement nécessaire (§5/§34), jamais imposé par défaut. */
-export function bodyFatRangeMidpoint(
-  minPercent: number | null | undefined,
-  maxPercent: number | null | undefined,
-): number | null {
-  if (!isValidBodyFatPercent(minPercent) || !isValidBodyFatPercent(maxPercent)) return null;
-  return Math.round(((minPercent + maxPercent) / 2) * 10) / 10;
-}
-
 // ---------------------------------------------------------------------
 // Une mesure de composition corporelle — source de vérité minimale (§6).
 // ---------------------------------------------------------------------
-
-export interface BodyCompositionMeasurement {
-  date: string;
-  weightKg: number | null;
-  bodyFatPercent: number | null;
-  bodyFatMinPercent: number | null;
-  bodyFatMaxPercent: number | null;
-  method: BodyFatMethod | null;
-}
-
-export interface BodyCompositionSnapshot {
-  date: string;
-  weightKg: number | null;
-  bodyFatPercent: number | null;
-  isRange: boolean;
-  bodyFatMinPercent: number | null;
-  bodyFatMaxPercent: number | null;
-  method: BodyFatMethod | null;
-  confidence: ConfidenceLevel | null;
-  /** `null` si `weightKg` indisponible sur CETTE mesure — jamais recalculé avec un autre poids (§12 du brief : jamais "BF du 1er juin × poids du 1er août"). */
-  fatMassKg: number | null;
-  leanMassKg: number | null;
-}
-
-/** Enrichit une mesure brute avec confiance + masse grasse/maigre dérivées — fonction pure, aucune écriture. */
-export function computeBodyCompositionSnapshot(
-  measurement: BodyCompositionMeasurement,
-): BodyCompositionSnapshot {
-  const bodyFatPercent = isValidBodyFatPercent(measurement.bodyFatPercent)
-    ? measurement.bodyFatPercent
-    : null;
-  return {
-    date: measurement.date,
-    weightKg: isValidPositiveWeight(measurement.weightKg) ? measurement.weightKg : null,
-    bodyFatPercent,
-    isRange:
-      isValidBodyFatPercent(measurement.bodyFatMinPercent) &&
-      isValidBodyFatPercent(measurement.bodyFatMaxPercent),
-    bodyFatMinPercent: isValidBodyFatPercent(measurement.bodyFatMinPercent)
-      ? measurement.bodyFatMinPercent
-      : null,
-    bodyFatMaxPercent: isValidBodyFatPercent(measurement.bodyFatMaxPercent)
-      ? measurement.bodyFatMaxPercent
-      : null,
-    method: measurement.method,
-    confidence: bodyFatPercent != null ? getBodyFatConfidence(measurement.method) : null,
-    fatMassKg: computeFatMass(measurement.weightKg, bodyFatPercent),
-    leanMassKg: computeLeanMass(measurement.weightKg, bodyFatPercent),
-  };
-}
 
 // ---------------------------------------------------------------------
 // Comparabilité entre méthodes (§18/§19 du brief) — DEXA 15 % → balance
@@ -271,87 +212,9 @@ export function computeBodyCompositionSnapshot(
 // ne sont pas normalisées entre elles en Phase 6A.
 // ---------------------------------------------------------------------
 
-/** `true` uniquement si les deux méthodes sont identiques ET connues — jamais deux `null` (provenance inconnue des deux côtés n'implique pas une comparaison fiable). */
-export function areBodyFatMethodsComparable(
-  a: BodyFatMethod | null,
-  b: BodyFatMethod | null,
-): boolean {
-  return a != null && b != null && a === b;
-}
-
 // ---------------------------------------------------------------------
 // Tendance — prudente, ne réagit pas à chaque fluctuation (§20 : pas de
 // lissage sophistiqué en Phase 6A, l'historique brut est conservé tel
 // quel). Compare les deux mesures les plus RÉCENTES ayant un Body Fat
 // renseigné, dans l'ordre chronologique fourni par l'appelant.
 // ---------------------------------------------------------------------
-
-export interface BodyCompositionTrend {
-  comparable: boolean;
-  /** Raison si non comparable (méthodes différentes, ou données insuffisantes). */
-  reason: string | null;
-  bodyFatChangePercent: number | null;
-  fatMassChangeKg: number | null;
-  leanMassChangeKg: number | null;
-  latest: BodyCompositionSnapshot;
-  previous: BodyCompositionSnapshot | null;
-}
-
-/**
- * `rows` DOIT être trié du plus RÉCENT au plus ANCIEN (même convention que
- * `useBodyMeasurements`, `ORDER BY date DESC`). Ne considère que les
- * mesures avec un `bodyFatPercent` renseigné.
- */
-export function computeBodyCompositionTrend(
-  rows: ReadonlyArray<BodyCompositionMeasurement>,
-): BodyCompositionTrend | null {
-  const withBodyFat = rows.filter((r) => isValidBodyFatPercent(r.bodyFatPercent));
-  if (withBodyFat.length === 0) return null;
-
-  const latest = computeBodyCompositionSnapshot(withBodyFat[0]);
-  if (withBodyFat.length < 2) {
-    return {
-      comparable: false,
-      reason: "Une seule mesure disponible — pas encore de tendance.",
-      bodyFatChangePercent: null,
-      fatMassChangeKg: null,
-      leanMassChangeKg: null,
-      latest,
-      previous: null,
-    };
-  }
-
-  const previous = computeBodyCompositionSnapshot(withBodyFat[1]);
-
-  if (!areBodyFatMethodsComparable(latest.method, previous.method)) {
-    return {
-      comparable: false,
-      reason:
-        "Méthodes de mesure différentes — comparaison moins fiable, non affichée comme une tendance.",
-      bodyFatChangePercent: null,
-      fatMassChangeKg: null,
-      leanMassChangeKg: null,
-      latest,
-      previous,
-    };
-  }
-
-  return {
-    comparable: true,
-    reason: null,
-    bodyFatChangePercent:
-      latest.bodyFatPercent != null && previous.bodyFatPercent != null
-        ? Math.round((latest.bodyFatPercent - previous.bodyFatPercent) * 10) / 10
-        : null,
-    fatMassChangeKg:
-      latest.fatMassKg != null && previous.fatMassKg != null
-        ? Math.round((latest.fatMassKg - previous.fatMassKg) * 10) / 10
-        : null,
-    leanMassChangeKg:
-      latest.leanMassKg != null && previous.leanMassKg != null
-        ? Math.round((latest.leanMassKg - previous.leanMassKg) * 10) / 10
-        : null,
-    latest,
-    previous,
-  };
-}

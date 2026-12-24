@@ -20,7 +20,7 @@ type Tooltip = {
   muscle: MuscleRecovery;
 };
 
-export function MuscleMap() {
+function MuscleMap() {
   const { data: workouts, isLoading } = useWorkouts();
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
   const recoveryMap = useRecoveryMap(workouts);

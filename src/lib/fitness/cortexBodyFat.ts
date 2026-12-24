@@ -81,12 +81,12 @@ function daysBetweenIso(a: string, b: string): number {
 
 export type CortexBodyFatMethod = "measurements" | "photo_estimate";
 
-export interface CortexBodyFatMeasurementsInput {
+interface CortexBodyFatMeasurementsInput {
   date: string;
   bodyFatPercent: number;
 }
 
-export interface CortexBodyFatPhotoInput {
+interface CortexBodyFatPhotoInput {
   date: string;
   minPercent: number;
   maxPercent: number;
@@ -247,7 +247,7 @@ export interface CortexBodyFatCandidate {
   bodyFatMaxPercent: number | null;
 }
 
-export interface CortexBodyFatInputs {
+interface CortexBodyFatInputs {
   measurements: CortexBodyFatMeasurementsInput | null;
   photo: CortexBodyFatPhotoInput | null;
 }

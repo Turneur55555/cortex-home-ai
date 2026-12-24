@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeCalorieGoalGap, computeDailyTDEE, type TDEEInput } from "./tdee";
+import { computeDailyTDEE, type TDEEInput } from "./tdee";
 
 const complete: TDEEInput = {
   bmr: 1650,
@@ -159,28 +159,5 @@ describe("computeDailyTDEE — confiance", () => {
   it("NEAT estimé à partir des pas → confiance low", () => {
     const result = computeDailyTDEE({ ...complete, neat: { kcal: 410, method: "steps_estimate" } });
     expect(result.confidence).toBe("low");
-  });
-});
-
-describe("computeCalorieGoalGap", () => {
-  it("calcule l'écart cible objectif − TDEE (exemple du brief : TDEE 2600, objectif 2100 → -500)", () => {
-    expect(computeCalorieGoalGap(2600, 2100)).toEqual({ gapKcal: -500 });
-  });
-
-  it("surplus cible quand l'objectif dépasse le TDEE", () => {
-    expect(computeCalorieGoalGap(2000, 2300)).toEqual({ gapKcal: 300 });
-  });
-
-  it("retourne null si le TDEE est incomplet (null)", () => {
-    expect(computeCalorieGoalGap(null, 2100)).toBeNull();
-  });
-
-  it("retourne null si aucun objectif calorique n'est défini", () => {
-    expect(computeCalorieGoalGap(2600, null)).toBeNull();
-    expect(computeCalorieGoalGap(2600, undefined)).toBeNull();
-  });
-
-  it("retourne null si l'objectif n'est pas un nombre fini", () => {
-    expect(computeCalorieGoalGap(2600, Number.NaN)).toBeNull();
   });
 });

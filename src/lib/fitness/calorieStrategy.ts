@@ -98,21 +98,21 @@ export const CALORIE_STRATEGY_GUARDRAILS = {
  * une précision illusoire (ex. "2 137 kcal") issue de la combinaison
  * poids × % × constante énergétique.
  */
-export const CALORIE_STRATEGY_ROUNDING_STEP_KCAL = 25;
+const CALORIE_STRATEGY_ROUNDING_STEP_KCAL = 25;
 
 // ---------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------
 
-export type CalorieReferenceSource = "adaptive" | "modeled";
+type CalorieReferenceSource = "adaptive" | "modeled";
 
-export interface CalorieStrategyTargetRate {
+interface CalorieStrategyTargetRate {
   key: FatLossRate | MuscleGainRate;
   label: string;
   weeklyBodyWeightPercent: number;
 }
 
-export interface CalorieStrategyResult {
+interface CalorieStrategyResult {
   goal: CalorieStrategyGoal;
   /** `null` si aucun TDEE exploitable — voir `limitReasons`. */
   referenceTdeeKcal: number | null;
@@ -313,7 +313,7 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
 // automatique (Phase 4B).
 // ---------------------------------------------------------------------
 
-export interface CalorieGoalComparison {
+interface CalorieGoalComparison {
   currentCalories: number | null;
   recommendedCalories: number | null;
   /** `recommended - current`. `null` si l'un des deux manque. */
@@ -383,7 +383,7 @@ export const AUTO_CALORIE_ADJUSTMENT_CONFIG = {
   AUTO_ADJUSTMENT_COOLDOWN_DAYS: 7,
 } as const;
 
-export type AutoCalorieAdjustmentReason =
+type AutoCalorieAdjustmentReason =
   | "manual_mode"
   | "recommendation_unavailable"
   | "current_goal_unavailable"
@@ -391,7 +391,7 @@ export type AutoCalorieAdjustmentReason =
   | "cooldown_active"
   | "eligible";
 
-export interface AutoCalorieAdjustmentResult {
+interface AutoCalorieAdjustmentResult {
   eligible: boolean;
   reasons: AutoCalorieAdjustmentReason[];
   currentCalories: number | null;

@@ -33,7 +33,7 @@ export interface NutritionDayClosureRow {
 
 const closuresRepo = createOfflineRepository<NutritionDayClosureRow>("nutrition_day_closures");
 
-export const NUTRITION_DAY_CLOSURES_KEY = ["nutrition_day_closures"] as const;
+const NUTRITION_DAY_CLOSURES_KEY = ["nutrition_day_closures"] as const;
 
 /** Fenêtre relue au serveur : bien plus que ce qu'affiche l'app (30 j d'historique, 90 j de TDEE). */
 const CLOSURE_WINDOW_DAYS = 400;
@@ -69,7 +69,7 @@ async function refreshClosuresFromServer(userId: string): Promise<void> {
 }
 
 /** Les dates bouclées, triées (les plus récentes d'abord). */
-export function useNutritionDayClosures() {
+function useNutritionDayClosures() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   return useQuery({

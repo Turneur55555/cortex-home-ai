@@ -34,7 +34,7 @@ import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offlin
 // (`resolveWeeklyPlan`), et l'écriture ci-dessous les nettoie au passage.
 // ============================================================
 
-export interface WeeklyPlanDayRow {
+interface WeeklyPlanDayRow {
   id: string;
   user_id: string;
   /** Jour ISO : 1 = lundi … 7 = dimanche. */
@@ -48,7 +48,7 @@ export interface WeeklyPlanDayRow {
 
 export const weeklyPlanDaysRepo = createOfflineRepository<WeeklyPlanDayRow>("weekly_plan_days");
 
-export const WEEKLY_PLAN_KEY = ["weekly_plan_days"] as const;
+const WEEKLY_PLAN_KEY = ["weekly_plan_days"] as const;
 
 async function refreshWeeklyPlanFromServer(userId: string): Promise<void> {
   if (!getIsOnline()) return;
@@ -146,7 +146,7 @@ export async function writePlanDay(
   });
 }
 
-export interface SetPlanDayVariables {
+interface SetPlanDayVariables {
   dayOfWeek: IsoDay;
   /** `null` : le jour redevient libre. */
   input: PlanDayInput | null;

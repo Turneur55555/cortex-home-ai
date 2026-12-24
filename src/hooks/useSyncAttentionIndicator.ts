@@ -41,7 +41,7 @@ import {
  * Synchronisation du Profil, cf. `components/profile/syncUiPlacement.test.ts`) :
  * il n'expose que ce qu'il faut pour un signal sobre, jamais l'état complet.
  */
-export interface SyncAttentionIndicator {
+interface SyncAttentionIndicator {
   /** Données modifiées ailleurs, en attente d'arbitrage. */
   conflictCount: number;
   /** Opérations en échec définitif : elles n'avanceront plus sans décision. */

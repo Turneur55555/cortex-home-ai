@@ -10,7 +10,7 @@ export type BodyField =
   | "left_thigh"
   | "right_thigh";
 
-export type TrendDirection = "good" | "bad" | "neutral";
+type TrendDirection = "good" | "bad" | "neutral";
 
 /**
  * Returns the semantic direction for a measurement field.

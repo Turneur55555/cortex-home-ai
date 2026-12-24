@@ -10,7 +10,7 @@
 
 import { isValidSet, setsTonnage, type WorkingSet } from "@/lib/fitness/sets";
 
-export interface RecapExercise {
+interface RecapExercise {
   id: string;
   name: string;
   /** Chemin storage de la photo perso (résolu en URL signée par l'appelant). */

@@ -9,7 +9,7 @@ const STATE_KEY = "rest-timer:state:v1";
 const DEFAULTS_KEY = "rest-timer:per-exercise:v2";
 const SETTINGS_KEY = "rest-timer:settings:v2";
 
-export type RestTimerState = {
+type RestTimerState = {
   endAt: number | null; // ms epoch when timer ends (null = idle)
   totalSec: number; // full duration for progress ring
   pausedRemaining: number | null; // seconds remaining if paused

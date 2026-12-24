@@ -10,7 +10,7 @@ import type { SyncDependencyRef, SyncOperation, SyncOpStatus, SyncOpType } from 
  * jamais de doublon.
  */
 
-export interface EnqueueOperationInput<T> {
+interface EnqueueOperationInput<T> {
   userId: string;
   table: string;
   recordLocalId: string;
@@ -424,7 +424,7 @@ export async function updateOperationPayload<T>(id: string, payload: T): Promise
   } as SyncOperation);
 }
 
-export interface QueueCounts {
+interface QueueCounts {
   /** En attente d'envoi (y compris en cours d'envoi). */
   pending: number;
   /** En échec retryable — repassera toute seule après backoff. */

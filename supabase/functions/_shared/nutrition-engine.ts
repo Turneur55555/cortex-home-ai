@@ -4,24 +4,24 @@
 // numériques, valeurs par défaut, et score de confiance final. Aucun appel
 // réseau ici : logique pure, testable indépendamment du provider/parser.
 import {
-  INGREDIENT_CATEGORIES,
-  RECIPE_TAGS,
-  safeConfidence,
-  safeNum,
-  type IngredientCategory,
-  type RecipeExtraction,
-  type RecipeIngredientExtraction,
-  type RecipeMacrosExtraction,
+INGREDIENT_CATEGORIES,
+RECIPE_TAGS,
+safeConfidence,
+safeNum,
+type IngredientCategory,
+type RecipeExtraction,
+type RecipeIngredientExtraction,
+type RecipeMacrosExtraction,
 } from "./recipe-import.ts";
 
-export interface SignalQuality {
+interface SignalQuality {
   hasTranscript: boolean;
   hasCaption: boolean;
   hasImage: boolean;
 }
 
 /** Contenu propre au provider, non issu de l'IA — recopié tel quel dans la fiche finale. */
-export interface PassthroughContent {
+interface PassthroughContent {
   originalCaption: string | null;
   authorHandle: string | null;
 }

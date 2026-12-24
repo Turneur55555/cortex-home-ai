@@ -17,7 +17,7 @@ export interface MuscleState {
   hoursSinceLast: number | null;
 }
 
-export interface ImbalanceInput {
+interface ImbalanceInput {
   /** État de tous les muscles (issu de la recovery map). */
   muscles: ReadonlyArray<MuscleState>;
   /** Muscles principaux de l'exercice analysé. */

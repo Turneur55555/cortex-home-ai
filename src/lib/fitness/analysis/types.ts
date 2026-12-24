@@ -132,7 +132,7 @@ export interface Recommendation {
 
 // ── Déséquilibres ───────────────────────────────────────────────────────────
 
-export type ImbalanceType =
+type ImbalanceType =
   | "muscle_neglige"
   | "chaine_sous_volume"
   | "progression_insuffisante"
@@ -140,7 +140,7 @@ export type ImbalanceType =
   | "push_pull"
   | "haut_bas";
 
-export type Severity = "info" | "warning" | "alert";
+type Severity = "info" | "warning" | "alert";
 
 export interface Imbalance {
   type: ImbalanceType;

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { analyzeExercise, type AnalyzeInput } from "./engine";
-import { inferObjective, resolveMuscleRoles } from "./index";
+import { resolveMuscleRoles } from "./muscleRoles";
+import { inferObjective } from "./profile";
 import type { MuscleId } from "../muscleMapping";
 import type { RecoveryStatus } from "../recovery";
 

@@ -8,20 +8,6 @@
 // colonnes (table offline, voir la migration 20261201120000) : c'est cette
 // liste fermée, côté client, qui fait foi.
 
-export const ENTRY_SOURCES = [
-  "ai_photo",
-  "ai_voice",
-  "library",
-  "favorite",
-  "barcode",
-  "habit",
-  "recipe",
-  "copy",
-  "manual",
-] as const;
-
-export type EntrySource = (typeof ENTRY_SOURCES)[number];
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

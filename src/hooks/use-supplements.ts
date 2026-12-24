@@ -33,7 +33,7 @@ export type Supplement = {
   updated_at: string;
 };
 
-export type SupplementLog = {
+type SupplementLog = {
   id: string;
   user_id: string;
   supplement_id: string;
@@ -42,9 +42,9 @@ export type SupplementLog = {
   created_at: string;
 };
 
-export type SupplementWithLog = Supplement & { taken: boolean };
+type SupplementWithLog = Supplement & { taken: boolean };
 
-export const supplementsRepo = createOfflineRepository<Supplement>("supplements");
+const supplementsRepo = createOfflineRepository<Supplement>("supplements");
 
 async function listSupplements(userId: string): Promise<Supplement[]> {
   if (getIsOnline()) {

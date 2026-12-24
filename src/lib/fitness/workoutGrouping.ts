@@ -13,7 +13,7 @@ import { estimate1RM } from "./strength";
 import { identityKey } from "./recentExercises";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "./muscleMapping";
 
-export type SerieView = {
+type SerieView = {
   index: number;
   reps: number | null;
   weight: number | null;
@@ -79,7 +79,7 @@ function rowToSeries(r: ExerciseLike): SerieView[] {
   return [{ index: 1, reps, weight, sourceId: r.id }];
 }
 
-export function expandToSeries(rows: ExerciseLike[]): SerieView[] {
+function expandToSeries(rows: ExerciseLike[]): SerieView[] {
   return rows.flatMap((r) => rowToSeries(r)).map((sset, i) => ({ ...sset, index: i + 1 }));
 }
 
@@ -129,7 +129,7 @@ export function buildGroups(rows: ExerciseLike[]): ExerciseGroup[] {
 
 // ─── Sollicitation musculaire d'UNE séance ────────────────────────────────────
 
-export type MuscleActivation = {
+type MuscleActivation = {
   id: MuscleId;
   label: string;
   sets: number;

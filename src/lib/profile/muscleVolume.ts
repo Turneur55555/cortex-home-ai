@@ -9,7 +9,7 @@
 import { normalize, CATALOG_GROUPS, EXERCISE_CATALOG } from "@/lib/fitness/exerciseCatalog";
 import { identityKey } from "@/lib/fitness/recentExercises";
 
-export interface WorkoutExerciseLike {
+interface WorkoutExerciseLike {
   name: string;
   weight: number | null;
   sets: number | null;
@@ -18,7 +18,7 @@ export interface WorkoutExerciseLike {
   exercise_reference_id?: string | null;
 }
 
-export interface WorkoutLike {
+interface WorkoutLike {
   date: string; // YYYY-MM-DD
   exercises?: WorkoutExerciseLike[] | null;
 }
@@ -38,7 +38,7 @@ function groupForExercise(name: string): string {
   return "Polyarticulaire";
 }
 
-export interface BroadActivitySummary {
+interface BroadActivitySummary {
   totalVolume: number;
   totalSets: number;
   totalReps: number;

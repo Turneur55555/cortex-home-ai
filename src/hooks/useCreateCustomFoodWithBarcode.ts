@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-export interface CreateCustomFoodInput {
+interface CreateCustomFoodInput {
   barcode: string;
   name: string;
   brand?: string;

@@ -87,7 +87,7 @@ type MeasurementProps = {
   onZoneClick: (field: MeasurementField) => void;
 };
 
-export type BodyMapProps = RecoveryProps | MeasurementProps;
+type BodyMapProps = RecoveryProps | MeasurementProps;
 
 // ─── Shared two-view renderer ─────────────────────────────────────────────────
 

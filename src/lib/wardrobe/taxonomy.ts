@@ -14,7 +14,7 @@
  * `usage text[]`.
  */
 
-export type WardrobeUiCategory = "tops" | "bottoms" | "outerwear" | "shoes" | "accessories";
+type WardrobeUiCategory = "tops" | "bottoms" | "outerwear" | "shoes" | "accessories";
 
 /** Valeurs réelles acceptées par wardrobe_items_category_check. */
 export const WARDROBE_DB_CATEGORY_BY_UI: Record<WardrobeUiCategory, string> = {
@@ -89,7 +89,7 @@ export const WARDROBE_PATTERN_OPTIONS: Array<{ value: WardrobePattern; label: st
 
 // ─── Type précis (subcategory) — vocabulaire contrôlé, par catégorie ───────
 
-export interface WardrobeSubcategoryDef {
+interface WardrobeSubcategoryDef {
   /** Valeur canonique stockée dans wardrobe_items.subcategory. */
   value: string;
   label: string;
@@ -165,7 +165,7 @@ export function findSubcategory(value: string | null | undefined): WardrobeSubca
 
 // ─── Section « Caractéristiques » — champs affichés par catégorie ─────────
 
-export interface WardrobeCharacteristicsConfig {
+interface WardrobeCharacteristicsConfig {
   sleeveLength: boolean;
   fit: boolean;
   material: boolean;
@@ -194,9 +194,9 @@ export function hasAnyCharacteristic(config: WardrobeCharacteristicsConfig): boo
 
 // ─── Taille adaptative ───────────────────────────────────────────────────
 
-export type WardrobeSizeMode = "letter" | "bottoms" | "shoes" | "unique";
+type WardrobeSizeMode = "letter" | "bottoms" | "shoes" | "unique";
 
-export interface WardrobeSizeConfig {
+interface WardrobeSizeConfig {
   mode: WardrobeSizeMode;
   /** Options prédéfinies proposées (toujours complétées par une saisie "Personnalisée"). */
   options: string[];

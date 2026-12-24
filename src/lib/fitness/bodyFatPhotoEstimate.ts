@@ -26,9 +26,9 @@ import {
 } from "./bodyComposition";
 
 export const PHOTO_BODY_FAT_ENGINE_VERSION = "photo_body_fat_v1" as const;
-export type PhotoBodyFatEngineVersion = typeof PHOTO_BODY_FAT_ENGINE_VERSION;
+type PhotoBodyFatEngineVersion = typeof PHOTO_BODY_FAT_ENGINE_VERSION;
 
-export type PhotoEstimateStatus = "success" | "insufficient_quality" | "failed";
+type PhotoEstimateStatus = "success" | "insufficient_quality" | "failed";
 
 /**
  * Largeur MINIMALE d'une fourchette produite par l'analyse photo, en points
@@ -144,7 +144,7 @@ export function normalizePhotoEstimateResponse(
 // maigre (poids fixe) — testé explicitement.
 // ---------------------------------------------------------------------
 
-export interface MassRange {
+interface MassRange {
   minKg: number | null;
   maxKg: number | null;
 }

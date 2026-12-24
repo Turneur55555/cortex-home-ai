@@ -20,7 +20,7 @@ import type { Book, BookInput } from "@/lib/books/types";
 
 export type BookWithCover = Book & { coverSrc: string | null };
 
-export const booksRepo = createOfflineRepository<Book>("books");
+const booksRepo = createOfflineRepository<Book>("books");
 
 const COVER_BUCKET = "book-covers";
 const COVER_MAX_DIMENSION = 900;

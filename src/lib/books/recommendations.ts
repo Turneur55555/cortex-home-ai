@@ -2,7 +2,7 @@ import { bookKey } from "./validation";
 import type { Book, BookSuggestion } from "./types";
 
 /** Profil de goûts envoyé à l'IA : les livres lus les mieux notés + genres + déjà possédés. */
-export type TasteProfile = {
+type TasteProfile = {
   liked: { title: string; author: string | null; rating: number | null; genre: string | null }[];
   disliked: { title: string; author: string | null }[];
   favoriteGenres: string[];
