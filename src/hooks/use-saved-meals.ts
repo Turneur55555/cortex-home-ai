@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import type { Json } from "@/integrations/supabase/types";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-const supabase = supabaseTyped as any;
 
 // Repas enregistrés — modèles multi-aliments réutilisables en 1 tap.
 // Client typé : `saved_meals`/`saved_meal_items` et les RPC figurent dans
@@ -129,7 +128,7 @@ export function useCreateSavedMeal() {
     async (_userId, input: { name: string; meal: string | null; items: NewSavedMealItem[] }) => {
       const { error } = await supabase.rpc("create_saved_meal", {
         p_name: input.name,
-        p_meal: input.meal,
+        p_meal: input.meal ?? undefined,
         p_items: input.items as unknown as Json,
       });
       if (error) throw error;
@@ -152,7 +151,7 @@ export function useUpdateSavedMeal() {
       const { error } = await supabase.rpc("update_saved_meal", {
         p_id: input.id,
         p_name: input.name,
-        p_meal: input.meal,
+        p_meal: input.meal ?? undefined,
         p_items: input.items as unknown as Json,
       });
       if (error) throw error;
@@ -177,7 +176,7 @@ export function useLogSavedMeal() {
       const { error } = await supabase.rpc("log_saved_meal", {
         p_meal_id: input.id,
         p_date: input.date,
-        p_meal: input.meal ?? null,
+        p_meal: input.meal ?? undefined,
       });
       if (error) throw error;
     },

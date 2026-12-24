@@ -1,6 +1,6 @@
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
-import { db } from "@/integrations/supabase/db";
+import { supabase } from "@/integrations/supabase/client";
 import { logActivity } from "@/lib/activity";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 
@@ -26,7 +26,7 @@ export function useBodyMeasurements() {
   return useQuery({
     queryKey: ["body_tracking"],
     queryFn: async () => {
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("body_tracking")
         .select("*")
         .or(
@@ -43,7 +43,7 @@ export function useBodyMeasurements() {
 export function useAddBodyMeasurement() {
   return useUserMutation(
     async (userId, input: Omit<BodyMeasurementInsert, "user_id">) => {
-      const { error } = await db.from("body_tracking").insert({ ...input, user_id: userId });
+      const { error } = await supabase.from("body_tracking").insert({ ...input, user_id: userId });
       if (error) throw error;
     },
     {
@@ -63,7 +63,7 @@ export function useAddBodyMeasurement() {
 export function useDeleteBodyMeasurement() {
   return useUserMutation(
     async (userId, id: string) => {
-      const { error } = await db.from("body_tracking").delete().eq("id", id).eq("user_id", userId);
+      const { error } = await supabase.from("body_tracking").delete().eq("id", id).eq("user_id", userId);
       if (error) throw error;
     },
     { success: "Supprimée", invalidates: [["body_tracking"]] },
@@ -73,7 +73,7 @@ export function useDeleteBodyMeasurement() {
 export function useUpdateBodyMeasurement() {
   return useUserMutation(
     async (userId, { id, patch }: { id: string; patch: BodyMeasurementUpdate }) => {
-      const { error } = await db
+      const { error } = await supabase
         .from("body_tracking")
         .update(patch)
         .eq("id", id)

@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
-const supabase = supabaseTyped as any;
+import { supabase } from "@/integrations/supabase/client";
 import type { FoodSuggestion } from "@/services/foodSuggestion";
 
 /**

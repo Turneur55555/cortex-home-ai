@@ -2,7 +2,6 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { db } from "@/integrations/supabase/db";
 import type {
   CalorieStrategyGoal,
   CalorieStrategyMode,
@@ -61,7 +60,7 @@ export function useNutritionGoals() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return null;
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("nutrition_goals")
         .select(
           "calories, proteins, carbs, fats, goal, target_rate, calorie_strategy_mode, last_auto_adjustment_at, macro_strategy_mode, protein_locked, carbs_locked, fat_locked",
@@ -92,7 +91,7 @@ export function useNutritionGoals() {
 export function useUpsertNutritionGoals() {
   return useUserMutation(
     async (userId, input: NutritionGoals) => {
-      const { error } = await db
+      const { error } = await supabase
         .from("nutrition_goals")
         .upsert({ user_id: userId, ...input }, { onConflict: "user_id" });
       if (error) throw error;
@@ -116,7 +115,7 @@ export function useUpdateCalorieStrategyPreference() {
         targetRate?: FatLossRate | MuscleGainRate | null;
       },
     ) => {
-      const { error } = await db.from("nutrition_goals").upsert(
+      const { error } = await supabase.from("nutrition_goals").upsert(
         {
           user_id: userId,
           calorie_strategy_mode: input.mode,
@@ -175,7 +174,7 @@ export function useApplyCalorieGoal() {
         macroReason?: string | null;
       },
     ) => {
-      const { error } = await db.rpc("apply_calorie_goal_adjustment", {
+      const { error } = await supabase.rpc("apply_calorie_goal_adjustment", {
         _mode: input.mode,
         _applied_calories: Math.round(input.appliedCalories),
         _recommended_calories:
@@ -238,7 +237,7 @@ export function useUpdateMacroStrategyPreference() {
         fatLocked?: boolean;
       },
     ) => {
-      const { error } = await db.from("nutrition_goals").upsert(
+      const { error } = await supabase.from("nutrition_goals").upsert(
         {
           user_id: userId,
           ...(input.mode !== undefined ? { macro_strategy_mode: input.mode } : {}),
@@ -284,7 +283,7 @@ export function useApplyMacroGoal() {
         reason?: string | null;
       },
     ) => {
-      const { error } = await db.rpc("apply_macro_goal_adjustment", {
+      const { error } = await supabase.rpc("apply_macro_goal_adjustment", {
         _mode: input.mode,
         _applied_proteins: Math.round(input.appliedProteins),
         _applied_carbs: Math.round(input.appliedCarbs),
@@ -332,7 +331,7 @@ export function useLastCalorieGoalAdjustment() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return null;
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("calorie_goal_adjustments")
         .select("created_at, mode, previous_calories, applied_calories")
         .eq("user_id", user.id)
@@ -374,7 +373,7 @@ export function useLastMacroGoalAdjustment() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return null;
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("macro_goal_adjustments")
         .select(
           "created_at, mode, previous_proteins, previous_carbs, previous_fats, applied_proteins, applied_carbs, applied_fats, reason",

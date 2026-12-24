@@ -1,6 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { db } from "@/integrations/supabase/db";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import type { Json } from "@/integrations/supabase/types";
@@ -282,7 +281,7 @@ export async function createWardrobeItemRecord(
     }
   }
 
-  const { error: insertError } = await db.from("wardrobe_items").insert({
+  const { error: insertError } = await supabase.from("wardrobe_items").insert({
     id: itemId,
     user_id: authUserId,
     storage_path: storagePath,
@@ -580,7 +579,7 @@ export function useWardrobeItems() {
       // Lecture bornée et complète (INVARIANTS §4.1) : ordre total terminé par l'id.
       const items = await fetchAllRows<WardrobeItemDetail>(
         () =>
-          db
+          supabase
             .from("wardrobe_items")
             .select(
               "id, user_id, name, brand, category, subcategory, primary_color, storage_path, processed_storage_path, created_at, size, secondary_colors, pattern, material, fit, formality, seasons, sleeve_length, usage",

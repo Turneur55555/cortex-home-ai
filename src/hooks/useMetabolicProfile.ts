@@ -1,7 +1,6 @@
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { db } from "@/integrations/supabase/db";
 import { isBiologicalSex, type BiologicalSex } from "@/lib/fitness/metabolism";
 import { isNeatActivityLevel, type NeatActivityLevel } from "@/lib/fitness/neat";
 
@@ -26,7 +25,7 @@ export function useMetabolicProfile() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return null;
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("metabolic_profile")
         .select("sex, age, activity_level")
         .eq("user_id", user.id)
@@ -52,7 +51,7 @@ interface MetabolicProfileInput {
 export function useUpsertMetabolicProfile() {
   return useUserMutation(
     async (userId, input: MetabolicProfileInput) => {
-      const { error } = await db.from("metabolic_profile").upsert(
+      const { error } = await supabase.from("metabolic_profile").upsert(
         {
           user_id: userId,
           sex: input.sex,

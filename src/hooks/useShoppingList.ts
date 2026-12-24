@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import {
   buildShoppingList,
   type PlannedIngredient,
@@ -11,7 +11,6 @@ import { createOfflineRepository } from "@/lib/offline/repository";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-const supabase = supabaseTyped as any;
 
 /**
  * Liste de courses depuis des recettes sélectionnées (module "Recettes" —
@@ -36,7 +35,6 @@ const supabase = supabaseTyped as any;
  * le repository n'a jamais besoin du réseau. C'est aussi la convention de
  * tous les autres hooks offline-first du projet.
  */
-const db = supabase;
 
 const shoppingListKey = ["shopping_list"] as const;
 
@@ -84,7 +82,7 @@ export function useRecipesShoppingPreview(recipeIds: string[]) {
       if (recipeIds.length === 0 || !userId) return [];
 
       await recipeIngredientsRepo.refresh(userId, () =>
-        db.from("recipe_ingredients").select("*").in("recipe_id", recipeIds),
+        supabase.from("recipe_ingredients").select("*").in("recipe_id", recipeIds),
       );
 
       const local = await recipeIngredientsRepo.list(userId);
@@ -138,7 +136,7 @@ export function useShoppingList() {
       if (!userId) return [];
 
       await shoppingListRepo.refresh(userId, () =>
-        db
+        supabase
           .from("shopping_list")
           .select("*")
           .order("done", { ascending: true })

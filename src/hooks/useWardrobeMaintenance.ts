@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { db } from "@/integrations/supabase/db";
+import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/use-auth";
 import type { WardrobeItemView } from "@/hooks/useWardrobe";
 import type { WardrobePatch } from "@/lib/wardrobe/dataQuality";
@@ -20,7 +20,7 @@ async function patchWardrobeItemRecord(
   itemId: string,
   patch: WardrobePatch & { processed_storage_path?: string },
 ): Promise<void> {
-  const row: Record<string, unknown> = {};
+  const row: TablesUpdate<"wardrobe_items"> = {};
   if (patch.name !== undefined) row.name = patch.name.trim() || null;
   if (patch.subcategory !== undefined)
     row.subcategory = canonicalWardrobeSubcategory(patch.subcategory);
@@ -34,7 +34,7 @@ async function patchWardrobeItemRecord(
   if (patch.processed_storage_path !== undefined)
     row.processed_storage_path = patch.processed_storage_path;
   if (Object.keys(row).length === 0) return;
-  const { error } = await db
+  const { error } = await supabase
     .from("wardrobe_items")
     .update(row)
     .eq("id", itemId)

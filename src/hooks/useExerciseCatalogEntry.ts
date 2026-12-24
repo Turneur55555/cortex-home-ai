@@ -122,7 +122,7 @@ export async function fetchCatalogMediaMap(): Promise<Map<string, CatalogMediaEn
   // doublonner une ligne et en omettre une autre.
   const rows = await fetchAllRows<MediaSelectRow>(
     () =>
-      (supabase as any)
+      supabase
         .from("exercise_media")
         .select(MEDIA_COLUMNS, { count: "exact" })
         .order("id"),
@@ -166,7 +166,7 @@ export async function fetchMediaMapForExercises(
   const rows = await fetchAllRowsForIds<MediaSelectRow>(
     ids,
     (idChunk) =>
-      (supabase as any)
+      supabase
         .from("exercise_media")
         .select(MEDIA_COLUMNS, { count: "exact" })
         .in("exercise_reference_id", idChunk)
@@ -187,7 +187,7 @@ export function useExerciseCatalogEntry(exerciseName: string | null | undefined)
       // Colonnes `aliases`/`config`/`family_id`/`is_active` et table
       // `exercise_media` absentes des types générés : cast local, shape
       // décrite explicitement ci-dessous.
-      const { data: rawRow, error } = await (supabase as any)
+      const { data: rawRow, error } = await supabase
         .from("exercise_reference")
         .select(
           "id, name, category, aliases, description, config, family_id, dataset_source, merged_at",
@@ -225,6 +225,7 @@ export function useExerciseCatalogEntry(exerciseName: string | null | undefined)
       // exercice, variantes d'une famille) est faible aujourd'hui mais
       // n'est bornée par aucune contrainte — s'en remettre au plafond
       // serveur les rendrait tronquables en silence le jour où elle grandit.
+      const familyId = row.family_id;
       const [mediaRows, variantRows] = await Promise.all([
         fetchAllRows<{
           id: string;
@@ -234,7 +235,7 @@ export function useExerciseCatalogEntry(exerciseName: string | null | undefined)
           attribution: string | null;
         }>(
           () =>
-            (supabase as any)
+            supabase
               .from("exercise_media")
               .select("id, media_type, url, is_primary, attribution", { count: "exact" })
               .eq("exercise_reference_id", row.id)
@@ -243,13 +244,13 @@ export function useExerciseCatalogEntry(exerciseName: string | null | undefined)
               .order("id"),
           { label: "exercise_media" },
         ),
-        row.family_id
+        familyId
           ? fetchAllRows<{ id: string; name: string }>(
               () =>
-                (supabase as any)
+                supabase
                   .from("exercise_reference")
                   .select("id, name", { count: "exact" })
-                  .eq("family_id", row.family_id)
+                  .eq("family_id", familyId)
                   .eq("is_active", true)
                   .neq("id", row.id)
                   .order("name")

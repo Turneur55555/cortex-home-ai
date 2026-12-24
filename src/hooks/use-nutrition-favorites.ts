@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-const supabase = supabaseTyped as any;
 
 // Favoris nutritionnels — aliments/repas réutilisables en 1 tap.
 // Offline-first (cf. src/lib/offline/) : premier module migré vers le

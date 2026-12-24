@@ -20,7 +20,7 @@ export function useRankPromotions() {
     enabled: !!user,
     staleTime: 30_000,
     queryFn: async (): Promise<PromotionEvent[]> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("rank_promotions")
         .select("tier_index, xp_at_promotion, created_at")
         .eq("user_id", user!.id)

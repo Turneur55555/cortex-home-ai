@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { db } from "@/integrations/supabase/db";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import type { WorkoutAnalysis } from "@/components/fitness/WorkoutAnalysisContent";
@@ -31,7 +31,7 @@ const workoutAnalysesRepo = createOfflineRepository<WorkoutAnalysisRow>("workout
 
 const refreshFromServer = (userId: string) =>
   workoutAnalysesRepo.refresh(userId, () =>
-    db.from("workout_analyses").select("*").eq("user_id", userId),
+    supabase.from("workout_analyses").select("*").eq("user_id", userId),
   );
 
 /** Ensemble des workout_id qui possèdent un bilan persisté — UNE requête

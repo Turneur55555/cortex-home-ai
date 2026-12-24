@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { recipeMacros, perServing, scaleServings, type MacroTotals } from "@/lib/nutrition/recipes";
+import type { MacroTotals } from "@/lib/nutrition/recipes";
 import type { ImportedRecipe, RecipeSourceKind } from "@/lib/nutrition/recipeImport";
 import { entityKey, getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-const supabase = supabaseTyped as any;
 
 /**
  * CRUD des recettes Nutrition V2 (react-query) — offline-first (cf.
@@ -19,7 +18,6 @@ const supabase = supabaseTyped as any;
  * function / lecture serveur fraîche) et restent en ligne uniquement, avec
  * un message clair si utilisées hors connexion.
  */
-const db = supabase;
 
 export interface Recipe {
   id: string;
@@ -55,8 +53,7 @@ export interface Recipe {
   per_serving_fiber: number | null;
 }
 
-/** Ligne locale (sans jointure `items` — disponible seulement en ligne). */
-interface RecipeIngredientRow {
+interface RecipeIngredient {
   id: string;
   recipe_id: string;
   user_id: string;
@@ -71,19 +68,8 @@ interface RecipeIngredientRow {
   updated_at: string;
 }
 
-interface RecipeIngredient extends RecipeIngredientRow {
-  /** Macros per_100g héritées de l'item lié (jointure) — présent seulement quand récupéré en ligne. */
-  items?: {
-    calories_per_100g: number | null;
-    protein_per_100g: number | null;
-    carbs_per_100g: number | null;
-    fat_per_100g: number | null;
-  } | null;
-}
-
 export interface RecipeWithMacros extends Recipe {
   ingredients: RecipeIngredient[];
-  totalMacros: MacroTotals;
   perServingMacros: MacroTotals;
   /** Somme des grammages d'ingrédients (null si un ingrédient n'a pas de grammage connu). */
   totalGrams: number | null;
@@ -92,51 +78,8 @@ export interface RecipeWithMacros extends Recipe {
 export const RECIPES_KEY = ["recipes"] as const;
 const recipeKey = (id: string) => ["recipe", id] as const;
 
-const toMacroInput = (ing: RecipeIngredient) => ({
-  grams: ing.grams,
-  caloriesPer100g: ing.items?.calories_per_100g,
-  proteinPer100g: ing.items?.protein_per_100g,
-  carbsPer100g: ing.items?.carbs_per_100g,
-  fatPer100g: ing.items?.fat_per_100g,
-});
-
 const recipesRepo = createOfflineRepository<Recipe>("recipes");
-const ingredientsRepo = createOfflineRepository<RecipeIngredientRow>("recipe_ingredients");
-
-function computeMacros(r: Recipe, ingredients: RecipeIngredient[]): RecipeWithMacros {
-  const totalGrams = ingredients.every((ing) => ing.grams != null && ing.grams > 0)
-    ? ingredients.reduce((sum, ing) => sum + (ing.grams ?? 0), 0)
-    : null;
-
-  // Recette importée (V2 recipeImport) : ses ingrédients ont des noms
-  // libres sans item_id fiable vers le catalogue `items` — recipeMacros()
-  // renverrait 0. Ses macros/portion ont été figées à l'import
-  // (recipes.per_serving_*) : c'est cette valeur qui fait foi.
-  if (r.per_serving_calories != null) {
-    const perS = {
-      calories: r.per_serving_calories,
-      protein: r.per_serving_proteins ?? 0,
-      carbs: r.per_serving_carbs ?? 0,
-      fat: r.per_serving_fats ?? 0,
-    };
-    return {
-      ...r,
-      ingredients,
-      totalMacros: scaleServings(perS, r.servings),
-      perServingMacros: perS,
-      totalGrams,
-    };
-  }
-
-  const total = recipeMacros(ingredients.map(toMacroInput));
-  return {
-    ...r,
-    ingredients,
-    totalMacros: total,
-    perServingMacros: perServing(total, r.servings),
-    totalGrams,
-  };
-}
+const ingredientsRepo = createOfflineRepository<RecipeIngredient>("recipe_ingredients");
 
 export function useRecipes() {
   const { user } = useAuth();
@@ -149,7 +92,7 @@ export function useRecipes() {
     queryFn: async (): Promise<Recipe[]> => {
       if (!userId) return [];
       await recipesRepo.refresh(userId, () =>
-        db
+        supabase
           .from("recipes")
           .select("*")
           .eq("user_id", userId)
@@ -168,44 +111,33 @@ export function useRecipes() {
 async function ingredientsForRecipe(
   userId: string,
   recipeId: string,
-): Promise<RecipeIngredientRow[]> {
+): Promise<RecipeIngredient[]> {
   const all = await ingredientsRepo.list(userId);
   return all
     .filter((ing) => ing.recipe_id === recipeId)
     .sort((a, b) => a.sort_order - b.sort_order);
 }
 
-async function fetchRecipeWithMacros(id: string, userId: string): Promise<RecipeWithMacros> {
-  if (getIsOnline()) {
-    try {
-      const { data: recipe, error } = await db.from("recipes").select("*").eq("id", id).single();
-      if (error) throw error;
-      const { data: ings, error: ingErr } = await db
-        .from("recipe_ingredients")
-        .select("*, items(calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g)")
-        .eq("recipe_id", id)
-        .order("sort_order", { ascending: true });
-      if (ingErr) throw ingErr;
-      const ingredients = (ings ?? []) as unknown as RecipeIngredient[];
-      const r = recipe as Recipe;
-      await hydrateEntitiesFromServer("recipes", userId, [r]);
-      await hydrateEntitiesFromServer(
-        "recipe_ingredients",
-        userId,
-        ingredients.map(({ items: _items, ...rest }) => rest) as RecipeIngredientRow[],
-      );
-      return computeMacros(r, ingredients);
-    } catch {
-      // Hors ligne ou erreur réseau : on continue avec le store local.
-    }
-  }
-  const r = await recipesRepo.get(id);
-  if (!r) throw new Error("Recette introuvable (hors connexion et jamais synchronisée)");
+/** Recette et ingrédients du store local. Les macros par portion sont figées à l'import. */
+async function readRecipe(id: string, userId: string): Promise<RecipeWithMacros> {
+  const recipe = await recipesRepo.get(id);
+  if (!recipe) throw new Error("Recette introuvable (hors connexion et jamais synchronisée)");
   const ingredients = await ingredientsForRecipe(userId, id);
-  return computeMacros(r, ingredients);
+  return {
+    ...recipe,
+    ingredients,
+    perServingMacros: {
+      calories: recipe.per_serving_calories ?? 0,
+      protein: recipe.per_serving_proteins ?? 0,
+      carbs: recipe.per_serving_carbs ?? 0,
+      fat: recipe.per_serving_fats ?? 0,
+    },
+    totalGrams: ingredients.every((ing) => ing.grams != null && ing.grams > 0)
+      ? ingredients.reduce((sum, ing) => sum + (ing.grams ?? 0), 0)
+      : null,
+  };
 }
 
-/** Recette complète avec ingrédients (jointure macros items si en ligne) + macros calculées. */
 export function useRecipe(id: string | null | undefined) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -213,7 +145,7 @@ export function useRecipe(id: string | null | undefined) {
     ...OFFLINE_FIRST_QUERY_OPTIONS,
     queryKey: recipeKey(id ?? "none"),
     enabled: !!id && !!userId,
-    queryFn: () => fetchRecipeWithMacros(id as string, userId as string),
+    queryFn: () => readRecipe(id as string, userId as string),
   });
 }
 
@@ -261,7 +193,7 @@ interface RecipeUpdatePatch {
 export async function ensureRecipeHydrated(id: string, userId: string): Promise<void> {
   const local = await recipesRepo.get(id);
   if (local || !getIsOnline()) return;
-  const { data, error } = await db.from("recipes").select("*").eq("id", id).single();
+  const { data, error } = await supabase.from("recipes").select("*").eq("id", id).single();
   if (error || !data) return;
   await hydrateEntitiesFromServer("recipes", userId, [data as Recipe]);
 }
@@ -338,9 +270,9 @@ export function useDuplicateRecipe() {
       if (!getIsOnline()) {
         throw new Error("Dupliquer une recette nécessite une connexion Internet.");
       }
-      const original = await fetchRecipeWithMacros(id, userId);
+      const original = await readRecipe(id, userId);
 
-      const { data: inserted, error: insErr } = await db
+      const { data: inserted, error: insErr } = await supabase
         .from("recipes")
         .insert({
           user_id: userId,
@@ -381,7 +313,7 @@ export function useDuplicateRecipe() {
           category: ing.category,
           sort_order: ing.sort_order,
         }));
-        const { error: ingErr } = await db.from("recipe_ingredients").insert(rows);
+        const { error: ingErr } = await supabase.from("recipe_ingredients").insert(rows);
         if (ingErr) throw ingErr;
       }
       return newId;
@@ -421,7 +353,7 @@ export function useReanalyzeRecipe() {
       if (!getIsOnline()) {
         throw new Error("Réanalyser une recette nécessite une connexion Internet.");
       }
-      const { data, error } = await supabaseTyped.functions.invoke<RecipeReanalyzeEdgeResponse>(
+      const { data, error } = await supabase.functions.invoke<RecipeReanalyzeEdgeResponse>(
         "recipe-import",
         {
           body: {

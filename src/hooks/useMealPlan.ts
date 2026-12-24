@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -10,7 +10,6 @@ import {
 } from "@/lib/nutrition/shoppingList";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-const supabase = supabaseTyped as any;
 
 /**
  * Planning de repas Nutrition V2 + génération de liste de courses depuis le
@@ -25,7 +24,6 @@ const supabase = supabaseTyped as any;
  * `useShoppingList.ts`), avec des instances locales dédiées à ce fichier —
  * même choix que `useShoppingList.ts` pour `recipe_ingredients`.
  */
-const db = supabase;
 
 interface MealPlanEntry {
   id: string;
@@ -104,7 +102,7 @@ export function useMealPlan(
       if (!startDate || !endDate || !userId) return [];
 
       await mealPlansRepo.refresh(userId, () =>
-        db
+        supabase
           .from("meal_plans")
           .select("*")
           .eq("user_id", userId)
@@ -187,7 +185,7 @@ export function useGenerateShoppingList(
       if (!startDate || !endDate || !userId) return [];
 
       await mealPlansRepo.refresh(userId, () =>
-        db
+        supabase
           .from("meal_plans")
           .select("*")
           .eq("user_id", userId)
@@ -206,7 +204,7 @@ export function useGenerateShoppingList(
       // 2. Ingrédients de toutes les recettes concernées (local d'abord).
       const recipeIds = new Set(plans.map((p) => p.recipe_id as string));
       await recipeIngredientsRepo.refresh(userId, () =>
-        db.from("recipe_ingredients").select("*").in("recipe_id", Array.from(recipeIds)),
+        supabase.from("recipe_ingredients").select("*").in("recipe_id", Array.from(recipeIds)),
       );
       const localIngredients = await recipeIngredientsRepo.list(userId);
       const ingredients = localIngredients.filter((ing) => recipeIds.has(ing.recipe_id));

@@ -1,7 +1,6 @@
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { db } from "@/integrations/supabase/db";
 import {
   normalizePhotoEstimateResponse,
   PHOTO_BODY_FAT_ENGINE_VERSION,
@@ -92,7 +91,7 @@ export function useSaveBodyPhotoAnalysis() {
       }
       const { minPercent, maxPercent, referencePercent } = input.estimate;
 
-      const { data: trackingRow, error: trackingError } = await db
+      const { data: trackingRow, error: trackingError } = await supabase
         .from("body_tracking")
         .insert({
           date: input.date,
@@ -110,7 +109,7 @@ export function useSaveBodyPhotoAnalysis() {
         throw trackingError ?? new Error("Échec de l'enregistrement.");
 
       const rollbackTracking = async () => {
-        await db.from("body_tracking").delete().eq("id", trackingRow.id).eq("user_id", userId);
+        await supabase.from("body_tracking").delete().eq("id", trackingRow.id).eq("user_id", userId);
       };
 
       const analysisId = crypto.randomUUID();
@@ -155,7 +154,7 @@ export function useSaveBodyPhotoAnalysis() {
         throw e;
       }
 
-      const { error: analysisError } = await db.from("body_photo_analyses").insert({
+      const { error: analysisError } = await supabase.from("body_photo_analyses").insert({
         user_id: userId,
         body_tracking_id: trackingRow.id,
         status: "success",
@@ -201,7 +200,7 @@ export function useBodyPhotoAnalyses() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return [];
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("body_photo_analyses")
         .select("id, body_tracking_id, front_path, side_path, back_path")
         .eq("user_id", user.id);
@@ -232,7 +231,7 @@ export function useDeleteBodyPhotoAnalysis() {
           .remove(input.paths);
         if (storageError) throw storageError;
       }
-      const { error } = await db
+      const { error } = await supabase
         .from("body_tracking")
         .delete()
         .eq("id", input.bodyTrackingId)

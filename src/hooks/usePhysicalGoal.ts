@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { db } from "@/integrations/supabase/db";
+import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
@@ -91,7 +91,7 @@ function mapRow(data: PhysicalGoalRow): PhysicalGoal {
 
 const refreshFromServer = (userId: string) =>
   physicalGoalsRepo.refresh(userId, () =>
-    db.from("physical_goals").select("*").eq("user_id", userId),
+    supabase.from("physical_goals").select("*").eq("user_id", userId),
   );
 
 /** Objectif physique ACTIF de l'utilisateur — au plus un à la fois (contrainte DB, migration 20260814090000). */

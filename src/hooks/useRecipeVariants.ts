@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import type {
   RecipeVariant,
@@ -8,7 +8,6 @@ import type {
   RecipeVariantSourceSnapshot,
 } from "@/lib/nutrition/recipeVariants/types";
 import { RECIPES_KEY, type RecipeWithMacros } from "@/hooks/useRecipes";
-const supabase = supabaseTyped as any;
 
 /**
  * "Proposer des variantes" (module Recettes) — génération IA (endpoint
@@ -21,7 +20,6 @@ const supabase = supabaseTyped as any;
  * `saveRecipeVariantAsRecipe`) pour être testable directement, même pattern
  * que `resolveCustomExerciseMuscles` (useUserExercisePhotos.ts).
  */
-const db = supabase;
 
 function toSourceSnapshot(recipe: RecipeWithMacros): RecipeVariantSourceSnapshot {
   return {
@@ -67,7 +65,7 @@ export async function generateRecipeVariants({
   if (!getIsOnline()) {
     throw new Error("Générer des variantes nécessite une connexion Internet.");
   }
-  const { data, error } = await supabaseTyped.functions.invoke<RecipeVariantsEdgeResponse>(
+  const { data, error } = await supabase.functions.invoke<RecipeVariantsEdgeResponse>(
     "recipe-variants",
     {
       body: {
@@ -114,10 +112,10 @@ export async function saveRecipeVariantAsRecipe({
   }
   const {
     data: { user },
-  } = await supabaseTyped.auth.getUser();
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Non authentifié");
 
-  const { data: inserted, error: insErr } = await db
+  const { data: inserted, error: insErr } = await supabase
     .from("recipes")
     .insert({
       user_id: user.id,
@@ -151,7 +149,7 @@ export async function saveRecipeVariantAsRecipe({
       category: ing.category,
       sort_order: idx,
     }));
-    const { error: ingErr } = await db.from("recipe_ingredients").insert(rows);
+    const { error: ingErr } = await supabase.from("recipe_ingredients").insert(rows);
     if (ingErr) throw ingErr;
   }
   return newId;

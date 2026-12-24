@@ -117,7 +117,7 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
         ? false
         : rewardSnapshotPollIntervalMs(Date.now() - pollStartedAt.current.at),
     queryFn: async (): Promise<RewardServerSnapshot | null> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("workouts")
         .select("xp_before, xp_after, level_before, level_after")
         .eq("id", workoutId!)
@@ -138,7 +138,7 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
     enabled: !!user && !!workoutId && confirmed,
     staleTime: 15_000,
     queryFn: async (): Promise<SessionXpEvent[]> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("xp_events")
         .select("source, amount")
         .eq("workout_id", workoutId!);

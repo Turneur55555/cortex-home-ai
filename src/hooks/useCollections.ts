@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-const supabase = supabaseTyped as any;
 
 /**
  * Collections de recettes (module "Recettes" → gestionnaire complet).
@@ -38,7 +37,6 @@ const supabase = supabaseTyped as any;
  * (pattern précédent `home_categories` entièrement retiré, pas de référence
  * active à suivre).
  */
-const db = supabase;
 
 const DEFAULT_COLLECTION_NAMES = [
   "Meal Prep",
@@ -87,7 +85,7 @@ export function useCollections() {
       if (!userId) return [];
 
       await collectionsRepo.refresh(userId, () =>
-        db.from("recipe_collections").select("*").eq("user_id", userId),
+        supabase.from("recipe_collections").select("*").eq("user_id", userId),
       );
 
       await seedDefaultCollectionsIfEmpty(userId);
@@ -143,7 +141,7 @@ export function useRecipeCollectionIds(recipeId: string | null | undefined) {
     enabled: !!recipeId,
     queryFn: async (): Promise<string[]> => {
       if (!recipeId) return [];
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("recipe_collection_recipes")
         .select("collection_id")
         .eq("recipe_id", recipeId);
@@ -157,7 +155,7 @@ export function useRecipeCollectionIds(recipeId: string | null | undefined) {
 export function useAddRecipeToCollection() {
   return useUserMutation(
     async (userId, { collectionId, recipeId }: { collectionId: string; recipeId: string }) => {
-      const { error } = await db
+      const { error } = await supabase
         .from("recipe_collection_recipes")
         .upsert(
           { collection_id: collectionId, recipe_id: recipeId, user_id: userId },
@@ -178,7 +176,7 @@ export function useAddRecipeToCollection() {
 export function useRemoveRecipeFromCollection() {
   return useUserMutation(
     async (_userId, { collectionId, recipeId }: { collectionId: string; recipeId: string }) => {
-      const { error } = await db
+      const { error } = await supabase
         .from("recipe_collection_recipes")
         .delete()
         .eq("collection_id", collectionId)
@@ -201,7 +199,7 @@ export function useCollectionRecipeIds(collectionId: string | null | undefined) 
     enabled: !!collectionId && collectionId !== FAVORITES_COLLECTION_ID,
     queryFn: async (): Promise<string[]> => {
       if (!collectionId) return [];
-      const { data, error } = await db
+      const { data, error } = await supabase
         .from("recipe_collection_recipes")
         .select("recipe_id")
         .eq("collection_id", collectionId);

@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { db } from "@/integrations/supabase/db";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 
@@ -111,7 +110,7 @@ export async function fetchFullExerciseCatalog(
   // davantage avant ce chantier — forme des lignes inchangée.
   const ownRows = await fetchAllRows<DbCatalogRow>(
     () =>
-      db
+      supabase
         .from(USER_CATALOG_TABLE)
         .select("id, name, category, sort_order, created_at", { count: "exact" })
         .eq("discipline_id", discipline)
@@ -199,7 +198,7 @@ export function useAddExercise(discipline: DisciplineId = "muscu") {
   return useMutation({
     mutationFn: async ({ name, category }: { name: string; category: string | null }) => {
       const userId = await currentUserId();
-      const { error } = await db
+      const { error } = await supabase
         .from(USER_CATALOG_TABLE)
         .insert({ user_id: userId, name: name.trim(), category, discipline_id: discipline });
       if (error) throw error;
@@ -215,7 +214,7 @@ export function useDeleteExercise() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await db.from(USER_CATALOG_TABLE).delete().eq("id", id);
+      const { error } = await supabase.from(USER_CATALOG_TABLE).delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -237,7 +236,7 @@ export function useUpdateExercise() {
       name: string;
       category: string | null;
     }) => {
-      const { error } = await db
+      const { error } = await supabase
         .from(USER_CATALOG_TABLE)
         .update({ name: name.trim(), category })
         .eq("id", id);
@@ -256,7 +255,7 @@ export function usePromoteExercise(discipline: DisciplineId = "muscu") {
   return useMutation({
     mutationFn: async ({ name, category }: { name: string; category: string | null }) => {
       const userId = await currentUserId();
-      const { error } = await db
+      const { error } = await supabase
         .from(USER_CATALOG_TABLE)
         .insert({ user_id: userId, name: name.trim(), category, discipline_id: discipline });
       if (error && !error.message.includes("duplicate")) throw error;
