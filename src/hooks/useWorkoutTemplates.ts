@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/integrations/supabase/db";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -315,91 +315,72 @@ async function replaceTemplateItems(
 }
 
 export function useCreateWorkoutTemplate() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: {
-      name: string;
-      icon: string;
-      color: string;
-      items: TemplateItemInput[];
-    }) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (
+      userId,
+      input: {
+        name: string;
+        icon: string;
+        color: string;
+        items: TemplateItemInput[];
+      },
+    ) => {
       if (!input.name.trim()) throw new Error("Le modèle doit avoir un nom");
 
-      const template = await templatesRepo.create(user.id, {
+      const template = await templatesRepo.create(userId, {
         name: input.name.trim(),
         icon: input.icon,
         color: input.color,
         source_document_id: null,
       });
 
-      await replaceTemplateItems(template.id, user.id, input.items);
+      await replaceTemplateItems(template.id, userId, input.items);
       return template.id;
     },
-    onSuccess: () => {
-      toast.success("Modèle créé");
-      qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Modèle créé", invalidates: [TEMPLATES_KEY] },
+  );
 }
 
 export function useUpdateWorkoutTemplate() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: {
-      id: string;
-      name: string;
-      icon: string;
-      color: string;
-      items: TemplateItemInput[];
-    }) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (
+      userId,
+      input: {
+        id: string;
+        name: string;
+        icon: string;
+        color: string;
+        items: TemplateItemInput[];
+      },
+    ) => {
       if (!input.name.trim()) throw new Error("Le modèle doit avoir un nom");
 
-      await templatesRepo.update(input.id, user.id, {
+      await templatesRepo.update(input.id, userId, {
         name: input.name.trim(),
         icon: input.icon,
         color: input.color,
       });
 
-      await replaceTemplateItems(input.id, user.id, input.items);
+      await replaceTemplateItems(input.id, userId, input.items);
     },
-    onSuccess: () => {
-      toast.success("Modèle mis à jour");
-      qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Modèle mis à jour", invalidates: [TEMPLATES_KEY] },
+  );
 }
 
 export function useDeleteWorkoutTemplate() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (templateId: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await deleteTemplateItems(templateId, user.id);
-      await templatesRepo.remove(templateId, user.id);
+  return useUserMutation(
+    async (userId, templateId: string) => {
+      await deleteTemplateItems(templateId, userId);
+      await templatesRepo.remove(templateId, userId);
     },
-    onSuccess: () => {
-      toast.success("Modèle supprimé");
-      qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Modèle supprimé", invalidates: [TEMPLATES_KEY] },
+  );
 }
 
 export function useDuplicateWorkoutTemplate() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (source: WorkoutTemplateRow) => {
-      if (!user) throw new Error("Non authentifié");
-
-      const copy = await templatesRepo.create(user.id, {
+  return useUserMutation(
+    async (userId, source: WorkoutTemplateRow) => {
+      const copy = await templatesRepo.create(userId, {
         name: `${source.name} (copie)`,
         icon: source.icon,
         color: source.color,
@@ -407,15 +388,11 @@ export function useDuplicateWorkoutTemplate() {
         ...(source.course_key ? { course_key: source.course_key } : {}),
       });
 
-      await replaceTemplateItems(copy.id, user.id, orderedTemplateItems(source));
+      await replaceTemplateItems(copy.id, userId, orderedTemplateItems(source));
       return copy.id;
     },
-    onSuccess: () => {
-      toast.success("Modèle dupliqué");
-      qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Modèle dupliqué", invalidates: [TEMPLATES_KEY] },
+  );
 }
 
 /**
@@ -428,16 +405,12 @@ export function useDuplicateWorkoutTemplate() {
  * sont désormais offline-first eux aussi (voir doc en tête de fichier).
  */
 export function useStartWorkoutFromSavedTemplate() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (template: WorkoutTemplateRow) => {
-      if (!user) throw new Error("Non authentifié");
-
+  return useUserMutation(
+    async (userId, template: WorkoutTemplateRow) => {
       // Cours encadré (Lagree) : le modèle démarre une séance déjà remplie (zones, durée, salle). La
       // clé `metadata.course` est ce que lit le trigger serveur pour verser l'XP de cours.
       const { gymLocation, discipline, metadata } = templateSessionShape(template);
-      const workout = await startActiveWorkout(user.id, {
+      const workout = await startActiveWorkout(userId, {
         name: template.name,
         gym_location: gymLocation,
         discipline,
@@ -450,7 +423,7 @@ export function useStartWorkoutFromSavedTemplate() {
       );
       for (const [index, e] of exercises.entries()) {
         await createExerciseWithSets(
-          user.id,
+          userId,
           {
             workout_id: workout.id,
             name: e.name,
@@ -469,7 +442,7 @@ export function useStartWorkoutFromSavedTemplate() {
       }
 
       await createWorkoutSegments(
-        user.id,
+        userId,
         workout.id,
         [...template.segments]
           .sort((a, b) => a.position - b.position)
@@ -482,16 +455,12 @@ export function useStartWorkoutFromSavedTemplate() {
 
       return workout.id;
     },
-    onSuccess: (_id, template) => {
-      toast.success(
+    {
+      success: (_result, template) =>
         courseOfTemplate(template) ? "Cours démarré ✦" : "Séance démarrée depuis le modèle 💪",
-      );
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-      qc.invalidateQueries({ queryKey: HYBRID_BLOCKS_KEY });
-      qc.invalidateQueries({ queryKey: GENERIC_ACTIVE_KEY });
+      invalidates: [ACTIVE_KEY, HYBRID_BLOCKS_KEY, GENERIC_ACTIVE_KEY],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /**
@@ -507,29 +476,28 @@ export function useStartWorkoutFromSavedTemplate() {
  */
 export function useLogCourseFromTemplate() {
   const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (template: WorkoutTemplateRow): Promise<{ workoutId: string }> => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, template: WorkoutTemplateRow): Promise<{ workoutId: string }> => {
       const course = courseOfTemplate(template);
       if (!course) throw new Error("Ce modèle n'est pas un cours.");
       const { gymLocation, discipline, metadata } = templateSessionShape(template);
-      const workout = await startActiveWorkout(user.id, {
+      const workout = await startActiveWorkout(userId, {
         name: template.name,
         gym_location: gymLocation,
         discipline,
         metadata,
       });
       await runExclusiveSessionClosure(workout.id, "finish", () =>
-        completeWorkout(user.id, workout.id, { duration_minutes: course.durationMinutes }),
+        completeWorkout(userId, workout.id, { duration_minutes: course.durationMinutes }),
       );
 
       return { workoutId: workout.id };
     },
-    onSuccess: (_result, template) => {
-      logActivity("workout", `Cours enregistré : ${template.name}`, {});
-      refreshAfterCompletion(qc, user?.id);
+    {
+      onSuccess: (_result, template, userId) => {
+        logActivity("workout", `Cours enregistré : ${template.name}`, {});
+        refreshAfterCompletion(qc, userId);
+      },
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }

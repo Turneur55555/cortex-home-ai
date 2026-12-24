@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
+import { useQuery } from "@tanstack/react-query";
 import { db } from "@/integrations/supabase/db";
 import { logActivity } from "@/lib/activity";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
@@ -42,69 +41,45 @@ export function useBodyMeasurements() {
 }
 
 export function useAddBodyMeasurement() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: Omit<BodyMeasurementInsert, "user_id">) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
-      const { error } = await db.from("body_tracking").insert({ ...input, user_id: user.id });
+  return useUserMutation(
+    async (userId, input: Omit<BodyMeasurementInsert, "user_id">) => {
+      const { error } = await db.from("body_tracking").insert({ ...input, user_id: userId });
       if (error) throw error;
     },
-    onSuccess: (_d, vars) => {
-      toast.success("Mesure ajoutée");
-      logActivity(
-        "body",
-        vars.weight != null ? `Pesée : ${vars.weight} kg` : "Mensuration ajoutée",
-        { date: vars.date },
-      );
-      qc.invalidateQueries({ queryKey: ["body_tracking"] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
+    {
+      onSuccess: (_result, vars) => {
+        logActivity(
+          "body",
+          vars.weight != null ? `Pesée : ${vars.weight} kg` : "Mensuration ajoutée",
+          { date: vars.date },
+        );
+      },
+      success: "Mesure ajoutée",
+      invalidates: [["body_tracking"], ["user_activity"], ["activity_streak"]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 export function useDeleteBodyMeasurement() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
-      const { error } = await db.from("body_tracking").delete().eq("id", id).eq("user_id", user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      const { error } = await db.from("body_tracking").delete().eq("id", id).eq("user_id", userId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Supprimée");
-      qc.invalidateQueries({ queryKey: ["body_tracking"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Supprimée", invalidates: [["body_tracking"]] },
+  );
 }
 
 export function useUpdateBodyMeasurement() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: BodyMeasurementUpdate }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, { id, patch }: { id: string; patch: BodyMeasurementUpdate }) => {
       const { error } = await db
         .from("body_tracking")
         .update(patch)
         .eq("id", id)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Mesure mise à jour");
-      qc.invalidateQueries({ queryKey: ["body_tracking"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Mesure mise à jour", invalidates: [["body_tracking"]] },
+  );
 }

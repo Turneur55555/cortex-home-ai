@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { getIsOnline } from "@/lib/offline/networkStatus";
@@ -75,32 +75,19 @@ export function useNutritionFavorites() {
 }
 
 export function useAddFavorite() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (fav: NewFavorite) => {
-      if (!user) throw new Error("Non authentifié");
-      return favoritesRepo.create(user.id, fav);
+  return useUserMutation(
+    async (userId, fav: NewFavorite) => {
+      return favoritesRepo.create(userId, fav);
     },
-    onSuccess: () => {
-      toast.success("Ajouté aux favoris");
-      qc.invalidateQueries({ queryKey: FAVORITES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Ajouté aux favoris", invalidates: [FAVORITES_KEY] },
+  );
 }
 
 export function useDeleteFavorite() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await favoritesRepo.remove(id, user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      await favoritesRepo.remove(id, userId);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: FAVORITES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [FAVORITES_KEY] },
+  );
 }

@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { recipeMacros, perServing, scaleServings, type MacroTotals } from "@/lib/nutrition/recipes";
 import type { ImportedRecipe, RecipeSourceKind } from "@/lib/nutrition/recipeImport";
@@ -275,23 +275,20 @@ export async function ensureRecipeHydrated(id: string, userId: string): Promise<
 
 /** Modifie une recette (titre/portions/macros/ingrédients) — pour la fiche recette (module Recettes). */
 export function useUpdateRecipe() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ id, ingredients, ...patch }: RecipeUpdatePatch) => {
-      if (!user) throw new Error("Non authentifié");
-      await ensureRecipeHydrated(id, user.id);
+  return useUserMutation(
+    async (userId, { id, ingredients, ...patch }: RecipeUpdatePatch) => {
+      await ensureRecipeHydrated(id, userId);
       if (Object.keys(patch).length > 0) {
-        await recipesRepo.update(id, user.id, patch as Partial<Recipe>);
+        await recipesRepo.update(id, userId, patch as Partial<Recipe>);
       }
       if (ingredients) {
-        const existing = await ingredientsForRecipe(user.id, id);
+        const existing = await ingredientsForRecipe(userId, id);
         for (const ing of existing) {
-          await ingredientsRepo.remove(ing.id, user.id);
+          await ingredientsRepo.remove(ing.id, userId);
         }
         for (let idx = 0; idx < ingredients.length; idx += 1) {
           const ing = ingredients[idx];
-          await ingredientsRepo.create(user.id, {
+          await ingredientsRepo.create(userId, {
             recipe_id: id,
             item_id: null,
             name: ing.name,
@@ -305,77 +302,55 @@ export function useUpdateRecipe() {
       }
       return id;
     },
-    onSuccess: (id) => {
-      toast.success("Recette mise à jour");
-      qc.invalidateQueries({ queryKey: RECIPES_KEY });
-      qc.invalidateQueries({ queryKey: recipeKey(id) });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Recette mise à jour", invalidates: (id) => [RECIPES_KEY, recipeKey(id)] },
+  );
 }
 
 export function useToggleRecipeFavorite() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ id, isFavorite }: { id: string; isFavorite: boolean }) => {
-      if (!user) throw new Error("Non authentifié");
-      await recipesRepo.update(id, user.id, { is_favorite: isFavorite });
+  return useUserMutation(
+    async (userId, { id, isFavorite }: { id: string; isFavorite: boolean }) => {
+      await recipesRepo.update(id, userId, { is_favorite: isFavorite });
       return { id, isFavorite };
     },
-    onSuccess: ({ id, isFavorite }) => {
-      toast.success(isFavorite ? "Ajoutée aux favoris" : "Retirée des favoris");
-      qc.invalidateQueries({ queryKey: RECIPES_KEY });
-      qc.invalidateQueries({ queryKey: recipeKey(id) });
+    {
+      success: ({ id, isFavorite }) => (isFavorite ? "Ajoutée aux favoris" : "Retirée des favoris"),
+      invalidates: ({ id, isFavorite }) => [RECIPES_KEY, recipeKey(id)],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 export function useDeleteRecipe() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, id: string) => {
       // Cascade locale des ingrédients : le serveur le fait déjà via
       // ON DELETE CASCADE, ici on nettoie juste le store local pour ne pas
       // laisser des entités orphelines (pas d'opération de sync séparée
       // nécessaire pour elles).
-      const existing = await ingredientsForRecipe(user.id, id);
+      const existing = await ingredientsForRecipe(userId, id);
       const idbDb = await getOfflineDb();
       for (const ing of existing) {
         await idbDb.delete("entities", entityKey("recipe_ingredients", ing.id));
       }
-      await recipesRepo.remove(id, user.id);
+      await recipesRepo.remove(id, userId);
       return id;
     },
-    onSuccess: () => {
-      toast.success("Recette supprimée");
-      qc.invalidateQueries({ queryKey: RECIPES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Recette supprimée", invalidates: [RECIPES_KEY] },
+  );
 }
 
 /** Duplique une recette (nouvelle ligne `recipes` + copie des ingrédients) — jamais de source_url (évite un doublon de dédoublonnage import). Nécessite une connexion (lecture serveur fraîche + insertion immédiate). */
 export function useDuplicateRecipe() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string): Promise<string> => {
+  return useUserMutation(
+    async (userId, id: string): Promise<string> => {
       if (!getIsOnline()) {
         throw new Error("Dupliquer une recette nécessite une connexion Internet.");
       }
-      const {
-        data: { user },
-      } = await supabaseTyped.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
-      const original = await fetchRecipeWithMacros(id, user.id);
+      const original = await fetchRecipeWithMacros(id, userId);
 
       const { data: inserted, error: insErr } = await db
         .from("recipes")
         .insert({
-          user_id: user.id,
+          user_id: userId,
           name: `${original.name} (copie)`,
           servings: original.servings,
           prep_minutes: original.prep_minutes,
@@ -404,7 +379,7 @@ export function useDuplicateRecipe() {
       if (original.ingredients.length > 0) {
         const rows = original.ingredients.map((ing) => ({
           recipe_id: newId,
-          user_id: user.id,
+          user_id: userId,
           item_id: ing.item_id,
           name: ing.name,
           quantity: ing.quantity,
@@ -418,12 +393,8 @@ export function useDuplicateRecipe() {
       }
       return newId;
     },
-    onSuccess: () => {
-      toast.success("Recette dupliquée");
-      qc.invalidateQueries({ queryKey: RECIPES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Recette dupliquée", invalidates: [RECIPES_KEY] },
+  );
 }
 
 interface ReanalyzeArgs {
@@ -449,13 +420,11 @@ interface RecipeReanalyzeEdgeResponse {
  * appel, qu'elle soit appliquée ou non — d'où l'invalidation de la recette.
  */
 export function useReanalyzeRecipe() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      recipeId,
-      sourceKind,
-      sourceUrl,
-    }: ReanalyzeArgs): Promise<ImportedRecipe> => {
+  return useUserMutation(
+    async (
+      _userId,
+      { recipeId, sourceKind, sourceUrl }: ReanalyzeArgs,
+    ): Promise<ImportedRecipe> => {
       if (!getIsOnline()) {
         throw new Error("Réanalyser une recette nécessite une connexion Internet.");
       }
@@ -475,9 +444,6 @@ export function useReanalyzeRecipe() {
         throw new Error(data?.error ?? "La réanalyse a échoué.");
       return data.recipe;
     },
-    onSuccess: (_result, { recipeId }) => {
-      qc.invalidateQueries({ queryKey: recipeKey(recipeId) });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: (_result, { recipeId }) => [recipeKey(recipeId)] },
+  );
 }

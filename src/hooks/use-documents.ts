@@ -1,3 +1,4 @@
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FunctionsFetchError } from "@supabase/supabase-js";
@@ -333,25 +334,16 @@ export function useDeposeDocument() {
 }
 
 export function useDeleteDocument() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (doc: Tables<"documents">) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, doc: Tables<"documents">) => {
       await supabase.storage.from("pdf-documents").remove([doc.storage_path]);
       const { error } = await supabase
         .from("documents")
         .delete()
         .eq("id", doc.id)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Document supprimé");
-      qc.invalidateQueries({ queryKey: ["documents"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Document supprimé", invalidates: [["documents"]] },
+  );
 }

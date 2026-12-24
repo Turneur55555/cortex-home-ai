@@ -1,5 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import {
   buildShoppingList,
@@ -10,6 +9,7 @@ import { resolveIngredientCategory } from "@/lib/nutrition/ingredientCategory";
 import type { IngredientCategory } from "@/lib/nutrition/recipeImport/types";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { getIsOnline } from "@/lib/offline/networkStatus";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 const supabase = supabaseTyped as any;
@@ -119,14 +119,11 @@ export function useRecipesShoppingPreview(recipeIds: string[]) {
 
 /** Enregistre la liste fusionnée dans `shopping_list` (table existante, catégorie incluse). */
 export function useSaveRecipesShoppingList() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (lines: ShoppingLine[]) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, lines: ShoppingLine[]) => {
       const rows = lines.filter((l) => l.needed > 0);
       for (const l of rows) {
-        await shoppingListRepo.create(user.id, {
+        await shoppingListRepo.create(userId, {
           name: l.name,
           quantity: l.needed,
           unit: l.unit,
@@ -137,12 +134,11 @@ export function useSaveRecipesShoppingList() {
       }
       return { inserted: rows.length };
     },
-    onSuccess: ({ inserted }: { inserted: number }) => {
-      qc.invalidateQueries({ queryKey: shoppingListKey });
-      toast.success(`${inserted} article(s) ajouté(s) à la liste de courses`);
+    {
+      success: ({ inserted }) => `${inserted} article(s) ajouté(s) à la liste de courses`,
+      invalidates: [shoppingListKey],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /** Liste de courses persistée de l'utilisateur, groupable par catégorie côté UI. */
@@ -181,35 +177,24 @@ export function useShoppingList() {
 }
 
 export function useToggleShoppingItem() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
-      if (!user) throw new Error("Non authentifié");
-      await shoppingListRepo.update(id, user.id, { done });
+  return useUserMutation(
+    async (userId, { id, done }: { id: string; done: boolean }) => {
+      await shoppingListRepo.update(id, userId, { done });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: shoppingListKey }),
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [shoppingListKey] },
+  );
 }
 
 /** Retire toutes les lignes cochées (achetées) d'un coup. */
 export function useClearBoughtItems() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async () => {
-      if (!user) throw new Error("Non authentifié");
-      const local = await shoppingListRepo.list(user.id);
+  return useUserMutation(
+    async (userId) => {
+      const local = await shoppingListRepo.list(userId);
       const bought = local.filter((r) => r.done);
       for (const r of bought) {
-        await shoppingListRepo.remove(r.id, user.id);
+        await shoppingListRepo.remove(r.id, userId);
       }
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: shoppingListKey });
-      toast.success("Articles achetés retirés");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Articles achetés retirés", invalidates: [shoppingListKey] },
+  );
 }

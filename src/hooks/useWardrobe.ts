@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/integrations/supabase/db";
 import { useAuth } from "@/hooks/use-auth";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import type { Json } from "@/integrations/supabase/types";
 import {
   WARDROBE_DB_CATEGORY_BY_UI,
@@ -315,25 +315,10 @@ export async function createWardrobeItemRecord(
 }
 
 export function useCreateWardrobeItem() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: CreateWardrobeItemInput) => {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      if (!authUser) throw new Error("Non authentifié.");
-
-      return createWardrobeItemRecord(authUser.id, input);
-    },
-    onSuccess: () => {
-      toast.success("Pièce ajoutée à ton dressing.");
-      void queryClient.invalidateQueries({ queryKey: ["wardrobe-items", user?.id] });
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || "Impossible d'ajouter cette pièce.");
-    },
+  return useUserMutation(createWardrobeItemRecord, {
+    success: "Pièce ajoutée à ton dressing.",
+    errorMessage: (e) => e.message || "Impossible d'ajouter cette pièce.",
+    invalidates: [["wardrobe-items"]],
   });
 }
 
@@ -717,25 +702,9 @@ async function updateWardrobeItemRecord(
 }
 
 export function useUpdateWardrobeItem() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: UpdateWardrobeItemInput) => {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      if (!authUser) throw new Error("Non authentifié.");
-      await updateWardrobeItemRecord(authUser.id, input);
-      return input.id;
-    },
-    onSuccess: (id) => {
-      toast.success("Pièce mise à jour.");
-      void queryClient.invalidateQueries({ queryKey: ["wardrobe-items", user?.id] });
-      void queryClient.invalidateQueries({ queryKey: ["wardrobe-item", id] });
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || "Impossible de mettre à jour cette pièce.");
-    },
+  return useUserMutation(updateWardrobeItemRecord, {
+    success: "Pièce mise à jour.",
+    errorMessage: (e) => e.message || "Impossible de mettre à jour cette pièce.",
+    invalidates: (_result, { id }) => [["wardrobe-items"], ["wardrobe-item", id]],
   });
 }

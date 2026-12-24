@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 import { formatLiveSegments } from "@/lib/fitness/engines/registry";
@@ -198,22 +198,21 @@ export function useActiveWorkoutSegments(
  *  `workouts_one_active_per_user` restant le garde-fou final côté serveur
  *  pour une course entre appareils. */
 export function useStartGenericActiveWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      draft,
-      seedSegments,
-    }: {
-      draft: WorkoutRecordDraft;
-      seedSegments: LiveSegmentSeed[];
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-
+  return useUserMutation(
+    async (
+      userId,
+      {
+        draft,
+        seedSegments,
+      }: {
+        draft: WorkoutRecordDraft;
+        seedSegments: LiveSegmentSeed[];
+      },
+    ) => {
       // Les segments live vivent dans workout_segments pendant la séance : `metadata.segments` n'est
       // resynchronisé (résumé d'affichage) qu'à la clôture.
       const { segments: _ignored, ...metadata } = draft.metadata ?? {};
-      const workout = await startActiveWorkout(user.id, {
+      const workout = await startActiveWorkout(userId, {
         name: draft.name,
         notes: draft.notes ?? null,
         gym_location: draft.gym_location ?? "Salle inconnue",
@@ -221,70 +220,53 @@ export function useStartGenericActiveWorkout() {
         metadata,
       });
       await createWorkoutSegments(
-        user.id,
+        userId,
         workout.id,
         seedSegments.map((segment) => ({ ...segment, discipline: draft.discipline })),
       );
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: GENERIC_ACTIVE_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [GENERIC_ACTIVE_KEY] },
+  );
 }
 
-/** Patch optimiste du cache de la séance active générique (ou, musculation
- *  hybride, du cache dédié `HYBRID_BLOCKS_KEY` — voir `cacheKey` ci-dessous). */
-function patchGenericActiveCache(
-  qc: ReturnType<typeof useQueryClient>,
-  updater: (w: ActiveGenericWorkout) => ActiveGenericWorkout,
-  cacheKey: readonly unknown[] = GENERIC_ACTIVE_KEY,
-) {
-  const prev = qc.getQueryData<ActiveGenericWorkout | null>(cacheKey);
-  if (!prev) return prev;
-  qc.setQueryData<ActiveGenericWorkout | null>(cacheKey, updater(prev));
-  return prev;
-}
+/** Cache visé par une mutation de segment : la séance générique, ou `HYBRID_BLOCKS_KEY` pour un bloc
+ *  de séance muscu. */
+type SegmentCache = { cacheKey?: readonly unknown[] };
+const segmentCacheKey = ({ cacheKey = GENERIC_ACTIVE_KEY }: SegmentCache) => cacheKey;
 
 /** Ajoute un segment personnalisé à la séance active (bouton "+ Ajouter").
  *  Offline-first : écrit d'abord dans `workoutSegmentsRepo` (IndexedDB +
  *  sync queue) — aucun appel réseau direct. */
 export function useAddGenericSegment() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      workoutId,
-      label,
-      metrics = {},
-      position,
-      discipline,
-    }: {
-      workoutId: string;
-      label: string;
-      metrics?: Record<string, number | string>;
-      position: number;
-      discipline: DisciplineId;
-      /** Défaut GENERIC_ACTIVE_KEY — voir HYBRID_BLOCKS_KEY ci-dessus. */
-      cacheKey?: readonly unknown[];
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-      const exerciseId = await tryResolveExerciseId(discipline, label);
-      await workoutSegmentsRepo.create(user.id, {
+  return useUserMutation(
+    async (
+      userId,
+      {
+        workoutId,
+        label,
+        metrics = {},
+        position,
+        discipline,
+      }: SegmentCache & {
+        workoutId: string;
+        label: string;
+        metrics?: Record<string, number | string>;
+        position: number;
+        discipline: DisciplineId;
+      },
+    ) => {
+      await workoutSegmentsRepo.create(userId, {
         workout_id: workoutId,
         position,
         label,
         metrics,
         completed: false,
         discipline,
-        exercise_id: exerciseId,
+        exercise_id: await tryResolveExerciseId(discipline, label),
       });
     },
-    onError: (e: Error) => toast.error(e.message),
-    onSettled: (_d, _e, variables) => {
-      qc.invalidateQueries({ queryKey: variables?.cacheKey ?? GENERIC_ACTIVE_KEY });
-    },
-  });
+    { invalidates: (_result, input) => [segmentCacheKey(input)] },
+  );
 }
 
 /** Modifie label / metrics / completed d'un segment (édition inline).
@@ -293,49 +275,37 @@ export function useAddGenericSegment() {
  *  comportement de l'ancien `.update()` Supabase direct — la fusion locale
  *  visible dans `onMutate` reste un aperçu optimiste immédiat. */
 export function useUpdateGenericSegment() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      cacheKey: _cacheKey,
-      ...fields
-    }: {
-      id: string;
-      label?: string;
-      metrics?: Record<string, number | string>;
-      completed?: boolean;
-      /** Défaut GENERIC_ACTIVE_KEY — voir HYBRID_BLOCKS_KEY ci-dessus. */
-      cacheKey?: readonly unknown[];
-    }) => {
+  return useUserMutation(
+    async (
+      userId,
+      {
+        id,
+        cacheKey: _cacheKey,
+        ...fields
+      }: SegmentCache & {
+        id: string;
+        label?: string;
+        metrics?: Record<string, number | string>;
+        completed?: boolean;
+      },
+    ) => {
       if (Object.keys(fields).length === 0) return;
-      if (!user) throw new Error("Non authentifié");
-      await workoutSegmentsRepo.update(id, user.id, fields);
+      await workoutSegmentsRepo.update(id, userId, fields);
     },
-    onMutate: async ({ id, cacheKey = GENERIC_ACTIVE_KEY, ...fields }) => {
-      await qc.cancelQueries({ queryKey: cacheKey });
-      const prev = patchGenericActiveCache(
-        qc,
-        (w) => ({
-          ...w,
-          segments: w.segments.map((seg) =>
+    {
+      optimistic: {
+        queryKey: segmentCacheKey,
+        update: (workout: ActiveGenericWorkout, { id, cacheKey: _cacheKey, ...fields }) => ({
+          ...workout,
+          segments: workout.segments.map((seg) =>
             seg.id === id
-              ? { ...seg, ...fields, metrics: { ...seg.metrics, ...(fields.metrics ?? {}) } }
+              ? { ...seg, ...fields, metrics: { ...seg.metrics, ...fields.metrics } }
               : seg,
           ),
         }),
-        cacheKey,
-      );
-      return { prev, cacheKey };
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(ctx.cacheKey ?? GENERIC_ACTIVE_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: (_d, _e, variables) => {
-      qc.invalidateQueries({ queryKey: variables?.cacheKey ?? GENERIC_ACTIVE_KEY });
-    },
-  });
+  );
 }
 
 /** Supprime un segment de la séance active. Offline-first :
@@ -343,39 +313,38 @@ export function useUpdateGenericSegment() {
  *  attente (jamais de sync orpheline) et enfile un `delete` idempotent
  *  sinon — même garantie que `useDeleteExerciseSet` (use-fitness.ts). */
 export function useDeleteGenericSegment() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: string | { id: string; cacheKey?: readonly unknown[] }) => {
-      const id = typeof input === "string" ? input : input.id;
-      if (!user) throw new Error("Non authentifié");
-      await workoutSegmentsRepo.remove(id, user.id);
+  return useUserMutation(
+    async (userId, { id }: SegmentCache & { id: string }) => {
+      await workoutSegmentsRepo.remove(id, userId);
     },
-    onMutate: async (input: string | { id: string; cacheKey?: readonly unknown[] }) => {
-      const id = typeof input === "string" ? input : input.id;
-      const cacheKey =
-        typeof input === "string" ? GENERIC_ACTIVE_KEY : (input.cacheKey ?? GENERIC_ACTIVE_KEY);
-      await qc.cancelQueries({ queryKey: cacheKey });
-      const prev = patchGenericActiveCache(
-        qc,
-        (w) => ({
-          ...w,
-          segments: w.segments.filter((seg) => seg.id !== id),
+    {
+      optimistic: {
+        queryKey: segmentCacheKey,
+        update: (workout: ActiveGenericWorkout, { id }) => ({
+          ...workout,
+          segments: workout.segments.filter((seg) => seg.id !== id),
         }),
-        cacheKey,
-      );
-      return { prev, cacheKey };
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(ctx.cacheKey ?? GENERIC_ACTIVE_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: (_d, _e, input) => {
-      const cacheKey =
-        typeof input === "string" ? GENERIC_ACTIVE_KEY : (input?.cacheKey ?? GENERIC_ACTIVE_KEY);
-      qc.invalidateQueries({ queryKey: cacheKey });
-    },
-  });
+  );
+}
+
+type ReorderSegmentInput = SegmentCache & {
+  segments: ActiveGenericSegment[];
+  id: string;
+  direction: "up" | "down";
+};
+
+/** Le segment déplacé et son voisin immédiat, ou `null` s'il est déjà au bord. */
+function segmentsToSwap({
+  segments,
+  id,
+  direction,
+}: ReorderSegmentInput): [ActiveGenericSegment, ActiveGenericSegment] | null {
+  const sorted = [...segments].sort((a, b) => a.position - b.position);
+  const index = sorted.findIndex((s) => s.id === id);
+  const neighbour = sorted[direction === "up" ? index - 1 : index + 1];
+  return index !== -1 && neighbour ? [sorted[index], neighbour] : null;
 }
 
 /** Réordonne un segment (flèche haut/bas — pas de dnd-kit, retiré du
@@ -383,62 +352,35 @@ export function useDeleteGenericSegment() {
  *  voisin immédiat plutôt que de renuméroter toute la liste. Offline-first :
  *  deux `workoutSegmentsRepo.update` locaux, mis en queue dans l'ordre. */
 export function useReorderGenericSegment() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      segments,
-      id,
-      direction,
-    }: {
-      segments: ActiveGenericSegment[];
-      id: string;
-      direction: "up" | "down";
-      /** Défaut GENERIC_ACTIVE_KEY — voir HYBRID_BLOCKS_KEY ci-dessus. */
-      cacheKey?: readonly unknown[];
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-      const sorted = [...segments].sort((a, b) => a.position - b.position);
-      const idx = sorted.findIndex((s) => s.id === id);
-      const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-      if (idx === -1 || swapIdx < 0 || swapIdx >= sorted.length) return;
-      const a = sorted[idx];
-      const b = sorted[swapIdx];
-      await workoutSegmentsRepo.update(a.id, user.id, { position: b.position });
-      await workoutSegmentsRepo.update(b.id, user.id, { position: a.position });
+  return useUserMutation(
+    async (userId, input: ReorderSegmentInput) => {
+      const swap = segmentsToSwap(input);
+      if (!swap) return;
+      const [moved, neighbour] = swap;
+      await workoutSegmentsRepo.update(moved.id, userId, { position: neighbour.position });
+      await workoutSegmentsRepo.update(neighbour.id, userId, { position: moved.position });
     },
-    onMutate: async ({ segments, id, direction, cacheKey = GENERIC_ACTIVE_KEY }) => {
-      await qc.cancelQueries({ queryKey: cacheKey });
-      const sorted = [...segments].sort((a, b) => a.position - b.position);
-      const idx = sorted.findIndex((s) => s.id === id);
-      const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-      const prev = patchGenericActiveCache(
-        qc,
-        (w) => {
-          if (idx === -1 || swapIdx < 0 || swapIdx >= sorted.length) return w;
-          const a = sorted[idx];
-          const b = sorted[swapIdx];
+    {
+      optimistic: {
+        queryKey: segmentCacheKey,
+        update: (workout: ActiveGenericWorkout, input) => {
+          const swap = segmentsToSwap(input);
+          if (!swap) return workout;
+          const [moved, neighbour] = swap;
           return {
-            ...w,
-            segments: w.segments.map((seg) => {
-              if (seg.id === a.id) return { ...seg, position: b.position };
-              if (seg.id === b.id) return { ...seg, position: a.position };
-              return seg;
-            }),
+            ...workout,
+            segments: workout.segments.map((seg) =>
+              seg.id === moved.id
+                ? { ...seg, position: neighbour.position }
+                : seg.id === neighbour.id
+                  ? { ...seg, position: moved.position }
+                  : seg,
+            ),
           };
         },
-        cacheKey,
-      );
-      return { prev, cacheKey };
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(ctx.cacheKey ?? GENERIC_ACTIVE_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: (_d, _e, variables) => {
-      qc.invalidateQueries({ queryKey: variables?.cacheKey ?? GENERIC_ACTIVE_KEY });
-    },
-  });
+  );
 }
 
 /** Termine la séance active générique : calcule la durée, resynchronise le
@@ -452,17 +394,15 @@ export function useReorderGenericSegment() {
  *  que useFinishWorkout, cf. doc en tête de use-fitness.ts). */
 export function useFinishGenericActiveWorkout() {
   const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (workout: ActiveGenericWorkout) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, workout: ActiveGenericWorkout) => {
       // CHANTIER 9 (B1/B2) — même verrou que la clôture musculation. Il
       // compte doublement ici : cet écran expose DEUX déclencheurs de
       // clôture (le bouton principal et l'entrée « Terminer la séance » du
       // menu), et le second n'était protégé par AUCUN état visuel.
       await runExclusiveSessionClosure(workout.id, "finish", async () => {
         const metadata = (await workoutsRepo.get(workout.id))?.metadata ?? {};
-        await completeWorkout(user.id, workout.id, {
+        await completeWorkout(userId, workout.id, {
           // Un cours dure toujours la même durée (Lagree : 50 min) — elle est enregistrée telle
           // quelle, jamais déduite de l'heure de clôture.
           duration_minutes: genericFinishDurationMinutes(
@@ -476,11 +416,12 @@ export function useFinishGenericActiveWorkout() {
         });
       });
     },
-    onSuccess: (_d, workout) => {
-      // Pas de toast : l'écran de récompense s'affiche systématiquement à la clôture.
-      logActivity("workout", `Séance terminée : ${workout.name}`, { workout_id: workout.id });
-      refreshAfterCompletion(qc, user?.id);
+    {
+      onSuccess: (_result, workout, userId) => {
+        // Pas de toast : l'écran de récompense s'affiche systématiquement à la clôture.
+        logActivity("workout", `Séance terminée : ${workout.name}`, { workout_id: workout.id });
+        refreshAfterCompletion(qc, userId);
+      },
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }

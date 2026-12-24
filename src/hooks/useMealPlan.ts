@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import {
   buildShoppingList,
@@ -152,12 +152,9 @@ interface AddMealPlanInput {
 }
 
 export function useAddMealPlanEntry() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: AddMealPlanInput) => {
-      if (!user) throw new Error("Non authentifié");
-      await mealPlansRepo.create(user.id, {
+  return useUserMutation(
+    async (userId, input: AddMealPlanInput) => {
+      await mealPlansRepo.create(userId, {
         date: input.date,
         meal: input.meal,
         recipe_id: input.recipe_id ?? null,
@@ -166,22 +163,17 @@ export function useAddMealPlanEntry() {
         sort_order: input.sort_order ?? 0,
       } as Omit<MealPlanRow, "id" | "user_id" | "created_at" | "updated_at">);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["meal_plans"] }),
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [["meal_plans"]] },
+  );
 }
 
 export function useDeleteMealPlanEntry() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await mealPlansRepo.remove(id, user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      await mealPlansRepo.remove(id, userId);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["meal_plans"] }),
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [["meal_plans"]] },
+  );
 }
 
 /**
@@ -277,14 +269,11 @@ export function useGenerateShoppingList(
 
 /** Écrit les lignes « à acheter » dans shopping_list (table déjà offline via `useShoppingList.ts`). */
 export function useSaveShoppingList() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (lines: ShoppingLine[]) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, lines: ShoppingLine[]) => {
       const rows = lines.filter((l) => l.toBuy > 0);
       for (const l of rows) {
-        await shoppingListRepo.create(user.id, {
+        await shoppingListRepo.create(userId, {
           name: l.name,
           quantity: l.toBuy,
           unit: l.unit,
@@ -296,10 +285,9 @@ export function useSaveShoppingList() {
       }
       return { inserted: rows.length };
     },
-    onSuccess: ({ inserted }: { inserted: number }) => {
-      qc.invalidateQueries({ queryKey: ["shopping_list"] });
-      toast.success(`${inserted} article(s) ajouté(s) à la liste de courses`);
+    {
+      success: ({ inserted }) => `${inserted} article(s) ajouté(s) à la liste de courses`,
+      invalidates: [["shopping_list"]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }

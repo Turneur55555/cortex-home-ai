@@ -1,8 +1,8 @@
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, Plus, Save, Utensils, X } from "lucide-react";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/preferences-alimentaires")({
@@ -51,24 +51,15 @@ function useFoodPreferences() {
 }
 
 function useUpsertFoodPreferences() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: Prefs) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: Prefs) => {
       const { error } = await supabase
         .from("food_preferences")
-        .upsert({ user_id: user.id, ...input }, { onConflict: "user_id" });
+        .upsert({ user_id: userId, ...input }, { onConflict: "user_id" });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Préférences enregistrées");
-      qc.invalidateQueries({ queryKey: ["food_preferences"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Préférences enregistrées", invalidates: [["food_preferences"]] },
+  );
 }
 
 function PreferencesPage() {

@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
@@ -101,25 +102,25 @@ export function useNutritionRange(startDate: string, endDate: string) {
 }
 
 export function useAddNutrition() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: NutritionInsert) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: NutritionInsert) => {
       return nutritionRepo.create(
-        user.id,
+        userId,
         input as unknown as Omit<NutritionRow, "id" | "user_id" | "created_at" | "updated_at">,
       );
     },
-    onSuccess: (_d, vars) => {
-      toast.success("Repas ajouté");
-      logActivity("meal", `Repas ajouté : ${vars.name ?? "aliment"}`, { date: vars.date });
-      qc.invalidateQueries({ queryKey: ["nutrition", vars.date] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
+    {
+      onSuccess: (_result, vars) => {
+        logActivity("meal", `Repas ajouté : ${vars.name ?? "aliment"}`, { date: vars.date });
+      },
+      success: "Repas ajouté",
+      invalidates: (_result, vars) => [
+        ["nutrition", vars.date],
+        ["user_activity"],
+        ["activity_streak"],
+      ],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /**
@@ -129,156 +130,137 @@ export function useAddNutrition() {
  */
 export function useAddNutritionBatch(options: { silent?: boolean } = {}) {
   const qc = useQueryClient();
-  const { user } = useAuth();
   const silent = options.silent ?? false;
-  return useMutation({
-    mutationFn: async (
+  return useUserMutation(
+    async (
+      userId,
       inputs: Array<Omit<TablesInsert<"nutrition">, "user_id">>,
     ): Promise<NutritionRow[]> => {
       if (inputs.length === 0) return [];
-      if (!user) throw new Error("Non authentifié");
       const created: NutritionRow[] = [];
       for (const input of inputs) {
         created.push(
           await nutritionRepo.create(
-            user.id,
+            userId,
             input as unknown as Omit<NutritionRow, "id" | "user_id" | "created_at" | "updated_at">,
           ),
         );
       }
       return created;
     },
-    onSuccess: (_d, vars) => {
-      const n = vars.length;
-      if (!silent) toast.success(`${n} aliment${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}`);
-      const date = vars[0]?.date as string | undefined;
-      if (date) {
-        logActivity("meal", `${n} aliment${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}`, {
-          date,
-        });
-        qc.invalidateQueries({ queryKey: ["nutrition", date] });
-      }
-      // Habitudes, ancrage de l'IA et « Mes aliments » automatiques relisent l'historique.
-      qc.invalidateQueries({ queryKey: ["nutrition_habits"] });
-      qc.invalidateQueries({ queryKey: ["nutrition_full_history"] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
+    {
+      onSuccess: (_result, vars) => {
+        const n = vars.length;
+
+        if (!silent) toast.success(`${n} aliment${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}`);
+
+        const date = vars[0]?.date as string | undefined;
+
+        if (date) {
+          logActivity("meal", `${n} aliment${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}`, {
+            date,
+          });
+          qc.invalidateQueries({ queryKey: ["nutrition", date] });
+        }
+      },
+      invalidates: [
+        ["nutrition_habits"],
+        ["nutrition_full_history"],
+        ["user_activity"],
+        ["activity_streak"],
+      ],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 export function useDeleteNutrition() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await nutritionRepo.remove(id, user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      await nutritionRepo.remove(id, userId);
     },
-    onSuccess: () => {
-      // Pas de toast ici : l'appelant affiche le toast avec action « Annuler ».
-      qc.invalidateQueries({ queryKey: ["nutrition"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [["nutrition"]] },
+  );
 }
 
 export function useUpdateNutrition() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      patch,
-    }: {
-      id: string;
-      patch: TablesUpdate<"nutrition">;
-      date: string;
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-      await nutritionRepo.update(id, user.id, patch as Partial<NutritionRow>);
+  return useUserMutation(
+    async (
+      userId,
+      {
+        id,
+        patch,
+      }: {
+        id: string;
+        patch: TablesUpdate<"nutrition">;
+        date: string;
+      },
+    ) => {
+      await nutritionRepo.update(id, userId, patch as Partial<NutritionRow>);
     },
-    onSuccess: (_d, vars) => {
-      qc.invalidateQueries({ queryKey: ["nutrition", vars.date] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: (_result, vars) => [["nutrition", vars.date]] },
+  );
 }
 
 export function useCopyNutritionDay() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ from, to }: { from: string; to: string }) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, { from, to }: { from: string; to: string }) => {
       if (from === to) throw new Error("Choisis un autre jour à copier");
-      const all = await nutritionRepo.list(user.id);
+      const all = await nutritionRepo.list(userId);
       const rows = all.filter((r) => r.date === from);
       if (rows.length === 0) throw new Error("Aucun repas à copier ce jour-là");
       for (const r of rows) {
         const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(user.id, { ...rest, date: to, entry_source: "copy" } as Omit<
+        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" } as Omit<
           NutritionRow,
           "id" | "user_id" | "created_at" | "updated_at"
         >);
       }
       return rows.length;
     },
-    onSuccess: (n, vars) => {
-      toast.success(`${n} repas copiés`);
-      qc.invalidateQueries({ queryKey: ["nutrition", vars.to] });
+    {
+      success: (n) => `${n} repas copiés`,
+      invalidates: (_result, vars) => [["nutrition", vars.to]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /** Supprime tous les aliments d'un repas (date + slug) d'un coup. */
 export function useDeleteNutritionMeal() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ date, meal }: { date: string; meal: string }) => {
-      if (!user) throw new Error("Non authentifié");
-      const all = await nutritionRepo.list(user.id);
+  return useUserMutation(
+    async (userId, { date, meal }: { date: string; meal: string }) => {
+      const all = await nutritionRepo.list(userId);
       const rows = all.filter((r) => r.date === date && r.meal === meal);
       for (const r of rows) {
-        await nutritionRepo.remove(r.id, user.id);
+        await nutritionRepo.remove(r.id, userId);
       }
       return rows.length;
     },
-    onSuccess: (n, vars) => {
-      toast.success(`Repas supprimé (${n} aliment${n > 1 ? "s" : ""})`);
-      qc.invalidateQueries({ queryKey: ["nutrition", vars.date] });
-      qc.invalidateQueries({ queryKey: ["nutrition"] });
+    {
+      success: (n) => `Repas supprimé (${n} aliment${n > 1 ? "s" : ""})`,
+      invalidates: (_result, vars) => [["nutrition", vars.date], ["nutrition"]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /** Copie uniquement le repas correspondant (petit-dej, déjeuner…) d'un autre jour. */
 export function useCopyNutritionMeal() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ from, to, meal }: { from: string; to: string; meal: string }) => {
-      if (!user) throw new Error("Non authentifié");
-      const all = await nutritionRepo.list(user.id);
+  return useUserMutation(
+    async (userId, { from, to, meal }: { from: string; to: string; meal: string }) => {
+      const all = await nutritionRepo.list(userId);
       const rows = all.filter((r) => r.date === from && r.meal === meal);
       if (rows.length === 0) throw new Error("Aucun aliment à copier pour ce repas");
       for (const r of rows) {
         const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(user.id, { ...rest, date: to, entry_source: "copy" } as Omit<
+        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" } as Omit<
           NutritionRow,
           "id" | "user_id" | "created_at" | "updated_at"
         >);
       }
       return rows.length;
     },
-    onSuccess: (n, vars) => {
-      toast.success(`${n} aliment${n > 1 ? "s" : ""} copié${n > 1 ? "s" : ""}`);
-      qc.invalidateQueries({ queryKey: ["nutrition", vars.to] });
+    {
+      success: (n) => `${n} aliment${n > 1 ? "s" : ""} copié${n > 1 ? "s" : ""}`,
+      invalidates: (_result, vars) => [["nutrition", vars.to]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }

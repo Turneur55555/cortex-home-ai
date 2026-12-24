@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import type { Json } from "@/integrations/supabase/types";
 import { getIsOnline } from "@/lib/offline/networkStatus";
@@ -125,9 +125,8 @@ export function useSavedMeals() {
 }
 
 export function useCreateSavedMeal() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: { name: string; meal: string | null; items: NewSavedMealItem[] }) => {
+  return useUserMutation(
+    async (_userId, input: { name: string; meal: string | null; items: NewSavedMealItem[] }) => {
       const { error } = await supabase.rpc("create_saved_meal", {
         p_name: input.name,
         p_meal: input.meal,
@@ -135,23 +134,21 @@ export function useCreateSavedMeal() {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Repas enregistré");
-      qc.invalidateQueries({ queryKey: ["saved_meals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Repas enregistré", invalidates: [["saved_meals"]] },
+  );
 }
 
 export function useUpdateSavedMeal() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: {
-      id: string;
-      name: string;
-      meal: string | null;
-      items: NewSavedMealItem[];
-    }) => {
+  return useUserMutation(
+    async (
+      _userId,
+      input: {
+        id: string;
+        name: string;
+        meal: string | null;
+        items: NewSavedMealItem[];
+      },
+    ) => {
       const { error } = await supabase.rpc("update_saved_meal", {
         p_id: input.id,
         p_name: input.name,
@@ -160,33 +157,23 @@ export function useUpdateSavedMeal() {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Repas mis à jour");
-      qc.invalidateQueries({ queryKey: ["saved_meals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Repas mis à jour", invalidates: [["saved_meals"]] },
+  );
 }
 
 export function useDuplicateSavedMeal() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
+  return useUserMutation(
+    async (_userId, id: string) => {
       const { error } = await supabase.rpc("duplicate_saved_meal", { p_id: id });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Repas dupliqué");
-      qc.invalidateQueries({ queryKey: ["saved_meals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Repas dupliqué", invalidates: [["saved_meals"]] },
+  );
 }
 
 export function useLogSavedMeal() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: { id: string; date: string; meal?: string | null }) => {
+  return useUserMutation(
+    async (_userId, input: { id: string; date: string; meal?: string | null }) => {
       const { error } = await supabase.rpc("log_saved_meal", {
         p_meal_id: input.id,
         p_date: input.date,
@@ -194,26 +181,18 @@ export function useLogSavedMeal() {
       });
       if (error) throw error;
     },
-    onSuccess: (_d, vars) => {
-      toast.success("Repas ajouté à la journée");
-      qc.invalidateQueries({ queryKey: ["nutrition", vars.date] });
+    {
+      success: "Repas ajouté à la journée",
+      invalidates: (_result, vars) => [["nutrition", vars.date]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 export function useDeleteSavedMeal() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await savedMealsRepo.remove(id, user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      await savedMealsRepo.remove(id, userId);
     },
-    onSuccess: () => {
-      toast.success("Repas supprimé");
-      qc.invalidateQueries({ queryKey: ["saved_meals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Repas supprimé", invalidates: [["saved_meals"]] },
+  );
 }

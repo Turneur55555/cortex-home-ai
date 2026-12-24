@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useUserMutation } from "@/hooks/useUserMutation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/integrations/supabase/db";
@@ -89,24 +90,15 @@ export function useNutritionGoals() {
 
 /** Édition MANUELLE des calories/macros (GoalsSheet) — ne touche jamais goal/target_rate/calorie_strategy_mode. */
 export function useUpsertNutritionGoals() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: NutritionGoals) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: NutritionGoals) => {
       const { error } = await db
         .from("nutrition_goals")
-        .upsert({ user_id: user.id, ...input }, { onConflict: "user_id" });
+        .upsert({ user_id: userId, ...input }, { onConflict: "user_id" });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Objectifs enregistrés");
-      qc.invalidateQueries({ queryKey: ["nutrition_goals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Objectifs enregistrés", invalidates: [["nutrition_goals"]] },
+  );
 }
 
 /**
@@ -115,20 +107,18 @@ export function useUpsertNutritionGoals() {
  * mode d'abord, évaluer/appliquer ensuite comme une étape séparée).
  */
 export function useUpdateCalorieStrategyPreference() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: {
-      mode: CalorieStrategyMode;
-      goal?: CalorieStrategyGoal | null;
-      targetRate?: FatLossRate | MuscleGainRate | null;
-    }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (
+      userId,
+      input: {
+        mode: CalorieStrategyMode;
+        goal?: CalorieStrategyGoal | null;
+        targetRate?: FatLossRate | MuscleGainRate | null;
+      },
+    ) => {
       const { error } = await db.from("nutrition_goals").upsert(
         {
-          user_id: user.id,
+          user_id: userId,
           calorie_strategy_mode: input.mode,
           ...(input.goal !== undefined ? { goal: input.goal } : {}),
           ...(input.targetRate !== undefined ? { target_rate: input.targetRate } : {}),
@@ -137,11 +127,8 @@ export function useUpdateCalorieStrategyPreference() {
       );
       if (error) throw error;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["nutrition_goals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [["nutrition_goals"]] },
+  );
 }
 
 /**
@@ -162,29 +149,32 @@ export function useUpdateCalorieStrategyPreference() {
  */
 export function useApplyCalorieGoal() {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: {
-      mode: "manual_apply" | "automatic";
-      appliedCalories: number;
-      recommendedCalories?: number | null;
-      goal?: CalorieStrategyGoal | null;
-      targetRate?: (FatLossRate | MuscleGainRate) | null;
-      referenceTdeeKcal?: number | null;
-      referenceSource?: "adaptive" | "modeled" | null;
-      reason?: string | null;
-      macroMode?: "manual_apply" | "automatic" | null;
-      appliedProteins?: number | null;
-      appliedCarbs?: number | null;
-      appliedFats?: number | null;
-      recommendedProteins?: number | null;
-      recommendedCarbs?: number | null;
-      recommendedFats?: number | null;
-      proteinLocked?: boolean | null;
-      carbsLocked?: boolean | null;
-      fatLocked?: boolean | null;
-      /** Phase 7 — raison de l'ajustement MACROS combiné (ex. `"lean_mass"`), voir migration 20260813090000. N'affecte jamais `calorie_goal_adjustments.reason` (paramètre `reason` ci-dessus, inchangé). */
-      macroReason?: string | null;
-    }) => {
+  return useUserMutation(
+    async (
+      _userId,
+      input: {
+        mode: "manual_apply" | "automatic";
+        appliedCalories: number;
+        recommendedCalories?: number | null;
+        goal?: CalorieStrategyGoal | null;
+        targetRate?: (FatLossRate | MuscleGainRate) | null;
+        referenceTdeeKcal?: number | null;
+        referenceSource?: "adaptive" | "modeled" | null;
+        reason?: string | null;
+        macroMode?: "manual_apply" | "automatic" | null;
+        appliedProteins?: number | null;
+        appliedCarbs?: number | null;
+        appliedFats?: number | null;
+        recommendedProteins?: number | null;
+        recommendedCarbs?: number | null;
+        recommendedFats?: number | null;
+        proteinLocked?: boolean | null;
+        carbsLocked?: boolean | null;
+        fatLocked?: boolean | null;
+        /** Phase 7 — raison de l'ajustement MACROS combiné (ex. `"lean_mass"`), voir migration 20260813090000. N'affecte jamais `calorie_goal_adjustments.reason` (paramètre `reason` ci-dessus, inchangé). */
+        macroReason?: string | null;
+      },
+    ) => {
       const { error } = await db.rpc("apply_calorie_goal_adjustment", {
         _mode: input.mode,
         _applied_calories: Math.round(input.appliedCalories),
@@ -214,18 +204,19 @@ export function useApplyCalorieGoal() {
       });
       if (error) throw error;
     },
-    onSuccess: (_data, vars) => {
-      if (vars.mode === "manual_apply") {
-        toast.success("Objectif calorique mis à jour");
-      }
-      qc.invalidateQueries({ queryKey: ["nutrition_goals"] });
-      qc.invalidateQueries({ queryKey: ["calorie_goal_adjustments"] });
-      if (vars.appliedProteins != null) {
-        qc.invalidateQueries({ queryKey: ["macro_goal_adjustments"] });
-      }
+    {
+      onSuccess: (_result, vars) => {
+        if (vars.mode === "manual_apply") {
+          toast.success("Objectif calorique mis à jour");
+        }
+
+        if (vars.appliedProteins != null) {
+          qc.invalidateQueries({ queryKey: ["macro_goal_adjustments"] });
+        }
+      },
+      invalidates: [["nutrition_goals"], ["calorie_goal_adjustments"]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /**
@@ -237,21 +228,19 @@ export function useApplyCalorieGoal() {
  * booléen (voir `lib/fitness/macroStrategy.ts` + migration 20260808090000).
  */
 export function useUpdateMacroStrategyPreference() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: {
-      mode?: CalorieStrategyMode;
-      proteinLocked?: boolean;
-      carbsLocked?: boolean;
-      fatLocked?: boolean;
-    }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (
+      userId,
+      input: {
+        mode?: CalorieStrategyMode;
+        proteinLocked?: boolean;
+        carbsLocked?: boolean;
+        fatLocked?: boolean;
+      },
+    ) => {
       const { error } = await db.from("nutrition_goals").upsert(
         {
-          user_id: user.id,
+          user_id: userId,
           ...(input.mode !== undefined ? { macro_strategy_mode: input.mode } : {}),
           ...(input.proteinLocked !== undefined ? { protein_locked: input.proteinLocked } : {}),
           ...(input.carbsLocked !== undefined ? { carbs_locked: input.carbsLocked } : {}),
@@ -261,11 +250,8 @@ export function useUpdateMacroStrategyPreference() {
       );
       if (error) throw error;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["nutrition_goals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [["nutrition_goals"]] },
+  );
 }
 
 /**
@@ -278,24 +264,26 @@ export function useUpdateMacroStrategyPreference() {
  * place de cette mutation.
  */
 export function useApplyMacroGoal() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: {
-      mode: "manual_apply" | "automatic";
-      appliedProteins: number;
-      appliedCarbs: number;
-      appliedFats: number;
-      recommendedProteins?: number | null;
-      recommendedCarbs?: number | null;
-      recommendedFats?: number | null;
-      calorieTarget?: number | null;
-      goal?: CalorieStrategyGoal | null;
-      proteinLocked?: boolean | null;
-      carbsLocked?: boolean | null;
-      fatLocked?: boolean | null;
-      /** Phase 7 — raison de l'ajustement (ex. `"lean_mass"` quand une composition corporelle exploitable a influencé la cible protéique), voir migration 20260813090000. */
-      reason?: string | null;
-    }) => {
+  return useUserMutation(
+    async (
+      _userId,
+      input: {
+        mode: "manual_apply" | "automatic";
+        appliedProteins: number;
+        appliedCarbs: number;
+        appliedFats: number;
+        recommendedProteins?: number | null;
+        recommendedCarbs?: number | null;
+        recommendedFats?: number | null;
+        calorieTarget?: number | null;
+        goal?: CalorieStrategyGoal | null;
+        proteinLocked?: boolean | null;
+        carbsLocked?: boolean | null;
+        fatLocked?: boolean | null;
+        /** Phase 7 — raison de l'ajustement (ex. `"lean_mass"` quand une composition corporelle exploitable a influencé la cible protéique), voir migration 20260813090000. */
+        reason?: string | null;
+      },
+    ) => {
       const { error } = await db.rpc("apply_macro_goal_adjustment", {
         _mode: input.mode,
         _applied_proteins: Math.round(input.appliedProteins),
@@ -316,15 +304,15 @@ export function useApplyMacroGoal() {
       });
       if (error) throw error;
     },
-    onSuccess: (_data, vars) => {
-      if (vars.mode === "manual_apply") {
-        toast.success("Macros mises à jour");
-      }
-      qc.invalidateQueries({ queryKey: ["nutrition_goals"] });
-      qc.invalidateQueries({ queryKey: ["macro_goal_adjustments"] });
+    {
+      onSuccess: (_result, vars) => {
+        if (vars.mode === "manual_apply") {
+          toast.success("Macros mises à jour");
+        }
+      },
+      invalidates: [["nutrition_goals"], ["macro_goal_adjustments"]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 interface CalorieGoalAdjustmentEntry {

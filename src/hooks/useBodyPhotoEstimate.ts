@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useUserMutation } from "@/hooks/useUserMutation";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/integrations/supabase/db";
 import {
@@ -22,12 +22,15 @@ export interface PhotoPayload {
  * provider (§16 du brief Phase 6C).
  */
 export function useEstimateBodyFatFromPhotos() {
-  return useMutation({
-    mutationFn: async (input: {
-      front: PhotoPayload;
-      side: PhotoPayload;
-      back?: PhotoPayload | null;
-    }): Promise<PhotoBodyFatEstimate> => {
+  return useUserMutation(
+    async (
+      _userId,
+      input: {
+        front: PhotoPayload;
+        side: PhotoPayload;
+        back?: PhotoPayload | null;
+      },
+    ): Promise<PhotoBodyFatEstimate> => {
       const { data, error } = await supabase.functions.invoke("estimate-body-fat-photo", {
         body: {
           front: input.front,
@@ -45,8 +48,7 @@ export function useEstimateBodyFatFromPhotos() {
       };
       return normalizePhotoEstimateResponse(raw);
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 function base64ToBlob(b64: string, mime: string): Blob {
@@ -78,13 +80,8 @@ interface SaveBodyPhotoAnalysisInput {
  * (supprime la ligne orpheline) — même esprit que `useDeleteDocument`.
  */
 export function useSaveBodyPhotoAnalysis() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: SaveBodyPhotoAnalysisInput) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: SaveBodyPhotoAnalysisInput) => {
       if (
         input.estimate.status !== "success" ||
         input.estimate.minPercent == null ||
@@ -105,7 +102,7 @@ export function useSaveBodyPhotoAnalysis() {
           body_fat_max_percent: maxPercent,
           body_fat_method: "photo_estimate",
           body_fat_formula: PHOTO_BODY_FAT_ENGINE_VERSION,
-          user_id: user.id,
+          user_id: userId,
         })
         .select("id")
         .single();
@@ -113,13 +110,13 @@ export function useSaveBodyPhotoAnalysis() {
         throw trackingError ?? new Error("Échec de l'enregistrement.");
 
       const rollbackTracking = async () => {
-        await db.from("body_tracking").delete().eq("id", trackingRow.id).eq("user_id", user.id);
+        await db.from("body_tracking").delete().eq("id", trackingRow.id).eq("user_id", userId);
       };
 
       const analysisId = crypto.randomUUID();
-      const frontPath = `${user.id}/${analysisId}/front.jpg`;
-      const sidePath = `${user.id}/${analysisId}/side.jpg`;
-      const backPath = input.back ? `${user.id}/${analysisId}/back.jpg` : null;
+      const frontPath = `${userId}/${analysisId}/front.jpg`;
+      const sidePath = `${userId}/${analysisId}/side.jpg`;
+      const backPath = input.back ? `${userId}/${analysisId}/back.jpg` : null;
 
       try {
         const uploads = [
@@ -159,7 +156,7 @@ export function useSaveBodyPhotoAnalysis() {
       }
 
       const { error: analysisError } = await db.from("body_photo_analyses").insert({
-        user_id: user.id,
+        user_id: userId,
         body_tracking_id: trackingRow.id,
         status: "success",
         front_path: frontPath,
@@ -179,13 +176,11 @@ export function useSaveBodyPhotoAnalysis() {
         throw analysisError;
       }
     },
-    onSuccess: () => {
-      toast.success("Estimation enregistrée");
-      qc.invalidateQueries({ queryKey: ["body_tracking"] });
-      qc.invalidateQueries({ queryKey: ["body_photo_analyses"] });
+    {
+      success: "Estimation enregistrée",
+      invalidates: [["body_tracking"], ["body_photo_analyses"]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 interface BodyPhotoAnalysisMeta {
@@ -229,13 +224,8 @@ export function useBodyPhotoAnalyses() {
  * Storage (§37 du brief).
  */
 export function useDeleteBodyPhotoAnalysis() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: { bodyTrackingId: string; paths: string[] }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: { bodyTrackingId: string; paths: string[] }) => {
       if (input.paths.length > 0) {
         const { error: storageError } = await supabase.storage
           .from("body-composition-photos")
@@ -246,14 +236,9 @@ export function useDeleteBodyPhotoAnalysis() {
         .from("body_tracking")
         .delete()
         .eq("id", input.bodyTrackingId)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Analyse supprimée");
-      qc.invalidateQueries({ queryKey: ["body_tracking"] });
-      qc.invalidateQueries({ queryKey: ["body_photo_analyses"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Analyse supprimée", invalidates: [["body_tracking"], ["body_photo_analyses"]] },
+  );
 }

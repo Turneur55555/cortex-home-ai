@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { addDaysYMD, localDateYMD } from "@/lib/dates";
 import { createExclusiveRunner } from "@/lib/exclusiveByKey";
@@ -123,16 +123,10 @@ export async function writeNutritionDayClosure(
 }
 
 export function useSetNutritionDayClosed() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ date, closed }: { date: string; closed: boolean }) => {
-      if (!user) throw new Error("Non authentifié");
-      return writeNutritionDayClosure(user.id, date, closed);
+  return useUserMutation(
+    async (userId, { date, closed }: { date: string; closed: boolean }) => {
+      return writeNutritionDayClosure(userId, date, closed);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: NUTRITION_DAY_CLOSURES_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [NUTRITION_DAY_CLOSURES_KEY] },
+  );
 }

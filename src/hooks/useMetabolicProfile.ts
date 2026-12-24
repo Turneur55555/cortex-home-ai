@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useUserMutation } from "@/hooks/useUserMutation";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/integrations/supabase/db";
 import { isBiologicalSex, type BiologicalSex } from "@/lib/fitness/metabolism";
@@ -50,16 +50,11 @@ interface MetabolicProfileInput {
 }
 
 export function useUpsertMetabolicProfile() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: MetabolicProfileInput) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: MetabolicProfileInput) => {
       const { error } = await db.from("metabolic_profile").upsert(
         {
-          user_id: user.id,
+          user_id: userId,
           sex: input.sex,
           age: input.age,
           activity_level: input.activityLevel ?? null,
@@ -68,10 +63,6 @@ export function useUpsertMetabolicProfile() {
       );
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Profil métabolique enregistré");
-      qc.invalidateQueries({ queryKey: ["metabolic_profile"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Profil métabolique enregistré", invalidates: [["metabolic_profile"]] },
+  );
 }

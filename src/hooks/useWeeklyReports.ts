@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useUserMutation } from "@/hooks/useUserMutation";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { WeeklyReport } from "@/types/weekly-report";
 
@@ -37,19 +37,14 @@ export function useWeeklyReport(id: string) {
 }
 
 export function useGenerateReport() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (weekStart?: string) => {
+  return useUserMutation(
+    async (_userId, weekStart?: string) => {
       const { data, error } = await supabase.functions.invoke("generate-weekly-report", {
         body: { week_start: weekStart },
       });
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      toast.success("Rapport généré avec succès !");
-      qc.invalidateQueries({ queryKey: ["weekly_reports"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Rapport généré avec succès !", invalidates: [["weekly_reports"]] },
+  );
 }

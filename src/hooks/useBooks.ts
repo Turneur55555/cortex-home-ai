@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -123,69 +123,51 @@ async function removeCover(path: string | null | undefined) {
 }
 
 export function useCreateBook() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: BookInput) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: BookInput) => {
       const err = validateBookInput(input);
       if (err) throw new Error(err);
       return booksRepo.create(
-        user.id,
+        userId,
         normalizeBookInput(input) as Omit<Book, "id" | "user_id" | "created_at" | "updated_at">,
       );
     },
-    onSuccess: () => {
-      toast.success("Livre ajouté");
-      qc.invalidateQueries({ queryKey: ["books"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Livre ajouté", invalidates: [["books"]] },
+  );
 }
 
 export function useUpdateBook() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      input,
-      previousCoverPath,
-    }: {
-      id: string;
-      input: BookInput;
-      previousCoverPath?: string | null;
-    }) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (
+      userId,
+      {
+        id,
+        input,
+        previousCoverPath,
+      }: {
+        id: string;
+        input: BookInput;
+        previousCoverPath?: string | null;
+      },
+    ) => {
       const err = validateBookInput(input);
       if (err) throw new Error(err);
       const patch = normalizeBookInput(input);
-      await booksRepo.update(id, user.id, patch as Partial<Book>);
+      await booksRepo.update(id, userId, patch as Partial<Book>);
       if (previousCoverPath && previousCoverPath !== patch.cover_path) {
         await removeCover(previousCoverPath);
       }
     },
-    onSuccess: () => {
-      toast.success("Livre mis à jour");
-      qc.invalidateQueries({ queryKey: ["books"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Livre mis à jour", invalidates: [["books"]] },
+  );
 }
 
 export function useDeleteBook() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (book: Pick<Book, "id" | "cover_path">) => {
-      if (!user) throw new Error("Non authentifié");
-      await booksRepo.remove(book.id, user.id);
+  return useUserMutation(
+    async (userId, book: Pick<Book, "id" | "cover_path">) => {
+      await booksRepo.remove(book.id, userId);
       await removeCover(book.cover_path);
     },
-    onSuccess: () => {
-      toast.success("Livre supprimé");
-      qc.invalidateQueries({ queryKey: ["books"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Livre supprimé", invalidates: [["books"]] },
+  );
 }

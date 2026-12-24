@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useUserMutation } from "@/hooks/useUserMutation";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/integrations/supabase/db";
 import {
@@ -138,15 +138,10 @@ interface ManualDailyActivityInput {
  * ce même jour).
  */
 export function useUpsertManualDailyActivity() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: ManualDailyActivityInput) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, input: ManualDailyActivityInput) => {
       const patch = {
-        user_id: user.id,
+        user_id: userId,
         date: input.date,
         source: "manual",
         ...(input.steps !== undefined ? { steps: input.steps } : {}),
@@ -158,10 +153,6 @@ export function useUpsertManualDailyActivity() {
         .upsert(patch, { onConflict: "user_id,date,source" });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Enregistré");
-      qc.invalidateQueries({ queryKey: ["daily_activity"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Enregistré", invalidates: [["daily_activity"]] },
+  );
 }

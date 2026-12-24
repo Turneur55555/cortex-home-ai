@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -684,35 +685,35 @@ export function useWorkouts() {
 }
 
 export function useAddWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: {
-      name: string;
-      date: string;
-      duration_minutes?: number | null;
-      notes?: string | null;
-      gym_location?: string;
-      // Fondation moteurs (phase 1) : discipline + metadata sont additifs,
-      // par défaut 'muscu'/{} pour tout appelant existant. Réservé aux
-      // futurs moteurs (HYROX, Course, Cardio...) qui n'écrivent jamais
-      // dans exercises/exercise_sets — voir src/lib/fitness/engines/types.ts.
-      discipline?: DisciplineId;
-      metadata?: Record<string, unknown>;
-      exercises: Array<{
+  return useUserMutation(
+    async (
+      userId,
+      input: {
         name: string;
-        sets?: number | null;
-        reps?: number | null;
-        weight?: number | null;
-        image_path?: string | null;
-        // Séries détaillées optionnelles (set-by-set).
-        setDetails?: Array<{
-          reps: number | null;
-          weight: number | null;
-        }> | null;
-      }>;
-    }) => {
-      if (!user) throw new Error("Non authentifié");
+        date: string;
+        duration_minutes?: number | null;
+        notes?: string | null;
+        gym_location?: string;
+        // Fondation moteurs (phase 1) : discipline + metadata sont additifs,
+        // par défaut 'muscu'/{} pour tout appelant existant. Réservé aux
+        // futurs moteurs (HYROX, Course, Cardio...) qui n'écrivent jamais
+        // dans exercises/exercise_sets — voir src/lib/fitness/engines/types.ts.
+        discipline?: DisciplineId;
+        metadata?: Record<string, unknown>;
+        exercises: Array<{
+          name: string;
+          sets?: number | null;
+          reps?: number | null;
+          weight?: number | null;
+          image_path?: string | null;
+          // Séries détaillées optionnelles (set-by-set).
+          setDetails?: Array<{
+            reps: number | null;
+            weight: number | null;
+          }> | null;
+        }>;
+      },
+    ) => {
       const discipline = input.discipline ?? "muscu";
 
       // Phase 3, Étape 4 (centralisation, 2026-07-12) — résolution
@@ -734,7 +735,7 @@ export function useAddWorkout() {
       // que le store local soit immédiatement cohérent, le repository
       // n'ayant aucune connaissance des défauts de colonne serveur.
       const workout = await workoutsRepo.create(
-        user.id,
+        userId,
         newWorkoutRow({
           name: input.name,
           date: input.date,
@@ -768,7 +769,7 @@ export function useAddWorkout() {
           null,
         );
         await createExerciseWithSets(
-          user.id,
+          userId,
           {
             workout_id: workout.id,
             name: e.name,
@@ -783,33 +784,21 @@ export function useAddWorkout() {
         );
       }
     },
-    onSuccess: () => {
-      toast.success("Séance enregistrée");
-      qc.invalidateQueries({ queryKey: WORKOUTS_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Séance enregistrée", invalidates: [WORKOUTS_KEY] },
+  );
 }
 
 export function useDeleteWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, id: string) => {
       // L'XP éventuellement versée est retirée côté serveur avant la
       // suppression (trigger `trg_reverse_xp_before_workout_delete`) une
       // fois la suppression synchronisée — inchangé, arbitré serveur.
-      await cascadeDeleteWorkoutChildren(user.id, id);
-      await workoutsRepo.remove(id, user.id);
+      await cascadeDeleteWorkoutChildren(userId, id);
+      await workoutsRepo.remove(id, userId);
     },
-    onSuccess: () => {
-      toast.success("Séance supprimée");
-      qc.invalidateQueries({ queryKey: WORKOUTS_KEY });
-      qc.invalidateQueries({ queryKey: ["user_stats"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Séance supprimée", invalidates: [WORKOUTS_KEY, ["user_stats"]] },
+  );
 }
 
 // ---------- Nutrition journalière (re-export) ----------
@@ -826,19 +815,12 @@ export {
 
 // ---------- Workout / exercise mutations ----------
 export function useUpdateWorkoutName() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ id, name }: { id: string; name: string }) => {
-      if (!user) throw new Error("Non authentifié");
-      await workoutsRepo.update(id, user.id, { name });
+  return useUserMutation(
+    async (userId, { id, name }: { id: string; name: string }) => {
+      await workoutsRepo.update(id, userId, { name });
     },
-    onSuccess: () => {
-      toast.success("Nom modifié");
-      qc.invalidateQueries({ queryKey: WORKOUTS_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Nom modifié", invalidates: [WORKOUTS_KEY] },
+  );
 }
 
 /** Validation partagée hook/UI : durée entière strictement positive (minutes). */
@@ -859,36 +841,29 @@ export function isValidWorkoutDurationMinutes(value: number): boolean {
  * descriptive/statistique.
  */
 export function useUpdateWorkoutSchedule() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      date,
-      durationMinutes,
-    }: {
-      id: string;
-      date: string;
-      durationMinutes: number;
-    }) => {
+  return useUserMutation(
+    async (
+      userId,
+      {
+        id,
+        date,
+        durationMinutes,
+      }: {
+        id: string;
+        date: string;
+        durationMinutes: number;
+      },
+    ) => {
       if (!isValidWorkoutDurationMinutes(durationMinutes)) {
         throw new Error("La durée doit être un nombre entier de minutes strictement positif.");
       }
-      if (!user) throw new Error("Non authentifié");
-      await workoutsRepo.update(id, user.id, { date, duration_minutes: durationMinutes });
+      await workoutsRepo.update(id, userId, { date, duration_minutes: durationMinutes });
     },
-    onSuccess: () => {
-      toast.success("Séance mise à jour");
-      // Une correction de date/durée impacte l'historique, le calendrier,
-      // l'activité du jour/de la semaine, l'EAT et la Santé nutritionnelle —
-      // même périmètre d'invalidation que la clôture d'une séance
-      // (useFinishWorkout) : tout le domaine fitness + activité/streaks.
-      qc.invalidateQueries({ queryKey: ["fitness"] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
+    {
+      success: "Séance mise à jour",
+      invalidates: [["fitness"], ["user_activity"], ["activity_streak"]],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 // Type alias pour le cache `workouts` (incluant les exercices imbriqués).
@@ -908,132 +883,106 @@ type WorkoutsCache = Array<{
   [k: string]: unknown;
 }>;
 
-function patchWorkoutsCache(
-  qc: ReturnType<typeof useQueryClient>,
-  updater: (rows: WorkoutsCache) => WorkoutsCache,
-) {
-  const prev = qc.getQueryData<WorkoutsCache>(WORKOUTS_KEY);
-  if (!prev) return prev;
-  qc.setQueryData<WorkoutsCache>(WORKOUTS_KEY, updater(prev));
-  return prev;
-}
+type CachedExercise = NonNullable<WorkoutsCache[number]["exercises"]>[number];
+
+/** Applique `update` aux exercices de chaque séance de l'historique en cache. */
+const patchExercises = (
+  workouts: WorkoutsCache,
+  update: (exercises: CachedExercise[], workoutId: string) => CachedExercise[],
+): WorkoutsCache => workouts.map((w) => ({ ...w, exercises: update(w.exercises ?? [], w.id) }));
 
 export function useUpdateExercise() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      ...fields
-    }: {
-      id: string;
-      name?: string;
-      image_path?: string | null;
-      sets?: number | null;
-      reps?: number | null;
-      weight?: number | null;
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-      await exercisesRepo.update(id, user.id, fields);
+  return useUserMutation(
+    async (
+      userId,
+      {
+        id,
+        ...fields
+      }: {
+        id: string;
+        name?: string;
+        image_path?: string | null;
+        sets?: number | null;
+        reps?: number | null;
+        weight?: number | null;
+      },
+    ) => {
+      await exercisesRepo.update(id, userId, fields);
     },
-    onMutate: async ({ id, ...fields }) => {
-      await qc.cancelQueries({ queryKey: WORKOUTS_KEY });
-      const prev = patchWorkoutsCache(qc, (rows) =>
-        rows.map((w) => ({
-          ...w,
-          exercises: (w.exercises ?? []).map((ex) => (ex.id === id ? { ...ex, ...fields } : ex)),
-        })),
-      );
-      return { prev };
+    {
+      optimistic: {
+        queryKey: WORKOUTS_KEY,
+        update: (workouts: WorkoutsCache, { id, ...fields }) =>
+          patchExercises(workouts, (exercises) =>
+            exercises.map((ex) => (ex.id === id ? { ...ex, ...fields } : ex)),
+          ),
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(WORKOUTS_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: WORKOUTS_KEY });
-    },
-  });
+  );
 }
 
 // Suppression batchée : cascade locale des séries + suppressions offline-first.
 export function useDeleteExercises() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (ids: string[]) => {
-      if (ids.length === 0) return;
-      if (!user) throw new Error("Non authentifié");
-      const localSets = await exerciseSetsRepo.list(user.id);
+  return useUserMutation(
+    async (userId, ids: string[]) => {
+      const localSets = await exerciseSetsRepo.list(userId);
       for (const id of ids) {
         for (const s of localSets.filter((st) => st.exercise_id === id)) {
-          await exerciseSetsRepo.remove(s.id, user.id);
+          await exerciseSetsRepo.remove(s.id, userId);
         }
-        await exercisesRepo.remove(id, user.id);
+        await exercisesRepo.remove(id, userId);
       }
     },
-    onMutate: async (ids) => {
-      await qc.cancelQueries({ queryKey: WORKOUTS_KEY });
-      const set = new Set(ids);
-      const prev = patchWorkoutsCache(qc, (rows) =>
-        rows.map((w) => ({
-          ...w,
-          exercises: (w.exercises ?? []).filter((ex) => !set.has(ex.id)),
-        })),
-      );
-      return { prev };
+    {
+      success: "Exercice supprimé",
+      invalidates: [ACTIVE_KEY],
+      optimistic: {
+        queryKey: WORKOUTS_KEY,
+        update: (workouts: WorkoutsCache, ids) =>
+          patchExercises(workouts, (exercises) => exercises.filter((ex) => !ids.includes(ex.id))),
+      },
     },
-    onSuccess: () => toast.success("Exercice supprimé"),
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(WORKOUTS_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: WORKOUTS_KEY });
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-    },
-  });
+  );
 }
 
 export function useAddExerciseToWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      workoutId,
-      exercise,
-    }: {
-      workoutId: string;
-      exercise: {
-        name: string;
-        sets?: number | null;
-        reps?: number | null;
-        weight?: number | null;
-      };
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-      await createExerciseWithSets(user.id, {
+  return useUserMutation(
+    async (
+      userId,
+      {
+        workoutId,
+        exercise,
+      }: {
+        workoutId: string;
+        exercise: {
+          name: string;
+          sets?: number | null;
+          reps?: number | null;
+          weight?: number | null;
+        };
+      },
+    ) => {
+      await createExerciseWithSets(userId, {
         workout_id: workoutId,
         name: exercise.name,
         sets: exercise.sets ?? null,
         reps: exercise.reps ?? null,
         weight: exercise.weight ?? null,
         exercise_reference_id: await tryResolveExerciseId("muscu", exercise.name),
-        position: await nextExercisePosition(user.id, workoutId),
+        position: await nextExercisePosition(userId, workoutId),
       });
     },
-    onMutate: async ({ workoutId, exercise }) => {
-      await qc.cancelQueries({ queryKey: WORKOUTS_KEY });
-      const tempId = `optimistic-${crypto.randomUUID()}`;
-      const prev = patchWorkoutsCache(qc, (rows) =>
-        rows.map((w) =>
-          w.id === workoutId
-            ? {
-                ...w,
-                exercises: [
-                  ...(w.exercises ?? []),
+    {
+      success: "Exercice ajouté",
+      optimistic: {
+        queryKey: WORKOUTS_KEY,
+        update: (workouts: WorkoutsCache, { workoutId, exercise }) =>
+          patchExercises(workouts, (exercises, id) =>
+            id === workoutId
+              ? [
+                  ...exercises,
                   {
-                    id: tempId,
+                    id: `optimistic-${crypto.randomUUID()}`,
                     workout_id: workoutId,
                     user_id: "optimistic",
                     name: exercise.name,
@@ -1043,22 +992,12 @@ export function useAddExerciseToWorkout() {
                     image_path: null,
                     muscle_groups: null,
                   },
-                ],
-              }
-            : w,
-        ),
-      );
-      return { prev };
+                ]
+              : exercises,
+          ),
+      },
     },
-    onSuccess: () => toast.success("Exercice ajouté"),
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(WORKOUTS_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: WORKOUTS_KEY });
-    },
-  });
+  );
 }
 
 // ---------- Active Workout types ----------
@@ -1170,18 +1109,12 @@ export function useActiveWorkout() {
 
 /** Crée une nouvelle séance active (sans duration_minutes = non terminée). */
 export function useStartWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ name, gym_location }: { name: string; gym_location: string }) => {
-      if (!user) throw new Error("Non authentifié");
-      await startActiveWorkout(user.id, { name, gym_location });
+  return useUserMutation(
+    async (userId, { name, gym_location }: { name: string; gym_location: string }) => {
+      await startActiveWorkout(userId, { name, gym_location });
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [ACTIVE_KEY] },
+  );
 }
 
 /** Musculation hybride générée par le Sensei (2026-08-05) — démarre une
@@ -1191,25 +1124,24 @@ export function useStartWorkout() {
  *  deux par les repositories locaux — même garantie que
  *  useGenericActiveSession.ts. */
 export function useStartHybridStrengthWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      name,
-      gym_location,
-      exercises,
-      segments,
-      blockDiscipline,
-    }: {
-      name: string;
-      gym_location?: string;
-      exercises: Array<{ name: string; sets: string; reps: string; weight: string }>;
-      segments: SessionSegment[];
-      blockDiscipline: DisciplineId;
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-
-      const workout = await startActiveWorkout(user.id, {
+  return useUserMutation(
+    async (
+      userId,
+      {
+        name,
+        gym_location,
+        exercises,
+        segments,
+        blockDiscipline,
+      }: {
+        name: string;
+        gym_location?: string;
+        exercises: Array<{ name: string; sets: string; reps: string; weight: string }>;
+        segments: SessionSegment[];
+        blockDiscipline: DisciplineId;
+      },
+    ) => {
+      const workout = await startActiveWorkout(userId, {
         name,
         gym_location: gym_location ?? "Salle inconnue",
       });
@@ -1225,7 +1157,7 @@ export function useStartHybridStrengthWorkout() {
         const reps = e.reps ? Number(e.reps) : null;
         const weight = e.weight ? Number(e.weight) : null;
         await createExerciseWithSets(
-          user.id,
+          userId,
           {
             workout_id: workout.id,
             name: e.name,
@@ -1244,7 +1176,7 @@ export function useStartHybridStrengthWorkout() {
       }
 
       await createWorkoutSegments(
-        user.id,
+        userId,
         workout.id,
         segments.map((s) => ({
           label: s.label,
@@ -1255,12 +1187,8 @@ export function useStartHybridStrengthWorkout() {
 
       return workout.id;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-      qc.invalidateQueries({ queryKey: HYBRID_BLOCKS_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [ACTIVE_KEY, HYBRID_BLOCKS_KEY] },
+  );
 }
 
 /** Termine la séance active : calcule la durée et la sauvegarde — écriture
@@ -1294,9 +1222,9 @@ export function useClosureDurationPreview(workout: Pick<ActiveWorkout, "id" | "c
 
 export function useFinishWorkout() {
   const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (
+  return useUserMutation(
+    async (
+      userId,
       workout: ActiveWorkout & {
         segments?: ActiveGenericSegment[];
         /** Récap de clôture (`lib/fitness/closureReview.ts`) : séries en suspens tranchées par
@@ -1304,7 +1232,6 @@ export function useFinishWorkout() {
         closure?: ClosureDecision & { durationMinutes?: number };
       },
     ) => {
-      if (!user) throw new Error("Non authentifié");
       // CHANTIER 9 (B1/B2) — VERROU DE CLÔTURE, INTERNE À LA MUTATION.
       // « Terminer » et « Annuler » écrivent au même endroit et se
       // contredisent : la seconde intention engagée est REFUSÉE, quel que
@@ -1319,11 +1246,11 @@ export function useFinishWorkout() {
         // `award_xp_on_workout_complete` lit bien les séries comptées.
         for (const id of workout.closure?.validateSetIds ?? []) {
           const realId = await setIdResolver.resolve(id);
-          await exerciseSetsRepo.update(realId, user.id, { completed: true });
+          await exerciseSetsRepo.update(realId, userId, { completed: true });
         }
         for (const id of workout.closure?.removeSetIds ?? []) {
           const realId = await setIdResolver.resolve(id);
-          await exerciseSetsRepo.remove(realId, user.id);
+          await exerciseSetsRepo.remove(realId, userId);
         }
 
         // Blocs d'une séance hybride : résumé d'affichage dans `metadata.segments`.
@@ -1334,7 +1261,7 @@ export function useFinishWorkout() {
           sessionType: "hybrid",
         };
 
-        const { exercises: localExercises, exerciseSets: localSets } = await readLocalSets(user.id);
+        const { exercises: localExercises, exerciseSets: localSets } = await readLocalSets(userId);
 
         // Durée : `lib/fitness/sessionDuration.ts`. Une séance restée ouverte avant ou après
         // l'entraînement ne s'enregistre plus au plafond de 600 min — le temps sans série
@@ -1356,7 +1283,7 @@ export function useFinishWorkout() {
                 ),
               });
 
-        await completeWorkout(user.id, workout.id, {
+        await completeWorkout(userId, workout.id, {
           duration_minutes: durationMin,
           ...(metadata && { metadata }),
         });
@@ -1398,26 +1325,23 @@ export function useFinishWorkout() {
             continue;
           }
           try {
-            await exercisesRepo.update(ex.id, user.id, summary);
+            await exercisesRepo.update(ex.id, userId, summary);
           } catch (e) {
             console.error("[finishWorkout] sync résumé échoué", ex.name, e);
           }
         }
       });
     },
-    onSuccess: (_d, workout) => {
-      // Pas de toast ici : l'écran de récompense (SessionRewardScreen)
-      // s'affiche systématiquement à la clôture et suffit à informer
-      // l'utilisateur — un toast en plus serait redondant.
-      logActivity("workout", `Séance terminée : ${workout.name}`, { workout_id: workout.id });
-      refreshAfterCompletion(qc, user?.id);
-      // RPG : montée de Rang par exercice — hors périmètre offline (lecture
-      // arbitrée serveur, cf. doc en tête de fichier), fire-and-forget déjà
-      // tolérant à l'échec réseau.
-      verifyExerciseRanksForSession(workout.exercises);
+    {
+      onSuccess: (_result, workout, userId) => {
+        // Pas de toast : l'écran de récompense s'affiche systématiquement à la clôture.
+        logActivity("workout", `Séance terminée : ${workout.name}`, { workout_id: workout.id });
+        refreshAfterCompletion(qc, userId);
+        // Montée de Rang par exercice : lecture arbitrée serveur, hors périmètre offline.
+        verifyExerciseRanksForSession(workout.exercises);
+      },
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /**
@@ -1439,20 +1363,21 @@ export function useFinishWorkout() {
  */
 export function useLogDoneWorkout() {
   const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: {
-      name: string;
-      date: string;
-      durationMinutes: number;
-      exercises: Array<{
+  return useUserMutation(
+    async (
+      userId,
+      input: {
         name: string;
-        imagePath: string | null;
-        exerciseReferenceId: string | null;
-        sets: Array<{ reps: number; weight: number }>;
-      }>;
-    }): Promise<{ workoutId: string }> => {
-      if (!user) throw new Error("Non authentifié");
+        date: string;
+        durationMinutes: number;
+        exercises: Array<{
+          name: string;
+          imagePath: string | null;
+          exerciseReferenceId: string | null;
+          sets: Array<{ reps: number; weight: number }>;
+        }>;
+      },
+    ): Promise<{ workoutId: string }> => {
       if (input.date > localDateYMD()) {
         throw new Error("On ne peut pas enregistrer une séance à venir.");
       }
@@ -1462,7 +1387,7 @@ export function useLogDoneWorkout() {
       const exercises = input.exercises.filter((e) => e.name.trim() && e.sets.length > 0);
       if (exercises.length === 0) throw new Error("Aucune série à enregistrer.");
 
-      const workout = await startActiveWorkout(user.id, {
+      const workout = await startActiveWorkout(userId, {
         name: input.name.trim() || "Séance",
         date: input.date,
       });
@@ -1473,7 +1398,7 @@ export function useLogDoneWorkout() {
       for (const [position, e] of exercises.entries()) {
         const sets = e.sets.map(({ reps, weight }) => ({ reps, weight, completed: true }));
         await createExerciseWithSets(
-          user.id,
+          userId,
           {
             workout_id: workout.id,
             name: e.name.trim(),
@@ -1488,34 +1413,32 @@ export function useLogDoneWorkout() {
       }
 
       await runExclusiveSessionClosure(workout.id, "finish", () =>
-        completeWorkout(user.id, workout.id, { duration_minutes: input.durationMinutes }),
+        completeWorkout(userId, workout.id, { duration_minutes: input.durationMinutes }),
       );
 
       return { workoutId: workout.id };
     },
-    onSuccess: (_result, input) => {
-      logActivity("workout", `Séance enregistrée après coup : ${input.name}`, {
-        date: input.date,
-      });
-      refreshAfterCompletion(qc, user?.id);
-      verifyExerciseRanksForSession(
-        input.exercises.map((e) => ({
-          name: e.name,
-          exercise_reference_id: e.exerciseReferenceId,
-        })),
-      );
+    {
+      onSuccess: (_result, input, userId) => {
+        logActivity("workout", `Séance enregistrée après coup : ${input.name}`, {
+          date: input.date,
+        });
+        refreshAfterCompletion(qc, userId);
+        verifyExerciseRanksForSession(
+          input.exercises.map((e) => ({
+            name: e.name,
+            exercise_reference_id: e.exerciseReferenceId,
+          })),
+        );
+      },
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /** Annule (supprime) la séance active et tout son contenu. */
 export function useCancelWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (workoutId: string) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, workoutId: string) => {
       // CHANTIER 9 (B1/B2) — MÊME VERROU QUE `useFinishWorkout`, et c'est le
       // point essentiel : une annulation engagée pendant une clôture (ou
       // l'inverse) supprimerait en cascade les séries et exercices que la
@@ -1525,17 +1448,12 @@ export function useCancelWorkout() {
       await runExclusiveSessionClosure(workoutId, "cancel", async () => {
         // L'XP éventuellement versée est retirée côté serveur avant la
         // suppression (trigger `trg_reverse_xp_before_workout_delete`).
-        await cascadeDeleteWorkoutChildren(user.id, workoutId);
-        await workoutsRepo.remove(workoutId, user.id);
+        await cascadeDeleteWorkoutChildren(userId, workoutId);
+        await workoutsRepo.remove(workoutId, userId);
       });
     },
-    onSuccess: () => {
-      toast.success("Séance annulée");
-      qc.invalidateQueries({ queryKey: ["fitness"] });
-      qc.invalidateQueries({ queryKey: ["user_stats"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Séance annulée", invalidates: [["fitness"], ["user_stats"]] },
+  );
 }
 
 /** Source pour « Refaire en live » : une séance passée avec ses exercices/séries. */
@@ -1568,13 +1486,9 @@ type RepeatSourceWorkout = {
  * colonnes résumé (weight NULL → `sets` = reps et `reps` = charge).
  */
 export function useStartWorkoutFromTemplate() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (source: RepeatSourceWorkout) => {
-      if (!user) throw new Error("Non authentifié");
-
-      const workout = await startActiveWorkout(user.id, {
+  return useUserMutation(
+    async (userId, source: RepeatSourceWorkout) => {
+      const workout = await startActiveWorkout(userId, {
         name: source.name || "Séance",
         gym_location: source.gym_location ?? "Salle inconnue",
       });
@@ -1625,7 +1539,7 @@ export function useStartWorkoutFromTemplate() {
       );
       for (const [position, g] of groupList.entries()) {
         await createExerciseWithSets(
-          user.id,
+          userId,
           {
             workout_id: workout.id,
             name: g.name,
@@ -1637,38 +1551,29 @@ export function useStartWorkoutFromTemplate() {
         );
       }
     },
-    onSuccess: () => {
-      toast.success("Séance relancée — bonnes séries 💪");
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Séance relancée — bonnes séries 💪", invalidates: [ACTIVE_KEY] },
+  );
 }
 
 /** Ajoute un exercice (vide) à la séance active. */
 export function useAddExerciseToActiveWorkout() {
   const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ workoutId, name }: { workoutId: string; name: string }) => {
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, { workoutId, name }: { workoutId: string; name: string }) => {
       const exerciseReferenceId = await tryResolveExerciseId("muscu", name);
       const cached = qc.getQueryData<ActiveWorkout | null>(ACTIVE_KEY);
-      await createExerciseWithSets(user.id, {
+      await createExerciseWithSets(userId, {
         workout_id: workoutId,
         name,
         exercise_reference_id: exerciseReferenceId,
         position:
           cached?.id === workoutId
             ? Math.max(-1, ...cached.exercises.map((e) => e.position)) + 1
-            : await nextExercisePosition(user.id, workoutId),
+            : await nextExercisePosition(userId, workoutId),
       });
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [ACTIVE_KEY] },
+  );
 }
 
 // ---------- Exercise set mutations ----------
@@ -1684,45 +1589,43 @@ function patchActiveCache(
   return prev;
 }
 
+/** Applique `update` aux séries de chaque exercice (ou du seul `exerciseId`) de la séance active. */
+const patchSets = (
+  workout: ActiveWorkout,
+  update: (sets: ActiveSet[]) => ActiveSet[],
+  exerciseId?: string,
+): ActiveWorkout => ({
+  ...workout,
+  exercises: workout.exercises.map((ex) =>
+    !exerciseId || ex.id === exerciseId ? { ...ex, exercise_sets: update(ex.exercise_sets) } : ex,
+  ),
+});
+
 /** Réordonnancement manuel (drag-and-drop) des exercices de la séance active.
  *  `orderedIds` = tous les ids de `workout.exercises` dans le nouvel ordre
  *  voulu ; chaque exercice reçoit `position` = son index. Optimiste (l'ordre
  *  est appliqué immédiatement au relâcher du doigt) — ne touche à aucune
  *  série/rep/charge, uniquement la colonne `position`. */
 export function useReorderActiveExercises() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (orderedIds: string[]) => {
-      if (!user) throw new Error("Non authentifié");
-      for (let position = 0; position < orderedIds.length; position++) {
-        await exercisesRepo.update(orderedIds[position], user.id, { position });
+  return useUserMutation(
+    async (userId, orderedIds: string[]) => {
+      for (const [position, id] of orderedIds.entries()) {
+        await exercisesRepo.update(id, userId, { position });
       }
     },
-    onMutate: async (orderedIds) => {
-      await qc.cancelQueries({ queryKey: ACTIVE_KEY });
-      const prev = patchActiveCache(qc, (w) => {
-        const byId = new Map(w.exercises.map((ex) => [ex.id, ex]));
-        return {
-          ...w,
-          exercises: orderedIds
-            .map((id, position) => {
-              const ex = byId.get(id);
-              return ex ? { ...ex, position } : null;
-            })
-            .filter((ex): ex is ActiveExercise => ex !== null),
-        };
-      });
-      return { prev };
+    {
+      optimistic: {
+        queryKey: ACTIVE_KEY,
+        update: (workout: ActiveWorkout, orderedIds) => ({
+          ...workout,
+          exercises: orderedIds.flatMap((id, position) => {
+            const exercise = workout.exercises.find((ex) => ex.id === id);
+            return exercise ? [{ ...exercise, position }] : [];
+          }),
+        }),
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(ACTIVE_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-    },
-  });
+  );
 }
 
 /** Résolveur d'id optimiste `tmp-*` → id réel (voir
@@ -1788,41 +1691,24 @@ export function useAddExerciseSet() {
     onMutate: async ({ exerciseId, setNumber, reps, weight, tmpId }) => {
       setIdResolver.register(tmpId);
       await qc.cancelQueries({ queryKey: ACTIVE_KEY });
-      const prev = patchActiveCache(qc, (w) => ({
-        ...w,
-        exercises: w.exercises.map((ex) =>
-          ex.id === exerciseId
-            ? {
-                ...ex,
-                exercise_sets: [
-                  ...ex.exercise_sets,
-                  {
-                    id: tmpId,
-                    set_number: setNumber,
-                    reps,
-                    weight,
-                    completed: false,
-                  },
-                ],
-              }
-            : ex,
+      const prev = patchActiveCache(qc, (w) =>
+        patchSets(
+          w,
+          (sets) => [...sets, { id: tmpId, set_number: setNumber, reps, weight, completed: false }],
+          exerciseId,
         ),
-      }));
+      );
       return { prev };
     },
     onSuccess: (created, { tmpId }) => {
       // Remplace l'entrée optimiste tmp-* par l'id réel dès qu'il est connu,
       // sans attendre le refetch déclenché par onSettled — ferme la fenêtre
       // de course qui causait le bug tmp-* sur un update/delete immédiat.
-      patchActiveCache(qc, (w) => ({
-        ...w,
-        exercises: w.exercises.map((ex) => ({
-          ...ex,
-          exercise_sets: ex.exercise_sets.map((set) =>
-            set.id === tmpId ? { ...set, id: created.id } : set,
-          ),
-        })),
-      }));
+      patchActiveCache(qc, (w) =>
+        patchSets(w, (sets) =>
+          sets.map((set) => (set.id === tmpId ? { ...set, id: created.id } : set)),
+        ),
+      );
     },
     onError: (e: Error, { tmpId }, ctx) => {
       setIdResolver.settle(tmpId, { ok: false, error: e });
@@ -1848,78 +1734,50 @@ export function useAddExerciseSet() {
  *  cette résolution au lieu d'ignorer l'action (voir `setIdResolver.resolve`
  *  ci-dessus — corrige le bug tmp-*). */
 export function useUpdateExerciseSet() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      ...fields
-    }: {
-      id: string;
-      reps?: number | null;
-      weight?: number | null;
-      completed?: boolean;
-    }) => {
-      // #1 : `completed` ne doit PAS être retiré — sinon la validation des séries n'est jamais enregistrée.
+  return useUserMutation(
+    async (
+      userId,
+      {
+        id,
+        ...fields
+      }: {
+        id: string;
+        reps?: number | null;
+        weight?: number | null;
+        completed?: boolean;
+      },
+    ) => {
       if (Object.keys(fields).length === 0) return;
-      if (!user) throw new Error("Non authentifié");
-      const realId = await setIdResolver.resolve(id);
-      await exerciseSetsRepo.update(realId, user.id, fields);
+      await exerciseSetsRepo.update(await setIdResolver.resolve(id), userId, fields);
     },
-    onMutate: async ({ id, ...fields }) => {
-      await qc.cancelQueries({ queryKey: ACTIVE_KEY });
-      const prev = patchActiveCache(qc, (w) => ({
-        ...w,
-        exercises: w.exercises.map((ex) => ({
-          ...ex,
-          exercise_sets: ex.exercise_sets.map((set) =>
-            set.id === id ? { ...set, ...fields } : set,
+    {
+      optimistic: {
+        queryKey: ACTIVE_KEY,
+        update: (workout: ActiveWorkout, { id, ...fields }) =>
+          patchSets(workout, (sets) =>
+            sets.map((set) => (set.id === id ? { ...set, ...fields } : set)),
           ),
-        })),
-      }));
-      return { prev };
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(ACTIVE_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-    },
-  });
+  );
 }
 
 /** Supprime une série par son id. Même résolution `tmp-*` que
  *  `useUpdateExerciseSet` ci-dessus — jamais d'action utilisateur ignorée
  *  silencieusement. */
 export function useDeleteExerciseSet() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      const realId = await setIdResolver.resolve(id);
-      await exerciseSetsRepo.remove(realId, user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      await exerciseSetsRepo.remove(await setIdResolver.resolve(id), userId);
     },
-    onMutate: async (id: string) => {
-      await qc.cancelQueries({ queryKey: ACTIVE_KEY });
-      const prev = patchActiveCache(qc, (w) => ({
-        ...w,
-        exercises: w.exercises.map((ex) => ({
-          ...ex,
-          exercise_sets: ex.exercise_sets.filter((set) => set.id !== id),
-        })),
-      }));
-      return { prev };
+    {
+      optimistic: {
+        queryKey: ACTIVE_KEY,
+        update: (workout: ActiveWorkout, id) =>
+          patchSets(workout, (sets) => sets.filter((set) => set.id !== id)),
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(ACTIVE_KEY, ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
-    },
-  });
+  );
 }
 
 // ---------- Exercise images ----------

@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { db } from "@/integrations/supabase/db";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -145,17 +145,14 @@ interface CreatePhysicalGoalInput {
  * objectif reste dans le store local avec son statut mis à jour.
  */
 export function useCreatePhysicalGoal() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: CreatePhysicalGoalInput) => {
-      if (!user) throw new Error("Non authentifié");
-      const local = await physicalGoalsRepo.list(user.id);
+  return useUserMutation(
+    async (userId, input: CreatePhysicalGoalInput) => {
+      const local = await physicalGoalsRepo.list(userId);
       const existingActive = local.find((g) => g.status === "active");
       if (existingActive) {
-        await physicalGoalsRepo.update(existingActive.id, user.id, { status: "cancelled" });
+        await physicalGoalsRepo.update(existingActive.id, userId, { status: "cancelled" });
       }
-      await physicalGoalsRepo.create(user.id, {
+      await physicalGoalsRepo.create(userId, {
         goal: input.goal,
         target_rate: input.targetRate,
         started_at: input.startedAt,
@@ -169,64 +166,39 @@ export function useCreatePhysicalGoal() {
         completed_at: null,
       });
     },
-    onSuccess: () => {
-      toast.success("Objectif physique enregistré");
-      qc.invalidateQueries({ queryKey: ["physical_goals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Objectif physique enregistré", invalidates: [["physical_goals"]] },
+  );
 }
 
 /** Change uniquement le rythme de l'objectif actif — la trajectoire future est recalculée à la lecture (jamais persistée), l'historique n'est jamais réécrit (§45 du brief). */
 export function useUpdatePhysicalGoalRate() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: { id: string; targetRate: FatLossRate | MuscleGainRate | null }) => {
-      if (!user) throw new Error("Non authentifié");
-      await physicalGoalsRepo.update(input.id, user.id, { target_rate: input.targetRate });
+  return useUserMutation(
+    async (userId, input: { id: string; targetRate: FatLossRate | MuscleGainRate | null }) => {
+      await physicalGoalsRepo.update(input.id, userId, { target_rate: input.targetRate });
     },
-    onSuccess: () => {
-      toast.success("Rythme mis à jour");
-      qc.invalidateQueries({ queryKey: ["physical_goals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Rythme mis à jour", invalidates: [["physical_goals"]] },
+  );
 }
 
 /** Annule l'objectif actif — reste en base, historisé (§46). */
 export function useCancelPhysicalGoal() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await physicalGoalsRepo.update(id, user.id, { status: "cancelled" });
+  return useUserMutation(
+    async (userId, id: string) => {
+      await physicalGoalsRepo.update(id, userId, { status: "cancelled" });
     },
-    onSuccess: () => {
-      toast.success("Objectif annulé");
-      qc.invalidateQueries({ queryKey: ["physical_goals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Objectif annulé", invalidates: [["physical_goals"]] },
+  );
 }
 
 /** Marque l'objectif actif comme atteint — TOUJOURS une action utilisateur explicite (§43 : jamais automatique sur une seule pesée), même quand `isWeightGoalLikelyReached` le suggère. */
 export function useCompletePhysicalGoal() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await physicalGoalsRepo.update(id, user.id, {
+  return useUserMutation(
+    async (userId, id: string) => {
+      await physicalGoalsRepo.update(id, userId, {
         status: "completed",
         completed_at: new Date().toISOString(),
       });
     },
-    onSuccess: () => {
-      toast.success("Objectif marqué comme atteint");
-      qc.invalidateQueries({ queryKey: ["physical_goals"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Objectif marqué comme atteint", invalidates: [["physical_goals"]] },
+  );
 }

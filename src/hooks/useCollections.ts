@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -117,55 +117,34 @@ export function useCollections() {
 }
 
 export function useCreateCollection() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (name: string) => {
+  return useUserMutation(
+    async (userId, name: string) => {
       const trimmed = name.trim();
       if (!trimmed) throw new Error("Nom de collection requis");
-      if (!user) throw new Error("Non authentifié");
-      await collectionsRepo.create(user.id, { name: trimmed, is_default: false });
+      await collectionsRepo.create(userId, { name: trimmed, is_default: false });
     },
-    onSuccess: () => {
-      toast.success("Collection créée");
-      qc.invalidateQueries({ queryKey: COLLECTIONS_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Collection créée", invalidates: [COLLECTIONS_KEY] },
+  );
 }
 
 export function useRenameCollection() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+  return useUserMutation(
+    async (userId, { id, name }: { id: string; name: string }) => {
       const trimmed = name.trim();
       if (!trimmed) throw new Error("Nom de collection requis");
-      if (!user) throw new Error("Non authentifié");
-      await collectionsRepo.update(id, user.id, { name: trimmed });
+      await collectionsRepo.update(id, userId, { name: trimmed });
     },
-    onSuccess: () => {
-      toast.success("Collection renommée");
-      qc.invalidateQueries({ queryKey: COLLECTIONS_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Collection renommée", invalidates: [COLLECTIONS_KEY] },
+  );
 }
 
 export function useDeleteCollection() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await collectionsRepo.remove(id, user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      await collectionsRepo.remove(id, userId);
     },
-    onSuccess: () => {
-      toast.success("Collection supprimée");
-      qc.invalidateQueries({ queryKey: COLLECTIONS_KEY });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Collection supprimée", invalidates: [COLLECTIONS_KEY] },
+  );
 }
 
 /**
@@ -191,34 +170,29 @@ export function useRecipeCollectionIds(recipeId: string | null | undefined) {
 
 /** `recipe_collection_recipes` reste online-only (cf. note d'en-tête) — nécessite une connexion. */
 export function useAddRecipeToCollection() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ collectionId, recipeId }: { collectionId: string; recipeId: string }) => {
-      const {
-        data: { user },
-      } = await supabaseTyped.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
+  return useUserMutation(
+    async (userId, { collectionId, recipeId }: { collectionId: string; recipeId: string }) => {
       const { error } = await db
         .from("recipe_collection_recipes")
         .upsert(
-          { collection_id: collectionId, recipe_id: recipeId, user_id: user.id },
+          { collection_id: collectionId, recipe_id: recipeId, user_id: userId },
           { onConflict: "collection_id,recipe_id" },
         );
       if (error) throw error;
     },
-    onSuccess: (_r, { recipeId }) => {
-      qc.invalidateQueries({ queryKey: membershipKey(recipeId) });
-      qc.invalidateQueries({ queryKey: ["recipe_collection_members"] });
+    {
+      invalidates: (_result, { recipeId }) => [
+        membershipKey(recipeId),
+        ["recipe_collection_members"],
+      ],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /** `recipe_collection_recipes` reste online-only (cf. note d'en-tête) — nécessite une connexion. */
 export function useRemoveRecipeFromCollection() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ collectionId, recipeId }: { collectionId: string; recipeId: string }) => {
+  return useUserMutation(
+    async (_userId, { collectionId, recipeId }: { collectionId: string; recipeId: string }) => {
       const { error } = await db
         .from("recipe_collection_recipes")
         .delete()
@@ -226,12 +200,13 @@ export function useRemoveRecipeFromCollection() {
         .eq("recipe_id", recipeId);
       if (error) throw error;
     },
-    onSuccess: (_r, { recipeId }) => {
-      qc.invalidateQueries({ queryKey: membershipKey(recipeId) });
-      qc.invalidateQueries({ queryKey: ["recipe_collection_members"] });
+    {
+      invalidates: (_result, { recipeId }) => [
+        membershipKey(recipeId),
+        ["recipe_collection_members"],
+      ],
     },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  );
 }
 
 /** Ids des recettes appartenant à une collection donnée (réelle, pas Favoris). */

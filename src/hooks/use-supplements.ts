@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -113,17 +113,17 @@ export function useAllSupplements() {
 }
 
 export function useCreateSupplement() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: {
-      name: string;
-      dosage?: string | null;
-      unit?: string | null;
-      notes?: string | null;
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-      await supplementsRepo.create(user.id, {
+  return useUserMutation(
+    async (
+      userId,
+      input: {
+        name: string;
+        dosage?: string | null;
+        unit?: string | null;
+        notes?: string | null;
+      },
+    ) => {
+      await supplementsRepo.create(userId, {
         name: input.name.trim(),
         dosage: input.dosage?.trim() || null,
         unit: input.unit?.trim() || null,
@@ -132,100 +132,64 @@ export function useCreateSupplement() {
         is_active: true,
       });
     },
-    onSuccess: () => {
-      toast.success("Complément ajouté");
-      qc.invalidateQueries({ queryKey: ["supplements"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Complément ajouté", invalidates: [["supplements"]] },
+  );
 }
 
 export function useUpdateSupplement() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      patch,
-    }: {
-      id: string;
-      patch: Partial<
-        Pick<Supplement, "name" | "dosage" | "unit" | "notes" | "is_active" | "sort_order">
-      >;
-    }) => {
-      if (!user) throw new Error("Non authentifié");
-      await supplementsRepo.update(id, user.id, patch);
+  return useUserMutation(
+    async (
+      userId,
+      {
+        id,
+        patch,
+      }: {
+        id: string;
+        patch: Partial<
+          Pick<Supplement, "name" | "dosage" | "unit" | "notes" | "is_active" | "sort_order">
+        >;
+      },
+    ) => {
+      await supplementsRepo.update(id, userId, patch);
     },
-    onSuccess: () => {
-      toast.success("Complément mis à jour");
-      qc.invalidateQueries({ queryKey: ["supplements"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Complément mis à jour", invalidates: [["supplements"]] },
+  );
 }
 
 export function useDeleteSupplement() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (!user) throw new Error("Non authentifié");
-      await supplementsRepo.remove(id, user.id);
+  return useUserMutation(
+    async (userId, id: string) => {
+      await supplementsRepo.remove(id, userId);
     },
-    onSuccess: () => {
-      toast.success("Complément supprimé");
-      qc.invalidateQueries({ queryKey: ["supplements"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { success: "Complément supprimé", invalidates: [["supplements"]] },
+  );
 }
 
 /** Journal de prise (`supplement_logs`) — online-only, cf. note d'en-tête. */
 export function useToggleSupplementLog(date: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ supplement_id, taken }: { supplement_id: string; taken: boolean }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Non authentifié");
-      if (taken) {
-        const { error } = await supabase.from("supplement_logs").upsert(
-          {
-            user_id: user.id,
-            supplement_id,
-            date,
-            taken: true,
-          },
-          { onConflict: "user_id,supplement_id,date" },
-        );
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("supplement_logs")
-          .delete()
-          .eq("user_id", user.id)
-          .eq("supplement_id", supplement_id)
-          .eq("date", date);
-        if (error) throw error;
-      }
+  return useUserMutation(
+    async (userId, { supplement_id, taken }: { supplement_id: string; taken: boolean }) => {
+      const logs = supabase.from("supplement_logs");
+      const { error } = taken
+        ? await logs.upsert(
+            { user_id: userId, supplement_id, date, taken: true },
+            { onConflict: "user_id,supplement_id,date" },
+          )
+        : await logs
+            .delete()
+            .eq("user_id", userId)
+            .eq("supplement_id", supplement_id)
+            .eq("date", date);
+      if (error) throw error;
     },
-    onMutate: async ({ supplement_id, taken }) => {
-      await qc.cancelQueries({ queryKey: ["supplements", date] });
-      const prev = qc.getQueryData<SupplementWithLog[]>(["supplements", date]);
-      qc.setQueryData<SupplementWithLog[]>(["supplements", date], (old) =>
-        (old ?? []).map((s) => (s.id === supplement_id ? { ...s, taken } : s)),
-      );
-      return { prev };
+    {
+      optimistic: {
+        queryKey: ["supplements", date],
+        update: (supplements: SupplementWithLog[], { supplement_id, taken }) =>
+          supplements.map((s) => (s.id === supplement_id ? { ...s, taken } : s)),
+      },
     },
-    onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(["supplements", date], ctx.prev);
-      toast.error(e.message);
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["supplements", date] });
-    },
-  });
+  );
 }
 
 export function useSupplementHistory(days = 30) {

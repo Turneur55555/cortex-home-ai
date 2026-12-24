@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createExclusiveRunner } from "@/lib/exclusiveByKey";
 import {
@@ -153,16 +153,10 @@ interface SetPlanDayVariables {
 }
 
 export function useSetPlanDay() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async ({ dayOfWeek, input }: SetPlanDayVariables) => {
-      if (!user) throw new Error("Non authentifié");
-      return writePlanDay(user.id, dayOfWeek, input);
+  return useUserMutation(
+    async (userId, { dayOfWeek, input }: SetPlanDayVariables) => {
+      return writePlanDay(userId, dayOfWeek, input);
     },
-    // Pas de toast de succès : on règle sept jours d'affilée, le changement
-    // s'affiche immédiatement dans la liste — un toast par appui serait du bruit.
-    onSuccess: () => qc.invalidateQueries({ queryKey: WEEKLY_PLAN_KEY }),
-    onError: (e: Error) => toast.error(e.message),
-  });
+    { invalidates: [WEEKLY_PLAN_KEY] },
+  );
 }

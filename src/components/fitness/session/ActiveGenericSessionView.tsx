@@ -730,7 +730,7 @@ function AtelierHero({
                 onValidate={() => handleValidate(segment, k + 1)}
                 onDelete={() => {
                   setFocusedInstId(null);
-                  deleteSegment.mutate(segment.id);
+                  deleteSegment.mutate({ id: segment.id });
                 }}
                 onMoveUp={() =>
                   reorderSegment.mutate({

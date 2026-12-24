@@ -10,10 +10,8 @@
  * §3/§4 (minimiser/éviter l'IA dans le hot path).
  */
 import { useCallback, useMemo } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
+import { useUserMutation } from "@/hooks/useUserMutation";
 import { useWardrobeItems, type WardrobeItemView } from "@/hooks/useWardrobe";
 import {
   generateOutfits,
@@ -131,24 +129,9 @@ export async function saveOutfitRecord(
 }
 
 export function useSaveOutfit() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: SaveOutfitInput) => {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      if (!authUser) throw new Error("Non authentifié.");
-      return saveOutfitRecord(authUser.id, input);
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["outfits", user?.id] });
-      void queryClient.invalidateQueries({ queryKey: ["outfit-history", user?.id] });
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || "Impossible d'enregistrer cette tenue.");
-    },
+  return useUserMutation(saveOutfitRecord, {
+    errorMessage: (e) => e.message || "Impossible d'enregistrer cette tenue.",
+    invalidates: [["outfits"], ["outfit-history"]],
   });
 }
 
@@ -172,23 +155,9 @@ export async function saveOutfitFeedbackRecord(
 }
 
 export function useOutfitFeedback() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: SaveOutfitFeedbackInput) => {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      if (!authUser) throw new Error("Non authentifié.");
-      await saveOutfitFeedbackRecord(authUser.id, input);
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["outfit-liked", user?.id] });
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || "Impossible d'enregistrer ton avis.");
-    },
+  return useUserMutation(saveOutfitFeedbackRecord, {
+    errorMessage: (e) => e.message || "Impossible d'enregistrer ton avis.",
+    invalidates: [["outfit-liked"]],
   });
 }
 
@@ -197,28 +166,18 @@ export function useOutfitFeedback() {
  * `outfit_items` et son avis partent avec, `ON DELETE CASCADE`).
  */
 export function useUnwearOutfit() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (outfitId: string) => {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      if (!authUser) throw new Error("Non authentifié.");
+  return useUserMutation(
+    async (userId, outfitId: string) => {
       const { error } = await supabase
         .from("outfits")
         .delete()
         .eq("id", outfitId)
-        .eq("user_id", authUser.id);
+        .eq("user_id", userId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["outfits", user?.id] });
-      void queryClient.invalidateQueries({ queryKey: ["outfit-history", user?.id] });
+    {
+      errorMessage: (e) => e.message || "Impossible d'annuler cette tenue.",
+      invalidates: [["outfits"], ["outfit-history"]],
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Impossible d'annuler cette tenue.");
-    },
-  });
+  );
 }
