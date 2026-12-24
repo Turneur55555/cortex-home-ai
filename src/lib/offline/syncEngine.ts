@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { buildConflictRecord, detectConflict } from "./conflictDetector";
 import { entityKey, getOfflineDb } from "./db";
-import { buildUpdatePayload, getSupabaseTableName } from "./repository";
+import { buildUpdatePayload } from "./repository";
 import {
   claimOperation,
   enqueueOperation,
@@ -155,12 +155,11 @@ async function withTimeout<T>(request: PromiseLike<T>, label: string): Promise<T
 }
 
 async function fetchServerRow(
-  supabaseTable: string,
-  id: string,
+  op: SyncOperation,
 ): Promise<{ id: string; updated_at?: string } | null> {
   const { data, error } = await withTimeout<SupabaseResult>(
-    (supabase as any).from(supabaseTable).select("*").eq("id", id).maybeSingle(),
-    `lecture ${supabaseTable}`,
+    (supabase as any).from(op.table).select("*").eq("id", op.recordLocalId).maybeSingle(),
+    `lecture ${op.table}`,
   );
   if (error) throw error;
   return (data as { id: string; updated_at?: string } | null) ?? null;
@@ -188,18 +187,14 @@ async function fetchServerRow(
  * appareil) suit la même règle : rien de mieux à mémoriser que ce que le
  * serveur vient de nous renvoyer.
  */
-async function readAuthoritativeRow(
-  op: SyncOperation,
-  supabaseTable: string,
-  returnedRow: unknown,
-): Promise<unknown> {
+async function readAuthoritativeRow(op: SyncOperation, returnedRow: unknown): Promise<unknown> {
   if (!serverRewritesRowAfterReturning(op.table)) return returnedRow;
   try {
-    const fresh = await fetchServerRow(supabaseTable, op.recordLocalId);
+    const fresh = await fetchServerRow(op);
     return fresh ?? returnedRow;
   } catch (err) {
     console.error(
-      `[syncEngine] relecture post-écriture impossible sur ${supabaseTable} (id=${op.recordLocalId}) — on conserve la réponse RETURNING (MAJ-02) :`,
+      `[syncEngine] relecture post-écriture impossible sur ${op.table} (id=${op.recordLocalId}) — on conserve la réponse RETURNING (MAJ-02) :`,
       err,
     );
     return returnedRow;
@@ -248,14 +243,9 @@ async function markConflict<T>(params: {
  * de l'erreur vivent dans `syncErrors.ts` (logique pure, partagée avec le
  * panneau de synchronisation).
  */
-function logSyncError(
-  op: SyncOperation,
-  supabaseTable: string,
-  error: SyncErrorDetails,
-  permanent: boolean,
-): void {
+function logSyncError(op: SyncOperation, error: SyncErrorDetails, permanent: boolean): void {
   console.error(
-    `[syncEngine] échec ${op.opType} sur ${supabaseTable} (table locale=${op.table}, id=${op.recordLocalId}, opId=${op.id}, retry #${op.retryCount + 1}${permanent ? ", PERMANENT — payload/schéma invalide, un retry ne résoudra rien : opération bloquée" : ""}) : ${formatSyncErrorSummary(error)}`,
+    `[syncEngine] échec ${op.opType} sur ${op.table} (id=${op.recordLocalId}, opId=${op.id}, retry #${op.retryCount + 1}${permanent ? ", PERMANENT — payload/schéma invalide, un retry ne résoudra rien : opération bloquée" : ""}) : ${formatSyncErrorSummary(error)}`,
   );
 }
 
@@ -324,16 +314,16 @@ interface SequenceQueryClient {
 }
 
 async function fetchTakenSequenceValues(
-  supabaseTable: string,
+  table: string,
   rule: UniqueSequenceRule,
   scopeValue: unknown,
 ): Promise<number[]> {
   const { data, error } = await withTimeout<SupabaseResult>(
     (supabase as unknown as SequenceQueryClient)
-      .from(supabaseTable)
+      .from(table)
       .select(`${rule.scopeColumn},${rule.sequenceColumn}`)
       .eq(rule.scopeColumn, scopeValue),
-    `lecture ${supabaseTable}.${rule.sequenceColumn}`,
+    `lecture ${table}.${rule.sequenceColumn}`,
   );
   if (error) throw error;
   const rows = Array.isArray(data) ? data : [];
@@ -396,7 +386,6 @@ async function readLocalSequenceValues(
  */
 async function remapUniqueSequence(
   op: SyncOperation,
-  supabaseTable: string,
   rule: UniqueSequenceRule,
   error: SyncErrorDetails,
 ): Promise<boolean> {
@@ -409,7 +398,7 @@ async function remapUniqueSequence(
   let taken: number[];
   try {
     taken = [
-      ...(await fetchTakenSequenceValues(supabaseTable, rule, scopeValue)),
+      ...(await fetchTakenSequenceValues(op.table, rule, scopeValue)),
       ...(await readLocalSequenceValues(op, rule, scopeValue)),
     ];
   } catch (err) {
@@ -447,7 +436,7 @@ async function remapUniqueSequence(
   // par la règle `no-console` du dépôt. Le message dit explicitement que le
   // cas est RÉSOLU — il sert au diagnostic, pas à signaler une panne.
   console.error(
-    `[syncEngine] collision d'unicité RÉSOLUE sur ${supabaseTable} (${rule.constraintName}) — ${rule.sequenceColumn} ${current} → ${next} pour id=${op.recordLocalId}. Aucune donnée perdue : la ligne repart au passage suivant.`,
+    `[syncEngine] collision d'unicité RÉSOLUE sur ${op.table} (${rule.constraintName}) — ${rule.sequenceColumn} ${current} → ${next} pour id=${op.recordLocalId}. Aucune donnée perdue : la ligne repart au passage suivant.`,
   );
   return true;
 }
@@ -455,7 +444,6 @@ async function remapUniqueSequence(
 async function applyOperation(
   op: SyncOperation,
 ): Promise<"done" | "conflict" | "retry" | "blocked" | "remapped"> {
-  const supabaseTable = getSupabaseTableName(op.table);
   const db = await getOfflineDb();
   const key = entityKey(op.table, op.recordLocalId);
   const entity = (await db.get("entities", key)) as OfflineEntity | undefined;
@@ -463,15 +451,11 @@ async function applyOperation(
   try {
     if (op.opType === "create") {
       const { data, error } = await withTimeout<SupabaseResult>(
-        (supabase as any)
-          .from(supabaseTable)
-          .upsert(op.payload, { onConflict: "id" })
-          .select()
-          .single(),
-        `création ${supabaseTable}`,
+        (supabase as any).from(op.table).upsert(op.payload, { onConflict: "id" }).select().single(),
+        `création ${op.table}`,
       );
       if (error) throw error;
-      await applyServerRowToEntity(op, await readAuthoritativeRow(op, supabaseTable, data));
+      await applyServerRowToEntity(op, await readAuthoritativeRow(op, data));
       return "done";
     }
 
@@ -503,7 +487,7 @@ async function applyOperation(
       // une dépendance toujours vivante (cf. `syncQueue.ts`) — aucun
       // changement à la machine à états générale du chantier 1 (`pending` /
       // `syncing` / `failed` / `blocked` conservent exactement leur sens).
-      const serverRow = await fetchServerRow(supabaseTable, op.recordLocalId);
+      const serverRow = await fetchServerRow(op);
       if (!serverRow) {
         // DISTINCTION IMPORTANTE (audit du 02/09/2026, régression trouvée en
         // testant DISC-01 — `sessionRewardOffline.test.ts`) : une ligne
@@ -562,15 +546,15 @@ async function applyOperation(
       }
       const { data, error } = await withTimeout<SupabaseResult>(
         (supabase as any)
-          .from(supabaseTable)
+          .from(op.table)
           .update(op.payload)
           .eq("id", op.recordLocalId)
           .select()
           .single(),
-        `modification ${supabaseTable}`,
+        `modification ${op.table}`,
       );
       if (error) throw error;
-      await applyServerRowToEntity(op, await readAuthoritativeRow(op, supabaseTable, data));
+      await applyServerRowToEntity(op, await readAuthoritativeRow(op, data));
       return "done";
     }
 
@@ -579,7 +563,7 @@ async function applyOperation(
     // l'intention locale (« je veux que cette ligne n'existe plus ») est de
     // toute façon satisfaite.
     if (op.baseUpdatedAt !== null) {
-      const serverRow = await fetchServerRow(supabaseTable, op.recordLocalId);
+      const serverRow = await fetchServerRow(op);
       if (serverRow && entity) {
         const conflict = detectConflict({
           entity,
@@ -600,8 +584,8 @@ async function applyOperation(
       }
     }
     const { error } = await withTimeout<SupabaseResult>(
-      (supabase as any).from(supabaseTable).delete().eq("id", op.recordLocalId),
-      `suppression ${supabaseTable}`,
+      (supabase as any).from(op.table).delete().eq("id", op.recordLocalId),
+      `suppression ${op.table}`,
     );
     if (error) throw error;
     if (entity) await db.delete("entities", key);
@@ -628,7 +612,7 @@ async function applyOperation(
       const rule = uniqueSequenceRuleFor(op.table);
       const kind = classifyUniqueViolation(error, { table: op.table, opType: op.opType });
       if (rule && kind === "remappable-sequence") {
-        if (await remapUniqueSequence(op, supabaseTable, rule, error)) return "remapped";
+        if (await remapUniqueSequence(op, rule, error)) return "remapped";
       }
     }
 
@@ -647,7 +631,7 @@ async function applyOperation(
     const summary = exhausted
       ? `${formatSyncErrorSummary(error)} | tentatives=${retryCount}/${MAX_RETRY_ATTEMPTS}`
       : formatSyncErrorSummary(error);
-    logSyncError(op, supabaseTable, error, permanent || exhausted);
+    logSyncError(op, error, permanent || exhausted);
     await updateOperationStatus(op.id, {
       status: permanent || exhausted ? "blocked" : "failed",
       retryCount,

@@ -46,6 +46,6 @@
     "src/hooks/useWorkoutTemplates.ts::workout_templates": 1,
     "src/lib/health/exportData.ts::t": 1,
     "src/lib/health/importAppleHealth.ts::body_tracking": 1,
-    "src/lib/offline/syncEngine.ts::supabaseTable": 1
+    "src/lib/offline/syncEngine.ts::table": 1
   }
 }

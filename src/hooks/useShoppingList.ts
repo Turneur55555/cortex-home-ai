@@ -7,8 +7,7 @@ import {
 } from "@/lib/nutrition/shoppingList";
 import { resolveIngredientCategory } from "@/lib/nutrition/ingredientCategory";
 import type { IngredientCategory } from "@/lib/nutrition/recipeImport/types";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
-import { getIsOnline } from "@/lib/offline/networkStatus";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
@@ -84,23 +83,9 @@ export function useRecipesShoppingPreview(recipeIds: string[]) {
     queryFn: async (): Promise<ShoppingLine[]> => {
       if (recipeIds.length === 0 || !userId) return [];
 
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await db
-            .from("recipe_ingredients")
-            .select("*")
-            .in("recipe_id", recipeIds);
-          if (!error && data) {
-            await hydrateEntitiesFromServer(
-              "recipe_ingredients",
-              userId,
-              data as RecipeIngredientRow[],
-            );
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await recipeIngredientsRepo.refresh(userId, () =>
+        db.from("recipe_ingredients").select("*").in("recipe_id", recipeIds),
+      );
 
       const local = await recipeIngredientsRepo.list(userId);
       const idSet = new Set(recipeIds);
@@ -152,20 +137,13 @@ export function useShoppingList() {
     queryFn: async (): Promise<ShoppingListItem[]> => {
       if (!userId) return [];
 
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await db
-            .from("shopping_list")
-            .select("*")
-            .order("done", { ascending: true })
-            .order("added_at", { ascending: false });
-          if (!error && data) {
-            await hydrateEntitiesFromServer("shopping_list", userId, data as ShoppingListItem[]);
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await shoppingListRepo.refresh(userId, () =>
+        db
+          .from("shopping_list")
+          .select("*")
+          .order("done", { ascending: true })
+          .order("added_at", { ascending: false }),
+      );
 
       const local = await shoppingListRepo.list(userId);
       return [...local].sort((a, b) => {

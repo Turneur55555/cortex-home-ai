@@ -36,7 +36,7 @@ function validSchema(extra = {}) {
 }
 
 describe("extraction des tables offline depuis le code", () => {
-  it("relève les appels réels, y compris génériques, multi-lignes et à deux arguments", () => {
+  it("relève les appels réels, y compris génériques et multi-lignes", () => {
     const { usages, unresolved } = extractOfflineRepositoryTables([
       {
         path: "src/hooks/useShoppingList.ts",
@@ -47,9 +47,8 @@ describe("extraction des tables offline depuis le code", () => {
         content: `export const r = createOfflineRepository<Row>(\n  "workout_template_exercises",\n);`,
       },
       {
-        // Second argument = table Supabase réelle : c'est elle qui porte le contrat.
-        path: "src/hooks/useAlias.ts",
-        content: `const r = createOfflineRepository<Row>("local_name", "recipes");`,
+        path: "src/hooks/useConstante.ts",
+        content: `const TABLE = "recipes";\nconst r = createOfflineRepository<Row>(TABLE);`,
       },
     ]);
 
@@ -72,7 +71,6 @@ describe("extraction des tables offline depuis le code", () => {
           " */",
           "export function createOfflineRepository<T extends BaseRow>(",
           "  table: OfflineCompatibleTableName,",
-          "  supabaseTableName: OfflineCompatibleTableName = table,",
           "): OfflineRepository<T> {}",
         ].join("\n"),
       },

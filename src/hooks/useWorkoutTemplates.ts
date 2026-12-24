@@ -1,10 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { db } from "@/integrations/supabase/db";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 
 import { resolveExerciseIds } from "@/services/exerciseResolution";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
@@ -181,44 +179,15 @@ const templateSegmentsRepo = createOfflineRepository<WorkoutTemplateSegmentRow>(
 );
 
 async function refreshTemplatesFromServer(userId: string): Promise<void> {
-  if (!getIsOnline()) return;
-  try {
-    const { data: templates, error } = await supabase
-      .from("workout_templates")
-      .select("*")
-      .eq("user_id", userId);
-    if (!error && templates) {
-      await hydrateEntitiesFromServer(
-        "workout_templates",
-        userId,
-        templates as unknown as TemplateRow[],
-      );
-    }
-    const { data: exercises, error: exErr } = await supabase
-      .from("workout_template_exercises")
-      .select("*")
-      .eq("user_id", userId);
-    if (!exErr && exercises) {
-      await hydrateEntitiesFromServer(
-        "workout_template_exercises",
-        userId,
-        exercises as unknown as WorkoutTemplateExerciseRow[],
-      );
-    }
-    const { data: segments, error: segErr } = await db
-      .from("workout_template_segments")
-      .select("*")
-      .eq("user_id", userId);
-    if (!segErr && segments) {
-      await hydrateEntitiesFromServer(
-        "workout_template_segments",
-        userId,
-        segments as unknown as WorkoutTemplateSegmentRow[],
-      );
-    }
-  } catch {
-    // Hors ligne ou erreur réseau : on continue avec le store local.
-  }
+  await templatesRepo.refresh(userId, () =>
+    supabase.from("workout_templates").select("*").eq("user_id", userId),
+  );
+  await templateExercisesRepo.refresh(userId, () =>
+    supabase.from("workout_template_exercises").select("*").eq("user_id", userId),
+  );
+  await templateSegmentsRepo.refresh(userId, () =>
+    supabase.from("workout_template_segments").select("*").eq("user_id", userId),
+  );
 }
 
 export function useWorkoutTemplates() {

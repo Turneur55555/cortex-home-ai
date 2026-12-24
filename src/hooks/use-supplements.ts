@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
@@ -47,16 +46,9 @@ type SupplementWithLog = Supplement & { taken: boolean };
 const supplementsRepo = createOfflineRepository<Supplement>("supplements");
 
 async function listSupplements(userId: string): Promise<Supplement[]> {
-  if (getIsOnline()) {
-    try {
-      const { data, error } = await supabase.from("supplements").select("*").eq("user_id", userId);
-      if (!error && data) {
-        await hydrateEntitiesFromServer("supplements", userId, data as Supplement[]);
-      }
-    } catch {
-      // Hors ligne ou erreur réseau : on continue avec le store local.
-    }
-  }
+  await supplementsRepo.refresh(userId, () =>
+    supabase.from("supplements").select("*").eq("user_id", userId),
+  );
   const local = await supplementsRepo.list(userId);
   return [...local].sort((a, b) => {
     if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;

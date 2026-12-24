@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import type { FoodSuggestion } from "@/services/foodSuggestion";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
@@ -41,21 +40,14 @@ export function useCustomFoods() {
     queryFn: async (): Promise<FoodSuggestion[]> => {
       if (!userId) return [];
 
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await supabase
-            .from("food_custom_foods")
-            .select("*")
-            .eq("user_id", userId)
-            .order("updated_at", { ascending: false })
-            .limit(500);
-          if (!error && data) {
-            await hydrateEntitiesFromServer("food_custom_foods", userId, data as CustomFoodRow[]);
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await customFoodsRepo.refresh(userId, () =>
+        supabase
+          .from("food_custom_foods")
+          .select("*")
+          .eq("user_id", userId)
+          .order("updated_at", { ascending: false })
+          .limit(500),
+      );
 
       const local = await customFoodsRepo.list(userId);
       const sorted = [...local]

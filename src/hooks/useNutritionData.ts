@@ -5,8 +5,7 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
-import { getIsOnline } from "@/lib/offline/networkStatus";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 const supabase = supabaseTyped as any;
@@ -49,21 +48,14 @@ export function useNutrition(date: string) {
     staleTime: 30_000,
     queryFn: async (): Promise<NutritionRow[]> => {
       if (!userId) return [];
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await supabase
-            .from("nutrition")
-            .select("*")
-            .eq("user_id", userId)
-            .eq("date", date)
-            .order("created_at", { ascending: true });
-          if (!error && data) {
-            await hydrateEntitiesFromServer("nutrition", userId, data as NutritionRow[]);
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await nutritionRepo.refresh(userId, () =>
+        supabase
+          .from("nutrition")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("date", date)
+          .order("created_at", { ascending: true }),
+      );
       const local = await nutritionRepo.list(userId);
       return local
         .filter((r) => r.date === date)

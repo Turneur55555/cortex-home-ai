@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
-import { getIsOnline } from "@/lib/offline/networkStatus";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 const supabase = supabaseTyped as any;
 
@@ -47,27 +46,16 @@ export function useNutritionFavorites() {
       // Hydratation best-effort depuis Supabase quand en ligne — ne bloque
       // jamais la lecture locale (source de vérité immédiate) en cas
       // d'échec réseau, cf. stratégie offline-first.
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await supabase
-            .from("nutrition_favorites")
-            .select(
-              "id, user_id, name, meal, calories, proteins, carbs, fats, created_at, updated_at",
-            )
-            .eq("user_id", userId)
-            .order("created_at", { ascending: false })
-            .limit(30);
-          if (!error && data) {
-            await hydrateEntitiesFromServer(
-              "nutrition_favorites",
-              userId,
-              data as NutritionFavorite[],
-            );
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await favoritesRepo.refresh(userId, () =>
+        supabase
+          .from("nutrition_favorites")
+          .select(
+            "id, user_id, name, meal, calories, proteins, carbs, fats, created_at, updated_at",
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(30),
+      );
       const local = await favoritesRepo.list(userId);
       return [...local].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30);
     },

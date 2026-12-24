@@ -80,37 +80,18 @@ export function extractOfflineRepositoryTables(files) {
   // `createOfflineRepository` dans un commentaire suivi d'une parenthèse
   // plus loin dans le texte serait prise pour un appel.
   const callPattern = /(\bfunction\s+)?createOfflineRepository\s*(?:<[^<>()]*>)?\s*\(([^)]*)\)/g;
-  const stringPattern = /["'`]([^"'`]+)["'`]/g;
-
-  const identifierPattern = /^\s*([A-Za-z_$][\w$]*)\s*(?:,\s*([A-Za-z_$][\w$]*)\s*)?$/;
+  const literalPattern = /^\s*["'`]([^"'`]+)["'`],?\s*$/;
 
   for (const file of files) {
     const constants = collectStringConstants(file.content);
     for (const call of file.content.matchAll(callPattern)) {
       if (call[1]) continue; // déclaration, pas un appel
-      let literals = [...call[2].matchAll(stringPattern)].map((m) => m[1]);
-
-      // Argument(s) passé(s) par constante locale : on les résout.
-      if (literals.length === 0) {
-        const byIdentifier = identifierPattern.exec(call[2]);
-        if (byIdentifier) {
-          const resolved = [byIdentifier[1], byIdentifier[2]]
-            .filter(Boolean)
-            .map((name) => constants.get(name));
-          if (resolved.length > 0 && resolved.every(Boolean)) literals = resolved;
-        }
-      }
-
-      if (literals.length === 0) {
-        // Nom de table calculé : ce contrôle ne peut rien en dire, et le
-        // laisser passer silencieusement rouvrirait exactement le trou qu'il
-        // est censé fermer.
-        unresolved.push({ source: file.path, args: call[2].trim() });
-        continue;
-      }
-      // Second argument (table Supabase réelle) prioritaire sur le premier
-      // (nom logique local), exactement comme `getSupabaseTableName()`.
-      usages.push({ table: literals[literals.length - 1], source: file.path });
+      // Littéral en ligne, ou constante locale.
+      const table = literalPattern.exec(call[2])?.[1] ?? constants.get(call[2].trim());
+      // Nom de table calculé : ce contrôle ne peut rien en dire, et le laisser passer silencieusement
+      // rouvrirait exactement le trou qu'il est censé fermer.
+      if (table) usages.push({ table, source: file.path });
+      else unresolved.push({ source: file.path, args: call[2].trim() });
     }
   }
   return { usages, unresolved };

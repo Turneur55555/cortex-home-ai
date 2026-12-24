@@ -10,9 +10,8 @@ import {
   type PlanDayInput,
   type PlanWriteOp,
 } from "@/lib/fitness/weeklyPlan";
-import { getIsOnline } from "@/lib/offline/networkStatus";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 
 // ============================================================
 // B06 « Mon rythme » — le plan de la semaine, offline-first.
@@ -50,25 +49,6 @@ export const weeklyPlanDaysRepo = createOfflineRepository<WeeklyPlanDayRow>("wee
 
 const WEEKLY_PLAN_KEY = ["weekly_plan_days"] as const;
 
-async function refreshWeeklyPlanFromServer(userId: string): Promise<void> {
-  if (!getIsOnline()) return;
-  try {
-    const { data, error } = await supabase
-      .from("weekly_plan_days")
-      .select("*")
-      .eq("user_id", userId)
-      // Plafond très large : un plan tient en 7 lignes (doublons entre deux
-      // appareils compris). Il garantit surtout que la lecture est bornée
-      // (invariant 4.1, `check:bounded-reads`).
-      .limit(100);
-    if (!error && data) {
-      await hydrateEntitiesFromServer("weekly_plan_days", userId, data as WeeklyPlanDayRow[]);
-    }
-  } catch {
-    // Hors ligne ou erreur réseau : on continue avec le store local.
-  }
-}
-
 /** Les lignes brutes du plan. Utiliser `useWeekPlanView` pour l'affichage. */
 export function useWeeklyPlanRows() {
   const { user } = useAuth();
@@ -80,7 +60,15 @@ export function useWeeklyPlanRows() {
     staleTime: 60_000,
     queryFn: async (): Promise<WeeklyPlanDayRow[]> => {
       if (!userId) return [];
-      await refreshWeeklyPlanFromServer(userId);
+      await weeklyPlanDaysRepo.refresh(userId, () =>
+        supabase
+          .from("weekly_plan_days")
+          .select("*")
+          .eq("user_id", userId)
+          // Plafond très large : un plan tient en 7 lignes. Il garantit surtout que la lecture est
+          // bornée (invariant 4.1, `check:bounded-reads`).
+          .limit(100),
+      );
       return weeklyPlanDaysRepo.list(userId);
     },
   });

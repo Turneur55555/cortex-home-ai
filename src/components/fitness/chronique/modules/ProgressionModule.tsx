@@ -92,8 +92,6 @@ export function ProgressionModule({
     [workouts],
   );
 
-  const dateOf = (iso: string) => format(parseISO(iso), "d MMM yyyy", { locale: fr });
-
   return (
     <div className="flex flex-col gap-6">
       {/* ── Récap carrière ─────────────────────────────────────────────── */}

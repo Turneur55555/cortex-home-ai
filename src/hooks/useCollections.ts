@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 const supabase = supabaseTyped as any;
 
@@ -87,23 +86,9 @@ export function useCollections() {
     queryFn: async (): Promise<RecipeCollection[]> => {
       if (!userId) return [];
 
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await db
-            .from("recipe_collections")
-            .select("*")
-            .eq("user_id", userId);
-          if (!error && data) {
-            await hydrateEntitiesFromServer(
-              "recipe_collections",
-              userId,
-              data as RecipeCollection[],
-            );
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await collectionsRepo.refresh(userId, () =>
+        db.from("recipe_collections").select("*").eq("user_id", userId),
+      );
 
       await seedDefaultCollectionsIfEmpty(userId);
 

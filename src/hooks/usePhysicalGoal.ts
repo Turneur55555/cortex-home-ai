@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { db } from "@/integrations/supabase/db";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import type {
   CalorieStrategyGoal,
   FatLossRate,
@@ -90,17 +89,10 @@ function mapRow(data: PhysicalGoalRow): PhysicalGoal {
   };
 }
 
-async function refreshFromServer(userId: string): Promise<void> {
-  if (!getIsOnline()) return;
-  try {
-    const { data, error } = await db.from("physical_goals").select("*").eq("user_id", userId);
-    if (!error && data) {
-      await hydrateEntitiesFromServer("physical_goals", userId, data as PhysicalGoalRow[]);
-    }
-  } catch {
-    // Hors ligne ou erreur réseau : on continue avec le store local.
-  }
-}
+const refreshFromServer = (userId: string) =>
+  physicalGoalsRepo.refresh(userId, () =>
+    db.from("physical_goals").select("*").eq("user_id", userId),
+  );
 
 /** Objectif physique ACTIF de l'utilisateur — au plus un à la fois (contrainte DB, migration 20260814090000). */
 export function usePhysicalGoal() {

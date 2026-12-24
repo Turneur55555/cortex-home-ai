@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
 import { computeDownscaleDimensions } from "@/lib/wardrobe/imageProcessing";
@@ -26,23 +26,19 @@ const COVER_BUCKET = "book-covers";
 const COVER_MAX_DIMENSION = 900;
 
 async function listBooks(userId: string): Promise<Book[]> {
-  if (getIsOnline()) {
-    try {
-      const rows = await fetchAllRows<Book>(
-        () =>
-          supabase
-            .from("books")
-            .select("*", { count: "exact" })
-            .eq("user_id", userId)
-            .order("created_at", { ascending: false })
-            .order("id"),
-        { label: "books" },
-      );
-      await hydrateEntitiesFromServer("books", userId, rows);
-    } catch {
-      // Hors ligne ou erreur réseau : on continue avec le store local.
-    }
-  }
+  await booksRepo.refresh(userId, async () => ({
+    data: await fetchAllRows<Book>(
+      () =>
+        supabase
+          .from("books")
+          .select("*", { count: "exact" })
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .order("id"),
+      { label: "books" },
+    ),
+    error: null,
+  }));
   return sortBooks(await booksRepo.list(userId));
 }
 

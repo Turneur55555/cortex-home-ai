@@ -8,8 +8,7 @@ import {
   type ShoppingLine,
   type StockLevel,
 } from "@/lib/nutrition/shoppingList";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 const supabase = supabaseTyped as any;
 
@@ -104,26 +103,16 @@ export function useMealPlan(
     queryFn: async (): Promise<MealPlanEntry[]> => {
       if (!startDate || !endDate || !userId) return [];
 
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await db
-            .from("meal_plans")
-            .select("*, recipes(id, name, servings)")
-            .eq("user_id", userId)
-            .gte("date", startDate)
-            .lte("date", endDate)
-            .order("date", { ascending: true })
-            .order("sort_order", { ascending: true });
-          if (!error && data) {
-            const rows = (data as Array<MealPlanRow & { recipes?: unknown }>).map(
-              ({ recipes: _recipes, ...rest }) => rest,
-            );
-            await hydrateEntitiesFromServer("meal_plans", userId, rows);
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await mealPlansRepo.refresh(userId, () =>
+        db
+          .from("meal_plans")
+          .select("*")
+          .eq("user_id", userId)
+          .gte("date", startDate)
+          .lte("date", endDate)
+          .order("date", { ascending: true })
+          .order("sort_order", { ascending: true }),
+      );
 
       const local = await mealPlansRepo.list(userId);
       const inRange = local.filter((e) => e.date >= startDate && e.date <= endDate);
@@ -197,22 +186,15 @@ export function useGenerateShoppingList(
     queryFn: async (): Promise<ShoppingLine[]> => {
       if (!startDate || !endDate || !userId) return [];
 
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await db
-            .from("meal_plans")
-            .select("*")
-            .eq("user_id", userId)
-            .gte("date", startDate)
-            .lte("date", endDate)
-            .not("recipe_id", "is", null);
-          if (!error && data) {
-            await hydrateEntitiesFromServer("meal_plans", userId, data as MealPlanRow[]);
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await mealPlansRepo.refresh(userId, () =>
+        db
+          .from("meal_plans")
+          .select("*")
+          .eq("user_id", userId)
+          .gte("date", startDate)
+          .lte("date", endDate)
+          .not("recipe_id", "is", null),
+      );
 
       // 1. Repas planifiés liés à une recette sur la plage (local d'abord).
       const localPlans = await mealPlansRepo.list(userId);
@@ -223,23 +205,9 @@ export function useGenerateShoppingList(
 
       // 2. Ingrédients de toutes les recettes concernées (local d'abord).
       const recipeIds = new Set(plans.map((p) => p.recipe_id as string));
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await db
-            .from("recipe_ingredients")
-            .select("*")
-            .in("recipe_id", Array.from(recipeIds));
-          if (!error && data) {
-            await hydrateEntitiesFromServer(
-              "recipe_ingredients",
-              userId,
-              data as RecipeIngredientRow[],
-            );
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await recipeIngredientsRepo.refresh(userId, () =>
+        db.from("recipe_ingredients").select("*").in("recipe_id", Array.from(recipeIds)),
+      );
       const localIngredients = await recipeIngredientsRepo.list(userId);
       const ingredients = localIngredients.filter((ing) => recipeIds.has(ing.recipe_id));
 

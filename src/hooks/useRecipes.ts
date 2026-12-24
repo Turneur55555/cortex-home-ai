@@ -148,21 +148,14 @@ export function useRecipes() {
     enabled: !!userId,
     queryFn: async (): Promise<Recipe[]> => {
       if (!userId) return [];
-      if (getIsOnline()) {
-        try {
-          const { data, error } = await db
-            .from("recipes")
-            .select("*")
-            .eq("user_id", userId)
-            .order("is_favorite", { ascending: false })
-            .order("name", { ascending: true });
-          if (!error && data) {
-            await hydrateEntitiesFromServer("recipes", userId, data as Recipe[]);
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
+      await recipesRepo.refresh(userId, () =>
+        db
+          .from("recipes")
+          .select("*")
+          .eq("user_id", userId)
+          .order("is_favorite", { ascending: false })
+          .order("name", { ascending: true }),
+      );
       const local = await recipesRepo.list(userId);
       return [...local].sort((a, b) => {
         if (a.is_favorite !== b.is_favorite) return a.is_favorite ? -1 : 1;
@@ -313,8 +306,8 @@ export function useToggleRecipeFavorite() {
       return { id, isFavorite };
     },
     {
-      success: ({ id, isFavorite }) => (isFavorite ? "Ajoutée aux favoris" : "Retirée des favoris"),
-      invalidates: ({ id, isFavorite }) => [RECIPES_KEY, recipeKey(id)],
+      success: ({ isFavorite }) => (isFavorite ? "Ajoutée aux favoris" : "Retirée des favoris"),
+      invalidates: ({ id }) => [RECIPES_KEY, recipeKey(id)],
     },
   );
 }

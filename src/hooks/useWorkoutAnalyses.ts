@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { db } from "@/integrations/supabase/db";
 import { useAuth } from "@/hooks/use-auth";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository } from "@/lib/offline/repository";
 import type { WorkoutAnalysis } from "@/components/fitness/WorkoutAnalysisContent";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
@@ -30,21 +29,10 @@ interface WorkoutAnalysisRow {
 
 const workoutAnalysesRepo = createOfflineRepository<WorkoutAnalysisRow>("workout_analyses");
 
-async function refreshFromServer(userId: string): Promise<void> {
-  if (!getIsOnline()) return;
-  try {
-    const { data, error } = await db.from("workout_analyses").select("*").eq("user_id", userId);
-    if (!error && data) {
-      await hydrateEntitiesFromServer(
-        "workout_analyses",
-        userId,
-        data as unknown as WorkoutAnalysisRow[],
-      );
-    }
-  } catch {
-    // Hors ligne ou erreur réseau : on continue avec le store local.
-  }
-}
+const refreshFromServer = (userId: string) =>
+  workoutAnalysesRepo.refresh(userId, () =>
+    db.from("workout_analyses").select("*").eq("user_id", userId),
+  );
 
 /** Ensemble des workout_id qui possèdent un bilan persisté — UNE requête
  *  légère (ids seuls) partagée par toutes les cartes de l'historique,

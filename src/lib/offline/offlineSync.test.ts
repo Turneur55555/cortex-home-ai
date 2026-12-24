@@ -495,7 +495,7 @@ describe("généricité de la couche repository (autre table, ex. recettes)", ()
   }
 
   it("fonctionne pour n'importe quelle table sans dépendance spécifique", async () => {
-    const repo = createOfflineRepository<RecipeRow>("recipes", "recipes");
+    const repo = createOfflineRepository<RecipeRow>("recipes");
     const created = await repo.create(USER_A, { name: "Curry" });
     expect(await repo.list(USER_A)).toHaveLength(1);
     await processSyncQueue(USER_A);

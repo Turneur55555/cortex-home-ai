@@ -1,5 +1,6 @@
 import type { Database } from "@/integrations/supabase/types";
 import { entityKey, getOfflineDb } from "./db";
+import { getIsOnline } from "./networkStatus";
 import {
   enqueueOperation,
   findPendingCreateForRecord,
@@ -165,30 +166,22 @@ interface OfflineUpdateOptions {
 }
 
 interface OfflineRepository<T extends BaseRow> {
-  /** Table locale (clé logique dans IndexedDB). */
-  table: string;
-  /** Table Supabase réelle correspondante. */
-  supabaseTable: string;
   list(userId: string): Promise<T[]>;
   get(id: string): Promise<T | undefined>;
   create(userId: string, data: Omit<T, "id" | "user_id" | "created_at" | "updated_at">): Promise<T>;
   update(id: string, userId: string, patch: Partial<T>, options?: OfflineUpdateOptions): Promise<T>;
   remove(id: string, userId: string): Promise<void>;
-}
-
-/** Registre table locale → table Supabase, consulté par `syncEngine.ts`. */
-const tableRegistry = new Map<string, string>();
-
-export function getSupabaseTableName(table: string): string {
-  return tableRegistry.get(table) ?? table;
+  /** Rafraîchit le store local depuis le serveur. Best effort : hors connexion ou en cas d'échec,
+   *  l'appelant continue avec le store local. */
+  refresh(
+    userId: string,
+    read: () => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+  ): Promise<void>;
 }
 
 export function createOfflineRepository<T extends BaseRow>(
   table: OfflineCompatibleTableName,
-  supabaseTableName: OfflineCompatibleTableName = table,
 ): OfflineRepository<T> {
-  tableRegistry.set(table, supabaseTableName);
-
   async function readEntity(id: string): Promise<OfflineEntity<T> | undefined> {
     const db = await getOfflineDb();
     const entity = (await db.get("entities", entityKey(table, id))) as OfflineEntity<T> | undefined;
@@ -196,8 +189,15 @@ export function createOfflineRepository<T extends BaseRow>(
   }
 
   return {
-    table,
-    supabaseTable: supabaseTableName,
+    async refresh(userId, read) {
+      if (!getIsOnline()) return;
+      try {
+        const { data, error } = await read();
+        if (!error && data) await hydrateEntitiesFromServer(table, userId, data as T[]);
+      } catch {
+        // Hors ligne ou erreur réseau : le store local fait foi.
+      }
+    },
 
     async list(userId: string): Promise<T[]> {
       const db = await getOfflineDb();
