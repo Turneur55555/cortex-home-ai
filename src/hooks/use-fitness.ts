@@ -8,18 +8,19 @@ import { createPendingIdResolver } from "@/lib/offline/pendingOptimisticId";
 import { logActivity } from "@/lib/activity";
 import { localDateYMD } from "@/lib/dates";
 import type { DisciplineId, SessionSegment } from "@/lib/fitness/engines/types";
-import { isReadyEngine } from "@/lib/fitness/engines/types";
-import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
-import { resolveExerciseId, resolveExerciseIdsByLabel } from "@/services/exerciseResolution";
+import { formatLiveSegments } from "@/lib/fitness/engines/registry";
+import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
 import { identityKey } from "@/lib/fitness/recentExercises";
 import { verifyExerciseRanksForSession } from "@/hooks/useVerifyExerciseRanksForSession";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import { HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
-import { ACTIVE_WORKOUT_CONFLICT_MESSAGE } from "@/lib/fitness/activeWorkoutStart";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
 import { allocateSetNumber, nextSetNumber } from "@/lib/fitness/setNumberAllocation";
-import { startActiveWorkoutExclusively } from "@/lib/fitness/activeWorkoutStart";
+import {
+  ACTIVE_WORKOUT_CONFLICT_MESSAGE,
+  startActiveWorkoutExclusively,
+} from "@/lib/fitness/activeWorkoutStart";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 import {
   FINISH_DURATION_CAP_MINUTES,
@@ -52,23 +53,6 @@ import { requestSyncFlush } from "@/lib/offline/syncFlush";
  * (fire-and-forget, déjà tolérante à l'échec réseau) à la clôture, sans
  * retry côté client si hors connexion — comportement assumé, documenté ici.
  */
-
-// Phase 3 (exercice-central) — Étape 2, double écriture : résout/crée
-// exercise_reference_id en plus du libellé existant. Ne doit jamais
-// bloquer l'écriture principale de l'exercice (voir
-// services/exerciseResolution.ts). Best-effort, sûr hors connexion (la
-// fonction attrape déjà toute erreur réseau et retombe sur `null`).
-async function resolveMuscuExerciseReferenceId(name: string): Promise<string | null> {
-  try {
-    return await resolveExerciseId("muscu", name);
-  } catch (e) {
-    console.error(
-      "[Phase3] resolveExerciseId(muscu) a échoué — écriture principale non bloquée",
-      e,
-    );
-    return null;
-  }
-}
 
 // ---------- Domaines extraits (re-exports pour rétro-compat) ----------
 export type { NutritionGoals } from "./useNutritionGoals";
@@ -145,7 +129,6 @@ export interface WorkoutSegmentRow {
   workout_id: string;
   position: number;
   label: string;
-  metric_key: string | null;
   metrics: Record<string, number | string>;
   completed: boolean;
   discipline: string | null;
@@ -453,7 +436,7 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
 
 /** Regroupe une liste de lignes par une clé de champ — utilitaire local aux
  *  jointures client (exercises par workout_id, sets par exercise_id). */
-function groupByField<T, K extends keyof T>(rows: T[], key: K): Map<T[K], T[]> {
+export function groupByField<T, K extends keyof T>(rows: T[], key: K): Map<T[K], T[]> {
   const map = new Map<T[K], T[]>();
   for (const row of rows) {
     const list = map.get(row[key]) ?? [];
@@ -488,10 +471,7 @@ export async function assertNoActiveWorkout(userId: string): Promise<void> {
  *  `useCancelGenericActiveWorkout` (Course/Hyrox/hybride, voir
  *  useGenericActiveSession.ts) — un seul point de cascade pour toute
  *  discipline. */
-export async function cascadeDeleteWorkoutChildren(
-  userId: string,
-  workoutId: string,
-): Promise<void> {
+async function cascadeDeleteWorkoutChildren(userId: string, workoutId: string): Promise<void> {
   const localExercises = (await exercisesRepo.list(userId)).filter(
     (e) => e.workout_id === workoutId,
   );
@@ -510,9 +490,152 @@ export async function cascadeDeleteWorkoutChildren(
   }
 }
 
+// ---------- Écritures partagées ----------
+type NewRow<T> = Omit<T, "id" | "user_id" | "created_at" | "updated_at">;
+
+/** Ligne `workouts` complète : le store local ne connaît pas les valeurs par défaut de la base. */
+function newWorkoutRow(
+  fields: Pick<WorkoutRow, "name" | "status"> & Partial<NewRow<WorkoutRow>>,
+): NewRow<WorkoutRow> {
+  return {
+    date: localDateYMD(),
+    gym_location: "Salle inconnue",
+    discipline: "muscu",
+    metadata: {},
+    duration_minutes: null,
+    notes: null,
+    level_before: null,
+    level_after: null,
+    xp_before: null,
+    xp_after: null,
+    ...fields,
+  };
+}
+
+/** Démarre une séance active, aujourd'hui sauf date explicite. La garde « une seule à la fois » et la
+ *  création forment une section critique (voir `lib/fitness/activeWorkoutStart.ts`). */
+export function startActiveWorkout(
+  userId: string,
+  fields: Pick<WorkoutRow, "name"> & Partial<NewRow<WorkoutRow>>,
+): Promise<WorkoutRow> {
+  return startActiveWorkoutExclusively(userId, async () => {
+    await assertNoActiveWorkout(userId);
+    return workoutsRepo.create(userId, newWorkoutRow({ ...fields, status: "active" }));
+  });
+}
+
+/** Écrit un exercice, puis ses séries numérotées de 1 à n. */
+export async function createExerciseWithSets(
+  userId: string,
+  exercise: Pick<ExerciseRow, "workout_id" | "name" | "position"> & Partial<NewRow<ExerciseRow>>,
+  sets: ReadonlyArray<Pick<ExerciseSetRow, "reps" | "weight" | "completed">> = [],
+): Promise<void> {
+  const created = await exercisesRepo.create(userId, {
+    sets: null,
+    reps: null,
+    weight: null,
+    image_path: null,
+    exercise_reference_id: null,
+    notes: null,
+    superset_group: null,
+    muscle_groups: null,
+    ...exercise,
+  });
+  for (const [index, set] of sets.entries()) {
+    await createExerciseSet(userId, { exercise_id: created.id, set_number: index + 1, ...set });
+  }
+}
+
+function createExerciseSet(
+  userId: string,
+  set: Pick<ExerciseSetRow, "exercise_id" | "set_number" | "reps" | "weight" | "completed">,
+): Promise<ExerciseSetRow> {
+  return exerciseSetsRepo.create(userId, { rest_seconds: null, notes: null, tempo: null, ...set });
+}
+
+/** Écrit les blocs métriques d'une séance, dans l'ordre reçu, rattachés à leur exercice. */
+export async function createWorkoutSegments(
+  userId: string,
+  workoutId: string,
+  segments: ReadonlyArray<
+    Pick<WorkoutSegmentRow, "label" | "metrics"> & { discipline: DisciplineId }
+  >,
+): Promise<void> {
+  const exerciseIds = await resolveExerciseIds(segments);
+  for (const [position, { label, metrics, discipline }] of segments.entries()) {
+    await workoutSegmentsRepo.create(userId, {
+      workout_id: workoutId,
+      position,
+      label,
+      metrics,
+      completed: false,
+      discipline,
+      exercise_id: exerciseIds[position],
+    });
+  }
+}
+
+/** Position du prochain exercice ajouté à une séance : toujours en dernier. */
+async function nextExercisePosition(userId: string, workoutId: string): Promise<number> {
+  const positions = (await exercisesRepo.list(userId))
+    .filter((e) => e.workout_id === workoutId)
+    .map((e) => e.position);
+  return Math.max(-1, ...positions) + 1;
+}
+
+/** Exercices et séries lus dans le STORE LOCAL, jamais dans le cache React Query (il peut porter des
+ *  ids optimistes `tmp-*` ou être en retard d'une invalidation). */
+async function readLocalSets(userId: string) {
+  const [exercises, exerciseSets] = await Promise.all([
+    exercisesRepo.list(userId),
+    exerciseSetsRepo.list(userId),
+  ]);
+  return { exercises, exerciseSets };
+}
+
+/**
+ * Clôt une séance. C'est l'arrivée de `status='completed'` EN BASE qui verse l'XP : le trigger
+ * `award_xp_on_workout_complete` parcourt les exercices et les séries de la séance.
+ * - `neverMergeIntoPendingCreate` : fusionnée dans son `create` en attente, la clôture arriverait
+ *   avant ses exercices et le trigger s'exécuterait sur une séance vide.
+ * - `dependsOnRecords` : la file poursuit après un échec, la clôture attend donc que chaque ligne de
+ *   la séance ait réussi.
+ */
+export async function completeWorkout(
+  userId: string,
+  workoutId: string,
+  fields: Partial<Pick<WorkoutRow, "duration_minutes" | "metadata">>,
+): Promise<void> {
+  const [rows, workoutSegments] = await Promise.all([
+    readLocalSets(userId),
+    workoutSegmentsRepo.list(userId),
+  ]);
+  await workoutsRepo.update(
+    workoutId,
+    userId,
+    { ...fields, status: "completed" },
+    {
+      neverMergeIntoPendingCreate: true,
+      dependsOnRecords: collectWorkoutSyncDependencies(workoutId, { ...rows, workoutSegments }),
+    },
+  );
+}
+
+/** Après une clôture : relit historiques, séries d'activité et Niveau/XP, et envoie la file sans
+ *  attendre le balayage périodique (la récompense n'existe qu'une fois la clôture en base). */
+export function refreshAfterCompletion(
+  qc: ReturnType<typeof useQueryClient>,
+  userId: string | undefined,
+): void {
+  for (const key of ["fitness", "user_activity", "activity_streak", "user_stats"]) {
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+  requestSyncFlush(userId);
+}
+
 // ---------- Workouts ----------
 const WORKOUTS_KEY = ["fitness", "workouts"] as const;
-const ACTIVE_KEY = ["fitness", "active_workout"] as const;
+export const ACTIVE_KEY = ["fitness", "active_workout"] as const;
 
 export function useWorkouts() {
   const { user } = useAuth();
@@ -601,87 +724,63 @@ export function useAddWorkout() {
       )
         ? (input.metadata as { segments: SessionSegment[] }).segments
         : null;
-      let enrichedSegments: SessionSegment[] | null = null;
-      if (rawSegments && rawSegments.length > 0) {
-        const idsByLabel = await resolveExerciseIdsByLabel(
-          discipline,
-          rawSegments.map((s) => s.label),
-        );
-        enrichedSegments = rawSegments.map((s) => ({
-          ...s,
-          exerciseId: idsByLabel.get(s.label) ?? null,
-        }));
-      }
+      const segmentIds = await resolveExerciseIds(
+        (rawSegments ?? []).map(({ label }) => ({ discipline, label })),
+      );
 
       // `status` n'est jamais passé explicitement ici — colonne DB par
       // défaut 'completed' (une séance enregistrée directement, pas une
       // séance active). Offline-first : on doit le fixer nous-mêmes pour
       // que le store local soit immédiatement cohérent, le repository
       // n'ayant aucune connaissance des défauts de colonne serveur.
-      const workout = await workoutsRepo.create(user.id, {
-        name: input.name,
-        date: input.date,
-        duration_minutes: input.duration_minutes ?? null,
-        notes: input.notes ?? null,
-        gym_location: input.gym_location ?? "Salle inconnue",
-        status: "completed",
-        discipline,
-        metadata: {
-          ...(input.metadata ?? {}),
-          ...(enrichedSegments ? { segments: enrichedSegments } : {}),
-        },
-        level_before: null,
-        level_after: null,
-        xp_before: null,
-        xp_after: null,
-      });
+      const workout = await workoutsRepo.create(
+        user.id,
+        newWorkoutRow({
+          name: input.name,
+          date: input.date,
+          duration_minutes: input.duration_minutes ?? null,
+          notes: input.notes ?? null,
+          gym_location: input.gym_location ?? "Salle inconnue",
+          status: "completed",
+          discipline,
+          metadata: {
+            ...input.metadata,
+            ...(segmentIds.length > 0 && {
+              segments: rawSegments?.map((s, i) => ({ ...s, exerciseId: segmentIds[i] })),
+            }),
+          },
+        }),
+      );
 
-      if (input.exercises.length > 0) {
-        const exerciseIdsByName = await resolveExerciseIdsByLabel(
-          "muscu",
-          input.exercises.map((e) => e.name),
+      const exerciseIds = await resolveExerciseIds(
+        input.exercises.map((e) => ({ discipline: "muscu", label: e.name })),
+      );
+      for (const [position, e] of input.exercises.entries()) {
+        const valid = (e.setDetails ?? []).filter(
+          (d): d is { reps: number; weight: number } =>
+            d.reps != null && d.weight != null && d.reps > 0 && d.weight > 0,
         );
-        let position = 0;
-        for (const e of input.exercises) {
-          const valid = (e.setDetails ?? []).filter(
-            (d) => d.reps != null && d.weight != null && d.reps > 0 && d.weight > 0,
-          );
-          const top = valid.reduce<{ reps: number; weight: number } | null>(
-            (best, d) =>
-              best == null ||
-              (d.weight as number) > best.weight ||
-              ((d.weight as number) === best.weight && (d.reps as number) > best.reps)
-                ? { reps: d.reps as number, weight: d.weight as number }
-                : best,
-            null,
-          );
-          const createdEx = await exercisesRepo.create(user.id, {
+        const top = valid.reduce<{ reps: number; weight: number } | null>(
+          (best, d) =>
+            !best || d.weight > best.weight || (d.weight === best.weight && d.reps > best.reps)
+              ? d
+              : best,
+          null,
+        );
+        await createExerciseWithSets(
+          user.id,
+          {
             workout_id: workout.id,
             name: e.name,
             sets: valid.length > 0 ? valid.length : (e.sets ?? null),
             reps: top ? top.reps : (e.reps ?? null),
             weight: top ? top.weight : (e.weight ?? null),
             image_path: e.image_path ?? null,
-            exercise_reference_id: exerciseIdsByName.get(e.name) ?? null,
-            position: position++,
-            notes: null,
-            superset_group: null,
-            muscle_groups: null,
-          });
-          for (let j = 0; j < valid.length; j++) {
-            const d = valid[j];
-            await exerciseSetsRepo.create(user.id, {
-              exercise_id: createdEx.id,
-              set_number: j + 1,
-              reps: d.reps,
-              weight: d.weight,
-              completed: true,
-              rest_seconds: null,
-              notes: null,
-              tempo: null,
-            });
-          }
-        }
+            exercise_reference_id: exerciseIds[position],
+            position,
+          },
+          valid.map((d) => ({ reps: d.reps, weight: d.weight, completed: true })),
+        );
       }
     },
     onSuccess: () => {
@@ -913,24 +1012,14 @@ export function useAddExerciseToWorkout() {
       };
     }) => {
       if (!user) throw new Error("Non authentifié");
-      const exerciseReferenceId = await resolveMuscuExerciseReferenceId(exercise.name);
-      const localExercises = (await exercisesRepo.list(user.id)).filter(
-        (e) => e.workout_id === workoutId,
-      );
-      const nextPosition =
-        localExercises.length > 0 ? Math.max(...localExercises.map((e) => e.position)) + 1 : 0;
-      await exercisesRepo.create(user.id, {
+      await createExerciseWithSets(user.id, {
         workout_id: workoutId,
         name: exercise.name,
         sets: exercise.sets ?? null,
         reps: exercise.reps ?? null,
         weight: exercise.weight ?? null,
-        image_path: null,
-        exercise_reference_id: exerciseReferenceId,
-        position: nextPosition,
-        notes: null,
-        superset_group: null,
-        muscle_groups: null,
+        exercise_reference_id: await tryResolveExerciseId("muscu", exercise.name),
+        position: await nextExercisePosition(user.id, workoutId),
       });
     },
     onMutate: async ({ workoutId, exercise }) => {
@@ -1086,32 +1175,7 @@ export function useStartWorkout() {
   return useMutation({
     mutationFn: async ({ name, gym_location }: { name: string; gym_location: string }) => {
       if (!user) throw new Error("Non authentifié");
-      const today = localDateYMD();
-      // Étape 0.1 : garde — même convention que les autres points de
-      // démarrage. AUD-06 : la garde et la création forment une SECTION
-      // CRITIQUE (`startActiveWorkoutExclusively`), sinon deux démarrages
-      // rapprochés lisent tous deux l'état d'avant la première écriture et
-      // créent deux séances actives. L'index unique
-      // `workouts_one_active_per_user` reste le garde-fou final côté serveur
-      // (edge case course multi-appareils hors connexion, assumé — voir
-      // assertNoActiveWorkout).
-      await startActiveWorkoutExclusively(user.id, async () => {
-        await assertNoActiveWorkout(user.id);
-        return workoutsRepo.create(user.id, {
-          name,
-          date: today,
-          gym_location,
-          status: "active",
-          discipline: "muscu",
-          metadata: {},
-          duration_minutes: null,
-          notes: null,
-          level_before: null,
-          level_after: null,
-          xp_before: null,
-          xp_after: null,
-        });
-      });
+      await startActiveWorkout(user.id, { name, gym_location });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ACTIVE_KEY });
@@ -1145,88 +1209,49 @@ export function useStartHybridStrengthWorkout() {
     }) => {
       if (!user) throw new Error("Non authentifié");
 
-      const today = localDateYMD();
-      // AUD-06 — garde + création en section critique (voir useStartWorkout).
-      const workout = await startActiveWorkoutExclusively(user.id, async () => {
-        await assertNoActiveWorkout(user.id);
-        return workoutsRepo.create(user.id, {
-          name,
-          date: today,
-          gym_location: gym_location ?? "Salle inconnue",
-          discipline: "muscu",
-          status: "active",
-          metadata: {},
-          duration_minutes: null,
-          notes: null,
-          level_before: null,
-          level_after: null,
-          xp_before: null,
-          xp_after: null,
-        });
+      const workout = await startActiveWorkout(user.id, {
+        name,
+        gym_location: gym_location ?? "Salle inconnue",
       });
 
       // Exercices de force — mêmes colonnes/résolution que useAddWorkout,
       // séries détaillées expansées depuis sets×{reps,weight}, non validées
       // par défaut.
       const validExercises = exercises.filter((e) => e.name.trim());
-      if (validExercises.length > 0) {
-        const exerciseIdsByName = await resolveExerciseIdsByLabel(
-          "muscu",
-          validExercises.map((e) => e.name),
-        );
-        let position = 0;
-        for (const e of validExercises) {
-          const createdEx = await exercisesRepo.create(user.id, {
+      const exerciseIds = await resolveExerciseIds(
+        validExercises.map((e) => ({ discipline: "muscu", label: e.name })),
+      );
+      for (const [position, e] of validExercises.entries()) {
+        const reps = e.reps ? Number(e.reps) : null;
+        const weight = e.weight ? Number(e.weight) : null;
+        await createExerciseWithSets(
+          user.id,
+          {
             workout_id: workout.id,
             name: e.name,
             sets: e.sets ? Number(e.sets) : null,
-            reps: e.reps ? Number(e.reps) : null,
-            weight: e.weight ? Number(e.weight) : null,
-            image_path: null,
-            exercise_reference_id: exerciseIdsByName.get(e.name) ?? null,
-            position: position++,
-            notes: null,
-            superset_group: null,
-            muscle_groups: null,
-          });
-          const n = e.sets ? Math.max(1, Math.round(Number(e.sets))) : 0;
-          for (let j = 0; j < n; j++) {
-            await exerciseSetsRepo.create(user.id, {
-              exercise_id: createdEx.id,
-              set_number: j + 1,
-              reps: e.reps ? Number(e.reps) : null,
-              weight: e.weight ? Number(e.weight) : null,
-              completed: false,
-              rest_seconds: null,
-              notes: null,
-              tempo: null,
-            });
-          }
-        }
+            reps,
+            weight,
+            exercise_reference_id: exerciseIds[position],
+            position,
+          },
+          Array.from({ length: e.sets ? Math.max(1, Math.round(Number(e.sets))) : 0 }, () => ({
+            reps,
+            weight,
+            completed: false,
+          })),
+        );
       }
 
-      // Blocs métriques — offline-first via workoutSegmentsRepo (même
-      // pattern que exercises/exercise_sets ci-dessus), résolution
-      // d'exercise_id best-effort (ne bloque jamais l'écriture principale).
-      if (segments.length > 0) {
-        const idsByLabel = await resolveExerciseIdsByLabel(
-          blockDiscipline,
-          segments.map((s) => s.label),
-        );
-        let segPosition = 0;
-        for (const s of segments) {
-          await workoutSegmentsRepo.create(user.id, {
-            workout_id: workout.id,
-            position: segPosition++,
-            label: s.label,
-            metric_key: null,
-            metrics: s.metrics ?? {},
-            completed: false,
-            discipline: blockDiscipline,
-            exercise_id: idsByLabel.get(s.label) ?? null,
-          });
-        }
-      }
+      await createWorkoutSegments(
+        user.id,
+        workout.id,
+        segments.map((s) => ({
+          label: s.label,
+          metrics: s.metrics ?? {},
+          discipline: blockDiscipline,
+        })),
+      );
 
       return workout.id;
     },
@@ -1257,14 +1282,11 @@ export function useClosureDurationPreview(workout: Pick<ActiveWorkout, "id" | "c
     gcTime: 0,
     queryFn: async (): Promise<number> => {
       const id = (user as { id: string }).id;
-      const [localExercises, localSets] = await Promise.all([
-        exercisesRepo.list(id),
-        exerciseSetsRepo.list(id),
-      ]);
+      const { exercises, exerciseSets } = await readLocalSets(id);
       return sessionDurationOnFinish({
         startedAt: workout.created_at,
         now: new Date(),
-        validatedSetTimes: validatedSetTimesForWorkout(workout.id, localExercises, localSets),
+        validatedSetTimes: validatedSetTimesForWorkout(workout.id, exercises, exerciseSets),
       });
     },
   });
@@ -1304,73 +1326,15 @@ export function useFinishWorkout() {
           await exerciseSetsRepo.remove(realId, user.id);
         }
 
+        // Blocs d'une séance hybride : résumé d'affichage dans `metadata.segments`.
         const segments = workout.segments ?? [];
-        let metadataUpdate: Record<string, unknown> | undefined;
-        if (segments.length > 0) {
-          // Lecture de metadata existante — locale (offline-first) : le store
-          // local est déjà à jour, pas besoin d'aller en ligne.
-          const localWorkout = await workoutsRepo.get(workout.id);
-          const existingMetadata = (localWorkout?.metadata ?? {}) as Record<string, unknown>;
+        const metadata = segments.length > 0 && {
+          ...(await workoutsRepo.get(workout.id))?.metadata,
+          segments: formatLiveSegments(segments, (segment) => segment.discipline ?? "autre"),
+          sessionType: "hybrid",
+        };
 
-          const formattedSegments = [...segments]
-            .sort((a, b) => a.position - b.position)
-            .map((seg) => {
-              const disciplineId = seg.discipline ?? "autre";
-              const entry = ENGINE_REGISTRY[disciplineId];
-              const engine = entry && isReadyEngine(entry) ? entry : null;
-              const formatted = engine?.formatLiveSegment
-                ? engine.formatLiveSegment({
-                    id: seg.id,
-                    label: seg.label,
-                    metrics: seg.metrics,
-                    metricKey: seg.metricKey,
-                    completed: seg.completed,
-                    position: seg.position,
-                  })
-                : { label: seg.label, stats: [], metrics: seg.metrics };
-              return { ...formatted, exerciseId: seg.exerciseId };
-            });
-
-          metadataUpdate = {
-            ...existingMetadata,
-            segments: formattedSegments,
-            sessionType: "hybrid",
-          };
-        }
-
-        // CHANTIER 4 (DISC-01) — `neverMergeIntoPendingCreate` : c'est l'arrivée
-        // de `status='completed'` EN BASE qui déclenche
-        // `award_xp_on_workout_complete`, et ce trigger PARCOURT les exercices
-        // et les séries de la séance (records, progression par exercice). Sans
-        // cette option, une séance vécue entièrement hors ligne voyait sa
-        // clôture fusionnée dans son `create` encore en attente : elle arrivait
-        // en INSERT déjà terminée, donc AVANT ses exercices (FIFO), et le
-        // trigger s'exécutait sur une séance vide — XP de record et de
-        // progression jamais versées.
-        //
-        // CHANTIER 1 BIS (DISC-01b) — `dependsOnRecords` complète la précédente :
-        // être enfilée après les enfants ne suffit pas, car la file traite
-        // chaque opération indépendamment et POURSUIT après un échec. Sans
-        // cette barrière, un `create` d'enfant en échec réseau (ou `blocked`)
-        // laissait quand même partir la clôture, et le trigger s'exécutait sur
-        // une séance incomplète — sans jamais se redéclencher ensuite. Les deux
-        // options sont les deux moitiés d'une même garantie.
-        //
-        // Les dépendances sont construites depuis le STORE LOCAL, jamais depuis
-        // le snapshot React reçu en argument : celui-ci vient du cache React
-        // Query et peut porter transitoirement des ids optimistes `tmp-*`
-        // (useAddExerciseSet), qui ne correspondent à aucune opération de la
-        // file — la barrière ne retiendrait alors plus rien.
-        const [localExercises, localSets, localSegments] = await Promise.all([
-          exercisesRepo.list(user.id),
-          exerciseSetsRepo.list(user.id),
-          workoutSegmentsRepo.list(user.id),
-        ]);
-        const dependsOnRecords = collectWorkoutSyncDependencies(workout.id, {
-          exercises: localExercises,
-          exerciseSets: localSets,
-          workoutSegments: localSegments,
-        });
+        const { exercises: localExercises, exerciseSets: localSets } = await readLocalSets(user.id);
 
         // Durée : `lib/fitness/sessionDuration.ts`. Une séance restée ouverte avant ou après
         // l'entraînement ne s'enregistre plus au plafond de 600 min — le temps sans série
@@ -1392,16 +1356,10 @@ export function useFinishWorkout() {
                 ),
               });
 
-        await workoutsRepo.update(
-          workout.id,
-          user.id,
-          {
-            duration_minutes: durationMin,
-            status: "completed",
-            ...(metadataUpdate ? { metadata: metadataUpdate } : {}),
-          },
-          { neverMergeIntoPendingCreate: true, dependsOnRecords },
-        );
+        await completeWorkout(user.id, workout.id, {
+          duration_minutes: durationMin,
+          ...(metadata && { metadata }),
+        });
 
         // H2 : synchronise les colonnes résumé `exercises.sets/reps/weight`
         // depuis les séries réelles — offline-first au même titre que tout
@@ -1427,12 +1385,7 @@ export function useFinishWorkout() {
         // clôture les ferait entrer dans sa barrière et RETARDERAIT le
         // versement de l'XP, alors que le trigger serveur ne lit que
         // `exercise_sets` (vérifié sur `award_xp_on_workout_complete`).
-        const setsByExercise = new Map<string, typeof localSets>();
-        for (const st of localSets) {
-          const bucket = setsByExercise.get(st.exercise_id);
-          if (bucket) bucket.push(st);
-          else setsByExercise.set(st.exercise_id, [st]);
-        }
+        const setsByExercise = groupByField(localSets, "exercise_id");
         for (const ex of localExercises.filter((e) => e.workout_id === workout.id)) {
           const summary = summarizeExerciseSetsForHistory(setsByExercise.get(ex.id) ?? []);
           // Rien à corriger : on n'enfile pas d'opération de synchronisation
@@ -1457,22 +1410,7 @@ export function useFinishWorkout() {
       // s'affiche systématiquement à la clôture et suffit à informer
       // l'utilisateur — un toast en plus serait redondant.
       logActivity("workout", `Séance terminée : ${workout.name}`, { workout_id: workout.id });
-      // Étape 0.2 (INV-4 fraîcheur) : invalidation par préfixe — couvre
-      // tout le domaine fitness (historiques, catalogue, photos...).
-      qc.invalidateQueries({ queryKey: ["fitness"] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
-      // RPG : la clôture verse de l'XP côté serveur (trigger
-      // `award_xp_on_workout_complete`, déclenché dès que la sync queue
-      // pousse cette mise à jour) — invalider le cache Niveau/Rang pour ne
-      // jamais afficher un XP/niveau périmé.
-      qc.invalidateQueries({ queryKey: ["user_stats"] });
-      // CHANTIER 4 (CRIT-03) : c'est l'arrivée EN BASE de `status='completed'`
-      // qui déclenche le versement d'XP. On demande donc un passage immédiat
-      // de la queue au lieu d'attendre le balayage périodique — l'écran de
-      // récompense affiche un état honnête pendant ce temps et bascule seul
-      // dès que le serveur a confirmé.
-      requestSyncFlush(user?.id);
+      refreshAfterCompletion(qc, user?.id);
       // RPG : montée de Rang par exercice — hors périmètre offline (lecture
       // arbitrée serveur, cf. doc en tête de fichier), fire-and-forget déjà
       // tolérant à l'échec réseau.
@@ -1524,82 +1462,34 @@ export function useLogDoneWorkout() {
       const exercises = input.exercises.filter((e) => e.name.trim() && e.sets.length > 0);
       if (exercises.length === 0) throw new Error("Aucune série à enregistrer.");
 
-      const workout = await startActiveWorkoutExclusively(user.id, async () => {
-        await assertNoActiveWorkout(user.id);
-        return workoutsRepo.create(user.id, {
-          name: input.name.trim() || "Séance",
-          date: input.date,
-          gym_location: "Salle inconnue",
-          status: "active",
-          discipline: "muscu",
-          metadata: {},
-          duration_minutes: null,
-          notes: null,
-          level_before: null,
-          level_after: null,
-          xp_before: null,
-          xp_after: null,
-        });
+      const workout = await startActiveWorkout(user.id, {
+        name: input.name.trim() || "Séance",
+        date: input.date,
       });
 
-      const unresolved = exercises.filter((e) => !e.exerciseReferenceId).map((e) => e.name);
-      const idsByName =
-        unresolved.length > 0
-          ? await resolveExerciseIdsByLabel("muscu", unresolved)
-          : new Map<string, string>();
-
-      for (let i = 0; i < exercises.length; i++) {
-        const e = exercises[i];
-        // Le résumé `exercises.sets/reps/weight` est écrit dès la création, avec la règle de la
-        // clôture (`summarizeExerciseSetsForHistory`) : aucune mise à jour à enfiler ensuite.
-        const summary = summarizeExerciseSetsForHistory(
-          e.sets.map((s) => ({ reps: s.reps, weight: s.weight, completed: true })),
+      const exerciseIds = await Promise.all(
+        exercises.map((e) => e.exerciseReferenceId ?? tryResolveExerciseId("muscu", e.name)),
+      );
+      for (const [position, e] of exercises.entries()) {
+        const sets = e.sets.map(({ reps, weight }) => ({ reps, weight, completed: true }));
+        await createExerciseWithSets(
+          user.id,
+          {
+            workout_id: workout.id,
+            name: e.name.trim(),
+            // Résumé écrit dès la création, avec la règle de la clôture : rien à mettre à jour ensuite.
+            ...summarizeExerciseSetsForHistory(sets),
+            image_path: e.imagePath,
+            exercise_reference_id: exerciseIds[position],
+            position,
+          },
+          sets,
         );
-        const createdEx = await exercisesRepo.create(user.id, {
-          workout_id: workout.id,
-          name: e.name.trim(),
-          sets: summary.sets,
-          reps: summary.reps,
-          weight: summary.weight,
-          image_path: e.imagePath,
-          exercise_reference_id: e.exerciseReferenceId ?? idsByName.get(e.name) ?? null,
-          position: i,
-          notes: null,
-          superset_group: null,
-          muscle_groups: null,
-        });
-        for (let j = 0; j < e.sets.length; j++) {
-          await exerciseSetsRepo.create(user.id, {
-            exercise_id: createdEx.id,
-            set_number: j + 1,
-            reps: e.sets[j].reps,
-            weight: e.sets[j].weight,
-            completed: true,
-            rest_seconds: null,
-            notes: null,
-            tempo: null,
-          });
-        }
       }
 
-      await runExclusiveSessionClosure(workout.id, "finish", async () => {
-        const [localExercises, localSets, localSegments] = await Promise.all([
-          exercisesRepo.list(user.id),
-          exerciseSetsRepo.list(user.id),
-          workoutSegmentsRepo.list(user.id),
-        ]);
-        const dependsOnRecords = collectWorkoutSyncDependencies(workout.id, {
-          exercises: localExercises,
-          exerciseSets: localSets,
-          workoutSegments: localSegments,
-        });
-        await workoutsRepo.update(
-          workout.id,
-          user.id,
-          { duration_minutes: input.durationMinutes, status: "completed" },
-          { neverMergeIntoPendingCreate: true, dependsOnRecords },
-        );
-      });
+      await runExclusiveSessionClosure(workout.id, "finish", () =>
+        completeWorkout(user.id, workout.id, { duration_minutes: input.durationMinutes }),
+      );
 
       return { workoutId: workout.id };
     },
@@ -1607,11 +1497,7 @@ export function useLogDoneWorkout() {
       logActivity("workout", `Séance enregistrée après coup : ${input.name}`, {
         date: input.date,
       });
-      qc.invalidateQueries({ queryKey: ["fitness"] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
-      qc.invalidateQueries({ queryKey: ["user_stats"] });
-      requestSyncFlush(user?.id);
+      refreshAfterCompletion(qc, user?.id);
       verifyExerciseRanksForSession(
         input.exercises.map((e) => ({
           name: e.name,
@@ -1688,24 +1574,9 @@ export function useStartWorkoutFromTemplate() {
     mutationFn: async (source: RepeatSourceWorkout) => {
       if (!user) throw new Error("Non authentifié");
 
-      const today = localDateYMD();
-      // AUD-06 — garde + création en section critique (voir useStartWorkout).
-      const workout = await startActiveWorkoutExclusively(user.id, async () => {
-        await assertNoActiveWorkout(user.id);
-        return workoutsRepo.create(user.id, {
-          name: source.name || "Séance",
-          date: today,
-          gym_location: source.gym_location ?? "Salle inconnue",
-          status: "active",
-          discipline: "muscu",
-          metadata: {},
-          duration_minutes: null,
-          notes: null,
-          level_before: null,
-          level_after: null,
-          xp_before: null,
-          xp_after: null,
-        });
+      const workout = await startActiveWorkout(user.id, {
+        name: source.name || "Séance",
+        gym_location: source.gym_location ?? "Salle inconnue",
       });
 
       // Etape 4.6c (2026-07-13) : deduplique par identite (identityKey -
@@ -1749,43 +1620,21 @@ export function useStartWorkoutFromTemplate() {
       }
 
       const groupList = Array.from(groups.values());
-      if (groupList.length > 0) {
-        const groupReferenceIds = await Promise.all(
-          groupList.map((g) =>
-            g.exerciseReferenceId
-              ? Promise.resolve(g.exerciseReferenceId)
-              : resolveMuscuExerciseReferenceId(g.name),
-          ),
-        );
-        for (let i = 0; i < groupList.length; i++) {
-          const g = groupList[i];
-          const createdEx = await exercisesRepo.create(user.id, {
+      const exerciseIds = await Promise.all(
+        groupList.map((g) => g.exerciseReferenceId ?? tryResolveExerciseId("muscu", g.name)),
+      );
+      for (const [position, g] of groupList.entries()) {
+        await createExerciseWithSets(
+          user.id,
+          {
             workout_id: workout.id,
             name: g.name,
-            sets: null,
-            reps: null,
-            weight: null,
             image_path: g.image_path,
-            exercise_reference_id: groupReferenceIds[i],
-            position: i,
-            notes: null,
-            superset_group: null,
-            muscle_groups: null,
-          });
-          for (let j = 0; j < g.setRows.length; j++) {
-            const r = g.setRows[j];
-            await exerciseSetsRepo.create(user.id, {
-              exercise_id: createdEx.id,
-              set_number: j + 1,
-              reps: r.reps,
-              weight: r.weight,
-              completed: false,
-              rest_seconds: null,
-              notes: null,
-              tempo: null,
-            });
-          }
-        }
+            exercise_reference_id: exerciseIds[position],
+            position,
+          },
+          g.setRows.map((row) => ({ ...row, completed: false })),
+        );
       }
     },
     onSuccess: () => {
@@ -1803,31 +1652,16 @@ export function useAddExerciseToActiveWorkout() {
   return useMutation({
     mutationFn: async ({ workoutId, name }: { workoutId: string; name: string }) => {
       if (!user) throw new Error("Non authentifié");
-      const exerciseReferenceId = await resolveMuscuExerciseReferenceId(name);
-      // Nouvel exercice = toujours en dernière position de la séance.
+      const exerciseReferenceId = await tryResolveExerciseId("muscu", name);
       const cached = qc.getQueryData<ActiveWorkout | null>(ACTIVE_KEY);
-      let nextPosition: number;
-      if (cached && cached.id === workoutId) {
-        nextPosition = Math.max(-1, ...cached.exercises.map((e) => e.position)) + 1;
-      } else {
-        const localExercises = (await exercisesRepo.list(user.id)).filter(
-          (e) => e.workout_id === workoutId,
-        );
-        nextPosition =
-          localExercises.length > 0 ? Math.max(...localExercises.map((e) => e.position)) + 1 : 0;
-      }
-      await exercisesRepo.create(user.id, {
+      await createExerciseWithSets(user.id, {
         workout_id: workoutId,
         name,
-        sets: null,
-        reps: null,
-        weight: null,
-        image_path: null,
         exercise_reference_id: exerciseReferenceId,
-        position: nextPosition,
-        notes: null,
-        superset_group: null,
-        muscle_groups: null,
+        position:
+          cached?.id === workoutId
+            ? Math.max(-1, ...cached.exercises.map((e) => e.position)) + 1
+            : await nextExercisePosition(user.id, workoutId),
       });
     },
     onSuccess: () => {
@@ -1940,15 +1774,12 @@ export function useAddExerciseSet() {
         const localSets = (await exerciseSetsRepo.list(user.id)).filter(
           (s) => s.exercise_id === exerciseId,
         );
-        return exerciseSetsRepo.create(user.id, {
+        return createExerciseSet(user.id, {
           exercise_id: exerciseId,
           set_number: nextSetNumber({ existing: localSets, fallback: setNumber }),
           reps,
           weight,
           completed: false,
-          rest_seconds: null,
-          notes: null,
-          tempo: null,
         });
       });
       setIdResolver.settle(tmpId, { ok: true, id: created.id });

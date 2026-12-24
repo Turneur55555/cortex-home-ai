@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+} from "react";
 import { DeferredPart } from "@/components/shared/DeferredPart";
 import { lazyWithPreload, preloadWhenIdle } from "@/components/shared/lazyWithPreload";
 import { Dumbbell, Loader2, AlertCircle } from "lucide-react";
@@ -28,112 +36,53 @@ import {
   useActiveWorkout,
   useStartWorkoutFromTemplate,
   useStartHybridStrengthWorkout,
-  type ActiveWorkout,
 } from "@/hooks/use-fitness";
-import {
-  useActiveGenericWorkout,
-  useStartGenericActiveWorkout,
-  type ActiveGenericWorkout,
-} from "@/hooks/useGenericActiveSession";
+import { useActiveGenericWorkout } from "@/hooks/useGenericActiveSession";
 import { useRecoveryMap } from "@/hooks/useRecoveryMap";
 
-import type { WorkoutTemplate } from "./CoachSheet";
 import { computePRs } from "@/utils/fitness/exercise-stats";
-import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
-import {
-  isReadyEngine,
-  type DisciplineId,
-  type WorkoutRecordDraft,
-} from "@/lib/fitness/engines/types";
+import type { GeneratedSession } from "@/lib/fitness/engines/strengthEngine";
+import type { WorkoutTemplate } from "@/lib/fitness/engines/types";
 import { workoutToTemplateSeed, type TemplateSeedExercise } from "@/lib/fitness/workoutTemplates";
-import { buildGenericSessionRecap, buildSessionRecap } from "@/lib/fitness/rpg/sessionRecap";
+import {
+  buildGenericSessionRecap,
+  buildSessionRecap,
+  type SessionRecap,
+} from "@/lib/fitness/rpg/sessionRecap";
 import { computeRecordsBySession } from "@/lib/fitness/chronicles";
 
 // ── Chargement différé (`components/shared/DeferredPart.tsx`) ─────────────────
-// Feuilles ouvertes à la demande, dont plusieurs n'ont de sens qu'en ligne (Sensei, bilan IA) :
-// elles ne partent plus avec la page. Le parcours de séance (démarrer, saisir, terminer,
-// récompense) reste chargé immédiatement — il doit marcher même si le réseau tombe.
-const LazyCoachSheet = lazyWithPreload(() =>
+// Feuilles ouvertes à la demande : elles ne partent plus avec la page. Le parcours de séance
+// (démarrer, saisir, terminer, récompense) reste chargé immédiatement — il doit marcher même si le
+// réseau tombe.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- signature générique de React.lazy
+function deferredSheet<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  const Lazy = lazyWithPreload(load);
+  const Deferred = (props: ComponentProps<T>) => (
+    <DeferredPart>
+      <Lazy {...props} />
+    </DeferredPart>
+  );
+  return Object.assign(Deferred, { preload: Lazy.preload });
+}
+const CoachSheet = deferredSheet(() =>
   import("./CoachSheet").then((m) => ({ default: m.CoachSheet })),
 );
-const LazyPostWorkoutAnalysisSheet = lazyWithPreload(() =>
-  import("@/components/fitness/PostWorkoutAnalysisSheet").then((m) => ({
-    default: m.PostWorkoutAnalysisSheet,
-  })),
-);
-const LazyGenericPostWorkoutAnalysisSheet = lazyWithPreload(() =>
-  import("@/components/fitness/session/GenericPostWorkoutAnalysisSheet").then((m) => ({
-    default: m.GenericPostWorkoutAnalysisSheet,
-  })),
-);
-const LazyExerciseCatalogSheet = lazyWithPreload(() =>
+const ExerciseCatalogSheet = deferredSheet(() =>
   import("@/components/fitness/ExerciseCatalogSheet").then((m) => ({
     default: m.ExerciseCatalogSheet,
   })),
 );
-const LazyWorkoutSheet = lazyWithPreload(() =>
+const WorkoutSheet = deferredSheet(() =>
   import("@/components/fitness/WorkoutSheet").then((m) => ({ default: m.WorkoutSheet })),
 );
-const LazyGenericSessionReviewSheet = lazyWithPreload(() =>
-  import("@/components/fitness/session/GenericSessionReviewSheet").then((m) => ({
-    default: m.GenericSessionReviewSheet,
-  })),
-);
-
-function CoachSheet(props: ComponentProps<typeof LazyCoachSheet>) {
-  return (
-    <DeferredPart>
-      <LazyCoachSheet {...props} />
-    </DeferredPart>
-  );
-}
-function PostWorkoutAnalysisSheet(props: ComponentProps<typeof LazyPostWorkoutAnalysisSheet>) {
-  return (
-    <DeferredPart>
-      <LazyPostWorkoutAnalysisSheet {...props} />
-    </DeferredPart>
-  );
-}
-function GenericPostWorkoutAnalysisSheet(
-  props: ComponentProps<typeof LazyGenericPostWorkoutAnalysisSheet>,
-) {
-  return (
-    <DeferredPart>
-      <LazyGenericPostWorkoutAnalysisSheet {...props} />
-    </DeferredPart>
-  );
-}
-function ExerciseCatalogSheet(props: ComponentProps<typeof LazyExerciseCatalogSheet>) {
-  return (
-    <DeferredPart>
-      <LazyExerciseCatalogSheet {...props} />
-    </DeferredPart>
-  );
-}
-function WorkoutSheet(props: ComponentProps<typeof LazyWorkoutSheet>) {
-  return (
-    <DeferredPart>
-      <LazyWorkoutSheet {...props} />
-    </DeferredPart>
-  );
-}
-function GenericSessionReviewSheet(props: ComponentProps<typeof LazyGenericSessionReviewSheet>) {
-  return (
-    <DeferredPart>
-      <LazyGenericSessionReviewSheet {...props} />
-    </DeferredPart>
-  );
-}
 
 /** Après le premier affichage : tout ce qui est différé est chargé pendant un temps mort (et mis
  *  en cache par le Service Worker), pour rester disponible si le réseau tombe ensuite. */
 const DEFERRED_PRELOADS: ReadonlyArray<() => Promise<unknown>> = [
-  LazyExerciseCatalogSheet.preload,
-  LazyWorkoutSheet.preload,
-  LazyCoachSheet.preload,
-  LazyPostWorkoutAnalysisSheet.preload,
-  LazyGenericPostWorkoutAnalysisSheet.preload,
-  LazyGenericSessionReviewSheet.preload,
+  ExerciseCatalogSheet.preload,
+  WorkoutSheet.preload,
+  CoachSheet.preload,
   () => import("@/components/fitness/exercise-sheet/ExerciseProgressionSection"),
   () => import("@/components/fitness/WorkoutProgressCharts"),
   () => import("@/components/fitness/session/SegmentMetricChart"),
@@ -163,7 +112,6 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // éditables live, voir useGenericActiveSession.ts) — musculation et
   // générique ne sont jamais actives simultanément (garde côté hook).
   const { data: activeGeneric, isLoading: activeGenericLoading } = useActiveGenericWorkout();
-  const startGenericActive = useStartGenericActiveWorkout();
   // Musculation hybride générée par le Sensei (2026-08-05) — voir
   // handleCoachResult.
   const startHybridStrength = useStartHybridStrengthWorkout();
@@ -182,11 +130,6 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     if (import.meta.env.MODE === "test") return;
     return preloadWhenIdle(DEFERRED_PRELOADS);
   }, []);
-  // Phase A (15/07/2026) — porte d'entrée unique "Nouvelle séance" :
-  // remplace l'ancien choix "Choisir une épreuve" (NewSessionChoiceSheet,
-  // musculation uniquement) par un écran discipline -> mode couvrant les 6
-  // disciplines (voir NewSessionSheet.tsx). NewSessionChoiceSheet.tsx
-  // n'est pas supprimé (A.7), simplement plus monté depuis cet écran.
   const [newSessionSheetOpen, setNewSessionSheetOpen] = useState(false);
   // Ouverture demandée par la Carte du jour de l'Accueil : consommée une seule
   // fois, une fois la séance active CONNUE. Ouvrir la feuille d'office à l'état
@@ -202,18 +145,12 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   }, [activeLoading, activeGenericLoading, activeWorkout, activeGeneric]);
   const [savedTemplatesOpen, setSavedTemplatesOpen] = useState(false);
   const [open, setOpen] = useState(false);
-  // C2 : le snapshot de la séance clôturée vit ici pour que la fiche d'analyse
-  // IA survive au démontage d'ActiveWorkoutView.
-  const [finishedSnapshot, setFinishedSnapshot] = useState<ActiveWorkout | null>(null);
-  // Phase C, lot V2 (P0-2) : pendant générique — le bilan IA se déclenche
-  // désormais aussi à la clôture des 5 autres disciplines (l'ancien
-  // onFinished était un no-op, AUCUN retour après le confetti).
-  const [finishedGenericSnapshot, setFinishedGenericSnapshot] =
-    useState<ActiveGenericWorkout | null>(null);
-  // R2 : à la clôture, l'écran de récompense (SessionRewardScreen) s'affiche
-  // d'abord ; le bilan IA détaillé n'apparaît que si l'utilisateur le demande
-  // (jamais empilé automatiquement — « un seul écran »).
-  const [analysisRequested, setAnalysisRequested] = useState(false);
+  // La séance clôturée vit ici pour que sa récompense survive au démontage de la séance active.
+  const [finished, setFinished] = useState<{
+    id: string;
+    createdAt: string | null;
+    recap: SessionRecap;
+  } | null>(null);
   // 2e écran du flow de clôture : carte récap partageable, affichée après
   // « Continuer » sur l'écran de récompense (inchangé).
   const [recapOpen, setRecapOpen] = useState(false);
@@ -226,14 +163,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     name: string;
     exercises: TemplateSeedExercise[];
   } | null>(null);
-  const [genericDraft, setGenericDraft] = useState<WorkoutRecordDraft | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
-  // Phase A (15/07/2026) : discipline déjà choisie par NewSessionSheet
-  // avant d'ouvrir CoachSheet en mode "Coach IA" — évite de la choisir
-  // deux fois.
-  const [coachInitialDiscipline, setCoachInitialDiscipline] = useState<DisciplineId | undefined>(
-    undefined,
-  );
   // Les Chroniques sont une VRAIE ROUTE (`/chroniques`, E20) : ni état local « ouvert / fermé »,
   // ni Chronique ouverte retenue en mémoire — tout vient de l'URL, via `routing`. Le retour
   // arrière du navigateur, le lien direct et la reprise après rechargement fonctionnent donc.
@@ -363,58 +293,25 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   }, []);
 
   const handleCoachResult = useCallback(
-    (tpl: WorkoutTemplate, draft: WorkoutRecordDraft) => {
+    ({ template: generated, gymLocation, blockDiscipline }: GeneratedSession) => {
       setCoachOpen(false);
-      // Musculation garde WorkoutSheet (édition fine, intouché). Phase
-      // pilote Course (2026-07-09) : un moteur avec supportsLiveTracking
-      // démarre directement une séance ACTIVE éditable (voir
-      // ActiveGenericSessionView) au lieu de l'écran de relecture générique
-      // — décision prise une seule fois ici, via le registre (aucun
-      // if/switch sur "course" ailleurs), donc automatiquement applicable
-      // à un futur moteur qui poserait le même flag.
-      const entry = ENGINE_REGISTRY[draft.discipline];
-      const isStrength =
-        entry && isReadyEngine(entry) && entry.historyPresentation.cardVariant === "strength";
-      const isLiveTrackable = entry && isReadyEngine(entry) && entry.supportsLiveTracking === true;
-      // Musculation hybride (2026-08-05) : quand le Sensei a composé des
-      // blocs métriques (course/HYROX) en plus de la force — voir
-      // StrengthWorkoutEngine.toWorkoutRecord, `metadata.blockDiscipline` —
-      // démarre directement une séance active hybride (mêmes cartes/mêmes
-      // mutations qu'un bloc ajouté à la main) au lieu du chemin classique
-      // "relire dans WorkoutSheet puis enregistrer" réservé à la force pure.
-      const hybridBlockDiscipline = (
-        draft.metadata as { blockDiscipline?: DisciplineId } | undefined
-      )?.blockDiscipline;
-      if (isStrength && hybridBlockDiscipline && tpl.segments && tpl.segments.length > 0) {
+      if (blockDiscipline && generated.segments) {
+        // Séance hybride (force + blocs course / HYROX) : démarre directement en séance active.
         startHybridStrength.mutate({
-          name: tpl.name,
-          gym_location: typeof draft.gym_location === "string" ? draft.gym_location : undefined,
-          exercises: tpl.exercises,
-          segments: tpl.segments,
-          blockDiscipline: hybridBlockDiscipline,
+          name: generated.name,
+          gym_location: gymLocation,
+          exercises: generated.exercises,
+          segments: generated.segments,
+          blockDiscipline,
         });
-      } else if (isStrength) {
-        setTemplate(tpl);
-        setOpen(true);
-      } else if (isLiveTrackable && entry.buildLiveSegments) {
-        const seedSegments = entry.buildLiveSegments(tpl, draft);
-        startGenericActive.mutate({ draft, seedSegments });
       } else {
-        setGenericDraft(draft);
+        // Force pure : relue dans WorkoutSheet avant enregistrement.
+        setTemplate(generated);
+        setOpen(true);
       }
     },
-    [startGenericActive, startHybridStrength],
+    [startHybridStrength],
   );
-
-  // Phase A (15/07/2026) : ouvre CoachSheet directement sur la discipline
-  // choisie dans NewSessionSheet, sans repasser par son étape interne de
-  // choix. Remplace l'ancien `openCoach()` (déclencheur retiré avec
-  // SenseiIACard, qui l'appelait déjà systématiquement sans argument —
-  // aucune fonctionnalité réelle perdue par ce nettoyage).
-  const openCoachForDiscipline = useCallback((discipline: DisciplineId) => {
-    setCoachInitialDiscipline(discipline);
-    setCoachOpen(true);
-  }, []);
 
   // CHANTIER 9 (B3) — CE LOADER NE CONCERNE QUE LA SÉANCE ACTIVE.
   //
@@ -444,75 +341,26 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     );
   }
 
-  // ── Post-clôture (R2) : écran de récompense premium, puis carte récap ──
-  // Flow : clôture → SessionRewardScreen (XP/progression, inchangé) →
-  // « Continuer » → SessionRecapScreen (carte partageable) → « Terminer ».
-  // Le bilan IA détaillé n'apparaît QUE si l'utilisateur tape « Voir le
-  // bilan » depuis l'écran de récompense, jamais empilé automatiquement.
-  const closeMuscu = () => {
-    setFinishedSnapshot(null);
+  // ── Post-clôture : écran de récompense, puis carte récap partageable ───────
+  const finishSession = (id: string, createdAt: string | null, recap: SessionRecap) => {
     setRecapOpen(false);
-    setAnalysisRequested(false);
+    setFinished({ id, createdAt, recap });
   };
-  const closeGeneric = () => {
-    setFinishedGenericSnapshot(null);
-    setRecapOpen(false);
-    setAnalysisRequested(false);
-  };
-
-  const muscuPostClose = finishedSnapshot ? (
-    !analysisRequested ? (
-      recapOpen ? (
-        <SessionRecapScreen
-          recap={buildSessionRecap(finishedSnapshot.exercises ?? [])}
-          date={finishedSnapshot.created_at ? new Date(finishedSnapshot.created_at) : undefined}
-          prCount={(recordsBySession.get(finishedSnapshot.id) ?? []).filter((r) => !r.isNew).length}
-          onFinish={closeMuscu}
-        />
-      ) : (
-        <SessionRewardScreen
-          workoutId={finishedSnapshot.id}
-          title={finishedSnapshot.name}
-          onContinue={() => setRecapOpen(true)}
-          onViewAnalysis={() => setAnalysisRequested(true)}
-        />
-      )
-    ) : (
-      <PostWorkoutAnalysisSheet
-        workout={finishedSnapshot}
-        workoutId={finishedSnapshot.id}
-        previousWorkouts={data ?? []}
-        recoveryMap={recoveryMap}
-        onClose={closeMuscu}
+  const postClose =
+    finished &&
+    (recapOpen ? (
+      <SessionRecapScreen
+        recap={finished.recap}
+        date={finished.createdAt ? new Date(finished.createdAt) : undefined}
+        prCount={(recordsBySession.get(finished.id) ?? []).filter((r) => !r.isNew).length}
+        onFinish={() => {
+          setFinished(null);
+          setRecapOpen(false);
+        }}
       />
-    )
-  ) : null;
-
-  const genericPostClose = finishedGenericSnapshot ? (
-    !analysisRequested ? (
-      recapOpen ? (
-        <SessionRecapScreen
-          recap={buildGenericSessionRecap(finishedGenericSnapshot.segments ?? [])}
-          date={
-            finishedGenericSnapshot.created_at
-              ? new Date(finishedGenericSnapshot.created_at)
-              : undefined
-          }
-          prCount={0}
-          onFinish={closeGeneric}
-        />
-      ) : (
-        <SessionRewardScreen
-          workoutId={finishedGenericSnapshot.id}
-          title={finishedGenericSnapshot.name}
-          onContinue={() => setRecapOpen(true)}
-          onViewAnalysis={() => setAnalysisRequested(true)}
-        />
-      )
     ) : (
-      <GenericPostWorkoutAnalysisSheet workout={finishedGenericSnapshot} onClose={closeGeneric} />
-    )
-  ) : null;
+      <SessionRewardScreen workoutId={finished.id} onContinue={() => setRecapOpen(true)} />
+    ));
 
   // ── VUE SÉANCE ACTIVE GÉNÉRIQUE (phase pilote Course, 2026-07-09) ────────
   // Vérifiée AVANT activeWorkout : les deux requêtes sont mutuellement
@@ -524,15 +372,12 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       <section className="flex flex-col gap-4">
         <ActiveGenericSessionView
           workout={activeGeneric}
-          onFinished={(w) => {
-            setAnalysisRequested(false);
-            setRecapOpen(false);
-            setFinishedGenericSnapshot(w);
-          }}
+          onFinished={(w) =>
+            finishSession(w.id, w.created_at, buildGenericSessionRecap(w.segments ?? []))
+          }
         />
-        {/* R2 : récompense puis bilan opt-in — monté aussi ici (comme le
-            pendant muscu) pour survivre à la transition active → historique. */}
-        {genericPostClose}
+        {/* Montée aussi ici pour survivre à la transition séance active → historique. */}
+        {postClose}
       </section>
     );
   }
@@ -544,14 +389,12 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         <ActiveWorkoutView
           workout={activeWorkout}
           recoveryMap={recoveryMap}
-          onFinished={(w) => {
-            setAnalysisRequested(false);
-            setRecapOpen(false);
-            setFinishedSnapshot(w);
-          }}
+          onFinished={(w) =>
+            finishSession(w.id, w.created_at, buildSessionRecap(w.exercises ?? []))
+          }
           onOpenCatalog={() => setCatalogOpen(true)}
         />
-        {muscuPostClose}
+        {postClose}
         {/* Catalogue accessible aussi pendant une séance active — bibliothèque
             de référence du module Exercices, atteignable partout dans l'app. */}
         {catalogOpen && (
@@ -603,10 +446,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         />
       )}
 
-      {/* R2 : écran de récompense puis bilan IA opt-in — rendus aussi hors
-          séance active (survit à la transition active → historique). */}
-      {muscuPostClose}
-      {genericPostClose}
+      {postClose}
     </>
   );
 
@@ -736,9 +576,9 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       {newSessionSheetOpen && (
         <NewSessionSheet
           onClose={() => setNewSessionSheetOpen(false)}
-          onChooseBlankMuscu={() => setStartOpen(true)}
-          onChooseSavedMuscu={() => setSavedTemplatesOpen(true)}
-          onChooseCoach={openCoachForDiscipline}
+          onChooseBlank={() => setStartOpen(true)}
+          onChooseSaved={() => setSavedTemplatesOpen(true)}
+          onChooseCoach={() => setCoachOpen(true)}
         />
       )}
 
@@ -753,20 +593,9 @@ export function SeancesTab(props: SeancesTabProps = {}) {
 
       {coachOpen && (
         <CoachSheet
-          onClose={() => {
-            setCoachOpen(false);
-            setCoachInitialDiscipline(undefined);
-          }}
+          onClose={() => setCoachOpen(false)}
           onResult={handleCoachResult}
-          initialDiscipline={coachInitialDiscipline}
-        />
-      )}
-
-      {genericDraft && (
-        <GenericSessionReviewSheet
-          draft={genericDraft}
-          onClose={() => setGenericDraft(null)}
-          onSaved={() => setGenericDraft(null)}
+          recoveryMap={recoveryMap}
         />
       )}
 

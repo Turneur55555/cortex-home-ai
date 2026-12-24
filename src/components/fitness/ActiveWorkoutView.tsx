@@ -46,7 +46,7 @@ import {
   useAddGenericSegment,
 } from "@/hooks/useGenericActiveSession";
 import { groupByExerciseLabel } from "@/lib/fitness/segmentStats";
-import { listEngines } from "@/lib/fitness/engines/registry";
+import { BLOCK_ENGINES } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { DisciplineIcon } from "./session/DisciplineIcon";
 import { SegmentAnalysisSheet } from "./session/SegmentAnalysisSheet";
@@ -119,17 +119,7 @@ export function ActiveWorkoutView({
     [hybridWorkout],
   );
   const blockGroups = useMemo(() => groupByExerciseLabel(sortedBlocks), [sortedBlocks]);
-  // Postes/activités disponibles pour un bloc — TOUT moteur non-muscu prêt,
-  // HYROX inclus (availableForNewSession=false le retire seulement des
-  // écrans de CRÉATION de nouvelle séance, pas de cette liste : ses 9
-  // postes restent la façon officielle de composer un bloc HYROX ici).
-  const blockEngines = useMemo(
-    () => listEngines().filter((e) => !e.comingSoon && e.id !== "muscu"),
-    [],
-  );
-  const [blockDiscipline, setBlockDiscipline] = useState<DisciplineId>(
-    () => blockEngines[0]?.id ?? "autre",
-  );
+  const [blockDiscipline, setBlockDiscipline] = useState<DisciplineId>(BLOCK_ENGINES[0].id);
   // Simplification UX (2026-08-06) : plus de barre de pastilles permanente
   // "Cardio | HYROX | Course | Activité accompagnée | Autre" — un seul
   // bouton "Ajouter un bloc" ouvre ce choix compact, puis enchaîne sur le
@@ -684,7 +674,7 @@ export function ActiveWorkoutView({
       {blockTypePickerOpen && (
         <Sheet title="Type de bloc" onClose={() => setBlockTypePickerOpen(false)}>
           <div className="grid grid-cols-2 gap-3">
-            {blockEngines.map((e) => (
+            {BLOCK_ENGINES.map((e) => (
               <button
                 key={e.id}
                 type="button"

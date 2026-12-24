@@ -104,7 +104,6 @@ interface OrderedSegmentItem {
   position: number;
   label: string;
   discipline: string;
-  metric_key: string | null;
   metrics: Record<string, number | string>;
 }
 
@@ -127,7 +126,6 @@ export function orderedTemplateItems<
     position: number;
     label: string;
     discipline: string | null;
-    metric_key: string | null;
     metrics: Record<string, number | string>;
   },
 >(template: { exercises: readonly E[]; segments: readonly S[] }): OrderedTemplateItem[] {
@@ -149,7 +147,6 @@ export function orderedTemplateItems<
     // (toujours écrit avec sa discipline, voir replaceTemplateItems) — repli
     // défensif seulement, jamais une valeur inventée pour l'utilisateur.
     discipline: s.discipline ?? "autre",
-    metric_key: s.metric_key,
     metrics: s.metrics,
   }));
   return [...exerciseItems, ...segmentItems].sort((a, b) => a.position - b.position);

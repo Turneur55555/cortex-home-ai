@@ -13,7 +13,7 @@ import {
 import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
 import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
 import { computeSupersetGroups, type TemplateSeedExercise } from "@/lib/fitness/workoutTemplates";
-import { listEngines } from "@/lib/fitness/engines/registry";
+import { BLOCK_ENGINES } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { DisciplineIcon } from "../session/DisciplineIcon";
 import { AddExerciseButton } from "../exerciseCard/ExerciseCardPrimitives";
@@ -128,10 +128,7 @@ export function TemplateEditorSheet({
   const [pickerOpen, setPickerOpen] = useState(false);
   // Musculation hybride — bloc : discipline choisie avant d'ouvrir le
   // picker, même geste qu'ActiveWorkoutView (ajout de bloc en séance active).
-  const blockEngines = listEngines().filter((e) => !e.comingSoon && e.id !== "muscu");
-  const [blockDiscipline, setBlockDiscipline] = useState<DisciplineId>(
-    () => blockEngines[0]?.id ?? "autre",
-  );
+  const [blockDiscipline, setBlockDiscipline] = useState<DisciplineId>(BLOCK_ENGINES[0].id);
   const [blockPickerOpen, setBlockPickerOpen] = useState(false);
 
   const isPending = create.isPending || update.isPending;
@@ -299,7 +296,7 @@ export function TemplateEditorSheet({
               <div className="mb-3 flex flex-col gap-3">
                 {items.map((row, i) => {
                   if (row.kind === "segment") {
-                    const engine = blockEngines.find((e) => e.id === row.discipline);
+                    const engine = BLOCK_ENGINES.find((e) => e.id === row.discipline);
                     return (
                       <div
                         key={row.key}
@@ -379,7 +376,7 @@ export function TemplateEditorSheet({
                 choisir la discipline du bloc, puis le même picker. */}
             <div className="mt-3 flex flex-col gap-2">
               <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-                {blockEngines.map((e) => (
+                {BLOCK_ENGINES.map((e) => (
                   <button
                     key={e.id}
                     type="button"
@@ -397,7 +394,7 @@ export function TemplateEditorSheet({
                 ))}
               </div>
               <AddExerciseButton
-                label={`Ajouter un bloc ${blockEngines.find((e) => e.id === blockDiscipline)?.label ?? ""}`}
+                label={`Ajouter un bloc ${BLOCK_ENGINES.find((e) => e.id === blockDiscipline)?.label ?? ""}`}
                 onClick={() => setBlockPickerOpen(true)}
               />
             </div>

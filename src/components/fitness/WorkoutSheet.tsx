@@ -3,17 +3,16 @@ import { toast } from "sonner";
 import { Camera, ChevronDown, Loader2, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
-import { getIsOnline } from "@/lib/offline/networkStatus";
 import { useAddWorkout, useExerciseImageUrls, useWorkouts } from "@/hooks/use-fitness";
 import { Field, Sheet, SubmitButton } from "@/components/shared/FormComponents";
-import type { WorkoutTemplate } from "@/routes/_authenticated/fitness/CoachSheet";
+import type { WorkoutTemplate } from "@/lib/fitness/engines/types";
 import {
   ExercisePickerSheet,
   type PickedExercise,
   type RecentExercise,
 } from "./ExercisePickerSheet";
 import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
-import { resolveExerciseIdsByLabel } from "@/services/exerciseResolution";
+import { resolveExerciseIds } from "@/services/exerciseResolution";
 import { summarizeSets, type WorkingSet } from "@/lib/fitness/sets";
 import { formatTonnage } from "@/lib/fitness/strength";
 import { GYMS } from "@/lib/fitness/config";
@@ -228,60 +227,14 @@ export function WorkoutSheet({
       exercises: payloadExercises,
     });
 
-    // Fire-and-forget: upsert exercise history — pur confort UX (suggère le
-    // dernier poids/reps utilisés au prochain ajout), AUCUNE donnée requise
-    // au fonctionnement de la séance elle-même (audit offline 28/08/2026).
-    // Ne tente aucun appel réseau hors connexion (évite un échec inutile
-    // déjà silencieux de toute façon) — la vraie donnée de séance a déjà été
-    // sauvegardée localement par `add.mutateAsync` ci-dessus.
-    void (async () => {
-      if (!getIsOnline()) return;
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) return;
-        for (const ex of payloadExercises) {
-          if (!ex.name) continue;
-          await (
-            supabase as unknown as {
-              from: (t: string) => {
-                upsert: (v: unknown, o: unknown) => Promise<unknown>;
-              };
-            }
-          )
-            .from("exercise_history")
-            .upsert(
-              {
-                user_id: user.id,
-                exercise_name: ex.name,
-                last_weight: ex.weight,
-                last_reps: ex.reps,
-                last_sets: ex.sets,
-                last_used_at: new Date().toISOString(),
-              },
-              { onConflict: "user_id,exercise_name" },
-            );
-        }
-      } catch {
-        // ignore — table may not exist yet
-      }
-    })();
-
     if (priorPRs) {
-      // Étape 4.6 : priorPRs (= prByName de computePRs) est maintenant keyé
-      // par identityKey (id en priorité). On résout donc les mêmes ids que
-      // useAddWorkout vient de résoudre pour l'insertion (même service,
-      // idempotent — aucune nouvelle référence créée ici), pour comparer
-      // dans le même espace de clé plutôt que par nom seul (qui ne
-      // matcherait plus rien dès qu'un historique a déjà une référence).
-      const idsByName = await resolveExerciseIdsByLabel(
-        "muscu",
-        payloadExercises.map((e) => e.name),
+      // priorPRs est indexé par identité d'exercice : mêmes ids que ceux résolus par useAddWorkout.
+      const exerciseIds = await resolveExerciseIds(
+        payloadExercises.map((e) => ({ discipline: "muscu", label: e.name })),
       );
-      for (const ex of payloadExercises) {
+      for (const [index, ex] of payloadExercises.entries()) {
         if (ex.weight == null) continue;
-        const key = identityKey({ name: ex.name, exercise_reference_id: idsByName.get(ex.name) });
+        const key = identityKey({ name: ex.name, exercise_reference_id: exerciseIds[index] });
         const prev = priorPRs.get(key) ?? null;
         if (prev == null || ex.weight > prev) {
           toast.success(

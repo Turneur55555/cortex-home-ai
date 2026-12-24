@@ -39,7 +39,7 @@ import {
 } from "@/lib/fitness/chronicles";
 import { useLatestBodyWeight } from "@/hooks/useLatestBodyWeight";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
-import { isReadyEngine, type DisciplineId } from "@/lib/fitness/engines/types";
+import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { AnimatedNumber, ModuleSectionTitle, PopIn, GoldCard } from "../livreParts";
 
 interface Props {
@@ -255,12 +255,9 @@ export function ProgressionModule({
           ) : (
             <ul className="space-y-3">
               {workouts.map((w) => {
-                const entry = ENGINE_REGISTRY[(w.discipline as DisciplineId | null) ?? "muscu"];
-                const isStrength =
-                  !entry ||
-                  !isReadyEngine(entry) ||
-                  entry.historyPresentation.cardVariant === "strength";
-                if (!isStrength) {
+                if (
+                  ENGINE_REGISTRY[(w.discipline as DisciplineId | null) ?? "muscu"]?.toSessionView
+                ) {
                   return <GenericHistoryCard key={w.id} workout={w} />;
                 }
                 return (

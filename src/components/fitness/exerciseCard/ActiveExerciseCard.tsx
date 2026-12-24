@@ -779,7 +779,6 @@ function GenericExerciseCard({
           : ref
             ? { ...ref.metrics }
             : {},
-      metricKey: group.instances[0]?.metricKey ?? undefined,
       position: nextPosition,
       discipline,
       cacheKey,
@@ -802,7 +801,6 @@ function GenericExerciseCard({
         workoutId,
         label: group.displayLabel,
         metrics: { ...refs[i].metrics },
-        metricKey: group.instances[0]?.metricKey ?? undefined,
         position: nextPosition + (i - group.instances.length),
         discipline,
         cacheKey,

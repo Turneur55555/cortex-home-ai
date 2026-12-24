@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
-import { localDateYMD } from "@/lib/dates";
 import { logActivity } from "@/lib/activity";
-import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
-import { isReadyEngine } from "@/lib/fitness/engines/types";
+import { formatLiveSegments } from "@/lib/fitness/engines/registry";
 import {
   courseOfMetadata,
   genericFinishDurationMinutes,
@@ -15,41 +13,19 @@ import type {
   LiveSegmentSeed,
   WorkoutRecordDraft,
 } from "@/lib/fitness/engines/types";
-import { resolveExerciseId } from "@/services/exerciseResolution";
+import { tryResolveExerciseId } from "@/services/exerciseResolution";
 import {
-  assertNoActiveWorkout,
-  cascadeDeleteWorkoutChildren,
+  completeWorkout,
+  createWorkoutSegments,
+  refreshAfterCompletion,
   refreshWorkoutsFromServer,
-  exerciseSetsRepo,
-  exercisesRepo,
+  startActiveWorkout,
   workoutSegmentsRepo,
   workoutsRepo,
   type WorkoutSegmentRow,
 } from "@/hooks/use-fitness";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-import { requestSyncFlush } from "@/lib/offline/syncFlush";
-import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
-import { startActiveWorkoutExclusively } from "@/lib/fitness/activeWorkoutStart";
-
-// Phase 3 (exercice-central) — Étape 2, double écriture : résout/crée
-// exercise_id en plus du libellé existant sur workout_segments. Ne doit
-// jamais bloquer l'écriture principale du segment (voir
-// services/exerciseResolution.ts).
-async function resolveSegmentExerciseId(
-  discipline: DisciplineId,
-  label: string,
-): Promise<string | null> {
-  try {
-    return await resolveExerciseId(discipline, label);
-  } catch (e) {
-    console.error(
-      `[Phase3] resolveExerciseId(${discipline}) a échoué — écriture principale non bloquée`,
-      e,
-    );
-    return null;
-  }
-}
 
 // ============================================================
 // Séance active GÉNÉRIQUE — pendant de use-fitness.ts (useActiveWorkout /
@@ -76,7 +52,6 @@ export type ActiveGenericSegment = {
   id: string;
   label: string;
   metrics: Record<string, number | string>;
-  metricKey: string | null;
   completed: boolean;
   position: number;
   /** Étape 0.4 (refonte Séances — Phase 0) : identité métier du segment
@@ -126,7 +101,6 @@ function toActiveSegment(row: WorkoutSegmentRow): ActiveGenericSegment {
     id: row.id,
     label: row.label,
     metrics: row.metrics ?? {},
-    metricKey: row.metric_key,
     completed: row.completed,
     position: row.position,
     exerciseId: row.exercise_id ?? null,
@@ -236,63 +210,21 @@ export function useStartGenericActiveWorkout() {
     }) => {
       if (!user) throw new Error("Non authentifié");
 
-      const today = localDateYMD();
-      // metadata sans `segments` : les segments live vivent dans
-      // workout_segments pendant la séance, `metadata.segments` n'est
-      // resynchronisé (résumé d'affichage) qu'à la clôture — voir
-      // useFinishGenericActiveWorkout.
-      const { segments: _ignored, ...metadataWithoutSegments } = (draft.metadata ?? {}) as Record<
-        string,
-        unknown
-      >;
-
-      // AUD-06 — la garde « une seule séance active » et la création forment
-      // une SECTION CRITIQUE : sans elle, deux démarrages rapprochés lisent
-      // tous deux l'état d'avant la première écriture (voir
-      // `lib/fitness/activeWorkoutStart.ts`).
-      const workout = await startActiveWorkoutExclusively(user.id, async () => {
-        await assertNoActiveWorkout(user.id);
-        return workoutsRepo.create(user.id, {
-          name: draft.name,
-          date: today,
-          duration_minutes: null,
-          notes: draft.notes ?? null,
-          // Même valeur par défaut que useAddWorkout (use-fitness.ts) pour
-          // toute discipline qui ne pose pas de lieu (course, notamment —
-          // voir commentaire d'en-tête de courseEngine.ts) : la colonne
-          // `gym_location` est NOT NULL en base, comportement déjà existant
-          // pour le parcours non-live (GenericSessionReviewSheet), pas une
-          // régression introduite ici.
-          gym_location: draft.gym_location ?? "Salle inconnue",
-          discipline: draft.discipline,
-          metadata: metadataWithoutSegments,
-          status: "active",
-          level_before: null,
-          level_after: null,
-          xp_before: null,
-          xp_after: null,
-        });
+      // Les segments live vivent dans workout_segments pendant la séance : `metadata.segments` n'est
+      // resynchronisé (résumé d'affichage) qu'à la clôture.
+      const { segments: _ignored, ...metadata } = draft.metadata ?? {};
+      const workout = await startActiveWorkout(user.id, {
+        name: draft.name,
+        notes: draft.notes ?? null,
+        gym_location: draft.gym_location ?? "Salle inconnue",
+        discipline: draft.discipline,
+        metadata,
       });
-
-      if (seedSegments.length > 0) {
-        const seedExerciseIds = await Promise.all(
-          seedSegments.map((seg) => resolveSegmentExerciseId(draft.discipline, seg.label)),
-        );
-        let position = 0;
-        for (const seg of seedSegments) {
-          await workoutSegmentsRepo.create(user.id, {
-            workout_id: workout.id,
-            position: position,
-            label: seg.label,
-            metric_key: seg.metricKey ?? null,
-            metrics: seg.metrics,
-            completed: false,
-            discipline: draft.discipline,
-            exercise_id: seedExerciseIds[position],
-          });
-          position += 1;
-        }
-      }
+      await createWorkoutSegments(
+        user.id,
+        workout.id,
+        seedSegments.map((segment) => ({ ...segment, discipline: draft.discipline })),
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: GENERIC_ACTIVE_KEY });
@@ -325,26 +257,23 @@ export function useAddGenericSegment() {
       workoutId,
       label,
       metrics = {},
-      metricKey,
       position,
       discipline,
     }: {
       workoutId: string;
       label: string;
       metrics?: Record<string, number | string>;
-      metricKey?: string | null;
       position: number;
       discipline: DisciplineId;
       /** Défaut GENERIC_ACTIVE_KEY — voir HYBRID_BLOCKS_KEY ci-dessus. */
       cacheKey?: readonly unknown[];
     }) => {
       if (!user) throw new Error("Non authentifié");
-      const exerciseId = await resolveSegmentExerciseId(discipline, label);
+      const exerciseId = await tryResolveExerciseId(discipline, label);
       await workoutSegmentsRepo.create(user.id, {
         workout_id: workoutId,
         position,
         label,
-        metric_key: metricKey ?? null,
         metrics,
         completed: false,
         discipline,
@@ -532,119 +461,25 @@ export function useFinishGenericActiveWorkout() {
       // clôture (le bouton principal et l'entrée « Terminer la séance » du
       // menu), et le second n'était protégé par AUCUN état visuel.
       await runExclusiveSessionClosure(workout.id, "finish", async () => {
-        const entry = ENGINE_REGISTRY[workout.discipline];
-        const engine = entry && isReadyEngine(entry) ? entry : null;
-
-        const localWorkout = await workoutsRepo.get(workout.id);
-        const existingMetadata = (localWorkout?.metadata ?? {}) as Record<string, unknown>;
-
-        // Un cours dure toujours la même durée (Lagree : 50 min) — elle est
-        // enregistrée telle quelle, jamais déduite de l'heure de clôture.
-        const durationMin = genericFinishDurationMinutes(
-          existingMetadata,
-          Date.now() - new Date(workout.created_at).getTime(),
-        );
-
-        const formattedSegments =
-          engine?.formatLiveSegment != null
-            ? // Étape 0.4 (F4) : `[...segments].sort(...)` — copie avant tri,
-              // `.sort()` mute le tableau en place et `workout.segments`
-              // référence potentiellement le cache React Query (ne jamais
-              // muter une donnée de cache directement).
-              [...workout.segments]
-                .sort((a, b) => a.position - b.position)
-                .map((seg) => ({
-                  // Étape 0.4 : contrat du moteur inchangé (RA-1) —
-                  // `formatLiveSegment` ne connaît toujours pas exerciseId ;
-                  // on le propage après coup dans le snapshot de clôture
-                  // (metadata.segments[].exerciseId), SessionSegment le
-                  // supporte déjà en optionnel (voir engines/types.ts).
-                  ...engine.formatLiveSegment!({
-                    id: seg.id,
-                    label: seg.label,
-                    metrics: seg.metrics,
-                    metricKey: seg.metricKey,
-                    completed: seg.completed,
-                    position: seg.position,
-                  }),
-                  exerciseId: seg.exerciseId,
-                }))
-            : [];
-
-        // CHANTIER 4 (DISC-01) + CHANTIER 1 BIS (DISC-01b) — même raison que
-        // `useFinishWorkout` : la clôture ne doit jamais être fusionnée dans un
-        // `create` encore en attente (sinon le trigger d'XP serveur s'exécute
-        // avant l'arrivée des lignes liées), et `dependsOnRecords` la retient
-        // tant que ces lignes n'ont pas RÉUSSI — un échec n'interrompant pas la
-        // file. Dépendances construites depuis le STORE LOCAL (jamais depuis le
-        // cache React, qui peut porter des ids optimistes `tmp-*`).
-        const [localExercises, localSets, localSegments] = await Promise.all([
-          exercisesRepo.list(user.id),
-          exerciseSetsRepo.list(user.id),
-          workoutSegmentsRepo.list(user.id),
-        ]);
-        const dependsOnRecords = collectWorkoutSyncDependencies(workout.id, {
-          exercises: localExercises,
-          exerciseSets: localSets,
-          workoutSegments: localSegments,
-        });
-
-        await workoutsRepo.update(
-          workout.id,
-          user.id,
-          {
-            duration_minutes: durationMin,
-            status: "completed",
-            metadata: { ...existingMetadata, segments: formattedSegments },
+        const metadata = (await workoutsRepo.get(workout.id))?.metadata ?? {};
+        await completeWorkout(user.id, workout.id, {
+          // Un cours dure toujours la même durée (Lagree : 50 min) — elle est enregistrée telle
+          // quelle, jamais déduite de l'heure de clôture.
+          duration_minutes: genericFinishDurationMinutes(
+            metadata,
+            Date.now() - new Date(workout.created_at).getTime(),
+          ),
+          metadata: {
+            ...metadata,
+            segments: formatLiveSegments(workout.segments, () => workout.discipline),
           },
-          { neverMergeIntoPendingCreate: true, dependsOnRecords },
-        );
+        });
       });
     },
     onSuccess: (_d, workout) => {
-      // Pas de toast ici : l'écran de récompense (SessionRewardScreen)
-      // s'affiche systématiquement à la clôture et suffit à informer
-      // l'utilisateur — un toast en plus serait redondant.
+      // Pas de toast : l'écran de récompense s'affiche systématiquement à la clôture.
       logActivity("workout", `Séance terminée : ${workout.name}`, { workout_id: workout.id });
-      // Étape 0.2 (INV-4 fraîcheur) : invalidation par préfixe fitness —
-      // voir commentaire équivalent dans use-fitness.ts (useFinishWorkout).
-      qc.invalidateQueries({ queryKey: ["fitness"] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
-      // RPG : la clôture verse de l'XP côté serveur (trigger
-      // `award_xp_on_workout_complete`) — invalider le cache Niveau/Rang.
-      qc.invalidateQueries({ queryKey: ["user_stats"] });
-      // CHANTIER 4 (CRIT-03) — même raison que useFinishWorkout : la
-      // récompense n'existe qu'une fois `status='completed'` arrivé en base.
-      requestSyncFlush(user?.id);
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-}
-
-/** Annule (supprime) la séance active générique et ses segments (cascade
- *  locale, offline-first — même helper que useCancelWorkout côté
- *  musculation, voir cascadeDeleteWorkoutChildren dans use-fitness.ts). */
-export function useCancelGenericActiveWorkout() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (workoutId: string) => {
-      if (!user) throw new Error("Non authentifié");
-      // CHANTIER 9 (B1/B2) — verrou partagé avec la clôture (voir
-      // `lib/fitness/sessionClosure.ts`).
-      await runExclusiveSessionClosure(workoutId, "cancel", async () => {
-        // L'XP éventuellement versée est retirée côté serveur avant la
-        // suppression (trigger `trg_reverse_xp_before_workout_delete`), dès
-        // que la sync queue pousse ce `delete` au retour du réseau.
-        await cascadeDeleteWorkoutChildren(user.id, workoutId);
-        await workoutsRepo.remove(workoutId, user.id);
-      });
-    },
-    onSuccess: () => {
-      toast.success("Séance annulée");
-      qc.invalidateQueries({ queryKey: ["fitness"] });
-      qc.invalidateQueries({ queryKey: ["user_stats"] });
+      refreshAfterCompletion(qc, user?.id);
     },
     onError: (e: Error) => toast.error(e.message),
   });

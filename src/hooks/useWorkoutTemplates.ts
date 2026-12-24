@@ -5,23 +5,22 @@ import { db } from "@/integrations/supabase/db";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
-import { localDateYMD } from "@/lib/dates";
 
-import { resolveExerciseIdsByLabel } from "@/services/exerciseResolution";
+import { resolveExerciseIds } from "@/services/exerciseResolution";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { GENERIC_ACTIVE_KEY, HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
 import { courseOfTemplate, templateSessionShape } from "@/lib/fitness/courses";
 import { orderedTemplateItems as orderedTemplateItemsPure } from "@/lib/fitness/workoutTemplates";
 import {
-  assertNoActiveWorkout,
-  workoutsRepo,
-  exercisesRepo,
-  exerciseSetsRepo,
-  workoutSegmentsRepo,
+  ACTIVE_KEY,
+  completeWorkout,
+  createExerciseWithSets,
+  createWorkoutSegments,
+  groupByField,
+  refreshAfterCompletion,
+  startActiveWorkout,
 } from "@/hooks/use-fitness";
-import { startActiveWorkoutExclusively } from "@/lib/fitness/activeWorkoutStart";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
-import { requestSyncFlush } from "@/lib/offline/syncFlush";
 import { logActivity } from "@/lib/activity";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
@@ -45,7 +44,6 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 // ============================================================
 
 const TEMPLATES_KEY = ["fitness", "workout_templates"];
-const ACTIVE_KEY = ["fitness", "active_workout"];
 
 interface WorkoutTemplateExerciseRow {
   id: string;
@@ -80,7 +78,6 @@ interface WorkoutTemplateSegmentRow {
   position: number;
   label: string;
   discipline: DisciplineId | null;
-  metric_key: string | null;
   metrics: Record<string, number | string>;
   exercise_reference_id: string | null;
   created_at: string;
@@ -116,28 +113,6 @@ interface TemplateRow {
   updated_at: string;
 }
 
-interface TemplateExerciseInsert {
-  template_id: string;
-  name: string;
-  position: number;
-  superset_group: number | null;
-  default_sets: number | null;
-  default_reps: number | null;
-  default_weight: number | null;
-  notes: string | null;
-  exercise_reference_id: string | null;
-}
-
-interface TemplateSegmentInsert {
-  template_id: string;
-  position: number;
-  label: string;
-  discipline: DisciplineId;
-  metric_key: string | null;
-  metrics: Record<string, number | string>;
-  exercise_reference_id: string | null;
-}
-
 /** Entrée éditable d'un exercice de modèle — utilisée pour créer/mettre à
  *  jour un modèle depuis l'éditeur (position dérivée de l'ordre du tableau). */
 interface TemplateExerciseInput {
@@ -154,7 +129,6 @@ interface TemplateExerciseInput {
 interface TemplateSegmentInput {
   label: string;
   discipline: DisciplineId;
-  metricKey?: string | null;
   metrics?: Record<string, number | string>;
 }
 
@@ -193,7 +167,6 @@ export function orderedTemplateItems(template: WorkoutTemplateRow): TemplateItem
           kind: "segment",
           label: item.label,
           discipline: item.discipline as DisciplineId,
-          metricKey: item.metric_key,
           metrics: item.metrics,
         },
   );
@@ -248,16 +221,6 @@ async function refreshTemplatesFromServer(userId: string): Promise<void> {
   }
 }
 
-function groupByField<T, K extends keyof T>(rows: T[], key: K): Map<T[K], T[]> {
-  const map = new Map<T[K], T[]>();
-  for (const row of rows) {
-    const list = map.get(row[key]) ?? [];
-    list.push(row);
-    map.set(row[key], list);
-  }
-  return map;
-}
-
 export function useWorkoutTemplates() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -300,82 +263,54 @@ export function useWorkoutTemplates() {
   });
 }
 
-/** Musculation hybride (2026-08-19) — remplace intégralement le contenu
- *  (exercices + blocs) d'un modèle depuis une liste ORDONNÉE unique, en
- *  éclatant vers les deux repositories tout en préservant `position` =
- *  index dans `items` (voir TemplateItemInput). Offline-first : remplace
- *  chaque enfant existant en local puis recrée depuis `items`. */
+/** Supprime les exercices et blocs d'un modèle dans le store local (le serveur le fait par cascade). */
+async function deleteTemplateItems(templateId: string, userId: string) {
+  for (const repo of [templateExercisesRepo, templateSegmentsRepo]) {
+    for (const row of await repo.list(userId)) {
+      if (row.template_id === templateId) await repo.remove(row.id, userId);
+    }
+  }
+}
+
+/** Remplace le contenu d'un modèle par `items` : une liste ordonnée unique, répartie entre les deux
+ *  tables, où `position` = index dans la liste. */
 async function replaceTemplateItems(
   templateId: string,
   userId: string,
   items: TemplateItemInput[],
 ) {
-  const existingExercises = (await templateExercisesRepo.list(userId)).filter(
-    (e) => e.template_id === templateId,
+  await deleteTemplateItems(templateId, userId);
+  const exerciseIds = await resolveExerciseIds(
+    items.map((item) =>
+      item.kind === "exercise"
+        ? { discipline: "muscu", label: item.name }
+        : { discipline: item.discipline, label: item.label },
+    ),
   );
-  for (const e of existingExercises) await templateExercisesRepo.remove(e.id, userId);
-  const existingSegments = (await templateSegmentsRepo.list(userId)).filter(
-    (s) => s.template_id === templateId,
-  );
-  for (const s of existingSegments) await templateSegmentsRepo.remove(s.id, userId);
-
-  if (items.length === 0) return;
-
-  const exerciseItems = items
-    .map((item, position) => ({ item, position }))
-    .filter(
-      (x): x is { item: TemplateExerciseInput & { kind: "exercise" }; position: number } =>
-        x.item.kind === "exercise",
-    );
-  const segmentItems = items
-    .map((item, position) => ({ item, position }))
-    .filter(
-      (x): x is { item: TemplateSegmentInput & { kind: "segment" }; position: number } =>
-        x.item.kind === "segment",
-    );
-
-  if (exerciseItems.length > 0) {
-    const idsByName = await resolveExerciseIdsByLabel(
-      "muscu",
-      exerciseItems.map((x) => x.item.name),
-    );
-    const rows: TemplateExerciseInsert[] = exerciseItems.map(({ item, position }) => ({
-      template_id: templateId,
-      name: item.name,
-      position,
-      superset_group: item.superset_group ?? null,
-      default_sets: item.default_sets ?? null,
-      default_reps: item.default_reps ?? null,
-      default_weight: item.default_weight ?? null,
-      notes: item.notes ?? null,
-      exercise_reference_id: idsByName.get(item.name) ?? null,
-    }));
-    for (const row of rows) await templateExercisesRepo.create(userId, row);
-  }
-
-  if (segmentItems.length > 0) {
-    // Résolution groupée par discipline (un item = une seule discipline,
-    // mais un modèle peut mélanger plusieurs disciplines de bloc).
-    const byDiscipline = new Map<DisciplineId, string[]>();
-    for (const { item } of segmentItems) {
-      const list = byDiscipline.get(item.discipline) ?? [];
-      list.push(item.label);
-      byDiscipline.set(item.discipline, list);
-    }
-    const idsByDiscipline = new Map<DisciplineId, Map<string, string | null>>();
-    for (const [discipline, labels] of byDiscipline) {
-      idsByDiscipline.set(discipline, await resolveExerciseIdsByLabel(discipline, labels));
-    }
-    const rows: TemplateSegmentInsert[] = segmentItems.map(({ item, position }) => ({
+  for (const [position, item] of items.entries()) {
+    const link = {
       template_id: templateId,
       position,
-      label: item.label,
-      discipline: item.discipline,
-      metric_key: item.metricKey ?? null,
-      metrics: item.metrics ?? {},
-      exercise_reference_id: idsByDiscipline.get(item.discipline)?.get(item.label) ?? null,
-    }));
-    for (const row of rows) await templateSegmentsRepo.create(userId, row);
+      exercise_reference_id: exerciseIds[position],
+    };
+    if (item.kind === "exercise") {
+      await templateExercisesRepo.create(userId, {
+        ...link,
+        name: item.name,
+        superset_group: item.superset_group ?? null,
+        default_sets: item.default_sets ?? null,
+        default_reps: item.default_reps ?? null,
+        default_weight: item.default_weight ?? null,
+        notes: item.notes ?? null,
+      });
+    } else {
+      await templateSegmentsRepo.create(userId, {
+        ...link,
+        label: item.label,
+        discipline: item.discipline,
+        metrics: item.metrics ?? {},
+      });
+    }
   }
 }
 
@@ -446,17 +381,7 @@ export function useDeleteWorkoutTemplate() {
   return useMutation({
     mutationFn: async (templateId: string) => {
       if (!user) throw new Error("Non authentifié");
-      // Cascade locale des exercices/blocs — le serveur le fait déjà via
-      // ON DELETE CASCADE (même pattern que useRecipes.useDeleteRecipe /
-      // use-fitness.cascadeDeleteWorkoutChildren).
-      const existingExercises = (await templateExercisesRepo.list(user.id)).filter(
-        (e) => e.template_id === templateId,
-      );
-      for (const e of existingExercises) await templateExercisesRepo.remove(e.id, user.id);
-      const existingSegments = (await templateSegmentsRepo.list(user.id)).filter(
-        (s) => s.template_id === templateId,
-      );
-      for (const s of existingSegments) await templateSegmentsRepo.remove(s.id, user.id);
+      await deleteTemplateItems(templateId, user.id);
       await templatesRepo.remove(templateId, user.id);
     },
     onSuccess: () => {
@@ -509,107 +434,51 @@ export function useStartWorkoutFromSavedTemplate() {
     mutationFn: async (template: WorkoutTemplateRow) => {
       if (!user) throw new Error("Non authentifié");
 
-      const today = localDateYMD();
-      // Garde : une seule séance active à la fois (même convention que
-      // useStartWorkoutFromTemplate / "Refaire en live"). AUD-06 : la garde
-      // passe par `assertNoActiveWorkout` — elle était jusqu'ici RECOPIÉE
-      // ici, un second exemplaire qu'il fallait penser à corriger — et forme
-      // avec la création une SECTION CRITIQUE (voir
-      // `lib/fitness/activeWorkoutStart.ts`).
-      // Cours encadré (Lagree, 2026-11-04) : le modèle démarre une séance
-      // « activité accompagnée » déjà remplie (zones, durée, salle). La clé
-      // `metadata.course` est ce que lit le trigger serveur pour verser l'XP
-      // de cours — le montant reste décidé par le serveur (INVARIANTS §3.1).
-      const shape = templateSessionShape(template);
-      const workout = await startActiveWorkoutExclusively(user.id, async () => {
-        await assertNoActiveWorkout(user.id);
-        return workoutsRepo.create(user.id, {
-          name: template.name,
-          date: today,
-          gym_location: shape.gymLocation,
-          status: "active",
-          discipline: shape.discipline,
-          metadata: shape.metadata,
-          duration_minutes: null,
-          notes: null,
-          level_before: null,
-          level_after: null,
-          xp_before: null,
-          xp_after: null,
-        });
+      // Cours encadré (Lagree) : le modèle démarre une séance déjà remplie (zones, durée, salle). La
+      // clé `metadata.course` est ce que lit le trigger serveur pour verser l'XP de cours.
+      const { gymLocation, discipline, metadata } = templateSessionShape(template);
+      const workout = await startActiveWorkout(user.id, {
+        name: template.name,
+        gym_location: gymLocation,
+        discipline,
+        metadata,
       });
 
-      const orderedExercises = [...template.exercises].sort((a, b) => a.position - b.position);
-      if (orderedExercises.length > 0) {
-        const exerciseIdsByName = await resolveExerciseIdsByLabel(
-          "muscu",
-          orderedExercises.map((e) => e.name),
-        );
-        for (const e of orderedExercises) {
-          const createdEx = await exercisesRepo.create(user.id, {
+      const exercises = [...template.exercises].sort((a, b) => a.position - b.position);
+      const exerciseIds = await resolveExerciseIds(
+        exercises.map((e) => ({ discipline: "muscu", label: e.name })),
+      );
+      for (const [index, e] of exercises.entries()) {
+        await createExerciseWithSets(
+          user.id,
+          {
             workout_id: workout.id,
             name: e.name,
             notes: e.notes,
             superset_group: e.superset_group,
-            sets: null,
-            reps: null,
-            weight: null,
-            image_path: null,
-            exercise_reference_id: exerciseIdsByName.get(e.name) ?? null,
+            exercise_reference_id: exerciseIds[index],
             position: e.position,
-            muscle_groups: null,
-          });
-          // Séries non validées, pré-remplies avec les valeurs par défaut
-          // du modèle (placeholders) — l'utilisateur les ajuste.
-          const count = Math.max(1, e.default_sets ?? 1);
-          for (let j = 0; j < count; j++) {
-            await exerciseSetsRepo.create(user.id, {
-              exercise_id: createdEx.id,
-              set_number: j + 1,
-              reps: e.default_reps,
-              weight: e.default_weight,
-              completed: false,
-              rest_seconds: null,
-              notes: null,
-              tempo: null,
-            });
-          }
-        }
+          },
+          // Séries non validées, pré-remplies avec les valeurs du modèle : l'utilisateur les ajuste.
+          Array.from({ length: Math.max(1, e.default_sets ?? 1) }, () => ({
+            reps: e.default_reps,
+            weight: e.default_weight,
+            completed: false,
+          })),
+        );
       }
 
-      // Musculation hybride (2026-08-19) — blocs métriques du modèle,
-      // offline-first via workoutSegmentsRepo (audit offline 28/08/2026).
-      const orderedSegments = [...template.segments].sort((a, b) => a.position - b.position);
-      if (orderedSegments.length > 0) {
-        const byDiscipline = new Map<DisciplineId, string[]>();
-        for (const s of orderedSegments) {
-          const discipline = s.discipline ?? "autre";
-          const list = byDiscipline.get(discipline) ?? [];
-          list.push(s.label);
-          byDiscipline.set(discipline, list);
-        }
-        const idsByDisciplineAndLabel = new Map<DisciplineId, Map<string, string | null>>();
-        for (const [discipline, labels] of byDiscipline) {
-          idsByDisciplineAndLabel.set(
-            discipline,
-            await resolveExerciseIdsByLabel(discipline, labels),
-          );
-        }
-        let segPosition = 0;
-        for (const s of orderedSegments) {
-          const discipline = s.discipline ?? "autre";
-          await workoutSegmentsRepo.create(user.id, {
-            workout_id: workout.id,
-            position: segPosition++,
+      await createWorkoutSegments(
+        user.id,
+        workout.id,
+        [...template.segments]
+          .sort((a, b) => a.position - b.position)
+          .map((s) => ({
             label: s.label,
-            metric_key: s.metric_key,
             metrics: s.metrics,
-            completed: false,
-            discipline,
-            exercise_id: idsByDisciplineAndLabel.get(discipline)?.get(s.label) ?? null,
-          });
-        }
-      }
+            discipline: s.discipline ?? "autre",
+          })),
+      );
 
       return workout.id;
     },
@@ -644,44 +513,22 @@ export function useLogCourseFromTemplate() {
       if (!user) throw new Error("Non authentifié");
       const course = courseOfTemplate(template);
       if (!course) throw new Error("Ce modèle n'est pas un cours.");
-      const shape = templateSessionShape(template);
-
-      const workout = await startActiveWorkoutExclusively(user.id, async () => {
-        await assertNoActiveWorkout(user.id);
-        return workoutsRepo.create(user.id, {
-          name: template.name,
-          date: localDateYMD(),
-          gym_location: shape.gymLocation,
-          status: "active",
-          discipline: shape.discipline,
-          metadata: shape.metadata,
-          duration_minutes: null,
-          notes: null,
-          level_before: null,
-          level_after: null,
-          xp_before: null,
-          xp_after: null,
-        });
+      const { gymLocation, discipline, metadata } = templateSessionShape(template);
+      const workout = await startActiveWorkout(user.id, {
+        name: template.name,
+        gym_location: gymLocation,
+        discipline,
+        metadata,
       });
-
-      await runExclusiveSessionClosure(workout.id, "finish", async () => {
-        await workoutsRepo.update(
-          workout.id,
-          user.id,
-          { duration_minutes: course.durationMinutes, status: "completed" },
-          { neverMergeIntoPendingCreate: true, dependsOnRecords: [] },
-        );
-      });
+      await runExclusiveSessionClosure(workout.id, "finish", () =>
+        completeWorkout(user.id, workout.id, { duration_minutes: course.durationMinutes }),
+      );
 
       return { workoutId: workout.id };
     },
     onSuccess: (_result, template) => {
       logActivity("workout", `Cours enregistré : ${template.name}`, {});
-      qc.invalidateQueries({ queryKey: ["fitness"] });
-      qc.invalidateQueries({ queryKey: ["user_activity"] });
-      qc.invalidateQueries({ queryKey: ["activity_streak"] });
-      qc.invalidateQueries({ queryKey: ["user_stats"] });
-      requestSyncFlush(user?.id);
+      refreshAfterCompletion(qc, user?.id);
     },
     onError: (e: Error) => toast.error(e.message),
   });

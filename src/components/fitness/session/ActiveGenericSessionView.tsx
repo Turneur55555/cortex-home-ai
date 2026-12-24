@@ -30,7 +30,6 @@ import { toast } from "sonner";
 import type { ActiveGenericSegment, ActiveGenericWorkout } from "@/hooks/useGenericActiveSession";
 import {
   useAddGenericSegment,
-  useCancelGenericActiveWorkout,
   useDeleteGenericSegment,
   useFinishGenericActiveWorkout,
   useReorderGenericSegment,
@@ -57,7 +56,7 @@ import { ExercisePickerSheet, type PickedExercise } from "../ExercisePickerSheet
 import { SegmentAnalysisSheet } from "./SegmentAnalysisSheet";
 import { DisciplineIcon } from "./DisciplineIcon";
 import { useFitnessStreak } from "@/hooks/useFitnessStreak";
-import { useWorkouts } from "@/hooks/use-fitness";
+import { useCancelWorkout, useWorkouts } from "@/hooks/use-fitness";
 import { DisciplineExerciseLibrarySheet } from "../DisciplineExerciseLibrarySheet";
 import { Portal } from "@/components/Portal";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
@@ -79,7 +78,7 @@ export function ActiveGenericSessionView({
 
   const addSegment = useAddGenericSegment();
   const finish = useFinishGenericActiveWorkout();
-  const cancel = useCancelGenericActiveWorkout();
+  const cancel = useCancelWorkout();
   const { data: recentLabels } = useRecentSegmentLabels(workout.discipline);
   // Addendum 3 (2026-07-15) : streak déjà 100% générique (useFitnessStreak ne
   // regarde que `date`, toutes disciplines confondues) — simplement jamais
@@ -163,7 +162,7 @@ export function ActiveGenericSessionView({
     try {
       await cancel.mutateAsync(workout.id);
     } catch {
-      // Message déjà affiché par `useCancelGenericActiveWorkout.onError`.
+      // Message déjà affiché par `useCancelWorkout.onError`.
     }
   };
 

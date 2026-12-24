@@ -15,11 +15,3 @@ export function formatPace(minPerKm: number): string {
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")} /km`;
 }
-
-/** Distance parcourue (km, arrondie à 0.1) pour une durée et une allure
- *  données. Utilisé pour dériver "Distance" quand seule la durée est
- *  demandée à l'utilisateur (cas le plus courant du Sensei course). */
-export function distanceForDuration(durationMinutes: number, paceMinPerKm: number): number {
-  if (!Number.isFinite(paceMinPerKm) || paceMinPerKm <= 0) return 0;
-  return Math.round((durationMinutes / paceMinPerKm) * 10) / 10;
-}

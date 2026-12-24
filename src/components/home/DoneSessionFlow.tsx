@@ -62,11 +62,5 @@ export function DoneSessionFlow({
     );
   }
 
-  return (
-    <SessionRewardScreen
-      workoutId={logged.workoutId}
-      title={logged.payload.name}
-      onContinue={() => setRecapOpen(true)}
-    />
-  );
+  return <SessionRewardScreen workoutId={logged.workoutId} onContinue={() => setRecapOpen(true)} />;
 }

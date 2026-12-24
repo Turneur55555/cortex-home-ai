@@ -19,7 +19,6 @@ const segment = (position: number, label: string, discipline = "course") => ({
   position,
   label,
   discipline,
-  metric_key: null,
   metrics: {},
 });
 

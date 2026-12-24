@@ -17,7 +17,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 // consultable hors connexion depuis les Chroniques.
 // ============================================================
 
-export const WORKOUT_ANALYSES_QUERY_ROOT = ["fitness", "workout_analyses"] as const;
+const WORKOUT_ANALYSES_QUERY_ROOT = ["fitness", "workout_analyses"] as const;
 
 interface WorkoutAnalysisRow {
   id: string;

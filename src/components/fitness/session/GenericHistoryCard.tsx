@@ -24,11 +24,7 @@ import { sessionDateLabel } from "@/lib/fitness/sessionDateLabel";
 import { useDeleteWorkout, useUpdateWorkoutName } from "@/hooks/use-fitness";
 import { useStartGenericActiveWorkout } from "@/hooks/useGenericActiveSession";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
-import {
-  isReadyEngine,
-  type DisciplineId,
-  type LiveSegmentSeed,
-} from "@/lib/fitness/engines/types";
+import { type DisciplineId, type LiveSegmentSeed } from "@/lib/fitness/engines/types";
 import { adaptWorkoutRow, type PersistedWorkoutRow } from "@/lib/fitness/engines/adaptRow";
 import { groupByExerciseLabel } from "@/lib/fitness/segmentStats";
 import { WorkoutDeleteDialog } from "@/components/fitness/WorkoutDeleteDialog";
@@ -66,11 +62,8 @@ export function GenericHistoryCard({
   const updateName = useUpdateWorkoutName();
   const repeatLive = useStartGenericActiveWorkout();
 
-  const entry = ENGINE_REGISTRY[workout.discipline as DisciplineId];
-  const engine = entry && isReadyEngine(entry) ? entry : null;
-  // Discipline inconnue ou pas encore branchée — filet de sécurité, ne
-  // devrait pas arriver puisque SeancesTab route déjà sur cardVariant.
-  if (!engine) return null;
+  const engine = ENGINE_REGISTRY[workout.discipline as DisciplineId];
+  if (!engine?.toSessionView) return null;
 
   const draft = adaptWorkoutRow(workout, engine.id);
   const view = engine.toSessionView(draft);

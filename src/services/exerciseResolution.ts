@@ -10,9 +10,7 @@
 // d'écriture par libellé existant — aucun chemin de LECTURE ne change
 // encore (voir memory cortex-phase3-progress-2026-07). exercise_id reste
 // nullable partout ; une erreur de résolution ne doit jamais bloquer
-// l'écriture principale (voir appelants dans use-fitness.ts et
-// useGenericActiveSession.ts, qui encapsulent l'appel dans un try/catch
-// local).
+// l'écriture principale (voir `tryResolveExerciseId`).
 //
 // Concurrence : s'appuie sur la contrainte unique (discipline_id, name)
 // posée sur exercise_reference en Étape 0. L'upsert ciblé sur ces deux
@@ -148,39 +146,34 @@ export async function resolveExerciseId(
   return data?.id ?? null;
 }
 
-/**
- * Résout par lot (dédoublonné par libellé exact) un ensemble de libellés
- * pour UNE discipline, jamais bloquant : un échec de résolution pour un
- * libellé donné retombe sur `null` dans la map retournée plutôt que de
- * lever une exception (l'écriture principale — insert `exercises` ou
- * `metadata.segments` — ne doit jamais être empêchée par un incident de
- * résolution, voir tête de fichier).
- *
- * Centralisé ici (Étape 4.5) plutôt que dupliqué dans chaque hook
- * appelant : `useAddWorkout` (use-fitness.ts, musculation + segments
- * génériques) et `useStartWorkoutFromSavedTemplate`
- * (useWorkoutTemplates.ts, démarrage depuis un modèle sauvegardé)
- * partagent désormais le même point d'entrée, conformément au principe
- * "une seule logique de résolution" (voir
- * cortex-exercice-referentiel-principes).
- */
-export async function resolveExerciseIdsByLabel(
+/** Comme `resolveExerciseId`, sans jamais bloquer l'écriture principale : `null` en cas d'échec
+ *  (y compris hors connexion). */
+export async function tryResolveExerciseId(
   discipline: DisciplineId,
-  labels: string[],
-): Promise<Map<string, string | null>> {
-  const unique = Array.from(new Set(labels));
-  const resolved = await Promise.all(
-    unique.map(async (label): Promise<[string, string | null]> => {
-      try {
-        return [label, await resolveExerciseId(discipline, label)];
-      } catch (e) {
-        console.error(
-          `[Phase3] resolveExerciseId(${discipline}) a échoué pour "${label}" — écriture principale non bloquée`,
-          e,
-        );
-        return [label, null];
-      }
+  label: string,
+): Promise<string | null> {
+  try {
+    return await resolveExerciseId(discipline, label);
+  } catch (e) {
+    console.error(
+      `[Phase3] resolveExerciseId(${discipline}) a échoué pour "${label}" — écriture principale non bloquée`,
+      e,
+    );
+    return null;
+  }
+}
+
+/** Identités d'une liste d'exercices, dans l'ordre reçu ; un même libellé n'est résolu qu'une fois. */
+export function resolveExerciseIds(
+  items: ReadonlyArray<{ discipline: DisciplineId; label: string }>,
+): Promise<Array<string | null>> {
+  const pending = new Map<string, Promise<string | null>>();
+  return Promise.all(
+    items.map(({ discipline, label }) => {
+      const key = `${discipline}/${label}`;
+      const id = pending.get(key) ?? tryResolveExerciseId(discipline, label);
+      pending.set(key, id);
+      return id;
     }),
   );
-  return new Map(resolved);
 }

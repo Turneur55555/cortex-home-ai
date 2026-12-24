@@ -132,5 +132,3 @@ export function useDisciplineSegmentHistory(
     },
   });
 }
-
-export { useUserDisciplineSegmentInstances };

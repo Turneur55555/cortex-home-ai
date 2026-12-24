@@ -34,11 +34,7 @@ describe("buildSenseiBriefing", () => {
       bestPR: null,
       recoveryMap: new Map(),
     });
-    expect(briefing.recentDisciplines).toEqual([
-      { discipline: "hyrox", lastDate: "2026-07-07" },
-      { discipline: "muscu", lastDate: "2026-07-05" },
-      { discipline: "course", lastDate: "2026-07-04" },
-    ]);
+    expect(briefing.recentDisciplines).toEqual(["hyrox", "muscu", "course"]);
   });
 
   it("traite une discipline absente comme 'muscu' (compatibilité lignes historiques)", () => {
@@ -47,7 +43,7 @@ describe("buildSenseiBriefing", () => {
       bestPR: null,
       recoveryMap: new Map(),
     });
-    expect(briefing.recentDisciplines).toEqual([{ discipline: "muscu", lastDate: "2026-07-07" }]);
+    expect(briefing.recentDisciplines).toEqual(["muscu"]);
   });
 
   it("résume la récupération musculaire sans jamais l'inventer pour d'autres disciplines", () => {

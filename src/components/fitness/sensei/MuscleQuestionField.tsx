@@ -1,16 +1,4 @@
-// ============================================================
-// Champ de question "muscles" — spécifique à la Musculation.
-//
-// Déplacé tel quel depuis CoachSheet.tsx (phase 2) : aucune logique
-// n'a changé, seul l'emplacement a bougé pour que CoachSheet devienne
-// un orchestrateur générique. Ce fichier reste le SEUL endroit du
-// code qui connaît la notion d'alias musculaire ("jambes") ou de
-// détection cardio — aucune autre discipline n'en a besoin.
-//
-// Branché dans le Sensei via le registre de renderers custom
-// (senseiCustomRenderers.tsx), jamais importé directement par
-// l'orchestrateur générique.
-// ============================================================
+// Choix des muscles d'une séance Sensei, avec leur état de récupération.
 
 import { BatteryWarning } from "lucide-react";
 import { MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
@@ -19,46 +7,42 @@ import {
   worstStatus,
   selectionRecovery,
   buildAiRecoveryContext,
-  type AiRecoveryItem,
 } from "@/lib/fitness/recoveryAdvice";
 import {
   inferSenseiAutoProfile,
   type AutoProfileWorkout,
-  type SenseiAutoProfile,
 } from "@/lib/fitness/engines/senseiAutoProfile";
+import type { StrengthContext } from "@/lib/fitness/engines/strengthEngine";
 
-type MuscleDomainOption = { id: MuscleId; label: string };
-type MuscleAliasOption = { id: "jambes"; label: string; isAlias: true; resolves: MuscleId[] };
-type MuscleCardioOption = { id: "cardio"; label: string; isCardio: true };
-type MuscleOption = MuscleDomainOption | MuscleAliasOption | MuscleCardioOption;
-
-// Only the major groups shown in the coach UI — not all 14 MUSCLE_META entries.
-// Labels are sourced from MUSCLE_META so they stay in sync with the domain.
-const MUSCLE_OPTIONS: MuscleOption[] = [
-  { id: "pectoraux", label: MUSCLE_META.pectoraux.label },
-  { id: "dos", label: MUSCLE_META.dos.label },
-  { id: "epaules", label: MUSCLE_META.epaules.label },
-  { id: "biceps", label: MUSCLE_META.biceps.label },
-  { id: "triceps", label: MUSCLE_META.triceps.label },
-  { id: "fessiers", label: MUSCLE_META.fessiers.label },
-  { id: "abdos", label: MUSCLE_META.abdos.label },
-  { id: "jambes", label: "Jambes", isAlias: true, resolves: ["quadriceps", "ischio", "fessiers"] },
-  { id: "cardio", label: "Cardio", isCardio: true },
-];
-
-// Muscles fins du domaine sollicités par une option UI (vide pour le cardio).
-function optionMuscleIds(opt: MuscleOption): MuscleId[] {
-  if ("isCardio" in opt) return [];
-  if ("isAlias" in opt) return opt.resolves;
-  return [opt.id];
+interface MuscleOption {
+  id: string;
+  label: string;
+  /** Muscles du domaine sollicités — vide pour le cardio. */
+  muscles: MuscleId[];
 }
+
+const muscleOption = (id: MuscleId): MuscleOption => ({
+  id,
+  label: MUSCLE_META[id].label,
+  muscles: [id],
+});
+
+// Seulement les grands groupes, pas les 14 entrées de MUSCLE_META.
+const MUSCLE_OPTIONS: MuscleOption[] = [
+  muscleOption("pectoraux"),
+  muscleOption("dos"),
+  muscleOption("epaules"),
+  muscleOption("biceps"),
+  muscleOption("triceps"),
+  muscleOption("fessiers"),
+  muscleOption("abdos"),
+  { id: "jambes", label: "Jambes", muscles: ["quadriceps", "ischio", "fessiers"] },
+  { id: "cardio", label: "Cardio", muscles: [] },
+];
 
 // Résout les sélections UI → MuscleId[] du domaine (cardio ignoré, alias étendus).
 export function resolveMuscleIds(selected: string[]): MuscleId[] {
-  return selected.flatMap((id) => {
-    const opt = MUSCLE_OPTIONS.find((o) => o.id === id);
-    return opt ? optionMuscleIds(opt) : [];
-  });
+  return selected.flatMap((id) => MUSCLE_OPTIONS.find((o) => o.id === id)?.muscles ?? []);
 }
 
 // Le profil brut calcule des candidats "jamais pratiqués" sur TOUS les
@@ -66,16 +50,12 @@ export function resolveMuscleIds(selected: string[]): MuscleId[] {
 // pour LA sélection de cette séance, et on resserre le nombre envoyé à l'IA.
 const MAX_NEVER_DONE_FOR_SESSION = 5;
 
-/** Contexte Sensei (SenseiContext) pour StrengthWorkoutEngine : calculé par
- *  l'app à partir de la récupération musculaire connue et de l'historique de
- *  séances, jamais demandé à l'utilisateur (niveau/objectif ne sont plus des
- *  questions — voir senseiAutoProfile.ts). Seul point d'entrée utilisé par le
- *  registre de builders de contexte par discipline (voir senseiCustomRenderers.tsx). */
+/** Récupération et profil d'entraînement déduits de l'historique, jamais demandés à l'utilisateur. */
 export function buildMuscuSenseiContext(
   selectedMuscleOptionIds: string[],
   recoveryMap: Map<MuscleId, MuscleRecovery>,
   workouts: ReadonlyArray<AutoProfileWorkout> | null | undefined,
-): { recovery: AiRecoveryItem[]; autoProfile: SenseiAutoProfile } {
+): StrengthContext {
   const selectedIds = resolveMuscleIds(selectedMuscleOptionIds);
   const selectedIdSet = new Set(selectedIds);
   const profile = inferSenseiAutoProfile(workouts);
@@ -108,10 +88,7 @@ export function MuscleQuestionField({
   );
   // Alternatives prêtes : options non sélectionnées dont tous les muscles sont 'ready'.
   const readyOptions = MUSCLE_OPTIONS.filter(
-    (o) =>
-      !("isCardio" in o) &&
-      !value.includes(o.id) &&
-      worstStatus(optionMuscleIds(o), recoveryMap) === "ready",
+    (o) => !value.includes(o.id) && worstStatus(o.muscles, recoveryMap) === "ready",
   );
   const hasRecoveryData = recoveryMap.size > 0;
 
@@ -120,7 +97,7 @@ export function MuscleQuestionField({
       <div className="flex flex-wrap gap-2">
         {MUSCLE_OPTIONS.map((m) => {
           const active = value.includes(m.id);
-          const status = "isCardio" in m ? "unknown" : worstStatus(optionMuscleIds(m), recoveryMap);
+          const status = worstStatus(m.muscles, recoveryMap);
           const showDot = hasRecoveryData && status !== "unknown";
           return (
             <button

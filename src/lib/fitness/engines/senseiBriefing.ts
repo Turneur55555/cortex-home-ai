@@ -1,22 +1,5 @@
-// ============================================================
-// Sensei briefing (Phase 8) — assemble les informations que le Sensei
-// (et demain le Planner Engine) doivent CONNAÎTRE avant de dialoguer :
-// dernières disciplines pratiquées, statistiques principales, dernier
-// record, récupération disponible.
-//
-// Fonction PURE (zéro import React, zéro décision) : elle ne choisit
-// JAMAIS quelle discipline proposer ni ne pré-remplit aucune réponse —
-// c'est exactement la frontière documentée dans SenseiContext (types.ts) :
-// "un WorkoutEngine ne décide jamais lui-même quoi proposer". Ce fichier
-// prépare seulement les données ; CoachSheet.tsx les AFFICHE (lecture
-// seule), il ne les utilise pour rien d'automatique. Le futur Planner
-// Engine consommera cette même fonction pour, lui, décider.
-//
-// "Derniers records" reste honnêtement limité à la musculation (seule
-// discipline avec un vrai PR chiffré aujourd'hui — cf. la limite déjà
-// documentée en Phase 5 sur "Allure moyenne" pour Course) : pas de
-// record inventé pour HYROX/Course/Cardio/Guidé.
-// ============================================================
+// Repères affichés à l'ouverture de Sensei : dernières disciplines, record, récupération. Purement
+// informatif — aucune réponse n'en est déduite.
 
 import type { DisciplineId } from "./types";
 import type { MuscleId } from "@/lib/fitness/muscleMapping";
@@ -24,13 +7,11 @@ import type { MuscleRecovery } from "@/lib/fitness/recovery";
 
 export interface SenseiBriefing {
   /** Disciplines pratiquées récemment, les plus récentes en premier, dédupliquées (max 3). */
-  recentDisciplines: Array<{ discipline: DisciplineId; lastDate: string }>;
-  /** Sur l'échantillon fourni (borné par useWorkouts(), 60 lignes max) — un
-   *  repère pour le Sensei, pas un compteur exact (voir workoutsCountTotal
-   *  côté achievements pour le vrai total serveur si besoin un jour). */
+  recentDisciplines: DisciplineId[];
+  /** Sur l'échantillon fourni (borné par useWorkouts()), pas un total exact. */
   totalSessions: number;
   weeklySessions: number;
-  /** Musculation uniquement — voir en-tête de fichier. */
+  /** Musculation uniquement : seule discipline avec un record chiffré. */
   bestPR: { name: string; weight: number } | null;
   recovery: {
     readyCount: number;
@@ -48,15 +29,9 @@ interface BuildSenseiBriefingInput {
 }
 
 export function buildSenseiBriefing(input: BuildSenseiBriefingInput): SenseiBriefing {
-  const recentDisciplines: Array<{ discipline: DisciplineId; lastDate: string }> = [];
-  const seen = new Set<DisciplineId>();
-  for (const w of input.workouts) {
-    const discipline = ((w.discipline as DisciplineId | null) ?? "muscu") as DisciplineId;
-    if (seen.has(discipline)) continue;
-    seen.add(discipline);
-    recentDisciplines.push({ discipline, lastDate: w.date });
-    if (recentDisciplines.length >= 3) break;
-  }
+  const recentDisciplines = [
+    ...new Set(input.workouts.map((w) => (w.discipline as DisciplineId | null) ?? "muscu")),
+  ].slice(0, 3);
 
   const weekStart = new Date();
   weekStart.setDate(weekStart.getDate() - 7);

@@ -10,11 +10,10 @@
 // aucune duplication de la logique de bibliothèque existante.
 // ============================================================
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Hammer } from "lucide-react";
-import { listEngines } from "@/lib/fitness/engines/registry";
-import { isReadyEngine } from "@/lib/fitness/engines/types";
+import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { DisciplineIcon } from "@/components/fitness/session/DisciplineIcon";
 import { RankIllustration } from "@/components/rpg/RankIllustration";
@@ -22,6 +21,8 @@ import type { RankAggregate } from "@/components/fitness/RankAggregator";
 import { DisciplineExerciseLibrarySheet } from "@/components/fitness/DisciplineExerciseLibrarySheet";
 import { EASE_OUT, stagger } from "@/components/rpg/premium/tokens";
 import { ModuleSectionTitle } from "../livreParts";
+
+const DISCIPLINES = Object.values(ENGINE_REGISTRY).filter((e) => e.id !== "autre");
 
 export function ForgeModule({
   rankAggregate,
@@ -32,10 +33,6 @@ export function ForgeModule({
    *  dans SeancesTab — partagé avec l'accès pendant une séance active. */
   onOpenCatalog: () => void;
 }) {
-  const disciplines = useMemo(
-    () => listEngines().filter((e) => isReadyEngine(e) && e.id !== "autre"),
-    [],
-  );
   const [libraryDiscipline, setLibraryDiscipline] = useState<DisciplineId | null>(null);
 
   const handlePick = (discipline: DisciplineId) => {
@@ -53,7 +50,7 @@ export function ForgeModule({
       </ModuleSectionTitle>
 
       <ul className="flex flex-col gap-2">
-        {disciplines.map((d, i) => {
+        {DISCIPLINES.map((d, i) => {
           const muscuRank = d.id === "muscu" ? rankAggregate.best?.rank : null;
           return (
             <motion.li
