@@ -17,16 +17,20 @@
 // (recipe-import-instagram.ts). Les autres sont déclarées avec `null` dans
 // SOURCE_HANDLERS — ajouter une source future = une entrée ici, rien d'autre.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkRateLimit,recordRateLimit } from "./rate-limit.ts";
-import { RecipeImportError,type RecipeExtraction,type RecipeSourceKind,type SourceHandler } from "./recipe-import.ts";
+import { checkRateLimit, recordRateLimit } from "./rate-limit.ts";
+import {
+  RecipeImportError,
+  type RecipeExtraction,
+  type RecipeSourceKind,
+  type SourceHandler,
+} from "./recipe-import.ts";
 import { instagramSourceHandler } from "./recipe-import-instagram.ts";
 import {
-bumpReanalysisHistory,
-createUserRecipeFromExtraction,
-findCachedRecipe,
-findUserRecipe,
-refreshCachedRecipe,
-saveCachedRecipe,
+  bumpReanalysisHistory,
+  createUserRecipeFromExtraction,
+  findCachedRecipe,
+  findUserRecipe,
+  saveCachedRecipe,
 } from "./recipe-db.ts";
 
 const SOURCE_HANDLERS: Record<RecipeSourceKind, SourceHandler | null> = {
@@ -48,12 +52,7 @@ const SOURCE_LABELS: Record<RecipeSourceKind, string> = {
 };
 
 function isRecipeSourceKind(v: unknown): v is RecipeSourceKind {
-  return (
-    typeof v === "string" &&
-    (["instagram", "tiktok", "youtube-shorts", "local-video", "photo", "recipe-url"] as const).includes(
-      v as RecipeSourceKind,
-    )
-  );
+  return typeof v === "string" && Object.hasOwn(SOURCE_HANDLERS, v);
 }
 
 interface RecipeImportDeps {
@@ -66,156 +65,104 @@ interface RecipeImportDeps {
   openaiApiKey: string | null;
 }
 
-function errorBody(message: string): Record<string, unknown> {
-  return { error: message, code: "server_error" };
-}
+const refuse = (message: string) => new RecipeImportError("server_error", message);
 
-function errorFromException(
-  err: unknown,
-  fallback = "Erreur inattendue lors de l'import. Réessaie.",
-): Record<string, unknown> {
-  if (err instanceof RecipeImportError) return { error: err.message, code: err.code };
-  return { error: fallback, code: "server_error" };
-}
-
-/** Toujours HTTP 200 côté appelant — le corps distingue succès (`recipe`) et échec (`error`/`code`). */
-export async function handleRecipeImport(rawBody: unknown, deps: RecipeImportDeps): Promise<Record<string, unknown>> {
-  if (!deps.geminiApiKey) return errorBody("Service IA indisponible (aucune clé API configurée).");
-
-  const { source, input } = (rawBody ?? {}) as { source?: unknown; input?: { kind?: unknown; value?: unknown } };
-  if (!isRecipeSourceKind(source)) return errorBody("Source inconnue.");
-  if (!input || input.kind !== "url" || typeof input.value !== "string" || !input.value.trim()) {
-    return errorBody("Entrée invalide (lien attendu).");
+/** Corps de réponse : le résultat, ou `{ error, code }` — toujours HTTP 200 côté appelant. */
+async function answer(
+  run: () => Promise<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof RecipeImportError) return { error: e.message, code: e.code };
+    console.error("[recipe-import] erreur imprévue :", e);
+    return { error: "Erreur inattendue lors de l'import. Réessaie.", code: "server_error" };
   }
+}
 
+/** Vérifie la demande ; renvoie la source, le lien normalisé et de quoi analyser le post. */
+function readRequest(body: Record<string, unknown>, deps: RecipeImportDeps) {
+  const { geminiApiKey, openaiApiKey, userSupa, admin, userId } = deps;
+  if (!geminiApiKey) throw refuse("Service IA indisponible (aucune clé API configurée).");
+
+  const { source } = body;
+  const input = body.input as { kind?: unknown; value?: unknown } | undefined;
+  if (!isRecipeSourceKind(source)) throw refuse("Source inconnue.");
+  if (input?.kind !== "url" || typeof input.value !== "string" || !input.value.trim()) {
+    throw refuse("Entrée invalide (lien attendu).");
+  }
   const handler = SOURCE_HANDLERS[source];
   if (!handler) {
-    return errorBody(`${SOURCE_LABELS[source]} arrive bientôt. Pour l'instant, seul Instagram est disponible.`);
+    throw refuse(
+      `${SOURCE_LABELS[source]} arrive bientôt. Pour l'instant, seul Instagram est disponible.`,
+    );
   }
+  const sourceUrl = handler.validate(input.value);
 
-  let normalizedUrl: string;
-  try {
-    normalizedUrl = handler.validate(input.value);
-  } catch (e) {
-    return errorFromException(e);
-  }
-
-  const { userSupa, admin, userId } = deps;
-
-  // 1) Déjà associée à CET utilisateur ? Aucun coût, aucun risque de doublon.
-  const mine = await findUserRecipe(userSupa, userId, normalizedUrl);
-  if (mine) {
-    return {
-      recipe: { ...mine.extraction, sourceKind: source, sourceUrl: normalizedUrl, recipeId: mine.id },
-      cached: true,
-    };
-  }
-
-  // 2) Déjà analysée par N'IMPORTE QUEL utilisateur ? Réutilise sans jamais
-  // rappeler l'IA ni recalculer les macros — seule une association DB pour
-  // cet utilisateur est créée (étape 4 ci-dessous).
-  let extraction: RecipeExtraction | null = admin ? await findCachedRecipe(admin, source, normalizedUrl) : null;
-  const fromGlobalCache = extraction != null;
-
-  if (!extraction) {
+  /** Analyse le post par l'IA et range le résultat dans le cache partagé. */
+  const analyze = async (): Promise<RecipeExtraction> => {
     const rl = await checkRateLimit(userSupa, userId, "recipe_import", 10);
-    if (!rl.ok) return errorBody(`Limite atteinte (${rl.count}/10 imports par heure). Réessaie plus tard.`);
-
-    try {
-      extraction = await handler.run(normalizedUrl, {
-        geminiApiKey: deps.geminiApiKey,
-        openaiApiKey: deps.openaiApiKey,
-      });
-    } catch (e) {
-      return errorFromException(e);
+    if (!rl.ok) {
+      throw refuse(`Limite atteinte (${rl.count}/10 imports par heure). Réessaie plus tard.`);
     }
-
-    if (admin) {
-      extraction = await saveCachedRecipe(admin, source, normalizedUrl, extraction);
-    }
+    const extraction = await handler.run(sourceUrl, { geminiApiKey, openaiApiKey });
+    if (admin) await saveCachedRecipe(admin, source, sourceUrl, extraction);
     await recordRateLimit(userSupa, userId, "recipe_import");
-  }
-
-  // 4) Association DB pour cet utilisateur — jamais d'appel IA ici, que ce
-  // soit une extraction fraîche ou tirée du cache.
-  let recipeId: string;
-  try {
-    recipeId = await createUserRecipeFromExtraction(userSupa, userId, source, normalizedUrl, extraction);
-  } catch (e) {
-    return errorFromException(e, "Impossible d'enregistrer la recette.");
-  }
-
-  return {
-    recipe: { ...extraction, sourceKind: source, sourceUrl: normalizedUrl, recipeId },
-    cached: fromGlobalCache,
+    return extraction;
   };
+
+  return { source, sourceUrl, analyze };
+}
+
+export function handleRecipeImport(
+  body: Record<string, unknown>,
+  deps: RecipeImportDeps,
+): Promise<Record<string, unknown>> {
+  return answer(async () => {
+    const { source, sourceUrl, analyze } = readRequest(body, deps);
+    const { userSupa, admin, userId } = deps;
+    const recipe = (extraction: RecipeExtraction, recipeId: string) => ({
+      ...extraction,
+      sourceKind: source,
+      sourceUrl,
+      recipeId,
+    });
+
+    // 1) Déjà associée à CET utilisateur ? Aucun coût, aucun risque de doublon.
+    const mine = await findUserRecipe(userSupa, userId, sourceUrl);
+    if (mine) return { recipe: recipe(mine.extraction, mine.id), cached: true };
+
+    // 2) Déjà analysée par N'IMPORTE QUEL utilisateur ? Ni IA, ni recalcul des macros.
+    const cached = admin && (await findCachedRecipe(admin, source, sourceUrl));
+    const extraction = cached ?? (await analyze());
+
+    // 3) Association pour cet utilisateur : une écriture en base, jamais d'appel IA.
+    const recipeId = await createUserRecipeFromExtraction(
+      userSupa,
+      userId,
+      source,
+      sourceUrl,
+      extraction,
+    );
+    return { recipe: recipe(extraction, recipeId), cached: cached !== null };
+  });
 }
 
 /**
- * "Réanalyser la recette" — repart du lien source enregistré et relance TOUT
- * le pipeline (jamais de lecture cache/association existante, contrairement
- * à `handleRecipeImport`), pour que l'utilisateur puisse comparer l'ancienne
- * et la nouvelle analyse avant de choisir de mettre à jour sa recette. Ne
- * touche JAMAIS `recipes`/`recipe_ingredients` ici — la fiche retournée est
- * appliquée par le frontend via `useUpdateRecipe` (même mutation que pour une
- * modification manuelle) uniquement si l'utilisateur valide. Rafraîchit tout
- * de même le cache global (bénéficie aux futurs imports du même lien) et
- * l'historique de réanalyse (compte à chaque tentative, appliquée ou non).
+ * « Réanalyser la recette » : relance l'analyse depuis le lien enregistré, sans lire ni le cache ni la
+ * recette existante. Ne touche JAMAIS `recipes`/`recipe_ingredients` : la fiche retournée n'est
+ * appliquée par l'application que si l'utilisateur la valide. Le cache partagé et l'historique de
+ * réanalyse sont mis à jour à chaque tentative.
  */
-export async function handleRecipeReanalyze(
-  rawBody: unknown,
+export function handleRecipeReanalyze(
+  body: Record<string, unknown>,
   deps: RecipeImportDeps,
 ): Promise<Record<string, unknown>> {
-  if (!deps.geminiApiKey) return errorBody("Service IA indisponible (aucune clé API configurée).");
-
-  const { source, input, recipeId } = (rawBody ?? {}) as {
-    source?: unknown;
-    input?: { kind?: unknown; value?: unknown };
-    recipeId?: unknown;
-  };
-  if (!isRecipeSourceKind(source)) return errorBody("Source inconnue.");
-  if (!input || input.kind !== "url" || typeof input.value !== "string" || !input.value.trim()) {
-    return errorBody("Entrée invalide (lien attendu).");
-  }
-
-  const handler = SOURCE_HANDLERS[source];
-  if (!handler) {
-    return errorBody(`${SOURCE_LABELS[source]} arrive bientôt. Pour l'instant, seul Instagram est disponible.`);
-  }
-
-  let normalizedUrl: string;
-  try {
-    normalizedUrl = handler.validate(input.value);
-  } catch (e) {
-    return errorFromException(e);
-  }
-
-  const { userSupa, admin, userId } = deps;
-
-  const rl = await checkRateLimit(userSupa, userId, "recipe_import", 10);
-  if (!rl.ok) return errorBody(`Limite atteinte (${rl.count}/10 imports par heure). Réessaie plus tard.`);
-
-  let extraction: RecipeExtraction;
-  try {
-    extraction = await handler.run(normalizedUrl, {
-      geminiApiKey: deps.geminiApiKey,
-      openaiApiKey: deps.openaiApiKey,
-    });
-  } catch (e) {
-    return errorFromException(e);
-  }
-
-  if (admin) {
-    extraction = await refreshCachedRecipe(admin, source, normalizedUrl, extraction);
-  }
-  await recordRateLimit(userSupa, userId, "recipe_import");
-
-  const ownedRecipeId = typeof recipeId === "string" && recipeId ? recipeId : null;
-  if (ownedRecipeId) {
-    await bumpReanalysisHistory(userSupa, ownedRecipeId);
-  }
-
-  return {
-    recipe: { ...extraction, sourceKind: source, sourceUrl: normalizedUrl, recipeId: ownedRecipeId },
-  };
+  return answer(async () => {
+    const { source, sourceUrl, analyze } = readRequest(body, deps);
+    const extraction = await analyze();
+    const recipeId = typeof body.recipeId === "string" && body.recipeId ? body.recipeId : null;
+    if (recipeId) await bumpReanalysisHistory(deps.userSupa, recipeId);
+    return { recipe: { ...extraction, sourceKind: source, sourceUrl, recipeId } };
+  });
 }

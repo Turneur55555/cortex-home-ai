@@ -3,21 +3,24 @@
 // variantes structurées. La sanitation/validation stricte est la
 // responsabilité de recipe-variant-engine.ts — ce module ne fait que parler à
 // l'IA et parser sa réponse brute.
-import { INGREDIENT_CATEGORIES } from "./recipe-import.ts";
-import type { RecipeVariantRequestType,RecipeVariantSourceSnapshot } from "./recipe-variants.ts";
+import { AI_TIMEOUT, askGemini, toolArguments } from "./ai.ts";
+import { INGREDIENT_SCHEMA, perServingSchema } from "./recipe-import.ts";
+import type { RecipeVariantRequestType, RecipeVariantSourceSnapshot } from "./recipe-variants.ts";
 import { RecipeVariantError } from "./recipe-variants.ts";
 
 const RECIPE_VARIANTS_TOOL = {
   type: "function",
   function: {
     name: "save_recipe_variants",
-    description: "Enregistrer exactement 3 variantes réellement différentes de la recette originale",
+    description:
+      "Enregistrer exactement 3 variantes réellement différentes de la recette originale",
     parameters: {
       type: "object",
       properties: {
         variants: {
           type: "array",
-          description: "Exactement 3 variantes, chacune complète et cohérente (jamais une simple renomination d'ingrédient).",
+          description:
+            "Exactement 3 variantes, chacune complète et cohérente (jamais une simple renomination d'ingrédient).",
           minItems: 3,
           maxItems: 3,
           items: {
@@ -26,49 +29,34 @@ const RECIPE_VARIANTS_TOOL = {
               name: { type: "string", description: "Nom du plat pour cette variante" },
               explanation: {
                 type: "string",
-                description: "Courte explication (1-2 phrases) de la modification apportée par rapport à la recette originale.",
+                description:
+                  "Courte explication (1-2 phrases) de la modification apportée par rapport à la recette originale.",
               },
               servings: { type: "number", description: "Nombre de portions de cette variante" },
               instructions: {
                 type: "string",
-                description: "Méthode/instructions complètes adaptées à cette variante — la recette entière doit rester cohérente avec la substitution, pas seulement l'ingrédient renommé.",
+                description:
+                  "Méthode/instructions complètes adaptées à cette variante — la recette entière doit rester cohérente avec la substitution, pas seulement l'ingrédient renommé.",
               },
               ingredients: {
                 type: "array",
-                description: "Liste complète des ingrédients de la variante (pas seulement ceux modifiés), avec quantité et masse estimée.",
-                items: {
-                  type: "object",
-                  properties: {
-                    name: { type: "string" },
-                    quantity: { type: "number", description: "Quantité dans l'unité affichée" },
-                    unit: { type: "string", description: "Unité affichée (g, cl, pièce, c. à soupe, ...)" },
-                    grams: { type: "number", description: "Masse normalisée en grammes (0 si non estimable)" },
-                    category: {
-                      type: "string",
-                      description: "Rayon de courses le plus adapté pour cet ingrédient.",
-                      enum: [...INGREDIENT_CATEGORIES],
-                    },
-                  },
-                  required: ["name", "quantity", "unit", "grams", "category"],
-                  additionalProperties: false,
-                },
+                description:
+                  "Liste complète des ingrédients de la variante (pas seulement ceux modifiés), avec quantité et masse estimée.",
+                items: INGREDIENT_SCHEMA,
                 minItems: 1,
               },
-              per_serving: {
-                type: "object",
-                description: "Macros RECALCULÉES à partir des ingrédients et quantités de CETTE variante, pour UNE SEULE portion.",
-                properties: {
-                  calories: { type: "number" },
-                  proteins: { type: "number", description: "Protéines en g" },
-                  carbs: { type: "number", description: "Glucides en g" },
-                  fats: { type: "number", description: "Lipides en g" },
-                  fiber: { type: "number", description: "Fibres en g" },
-                },
-                required: ["calories", "proteins", "carbs", "fats", "fiber"],
-                additionalProperties: false,
-              },
+              per_serving: perServingSchema(
+                "Macros RECALCULÉES à partir des ingrédients et quantités de CETTE variante, pour UNE SEULE portion.",
+              ),
             },
-            required: ["name", "explanation", "servings", "instructions", "ingredients", "per_serving"],
+            required: [
+              "name",
+              "explanation",
+              "servings",
+              "instructions",
+              "ingredients",
+              "per_serving",
+            ],
             additionalProperties: false,
           },
         },
@@ -77,10 +65,12 @@ const RECIPE_VARIANTS_TOOL = {
       additionalProperties: false,
     },
   },
-} as const;
+};
 
 function formatSourceRecipe(recipe: RecipeVariantSourceSnapshot): string {
-  const lines = recipe.ingredients.map((i) => `- ${i.name} : ${i.quantity} ${i.unit}${i.grams ? ` (${i.grams} g)` : ""}`);
+  const lines = recipe.ingredients.map(
+    (i) => `- ${i.name} : ${i.quantity} ${i.unit}${i.grams ? ` (${i.grams} g)` : ""}`,
+  );
   return [
     `Nom : ${recipe.name}`,
     `Portions : ${recipe.servings}`,
@@ -132,27 +122,6 @@ Règles strictes, pour CHAQUE variante :
 Retourne STRICTEMENT du JSON via tool calling. Tout le texte en FRANÇAIS.`;
 }
 
-interface ToolCallResponse {
-  choices?: Array<{
-    message?: { tool_calls?: Array<{ function: { arguments: string } }> };
-  }>;
-}
-
-function parseToolCall(aiJson: unknown): Record<string, unknown> | null {
-  const calls = (aiJson as ToolCallResponse)?.choices?.[0]?.message?.tool_calls;
-  if (!calls || calls.length === 0) return null;
-  try {
-    const parsed = JSON.parse(calls[0].function.arguments);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-function isTimeout(e: unknown): boolean {
-  return e instanceof DOMException && e.name === "TimeoutError";
-}
-
 /**
  * Appelle Gemini 2.5 Flash UNE SEULE FOIS (tool calling forcé) et retourne le
  * JSON brut — non sanitisé (recipe-variant-engine.ts s'en charge). Jamais de
@@ -162,37 +131,18 @@ export async function callGeminiForVariants(
   geminiApiKey: string,
   systemPrompt: string,
 ): Promise<Record<string, unknown>> {
-  let res: Response;
-  try {
-    res = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${geminiApiKey}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(45_000),
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
-        messages: [{ role: "system", content: systemPrompt }],
-        tools: [RECIPE_VARIANTS_TOOL],
-        tool_choice: { type: "function", function: { name: "save_recipe_variants" } },
-      }),
-    });
-  } catch (e) {
-    if (isTimeout(e)) throw new RecipeVariantError("timeout", "La génération des variantes a pris trop de temps. Réessaie.");
-    throw new RecipeVariantError("ai_error", "Le service d'analyse IA est temporairement indisponible.");
+  const message = await askGemini(
+    { messages: [{ role: "system", content: systemPrompt }], tool: RECIPE_VARIANTS_TOOL },
+    geminiApiKey,
+  ).catch((e) => {
+    throw new RecipeVariantError(e.status === AI_TIMEOUT ? "timeout" : "ai_error", e.message);
+  });
+  const variants = toolArguments(message);
+  if (!variants) {
+    throw new RecipeVariantError(
+      "ai_error",
+      "L'IA n'a pas pu générer de variantes valides. Réessaie.",
+    );
   }
-
-  if (!res.ok) {
-    const body = await res.text();
-    console.error("[recipe-variant-tool] Gemini error:", res.status, body.slice(0, 500));
-    if (res.status === 429) throw new RecipeVariantError("ai_error", "Limite Gemini atteinte, réessaie dans quelques instants.");
-    if (res.status === 402) throw new RecipeVariantError("ai_error", "Crédits Gemini épuisés.");
-    if (res.status === 401) throw new RecipeVariantError("ai_error", "Clé Gemini invalide.");
-    throw new RecipeVariantError("ai_error", "Le service d'analyse IA est temporairement indisponible.");
-  }
-
-  const json = await res.json();
-  const raw = parseToolCall(json);
-  if (!raw) {
-    throw new RecipeVariantError("ai_error", "L'IA n'a pas pu générer de variantes valides. Réessaie.");
-  }
-  return raw;
+  return variants;
 }

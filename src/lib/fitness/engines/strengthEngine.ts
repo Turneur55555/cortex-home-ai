@@ -8,7 +8,6 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { GYMS } from "@/lib/fitness/config";
-import type { AiRecoveryItem } from "@/lib/fitness/recoveryAdvice";
 import { buildSenseiExplanation, type SenseiAutoProfile } from "./senseiAutoProfile";
 import { buildCardioRunSegment, buildHyroxPrepSegments } from "./hyroxEngine";
 import type { DisciplineId, SenseiAnswers, SenseiQuestionSpec, WorkoutTemplate } from "./types";
@@ -57,11 +56,6 @@ export const STRENGTH_QUESTIONS: SenseiQuestionSpec[] = [
 ];
 
 /** Données calculées par l'app, jamais demandées à l'utilisateur. */
-export interface StrengthContext {
-  recovery: AiRecoveryItem[];
-  autoProfile: SenseiAutoProfile;
-}
-
 export interface GeneratedSession {
   template: WorkoutTemplate;
   gymLocation: string | undefined;
@@ -95,11 +89,10 @@ function toWorkoutTemplate(result: CoachWorkoutResponse): WorkoutTemplate {
 
 export async function generateStrengthSession(
   answers: SenseiAnswers,
-  { recovery, autoProfile }: StrengthContext,
+  autoProfile: SenseiAutoProfile,
 ): Promise<GeneratedSession> {
   const { data, error } = await supabase.functions.invoke("coach-workout", {
     body: {
-      mode: "muscu",
       muscles: answers.muscles,
       duration_minutes: Number(answers.duration_minutes) || 45,
       equipment: answers.equipment,
@@ -125,7 +118,6 @@ export async function generateStrengthSession(
         fatigue: autoProfile.fatigue,
         weakPoints: autoProfile.weakPoints,
       },
-      recovery,
     },
   });
   if (error) throw new Error(error.message);

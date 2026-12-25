@@ -33,13 +33,16 @@ export async function setCachedResult(
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + ttlHours);
 
-    await supa.from("ai_cache").upsert({
-      cache_key: cacheKey,
-      function_name: functionName,
-      result,
-      user_id: userId,
-      expires_at: expiresAt.toISOString(),
-    }, { onConflict: "cache_key" });
+    await supa.from("ai_cache").upsert(
+      {
+        cache_key: cacheKey,
+        function_name: functionName,
+        result,
+        user_id: userId,
+        expires_at: expiresAt.toISOString(),
+      },
+      { onConflict: "cache_key" },
+    );
   } catch (e) {
     console.error("[ai-cache] Erreur écriture cache:", e);
     // Ne pas bloquer si le cache échoue

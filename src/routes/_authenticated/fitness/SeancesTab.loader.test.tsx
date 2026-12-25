@@ -67,9 +67,6 @@ vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
 vi.mock("@/components/fitness/WorkoutCard", () => ({ WorkoutCard: () => <div /> }));
 vi.mock("@/components/fitness/RepeatLiveConfirmDialog", () => stub("RepeatLiveConfirmDialog"));
 vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
-vi.mock("@/components/fitness/session/GenericSessionReviewSheet", () =>
-  stub("GenericSessionReviewSheet"),
-);
 vi.mock("@/components/fitness/StartWorkoutSheet", () => stub("StartWorkoutSheet"));
 vi.mock("@/components/fitness/templates/NewSessionSheet", () => stub("NewSessionSheet"));
 vi.mock("@/components/fitness/templates/SavedTemplatesSheet", () => stub("SavedTemplatesSheet"));
@@ -81,10 +78,6 @@ vi.mock("@/components/fitness/session/ActiveGenericSessionView", () => ({
   ActiveGenericSessionView: () => <div data-testid="stub-ActiveGenericSessionView" />,
 }));
 vi.mock("@/components/fitness/ExerciseCatalogSheet", () => stub("ExerciseCatalogSheet"));
-vi.mock("@/components/fitness/PostWorkoutAnalysisSheet", () => stub("PostWorkoutAnalysisSheet"));
-vi.mock("@/components/fitness/session/GenericPostWorkoutAnalysisSheet", () =>
-  stub("GenericPostWorkoutAnalysisSheet"),
-);
 vi.mock("@/components/fitness/session/SessionRewardScreen", () => stub("SessionRewardScreen"));
 vi.mock("@/components/fitness/session/SessionRecapScreen", () => stub("SessionRecapScreen"));
 vi.mock("@/components/fitness/chronique/ChroniquePage", () => stub("ChroniquePage"));

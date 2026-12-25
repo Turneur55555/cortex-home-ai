@@ -17,12 +17,6 @@ interface MealItem {
   fats: number;
 }
 
-export interface MealAnalysisResult {
-  items: MealItem[];
-  meal?: string;
-  confidence?: number;
-}
-
 /** Fragment de schéma JSON (tool calling) commun à un aliment détecté. */
 export const MEAL_ITEM_SCHEMA = {
   type: "object",

@@ -7,14 +7,8 @@ import type { WorkoutAnalysis } from "@/components/fitness/WorkoutAnalysisConten
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 // ============================================================
-// Lecture des bilans IA persistés — Phase C, lot V2 (§8.2 du doc de
-// phase). La table `workout_analyses` est écrite par la fonction Edge
-// `analyze-workout` depuis le 29/06 (un bilan par séance, UNIQUE
-// workout_id, RLS propriétaire) — nécessite le réseau (appel IA), reste
-// online-only en ÉCRITURE. La LECTURE, elle, est offline-first (CLAUDE.md,
-// vague Cœur Fitness) : même pattern lecture-hydrate-fallback-local que
-// `useRecipes()` — un bilan déjà consulté une fois en ligne reste
-// consultable hors connexion depuis les Chroniques.
+// Lecture des bilans IA de séance (`workout_analyses`, un par séance). Plus aucun n'est généré ; ceux
+// qui existent restent consultables, hors connexion compris.
 // ============================================================
 
 const WORKOUT_ANALYSES_QUERY_ROOT = ["fitness", "workout_analyses"] as const;

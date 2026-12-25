@@ -35,6 +35,40 @@ export const INGREDIENT_CATEGORIES = [
 
 export type IngredientCategory = (typeof INGREDIENT_CATEGORIES)[number];
 
+// ─── Schémas des outils imposés à l'IA (import et variantes) ─────────────────
+
+export const INGREDIENT_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    quantity: { type: "number", description: "Quantité dans l'unité affichée" },
+    unit: { type: "string", description: "Unité affichée (g, cl, pièce, c. à soupe, ...)" },
+    grams: { type: "number", description: "Masse normalisée en grammes (0 si non estimable)" },
+    category: {
+      type: "string",
+      description: "Rayon de courses le plus adapté pour cet ingrédient.",
+      enum: [...INGREDIENT_CATEGORIES],
+    },
+  },
+  required: ["name", "quantity", "unit", "grams", "category"],
+  additionalProperties: false,
+};
+
+/** Macros d'UNE portion. */
+export const perServingSchema = (description: string) => ({
+  type: "object",
+  description,
+  properties: {
+    calories: { type: "number" },
+    proteins: { type: "number", description: "Protéines en g" },
+    carbs: { type: "number", description: "Glucides en g" },
+    fats: { type: "number", description: "Lipides en g" },
+    fiber: { type: "number", description: "Fibres en g" },
+  },
+  required: ["calories", "proteins", "carbs", "fats", "fiber"],
+  additionalProperties: false,
+});
+
 export interface RecipeIngredientExtraction {
   name: string;
   quantity: number;
@@ -94,7 +128,10 @@ export interface SourceHandler {
   /** Valide + normalise l'URL/fichier reçu ; lève une `RecipeImportError("invalid_url", ...)` sinon. */
   validate(rawValue: string): string;
   /** Exécute le pipeline complet (cache miss uniquement) et retourne la fiche extraite. */
-  run(value: string, env: { geminiApiKey: string; openaiApiKey: string | null }): Promise<RecipeExtraction>;
+  run(
+    value: string,
+    env: { geminiApiKey: string; openaiApiKey: string | null },
+  ): Promise<RecipeExtraction>;
 }
 
 // ─── Erreurs typées — un code par famille de cause, pour un message précis ────

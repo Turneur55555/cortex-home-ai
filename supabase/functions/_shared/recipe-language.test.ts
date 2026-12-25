@@ -1,5 +1,5 @@
-import { describe,expect,it } from "vitest";
-import { buildLanguageDirective,detectLanguage } from "./recipe-language.ts";
+import { describe, expect, it } from "vitest";
+import { buildLanguageDirective, detectLanguage } from "./recipe-language.ts";
 import { computeRecipeExtraction } from "./nutrition-engine.ts";
 
 const FR_CAPTION =
@@ -10,12 +10,6 @@ const ES_CAPTION =
   "Receta de pollo con crema 🍗 Ingredientes: 2 tazas de arroz, 1 cucharada de mantequilla, sal y pimienta. Hacer en el horno y luego anadir la crema. #receta @chef.paul";
 
 describe("detectLanguage", () => {
-  
-
-  
-
-  
-
   it("retourne 'unknown' sans signal textuel exploitable", () => {
     expect(detectLanguage(null, undefined)).toBe("unknown");
     expect(detectLanguage("@chef.paul #foodporn 🍗")).toBe("unknown");
@@ -69,7 +63,13 @@ describe("fiche finale — original conservé et quantités intactes", () => {
         servings: 2,
         ingredients: [
           { name: "Riz", quantity: 2, unit: "tasses", grams: 370, category: "Épicerie" },
-          { name: "Beurre", quantity: 1, unit: "c. à soupe", grams: 14, category: "Produits laitiers" },
+          {
+            name: "Beurre",
+            quantity: 1,
+            unit: "c. à soupe",
+            grams: 14,
+            category: "Produits laitiers",
+          },
         ],
         per_serving: { calories: 420, proteins: 8, carbs: 70, fats: 12, fiber: 2 },
       },

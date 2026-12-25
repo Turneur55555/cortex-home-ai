@@ -109,16 +109,6 @@ export interface ComparisonReport {
 
 // ── Recommandations ─────────────────────────────────────────────────────────
 
-export type RecommendationType =
-  | "augmenter_charge"
-  | "augmenter_reps"
-  | "ajouter_serie"
-  | "modifier_amplitude"
-  | "ralentir_excentrique"
-  | "ameliorer_technique"
-  | "augmenter_frequence"
-  | "recuperer";
-
 export interface Recommendation {
   /** Priorité 1 (haute) → 3 (basse), pour le tri. */
   priority: 1 | 2 | 3;

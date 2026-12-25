@@ -3,16 +3,12 @@
 import { BatteryWarning } from "lucide-react";
 import { MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
 import { RECOVERY_COLORS, RECOVERY_LABELS, type MuscleRecovery } from "@/lib/fitness/recovery";
-import {
-  worstStatus,
-  selectionRecovery,
-  buildAiRecoveryContext,
-} from "@/lib/fitness/recoveryAdvice";
+import { worstStatus, selectionRecovery } from "@/lib/fitness/recoveryAdvice";
 import {
   inferSenseiAutoProfile,
   type AutoProfileWorkout,
+  type SenseiAutoProfile,
 } from "@/lib/fitness/engines/senseiAutoProfile";
-import type { StrengthContext } from "@/lib/fitness/engines/strengthEngine";
 
 interface MuscleOption {
   id: string;
@@ -50,22 +46,18 @@ export function resolveMuscleIds(selected: string[]): MuscleId[] {
 // pour LA sélection de cette séance, et on resserre le nombre envoyé à l'IA.
 const MAX_NEVER_DONE_FOR_SESSION = 5;
 
-/** Récupération et profil d'entraînement déduits de l'historique, jamais demandés à l'utilisateur. */
-export function buildMuscuSenseiContext(
+/** Profil d'entraînement déduit de l'historique, jamais demandé à l'utilisateur. */
+export function senseiProfileFor(
   selectedMuscleOptionIds: string[],
-  recoveryMap: Map<MuscleId, MuscleRecovery>,
   workouts: ReadonlyArray<AutoProfileWorkout> | null | undefined,
-): StrengthContext {
-  const selectedIds = resolveMuscleIds(selectedMuscleOptionIds);
-  const selectedIdSet = new Set(selectedIds);
+): SenseiAutoProfile {
+  const selected = new Set(resolveMuscleIds(selectedMuscleOptionIds));
   const profile = inferSenseiAutoProfile(workouts);
-  const relevantNeverDone = profile.neverDoneExercises
-    .filter((c) => c.muscles.some((m) => selectedIdSet.has(m)))
-    .slice(0, MAX_NEVER_DONE_FOR_SESSION);
-
   return {
-    recovery: buildAiRecoveryContext(selectedIds, recoveryMap),
-    autoProfile: { ...profile, neverDoneExercises: relevantNeverDone },
+    ...profile,
+    neverDoneExercises: profile.neverDoneExercises
+      .filter((c) => c.muscles.some((m) => selected.has(m)))
+      .slice(0, MAX_NEVER_DONE_FOR_SESSION),
   };
 }
 

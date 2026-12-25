@@ -20,7 +20,7 @@ import {
   formatAnswerForSummary,
   isAnswerValid,
 } from "@/components/fitness/sensei/QuestionRenderer";
-import { buildMuscuSenseiContext } from "@/components/fitness/sensei/MuscleQuestionField";
+import { senseiProfileFor } from "@/components/fitness/sensei/MuscleQuestionField";
 import { useWorkouts } from "@/hooks/use-fitness";
 import { useSenseiTrainingHistory } from "@/hooks/useSenseiTrainingHistory";
 import { computePRs } from "@/utils/fitness/exercise-stats";
@@ -73,11 +73,7 @@ export function CoachSheet({
     mutationFn: () =>
       generateStrengthSession(
         answers,
-        buildMuscuSenseiContext(
-          Array.isArray(answers.muscles) ? answers.muscles : [],
-          recoveryMap,
-          senseiHistory,
-        ),
+        senseiProfileFor(Array.isArray(answers.muscles) ? answers.muscles : [], senseiHistory),
       ),
     onSuccess: (session) => {
       toast.success("Séance générée — ajuste-la avant d'enregistrer", {

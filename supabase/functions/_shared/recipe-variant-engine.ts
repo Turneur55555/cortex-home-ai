@@ -4,25 +4,10 @@
 // invalide doit être REJETÉE plutôt que silencieusement complétée : mieux
 // vaut un message d'erreur clair côté utilisateur qu'une recette corrompue
 // enregistrable en un clic. Réutilise les mêmes bornes numériques que le
-// reste du pipeline recette (safeNum, sanitizeCategory).
+// reste du pipeline recette (safeNum, sanitizeIngredient).
 import { safeNum } from "./recipe-import.ts";
-import { sanitizeCategory } from "./nutrition-engine.ts";
-import { RecipeVariantError, type RecipeVariantIngredient, type RecipeVariantResult } from "./recipe-variants.ts";
-
-function sanitizeIngredients(raw: unknown): RecipeVariantIngredient[] {
-  if (!Array.isArray(raw) || raw.length === 0) return [];
-  return raw.slice(0, 40).map((it) => {
-    const i = (it ?? {}) as Record<string, unknown>;
-    const grams = safeNum(i.grams, 0);
-    return {
-      name: typeof i.name === "string" && i.name.trim() ? i.name.trim().slice(0, 150) : "",
-      quantity: safeNum(i.quantity, 1),
-      unit: typeof i.unit === "string" && i.unit.trim() ? i.unit.trim().slice(0, 30) : "pièce",
-      grams: grams > 0 ? grams : null,
-      category: sanitizeCategory(i.category),
-    };
-  });
-}
+import { sanitizeIngredient } from "./nutrition-engine.ts";
+import { RecipeVariantError, type RecipeVariantResult } from "./recipe-variants.ts";
 
 function sanitizeOneVariant(raw: unknown, index: number): RecipeVariantResult {
   const v = (raw ?? {}) as Record<string, unknown>;
@@ -34,17 +19,29 @@ function sanitizeOneVariant(raw: unknown, index: number): RecipeVariantResult {
 
   const explanation = typeof v.explanation === "string" ? v.explanation.trim().slice(0, 400) : "";
   if (!explanation) {
-    throw new RecipeVariantError("ai_error", `Variante ${index + 1} invalide : explication manquante.`);
+    throw new RecipeVariantError(
+      "ai_error",
+      `Variante ${index + 1} invalide : explication manquante.`,
+    );
   }
 
-  const instructions = typeof v.instructions === "string" ? v.instructions.trim().slice(0, 4000) : "";
+  const instructions =
+    typeof v.instructions === "string" ? v.instructions.trim().slice(0, 4000) : "";
   if (!instructions) {
-    throw new RecipeVariantError("ai_error", `Variante ${index + 1} invalide : instructions manquantes.`);
+    throw new RecipeVariantError(
+      "ai_error",
+      `Variante ${index + 1} invalide : instructions manquantes.`,
+    );
   }
 
-  const ingredients = sanitizeIngredients(v.ingredients);
+  const ingredients = (Array.isArray(v.ingredients) ? v.ingredients : [])
+    .slice(0, 40)
+    .map((i) => sanitizeIngredient(i, ""));
   if (ingredients.length === 0 || ingredients.some((i) => !i.name)) {
-    throw new RecipeVariantError("ai_error", `Variante ${index + 1} invalide : ingrédients manquants ou incomplets.`);
+    throw new RecipeVariantError(
+      "ai_error",
+      `Variante ${index + 1} invalide : ingrédients manquants ou incomplets.`,
+    );
   }
 
   const ps = (v.per_serving ?? {}) as Record<string, unknown>;
@@ -62,7 +59,10 @@ function sanitizeOneVariant(raw: unknown, index: number): RecipeVariantResult {
     perServing.fats < 0 ||
     perServing.fiber < 0
   ) {
-    throw new RecipeVariantError("ai_error", `Variante ${index + 1} invalide : macros manquantes ou incohérentes.`);
+    throw new RecipeVariantError(
+      "ai_error",
+      `Variante ${index + 1} invalide : macros manquantes ou incohérentes.`,
+    );
   }
 
   const servings = Math.max(1, Math.round(safeNum(v.servings, 1)) || 1);
@@ -86,7 +86,10 @@ export function sanitizeRecipeVariants(raw: Record<string, unknown>): RecipeVari
   // identiques en nom (l'IA aurait généré 3 copies au lieu de 3 propositions).
   const uniqueNames = new Set(variants.map((v) => v.name.toLowerCase()));
   if (uniqueNames.size === 1) {
-    throw new RecipeVariantError("ai_error", "Les 3 variantes générées ne sont pas suffisamment différentes. Réessaie.");
+    throw new RecipeVariantError(
+      "ai_error",
+      "Les 3 variantes générées ne sont pas suffisamment différentes. Réessaie.",
+    );
   }
 
   return variants;

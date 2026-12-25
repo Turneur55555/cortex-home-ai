@@ -1,72 +1,73 @@
 // Analyse les noms d'exercices personnalisés et identifie leurs groupes musculaires via Gemini.
-import { createClient } from "@supabase/supabase-js";
-import { checkRateLimit, recordRateLimit } from "../_shared/rate-limit.ts";
+import { askGemini, toolArguments } from "../_shared/ai.ts";
+import {
+  limitPerHour,
+  promptText,
+  readBody,
+  requireUser,
+  serve,
+  UserError,
+} from "../_shared/edge.ts";
 
 const VALID_MUSCLES = [
-  "pectoraux", "dos", "epaules", "biceps", "triceps",
-  "abdos", "obliques", "quadriceps", "ischio", "fessiers",
-  "mollets", "trapeze", "avant-bras", "lombaires",
+  "pectoraux",
+  "dos",
+  "epaules",
+  "biceps",
+  "triceps",
+  "abdos",
+  "obliques",
+  "quadriceps",
+  "ischio",
+  "fessiers",
+  "mollets",
+  "trapeze",
+  "avant-bras",
+  "lombaires",
 ];
 
-function buildCors(req: Request) {
-  const origin = req.headers.get("origin") ?? "";
-  const isAllowed =
-    /^https:\/\/[a-z0-9-]+\.lovable\.app$/.test(origin) ||
-    /^https:\/\/[a-z0-9-]+\.lovableproject\.com$/.test(origin) ||
-    /^http:\/\/localhost(:\d+)?$/.test(origin);
-  const allow = isAllowed ? origin : "https://cortex-home-ai.lovable.app";
-  return {
-    "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    Vary: "Origin",
-  };
-}
+const TOOL = {
+  type: "function",
+  function: {
+    name: "save_muscle_analysis",
+    description: "Enregistrer l'analyse musculaire des exercices",
+    parameters: {
+      type: "object",
+      properties: {
+        results: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string", description: "Nom de l'exercice (identique à l'entrée)" },
+              muscles: {
+                type: "array",
+                items: { type: "string" },
+                description: "Groupes musculaires principaux",
+              },
+            },
+            required: ["name", "muscles"],
+          },
+        },
+      },
+      required: ["results"],
+      additionalProperties: false,
+    },
+  },
+};
 
-Deno.serve(async (req) => {
-  const corsHeaders = buildCors(req);
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+serve("analyze-exercise-muscles", { crash: "Erreur lors de l'analyse" }, async (req) => {
+  const { supa, userId } = await requireUser(req);
+  const countUse = await limitPerHour(supa, userId, "analyze_exercise_muscles", 60);
 
-  const fail = (msg: string, status = 400, internal?: unknown) => {
-    if (internal) console.error("[analyze-exercise-muscles]", msg, internal);
-    return new Response(JSON.stringify({ error: msg }), {
-      status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  };
+  const { exercises: rawNames } = await readBody(req);
+  if (!Array.isArray(rawNames) || rawNames.length === 0 || rawNames.length > 20) {
+    throw new UserError("Envoie entre 1 et 20 noms d'exercices");
+  }
+  const exercises = rawNames.map((n) => promptText(n, 150)).filter((n) => n.length >= 2);
+  if (exercises.length === 0) throw new UserError("Aucun nom valide");
 
-  try {
-    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-    if (!GEMINI_API_KEY) return fail("Service indisponible", 500, "GEMINI_API_KEY manquant");
-
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-    const SUPABASE_ANON = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
-    const auth = req.headers.get("Authorization") ?? "";
-    const supa = createClient(SUPABASE_URL, SUPABASE_ANON, {
-      global: { headers: { Authorization: auth } },
-    });
-    const { data: userData, error: userErr } = await supa.auth.getUser();
-    if (userErr || !userData.user) return fail("Non authentifié", 401, userErr);
-
-    const rl = await checkRateLimit(supa, userData.user.id, "analyze_exercise_muscles", 60);
-    if (!rl.ok) return fail("Limite atteinte. Réessaie plus tard.", 429);
-
-    const body = await req.json();
-    const rawNames: unknown = body.exercises;
-    if (!Array.isArray(rawNames) || rawNames.length === 0 || rawNames.length > 20) {
-      return fail("Envoie entre 1 et 20 noms d'exercices", 400);
-    }
-    const exercises: string[] = rawNames
-      // Assainissement volontaire des caractères de contrôle : un nom
-      // d'exercice est un champ libre injecté dans un prompt LLM ; la
-      // plage de contrôle est l'objet même de la règle, pas un oubli.
-      // eslint-disable-next-line no-control-regex
-      .map((n) => (typeof n === "string" ? n.replace(/[\u0000-\u001F\u007F<>]/g, " ").trim().slice(0, 150) : ""))
-      .filter((n) => n.length >= 2);
-
-    if (exercises.length === 0) return fail("Aucun nom valide", 400);
-
-    const prompt = `Tu es un expert en anatomie et en musculation. Pour chaque exercice ci-dessous, identifie les groupes musculaires principaux sollicités.
+  const prompt = `Tu es un expert en anatomie et en musculation. Pour chaque exercice ci-dessous, identifie les groupes musculaires principaux sollicités.
 
 Groupes disponibles : ${VALID_MUSCLES.join(", ")}.
 
@@ -79,79 +80,21 @@ Règles :
 Exercices à analyser :
 ${exercises.map((n, i) => `${i + 1}. ${n}`).join("\n")}`;
 
-    const tool = {
-      type: "function",
-      function: {
-        name: "save_muscle_analysis",
-        description: "Enregistrer l'analyse musculaire des exercices",
-        parameters: {
-          type: "object",
-          properties: {
-            results: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  name: { type: "string", description: "Nom de l'exercice (identique à l'entrée)" },
-                  muscles: {
-                    type: "array",
-                    items: { type: "string" },
-                    description: "Groupes musculaires principaux",
-                  },
-                },
-                required: ["name", "muscles"],
-              },
-            },
-          },
-          required: ["results"],
-          additionalProperties: false,
-        },
-      },
-    };
+  const message = await askGemini({
+    messages: [{ role: "user", content: prompt }],
+    tool: TOOL,
+    timeoutMs: 30_000,
+  });
+  const results = toolArguments(message)?.results as
+    | Array<{ name: string; muscles?: string[] }>
+    | undefined;
+  if (!results) throw new UserError("Réponse IA invalide", 502);
 
-    const aiRes = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${GEMINI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        signal: AbortSignal.timeout(30_000),
-        body: JSON.stringify({
-          model: "gemini-2.5-flash",
-          messages: [{ role: "user", content: prompt }],
-          tools: [tool],
-          tool_choice: { type: "function", function: { name: "save_muscle_analysis" } },
-        }),
-      },
-    );
-
-    if (!aiRes.ok) {
-      const txt = await aiRes.text();
-      console.error("[analyze-exercise-muscles] AI error:", aiRes.status, txt.slice(0, 300));
-      return fail("Erreur IA. Réessaie dans un instant.", 502);
-    }
-
-    const aiJson = await aiRes.json();
-    const call = aiJson.choices?.[0]?.message?.tool_calls?.[0];
-    if (!call) return fail("Réponse IA invalide", 502);
-    const parsed = JSON.parse(call.function.arguments) as {
-      results: Array<{ name: string; muscles: string[] }>;
-    };
-
-    // Validate + sanitize muscle names
-    const sanitized = parsed.results.map((r) => ({
+  await countUse();
+  return {
+    results: results.map((r) => ({
       name: r.name,
       muscles: (r.muscles ?? []).filter((m) => VALID_MUSCLES.includes(m)),
-    }));
-
-    await recordRateLimit(supa, userData.user.id, "analyze_exercise_muscles");
-
-    return new Response(JSON.stringify({ results: sanitized }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    return fail("Erreur lors de l'analyse", 500, e);
-  }
+    })),
+  };
 });

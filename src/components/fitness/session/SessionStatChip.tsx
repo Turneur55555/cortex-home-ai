@@ -1,8 +1,4 @@
-// ============================================================
-// Puce de statistique générique ("Durée" / "45 min") — brique de base
-// du kit UI de séance. Utilisée par SessionSummaryCard et
-// SessionSegmentList, jamais par une discipline directement.
-// ============================================================
+// Puce de statistique d'une séance (« Durée » / « 45 min »).
 
 import type { SessionStat } from "@/lib/fitness/engines/types";
 

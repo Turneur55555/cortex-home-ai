@@ -1,20 +1,7 @@
 // ============================================================
-// Rendu partagé du BILAN de séance — Phase C, lot V2.
-//
-// Extrait de PostWorkoutAnalysisSheet.tsx (musculation, inchangé dans son
-// comportement) pour être réutilisé par trois écrans sans duplication :
-// 1. le bilan post-clôture musculation (PostWorkoutAnalysisSheet),
-// 2. le bilan post-clôture générique (session/GenericPostWorkoutAnalysisSheet),
-// 3. la relecture d'un bilan depuis les Chroniques (StoredWorkoutAnalysisSheet)
-//    — le bilan est déjà persisté dans `workout_analyses` par la fonction
-//    Edge analyze-workout depuis le 29/06, mais n'était JAMAIS relu (voir
-//    docs/architecture/phase-c-convergence-ux-finale.md, §8.2).
-//
-// Le contrat JSON (WorkoutAnalysis) est UNIQUE pour toutes les disciplines
-// — même schéma que la fonction Edge, seules les descriptions de prompt
-// changent côté serveur. `variant` n'ajuste que les libellés de section
-// (vocabulaire muscles vs zones/axes de travail) : équivalence, jamais
-// deux structures parallèles.
+// Affichage d'un bilan IA de séance enregistré dans `workout_analyses` (relu depuis les Chroniques).
+// Plus aucun bilan n'est généré depuis juillet 2026 : ceux qui existent restent consultables.
+// `variant` n'ajuste que les libellés de section (muscles, ou zones de travail).
 // ============================================================
 
 import {
@@ -34,7 +21,7 @@ import {
 } from "lucide-react";
 import { Portal } from "@/components/Portal";
 
-// ── Contrat JSON du bilan (identique à la sortie de l'Edge analyze-workout) ──
+// ── Contenu JSON d'un bilan ──
 
 export type WorkoutAnalysis = {
   summary: {

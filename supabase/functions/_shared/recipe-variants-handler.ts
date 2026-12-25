@@ -1,7 +1,7 @@
 // Orchestration de POST /recipe-variants — extrait de recipe-variants/index.ts
 // pour être testable directement (aucune dépendance à `Deno.serve`/`Deno.env`
 // ici, uniquement des dépendances injectées), même pattern que
-// recipe-import-handler.ts. Endpoint STATELESS (comme recipe-assistant) : le
+// recipe-import-handler.ts. Endpoint STATELESS : le
 // client envoie un snapshot de la recette déjà chargée, aucune lecture DB
 // serveur, aucune écriture ici — la persistance ("Enregistrer comme nouvelle
 // recette") est un insert direct côté client (useSaveRecipeVariantAsRecipe),
@@ -12,11 +12,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkRateLimit, recordRateLimit } from "./rate-limit.ts";
 import { safeNum } from "./recipe-import.ts";
-import { sanitizeCategory } from "./nutrition-engine.ts";
+import { sanitizeIngredient } from "./nutrition-engine.ts";
 import {
   isRecipeVariantRequestType,
   RecipeVariantError,
-  type RecipeVariantIngredient,
   type RecipeVariantRequestType,
   type RecipeVariantSourceSnapshot,
 } from "./recipe-variants.ts";
@@ -36,27 +35,13 @@ function errorBody(message: string, code = "server_error"): Record<string, unkno
   return { error: message, code };
 }
 
-function errorFromException(err: unknown, fallback = "Erreur inattendue. Réessaie."): Record<string, unknown> {
+function errorFromException(
+  err: unknown,
+  fallback = "Erreur inattendue. Réessaie.",
+): Record<string, unknown> {
   if (err instanceof RecipeVariantError) return { error: err.message, code: err.code };
   console.error("[recipe-variants] unexpected error:", err);
   return { error: fallback, code: "server_error" };
-}
-
-function sanitizeSourceIngredients(raw: unknown): RecipeVariantIngredient[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 60).map((it) => {
-    const i = (it ?? {}) as Record<string, unknown>;
-    return {
-      name: typeof i.name === "string" ? i.name.trim().slice(0, 150) : "Ingrédient",
-      quantity: safeNum(i.quantity, 1),
-      unit: typeof i.unit === "string" ? i.unit.trim().slice(0, 30) : "pièce",
-      grams: (() => {
-        const g = safeNum(i.grams, 0);
-        return g > 0 ? g : null;
-      })(),
-      category: sanitizeCategory(i.category),
-    };
-  });
 }
 
 function sanitizeSourceRecipe(raw: unknown): RecipeVariantSourceSnapshot | null {
@@ -64,7 +49,9 @@ function sanitizeSourceRecipe(raw: unknown): RecipeVariantSourceSnapshot | null 
   const name = typeof r.name === "string" && r.name.trim() ? r.name.trim().slice(0, 120) : "";
   if (!name) return null;
 
-  const ingredients = sanitizeSourceIngredients(r.ingredients);
+  const ingredients = (Array.isArray(r.ingredients) ? r.ingredients : [])
+    .slice(0, 60)
+    .map((i) => sanitizeIngredient(i, "Ingrédient"));
   if (ingredients.length === 0) return null;
 
   const ps = (r.perServing ?? {}) as Record<string, unknown>;
@@ -79,12 +66,18 @@ function sanitizeSourceRecipe(raw: unknown): RecipeVariantSourceSnapshot | null 
       fiber: safeNum(ps.fiber, 0),
     },
     ingredients,
-    instructions: typeof r.instructions === "string" && r.instructions.trim() ? r.instructions.trim().slice(0, 4000) : null,
+    instructions:
+      typeof r.instructions === "string" && r.instructions.trim()
+        ? r.instructions.trim().slice(0, 4000)
+        : null,
   };
 }
 
 /** Toujours HTTP 200 côté appelant — le corps distingue succès (`variants`) et échec (`error`/`code`), même convention que recipe-import. */
-export async function handleRecipeVariants(rawBody: unknown, deps: RecipeVariantsDeps): Promise<Record<string, unknown>> {
+export async function handleRecipeVariants(
+  rawBody: unknown,
+  deps: RecipeVariantsDeps,
+): Promise<Record<string, unknown>> {
   if (!deps.geminiApiKey) return errorBody("Service IA indisponible (aucune clé API configurée).");
 
   const body = (rawBody ?? {}) as {
@@ -102,7 +95,8 @@ export async function handleRecipeVariants(rawBody: unknown, deps: RecipeVariant
   if (requestType === "custom") {
     const raw = typeof body.customPrompt === "string" ? body.customPrompt.trim() : "";
     if (!raw) return errorBody("Décris ta demande personnalisée.", "invalid_input");
-    if (raw.length > 500) return errorBody("Demande trop longue (max 500 caractères).", "invalid_input");
+    if (raw.length > 500)
+      return errorBody("Demande trop longue (max 500 caractères).", "invalid_input");
     customPrompt = raw;
   }
 
@@ -114,7 +108,11 @@ export async function handleRecipeVariants(rawBody: unknown, deps: RecipeVariant
   const { userSupa, userId } = deps;
 
   const rl = await checkRateLimit(userSupa, userId, "recipe_variants", MAX_PER_HOUR);
-  if (!rl.ok) return errorBody(`Limite atteinte (${rl.count}/${MAX_PER_HOUR} demandes par heure). Réessaie plus tard.`, "server_error");
+  if (!rl.ok)
+    return errorBody(
+      `Limite atteinte (${rl.count}/${MAX_PER_HOUR} demandes par heure). Réessaie plus tard.`,
+      "server_error",
+    );
 
   const systemPrompt = buildVariantSystemPrompt(requestType, customPrompt, recipe);
 
@@ -124,6 +122,9 @@ export async function handleRecipeVariants(rawBody: unknown, deps: RecipeVariant
     await recordRateLimit(userSupa, userId, "recipe_variants");
     return { variants };
   } catch (e) {
-    return errorFromException(e, "Impossible de générer des variantes pour cette recette. Réessaie.");
+    return errorFromException(
+      e,
+      "Impossible de générer des variantes pour cette recette. Réessaie.",
+    );
   }
 }

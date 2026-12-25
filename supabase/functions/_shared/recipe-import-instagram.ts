@@ -64,16 +64,21 @@ function makeInstagramHandler(provider: InstagramProvider): SourceHandler {
       const leftovers = findNonFrenchTerms(first);
       if (leftovers.length === 0) return first;
 
-      console.warn("[recipe-import-instagram] fiche non française, ré-extraction renforcée:", leftovers.slice(0, 10));
+      console.warn(
+        "[recipe-import-instagram] fiche non française, ré-extraction renforcée:",
+        leftovers.slice(0, 10),
+      );
       try {
         const second = await extract(true);
         return findNonFrenchTerms(second).length <= leftovers.length ? second : first;
       } catch (e) {
-        console.error("[recipe-import-instagram] ré-extraction renforcée échouée, fiche initiale conservée:", e);
+        console.error(
+          "[recipe-import-instagram] ré-extraction renforcée échouée, fiche initiale conservée:",
+          e,
+        );
         return first;
       }
     },
-
   };
 }
 

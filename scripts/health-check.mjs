@@ -34,16 +34,10 @@ const MGMT_API = "https://api.supabase.com";
 // scripts ponctuels, etc.) sont vérifiées mais seulement en avertissement.
 const EXPECTED_FUNCTIONS = [
   "analyze-pdf",
-  "chat",
-  "cleanup-pdfs",
   "coach-workout",
-  "muscle-readiness",
-  "recipe-assistant",
-  "scan-fridge",
   "scan-meal",
   "parse-meal-text",
   "generate-weekly-report",
-  "scheduled-weekly-report",
   "import-exercises-dataset",
   "restore-exercises-dataset-import",
   "detect-exercise-similarities",

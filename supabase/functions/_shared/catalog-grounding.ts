@@ -11,6 +11,7 @@
 //      identifiant parmi ceux fournis : elle ne peut inventer aucun chiffre.
 // Toute erreur (base, IA, délai) laisse simplement l'estimation du modèle.
 
+import { askGemini, toolArguments } from "./ai.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 interface CatalogMatch {
@@ -200,35 +201,27 @@ export async function matchCatalog(
     );
     if (candidates.every((c) => c.length === 0)) return empty;
 
-    const res = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    const message = await askGemini(
       {
-        method: "POST",
-        headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(20_000),
-        body: JSON.stringify({
-          model: "gemini-2.5-flash",
-          temperature: 0,
-          messages: [
-            { role: "system", content: PICK_SYSTEM },
-            {
-              role: "user",
-              content: buildPickPrompt(
-                targets.map((t) => t.item),
-                candidates,
-              ),
-            },
-          ],
-          tools: [PICK_TOOL],
-          tool_choice: { type: "function", function: { name: "pick_catalog_matches" } },
-        }),
+        temperature: 0,
+        messages: [
+          { role: "system", content: PICK_SYSTEM },
+          {
+            role: "user",
+            content: buildPickPrompt(
+              targets.map((t) => t.item),
+              candidates,
+            ),
+          },
+        ],
+        tool: PICK_TOOL,
+        timeoutMs: 20_000,
       },
+      geminiKey,
     );
-    if (!res.ok) return empty;
-    const json = await res.json();
-    const args = json?.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
-    if (typeof args !== "string") return empty;
-    const picks = parsePicks(JSON.parse(args), candidates);
+    const answer = toolArguments(message);
+    if (!answer) return empty;
+    const picks = parsePicks(answer, candidates);
     const out: Array<CatalogMatch | null> = [...empty];
     targets.forEach(({ index }, i) => {
       out[index] = picks[i];

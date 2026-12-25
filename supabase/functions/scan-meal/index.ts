@@ -1,75 +1,25 @@
 // Analyse une photo de repas → retourne la liste de chaque aliment identifié avec ses macros.
-// Tente GEMINI_API_KEY (Gemini 2.5 Flash) puis OPENAI_API_KEY (GPT-4o) en fallback.
-// Retourne TOUJOURS HTTP 200 — les erreurs sont dans { error: "..." }.
-import { createClient } from "@supabase/supabase-js";
-import { checkRateLimit, recordRateLimit } from "../_shared/rate-limit.ts";
-import { MEAL_SLUGS, isMealSlug } from "../_shared/meals.ts";
+// Gemini 2.5 Flash, puis GPT-4o en secours. Retourne TOUJOURS HTTP 200 : les erreurs sont dans { error }.
+import { askGeminiOrOpenAi } from "../_shared/ai.ts";
 import {
-  MEAL_ITEM_SCHEMA,
-  extractJsonObject,
-  safeNum,
-  sanitizeMealItem,
-  type MealAnalysisResult,
-} from "../_shared/meal-items.ts";
-import {
-  knownFoodsPrompt,
-  sanitizeKnownFoods,
-  type KnownFoodInput,
-} from "../_shared/known-foods.ts";
-import { matchCatalog, normalizeFoodName } from "../_shared/catalog-grounding.ts";
+  imageDataUri,
+  limitPerHour,
+  readBody,
+  requireUser,
+  serve,
+  UserError,
+} from "../_shared/edge.ts";
+import { knownFoodsPrompt, sanitizeKnownFoods } from "../_shared/known-foods.ts";
+import { mealResult, mealTool, readMealAnswer } from "../_shared/meal-analysis.ts";
 
-function buildCors(req: Request) {
-  const origin = req.headers.get("origin") ?? "";
-  const isAllowed =
-    /^https:\/\/[a-z0-9-]+\.lovable\.app$/.test(origin) ||
-    /^https:\/\/[a-z0-9-]+\.lovableproject\.com$/.test(origin) ||
-    /^http:\/\/localhost(:\d+)?$/.test(origin);
-  const allow = isAllowed ? origin : "https://cortex-home-ai.lovable.app";
-  return {
-    "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    Vary: "Origin",
-  };
-}
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-// MealItem / MealAnalysisResult (avec grams requis) : voir ../_shared/meal-items.ts
-
-// ─── Tool definition ──────────────────────────────────────────────────────────
-
-const MEAL_TOOL = {
-  type: "function",
-  function: {
-    name: "save_meal",
-    description: "Enregistrer la liste détaillée de chaque aliment identifié dans l'assiette",
-    parameters: {
-      type: "object",
-      properties: {
-        meal: {
-          type: "string",
-          enum: [...MEAL_SLUGS],
-          description: "Type de repas le plus probable selon le contenu",
-        },
-        confidence: {
-          type: "number",
-          description: "Niveau de confiance global 0..1",
-        },
-        items: {
-          type: "array",
-          description:
-            "Liste de CHAQUE ingrédient identifié séparément — jamais un plat ou une préparation composée " +
-            "regroupés en une seule entrée. Un ingrédient = une entrée (ex. le poulet, la panure, la sauce " +
-            "soja et le riz d'un poulet karaage sont 4 entrées distinctes, jamais une seule).",
-          items: MEAL_ITEM_SCHEMA,
-          minItems: 1,
-        },
-      },
-      required: ["items"],
-      additionalProperties: false,
-    },
-  },
-};
+const MEAL_TOOL = mealTool({
+  tool: "Enregistrer la liste détaillée de chaque aliment identifié dans l'assiette",
+  meal: "Type de repas le plus probable selon le contenu",
+  items:
+    "Liste de CHAQUE ingrédient identifié séparément — jamais un plat ou une préparation composée " +
+    "regroupés en une seule entrée. Un ingrédient = une entrée (ex. le poulet, la panure, la sauce " +
+    "soja et le riz d'un poulet karaage sont 4 entrées distinctes, jamais une seule).",
+});
 
 const SYSTEM_PROMPT = `Tu es un nutritionniste expert en analyse visuelle de repas.
 
@@ -129,349 +79,59 @@ Utilise la photo pour repérer les AUTRES ingrédients non mentionnés et pour e
 N'invente pas d'ingrédient qui n'est ni visible sur la photo ni mentionné dans la description, ni
 raisonnablement déductible de la préparation décrite.`;
 
-// ─── Parser robuste ───────────────────────────────────────────────────────────
+serve(
+  "scan-meal",
+  { crash: "Erreur inattendue lors de l'analyse. Réessaie.", alwaysOk: true },
+  async (req) => {
+    const { supa, userId } = await requireUser(req);
+    const countUse = await limitPerHour(supa, userId, "scan_meal", 20);
 
-function extractFromAiResponse(aiJson: unknown): MealAnalysisResult | null {
-  // Chemin 1 : tool_calls standard
-  const calls = (
-    aiJson as {
-      choices?: Array<{ message?: { tool_calls?: Array<{ function: { arguments: string } }> } }>;
-    }
-  )?.choices?.[0]?.message?.tool_calls;
+    const body = await readBody(req);
+    const image = imageDataUri(body.image_base64, body.mime_type);
+    const knownFoods = sanitizeKnownFoods(body.known_foods);
+    const context =
+      typeof body.user_context === "string" ? body.user_context.trim().slice(0, 300) : "";
 
-  if (calls && calls.length > 0) {
-    try {
-      const p = JSON.parse(calls[0].function.arguments);
-      // Format nouveau : { items: [...] }
-      if (Array.isArray(p?.items) && p.items.length > 0) {
-        console.log("[scan-meal] parsed items via tool_call:", p.items.length);
-        return p as MealAnalysisResult;
-      }
-      // Ancien format : { name, calories, ... } → wrap pour rétrocompat
-      if (typeof p?.calories === "number") {
-        console.log("[scan-meal] fallback: old format wrapped as single item");
-        return {
-          items: [sanitizeMealItem(p)],
-          meal: p.meal,
-          confidence: p.confidence,
-        };
-      }
-    } catch (e) {
-      console.warn("[scan-meal] tool_call JSON parse failed:", e);
-    }
-  }
-
-  // Chemin 2 : contenu textuel (certains gateways)
-  const rawContent = (aiJson as { choices?: Array<{ message?: { content?: string | unknown[] } }> })
-    ?.choices?.[0]?.message?.content;
-  const text =
-    typeof rawContent === "string"
-      ? rawContent
-      : Array.isArray(rawContent)
-        ? (rawContent as Array<{ text?: string }>).map((c) => c?.text ?? "").join("")
-        : "";
-
-  if (text) {
-    const p = extractJsonObject(text) as Record<string, unknown> | null;
-    if (p && Array.isArray(p.items)) {
-      console.log("[scan-meal] parsed items via content fallback:", p.items.length);
-      return p as unknown as MealAnalysisResult;
-    }
-    if (p && typeof p.calories === "number") {
-      return {
-        items: [sanitizeMealItem(p)],
-        meal: typeof p.meal === "string" ? p.meal : undefined,
-        confidence: typeof p.confidence === "number" ? p.confidence : undefined,
-      };
-    }
-  }
-
-  console.error("[scan-meal] aucun résultat parseable, raw:", JSON.stringify(aiJson).slice(0, 600));
-  return null;
-}
-
-// ─── Appels IA ────────────────────────────────────────────────────────────────
-
-function buildSystemPrompt(userContext: string | undefined, knownFoods: KnownFoodInput[]): string {
-  return [SYSTEM_PROMPT, userContext ? CONTEXT_INSTRUCTIONS : "", knownFoodsPrompt(knownFoods)]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-async function callGemini(
-  apiKey: string,
-  b64: string,
-  mt: string,
-  userContext: string | undefined,
-  knownFoods: KnownFoodInput[],
-): Promise<unknown> {
-  console.log(
-    "[scan-meal] → Gemini 2.5 Flash, b64 length:",
-    b64.length,
-    "context:",
-    !!userContext,
-    "known:",
-    knownFoods.length,
-  );
-  const systemPrompt = buildSystemPrompt(userContext, knownFoods);
-  const userText = userContext
-    ? `Description du plat par l'utilisateur : « ${userContext} »\nDécompose ce plat en CHAQUE ingrédient distinct (en priorisant cette description pour les identifier correctement, sans jamais nommer un seul élément pour tout le plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.`
-    : "Décompose ce plat en CHAQUE ingrédient distinct (jamais un seul élément par plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.";
-  const res = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(45_000),
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
+    const message = await askGeminiOrOpenAi(
+      {
         messages: [
-          { role: "system", content: systemPrompt },
+          {
+            role: "system",
+            content: [
+              SYSTEM_PROMPT,
+              context ? CONTEXT_INSTRUCTIONS : "",
+              knownFoodsPrompt(knownFoods),
+            ]
+              .filter(Boolean)
+              .join("\n\n"),
+          },
           {
             role: "user",
             content: [
-              { type: "text", text: userText },
-              { type: "image_url", image_url: { url: `data:${mt};base64,${b64}` } },
+              {
+                type: "text",
+                text: context
+                  ? `Description du plat par l'utilisateur : « ${context} »\nDécompose ce plat en CHAQUE ingrédient distinct (en priorisant cette description pour les identifier correctement, sans jamais nommer un seul élément pour tout le plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.`
+                  : "Décompose ce plat en CHAQUE ingrédient distinct (jamais un seul élément par plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.",
+              },
+              { type: "image_url", image_url: { url: image } },
             ],
           },
         ],
-        tools: [MEAL_TOOL],
-        tool_choice: { type: "function", function: { name: "save_meal" } },
-      }),
-    },
-  );
-
-  console.log("[scan-meal] Gemini status:", res.status);
-  if (!res.ok) {
-    const body = await res.text();
-    console.error("[scan-meal] Gemini error:", body.slice(0, 500));
-    if (res.status === 429) throw new Error("Limite Gemini atteinte");
-    if (res.status === 402) throw new Error("Crédits Gemini épuisés");
-    if (res.status === 401) throw new Error("Clé Gemini invalide");
-    throw new Error(`Gemini ${res.status}: ${body.slice(0, 200)}`);
-  }
-
-  const json = await res.json();
-  console.log("[scan-meal] Gemini response:", JSON.stringify(json).slice(0, 400));
-  return json;
-}
-
-async function callOpenAI(
-  apiKey: string,
-  b64: string,
-  mt: string,
-  userContext: string | undefined,
-  knownFoods: KnownFoodInput[],
-): Promise<unknown> {
-  console.log(
-    "[scan-meal] → OpenAI GPT-4o, b64 length:",
-    b64.length,
-    "context:",
-    !!userContext,
-    "known:",
-    knownFoods.length,
-  );
-  const systemPrompt = buildSystemPrompt(userContext, knownFoods);
-  const userText = userContext
-    ? `Description du plat par l'utilisateur : « ${userContext} »\nDécompose ce plat en CHAQUE ingrédient distinct (en priorisant cette description pour les identifier correctement, sans jamais nommer un seul élément pour tout le plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.`
-    : "Décompose ce plat en CHAQUE ingrédient distinct (jamais un seul élément par plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.";
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(45_000),
-    body: JSON.stringify({
-      model: "gpt-4o",
-      messages: [
-        { role: "system", content: systemPrompt },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userText },
-            { type: "image_url", image_url: { url: `data:${mt};base64,${b64}`, detail: "auto" } },
-          ],
-        },
-      ],
-      tools: [MEAL_TOOL],
-      tool_choice: { type: "function", function: { name: "save_meal" } },
+        tool: MEAL_TOOL,
+      },
       // Une assiette décomposée ingrédient par ingrédient dépasse vite 1 024 jetons.
-      max_tokens: 2048,
-    }),
-  });
-
-  console.log("[scan-meal] OpenAI status:", res.status);
-  if (!res.ok) {
-    const body = await res.text();
-    console.error("[scan-meal] OpenAI error:", body.slice(0, 500));
-    if (res.status === 429) throw new Error("Limite OpenAI atteinte");
-    if (res.status === 402) throw new Error("Crédits OpenAI épuisés");
-    if (res.status === 401) throw new Error("Clé OpenAI invalide");
-    if (res.status === 400) throw new Error(`OpenAI 400: ${body.slice(0, 200)}`);
-    throw new Error(`OpenAI ${res.status}: ${body.slice(0, 200)}`);
-  }
-
-  const json = await res.json();
-  console.log("[scan-meal] OpenAI response:", JSON.stringify(json).slice(0, 400));
-  return json;
-}
-
-// ─── Handler principal ────────────────────────────────────────────────────────
-
-Deno.serve(async (req) => {
-  const corsHeaders = buildCors(req);
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
-  const json200 = (body: Record<string, unknown>) =>
-    new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-
-  const fail = (userMsg: string, internalDetails?: unknown) => {
-    if (internalDetails !== undefined) console.error("[scan-meal] FAIL:", userMsg, internalDetails);
-    else console.warn("[scan-meal] FAIL:", userMsg);
-    return json200({ error: userMsg });
-  };
-
-  try {
-    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-    console.log("[scan-meal] START — keys:", {
-      gemini: !!GEMINI_API_KEY,
-      openai: !!OPENAI_API_KEY,
-    });
-
-    if (!GEMINI_API_KEY && !OPENAI_API_KEY) {
-      return fail("Service IA indisponible (aucune clé API configurée).", "both keys absent");
-    }
-
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-    const SUPABASE_ANON =
-      Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
-    const supa = createClient(SUPABASE_URL, SUPABASE_ANON, {
-      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-    });
-
-    const { data: userData, error: userErr } = await supa.auth.getUser();
-    if (userErr || !userData.user)
-      return fail("Non authentifié — reconnecte-toi.", userErr?.message);
-    console.log("[scan-meal] auth ok:", userData.user.id);
-
-    const rl = await checkRateLimit(supa, userData.user.id, "scan_meal", 20);
-    if (!rl.ok)
-      return fail(`Limite atteinte (${rl.count}/20 scans par heure). Réessaie plus tard.`);
-
-    let body: Record<string, unknown>;
-    try {
-      body = await req.json();
-    } catch (e) {
-      return fail("Corps invalide (JSON attendu).", e instanceof Error ? e.message : String(e));
-    }
-
-    const { image_base64, mime_type, user_context, known_foods } = body;
-    const knownFoods = sanitizeKnownFoods(known_foods);
-    if (!image_base64 || typeof image_base64 !== "string")
-      return fail("Champ image_base64 manquant.");
-    if (image_base64.length < 100) return fail("Image vide ou corrompue.");
-    if (image_base64.length > 12_000_000) return fail("Image trop volumineuse (max ~9 Mo).");
-
-    const mt =
-      typeof mime_type === "string" && mime_type.startsWith("image/") ? mime_type : "image/jpeg";
-    const userContext =
-      typeof user_context === "string" && user_context.trim().length > 0
-        ? user_context.trim().slice(0, 300)
-        : undefined;
-    console.log(
-      "[scan-meal] mime:",
-      mt,
-      "b64 chars:",
-      image_base64.length,
-      "context:",
-      !!userContext,
+      2048,
     );
-
-    let aiJson: unknown = null;
-    const aiErrors: string[] = [];
-
-    if (GEMINI_API_KEY) {
-      try {
-        const t0 = Date.now();
-        aiJson = await callGemini(GEMINI_API_KEY, image_base64, mt, userContext, knownFoods);
-        console.log("[scan-meal] Gemini ok, ms:", Date.now() - t0);
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        aiErrors.push(`Gemini: ${msg}`);
-        console.error("[scan-meal] Gemini failed:", msg);
-        aiJson = null;
-      }
-    }
-
-    if (!aiJson && OPENAI_API_KEY) {
-      try {
-        const t0 = Date.now();
-        aiJson = await callOpenAI(OPENAI_API_KEY, image_base64, mt, userContext, knownFoods);
-        console.log("[scan-meal] OpenAI ok, ms:", Date.now() - t0);
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        aiErrors.push(`OpenAI: ${msg}`);
-        console.error("[scan-meal] OpenAI failed:", msg);
-        aiJson = null;
-      }
-    }
-
-    if (!aiJson) {
-      return fail(
-        aiErrors.some((e) => e.includes("Limite") || e.includes("épuisés"))
-          ? "Limite d'utilisation IA atteinte. Réessaie dans quelques instants."
-          : "Le service d'analyse IA est temporairement indisponible.",
-        aiErrors,
-      );
-    }
-
-    const parsed = extractFromAiResponse(aiJson);
-    if (!parsed || !parsed.items || parsed.items.length === 0) {
-      return fail(
+    const answer = readMealAnswer(message);
+    if (!answer) {
+      throw new UserError(
         "L'IA n'a pas pu analyser cette image. Essaie avec une photo plus nette et mieux éclairée.",
       );
     }
 
-    // Sanity check + nettoyage de chaque item (bornes/typage communs)
-    const sanitized = parsed.items.map(sanitizeMealItem);
-
-    // Aliments inconnus du journal : valeurs CIQUAL quand le même aliment y
-    // figure (la base propose, l'IA choisit — _shared/catalog-grounding.ts).
-    const knownNames = new Set(knownFoods.map((f) => normalizeFoodName(f.name)));
-    const catalog = GEMINI_API_KEY
-      ? await matchCatalog(supa, GEMINI_API_KEY, sanitized, (n) =>
-          knownNames.has(normalizeFoodName(n)),
-        )
-      : sanitized.map(() => null);
-    const items = sanitized.map((item, i) =>
-      catalog[i] ? { ...item, catalog: catalog[i] } : item,
-    );
-
-    const result: MealAnalysisResult = {
-      items,
-      // Pas de repas inventé : sans indication du modèle, le client choisit
-      // (créneau ouvert, sinon l'heure). L'ancien repli « dejeuner » faisait
-      // ranger un dîner photographié à 21 h dans le déjeuner.
-      meal: isMealSlug(parsed.meal) ? parsed.meal : undefined,
-      confidence: safeNum(parsed.confidence, 0.7),
-    };
-
-    const totalKcal = items.reduce((s, i) => s + i.calories, 0);
-    console.log(
-      "[scan-meal] SUCCESS:",
-      items.length,
-      "items,",
-      Math.round(totalKcal),
-      "kcal total",
-    );
-
-    await recordRateLimit(supa, userData.user.id, "scan_meal");
-
-    return json200(result as unknown as Record<string, unknown>);
-  } catch (e) {
-    console.error("[scan-meal] unhandled exception:", e);
-    return json200({ error: "Erreur inattendue lors de l'analyse. Réessaie." });
-  }
-});
+    const result = await mealResult(supa, answer, knownFoods, 0.7);
+    await countUse();
+    return result;
+  },
+);

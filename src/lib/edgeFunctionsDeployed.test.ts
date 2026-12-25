@@ -80,8 +80,6 @@ describe("fonctions serveur appelées par l'app", () => {
       "food-lookup",
       "recipe-import",
       "recipe-variants",
-      "recipe-assistant",
-      "scan-fridge",
     ]) {
       expect(deployed.has(name), name).toBe(true);
     }

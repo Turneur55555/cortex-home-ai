@@ -28,17 +28,10 @@ jobs:
         run: |
           supabase functions deploy \
             analyze-pdf \
-            analyze-workout \
-            chat \
-            cleanup-pdfs \
             coach-workout \
-            muscle-readiness \
-            recipe-assistant \
-            scan-fridge \
             scan-meal \
             parse-meal-text \
             generate-weekly-report \
-            scheduled-weekly-report \
             import-exercises-dataset \
             restore-exercises-dataset-import \
             detect-exercise-similarities \

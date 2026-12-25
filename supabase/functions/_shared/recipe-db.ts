@@ -15,17 +15,18 @@
 //    propres à l'utilisateur, copiées depuis le cache — nécessaires pour que
 //    ses propres écrans fonctionnent sans changement).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RecipeImportError, type RecipeExtraction, type RecipeSourceKind } from "./recipe-import.ts";
+import {
+  RecipeImportError,
+  type RecipeExtraction,
+  type RecipeSourceKind,
+} from "./recipe-import.ts";
 import { LANGUAGE_RULE_VERSION } from "./recipe-language.ts";
 
-const RECIPE_COLUMNS =
-  "id, name, servings, source_image_url, source_description, ai_summary, source_author, prep_minutes, cook_minutes, tags, confidence, notes, per_serving_calories, per_serving_proteins, per_serving_carbs, per_serving_fats, per_serving_fiber";
+/** Colonnes communes à `recipes` et `recipe_import_cache`. */
+const EXTRACTION_COLUMNS =
+  "servings, confidence, notes, source_image_url, source_description, ai_summary, source_author, prep_minutes, cook_minutes, tags, per_serving_calories, per_serving_proteins, per_serving_carbs, per_serving_fats, per_serving_fiber";
 
-// ─── Association par utilisateur (recipes / recipe_ingredients) ──────────────
-
-interface RecipeRow {
-  id: string;
-  name: string;
+interface ExtractionRow {
   servings: number;
   confidence: number | null;
   notes: string | null;
@@ -43,17 +44,13 @@ interface RecipeRow {
   per_serving_fiber: number | null;
 }
 
-interface RecipeIngredientRow {
-  name: string;
-  quantity: number | null;
-  unit: string | null;
-  grams: number | null;
-  category: string | null;
-}
-
-function userRowToExtraction(row: RecipeRow, ingredients: RecipeIngredientRow[]): RecipeExtraction {
+function toExtraction(
+  row: ExtractionRow,
+  title: string,
+  ingredients: RecipeExtraction["ingredients"],
+): RecipeExtraction {
   return {
-    title: row.name,
+    title,
     imageUrl: row.source_image_url,
     servings: row.servings,
     confidence: row.confidence ?? 0.5,
@@ -64,13 +61,7 @@ function userRowToExtraction(row: RecipeRow, ingredients: RecipeIngredientRow[])
       fats: row.per_serving_fats ?? 0,
       fiber: row.per_serving_fiber ?? 0,
     },
-    ingredients: ingredients.map((i) => ({
-      name: i.name,
-      quantity: i.quantity ?? 0,
-      unit: i.unit ?? "pièce",
-      grams: i.grams,
-      category: (i.category as RecipeExtraction["ingredients"][number]["category"]) ?? null,
-    })),
+    ingredients,
     notes: row.notes ?? "",
     originalCaption: row.source_description,
     aiSummary: row.ai_summary,
@@ -81,6 +72,28 @@ function userRowToExtraction(row: RecipeRow, ingredients: RecipeIngredientRow[])
   };
 }
 
+function toRow(extraction: RecipeExtraction): ExtractionRow {
+  return {
+    servings: extraction.servings,
+    confidence: extraction.confidence,
+    notes: extraction.notes || null,
+    source_image_url: extraction.imageUrl,
+    source_description: extraction.originalCaption,
+    ai_summary: extraction.aiSummary,
+    source_author: extraction.authorHandle,
+    prep_minutes: extraction.prepMinutes,
+    cook_minutes: extraction.cookMinutes,
+    tags: extraction.tags.length > 0 ? extraction.tags : null,
+    per_serving_calories: extraction.perServing.calories,
+    per_serving_proteins: extraction.perServing.proteins,
+    per_serving_carbs: extraction.perServing.carbs,
+    per_serving_fats: extraction.perServing.fats,
+    per_serving_fiber: extraction.perServing.fiber,
+  };
+}
+
+// ─── Association par utilisateur (recipes / recipe_ingredients) ──────────────
+
 /** Recette déjà importée par CET utilisateur pour ce lien exact — évite de recréer une association en double. */
 export async function findUserRecipe(
   supa: SupabaseClient,
@@ -89,42 +102,30 @@ export async function findUserRecipe(
 ): Promise<{ id: string; extraction: RecipeExtraction } | null> {
   const { data: recipe, error } = await supa
     .from("recipes")
-    .select(RECIPE_COLUMNS)
+    .select(`id, name, ${EXTRACTION_COLUMNS}`)
     .eq("user_id", userId)
     .eq("source_url", sourceUrl)
-    .maybeSingle();
+    .maybeSingle<ExtractionRow & { id: string; name: string }>();
   if (error || !recipe) return null;
 
   const { data: ingredients } = await supa
     .from("recipe_ingredients")
     .select("name, quantity, unit, grams, category")
-    .eq("recipe_id", (recipe as RecipeRow).id)
+    .eq("recipe_id", recipe.id)
     .order("sort_order", { ascending: true });
 
   return {
-    id: (recipe as RecipeRow).id,
-    extraction: userRowToExtraction(recipe as RecipeRow, (ingredients ?? []) as RecipeIngredientRow[]),
-  };
-}
-
-function extractionToRecipeRow(extraction: RecipeExtraction) {
-  return {
-    name: extraction.title,
-    servings: extraction.servings,
-    source_image_url: extraction.imageUrl,
-    source_description: extraction.originalCaption,
-    ai_summary: extraction.aiSummary,
-    source_author: extraction.authorHandle,
-    prep_minutes: extraction.prepMinutes,
-    cook_minutes: extraction.cookMinutes,
-    tags: extraction.tags.length > 0 ? extraction.tags : null,
-    confidence: extraction.confidence,
-    notes: extraction.notes || null,
-    per_serving_calories: extraction.perServing.calories,
-    per_serving_proteins: extraction.perServing.proteins,
-    per_serving_carbs: extraction.perServing.carbs,
-    per_serving_fats: extraction.perServing.fats,
-    per_serving_fiber: extraction.perServing.fiber,
+    id: recipe.id,
+    extraction: toExtraction(
+      recipe,
+      recipe.name,
+      (ingredients ?? []).map((i) => ({
+        ...i,
+        quantity: i.quantity ?? 0,
+        unit: i.unit ?? "pièce",
+        category: i.category ?? null,
+      })),
+    ),
   };
 }
 
@@ -148,7 +149,8 @@ export async function createUserRecipeFromExtraction(
       user_id: userId,
       source_kind: source,
       source_url: sourceUrl,
-      ...extractionToRecipeRow(extraction),
+      name: extraction.title,
+      ...toRow(extraction),
     })
     .select("id")
     .single();
@@ -161,7 +163,10 @@ export async function createUserRecipeFromExtraction(
       const existing = await findUserRecipe(supa, userId, sourceUrl);
       if (existing) return existing.id;
     }
-    throw new RecipeImportError("server_error", "Recette analysée mais impossible à enregistrer. Réessaie.");
+    throw new RecipeImportError(
+      "server_error",
+      "Recette analysée mais impossible à enregistrer. Réessaie.",
+    );
   }
 
   const recipeId = (inserted as { id: string }).id;
@@ -199,7 +204,11 @@ export async function createUserRecipeFromExtraction(
  * en cas de double-clic simultané est un risque acceptable).
  */
 export async function bumpReanalysisHistory(supa: SupabaseClient, recipeId: string): Promise<void> {
-  const { data } = await supa.from("recipes").select("reanalysis_count").eq("id", recipeId).maybeSingle();
+  const { data } = await supa
+    .from("recipes")
+    .select("reanalysis_count")
+    .eq("id", recipeId)
+    .maybeSingle();
   const count = (data as { reanalysis_count?: number } | null)?.reanalysis_count ?? 0;
   const { error } = await supa
     .from("recipes")
@@ -209,54 +218,6 @@ export async function bumpReanalysisHistory(supa: SupabaseClient, recipeId: stri
 }
 
 // ─── Cache global (service_role, tous utilisateurs) ───────────────────────────
-
-interface CacheRow {
-  title: string;
-  servings: number;
-  confidence: number | null;
-  notes: string | null;
-  source_image_url: string | null;
-  source_description: string | null;
-  ai_summary: string | null;
-  source_author: string | null;
-  prep_minutes: number | null;
-  cook_minutes: number | null;
-  tags: string[] | null;
-  per_serving_calories: number;
-  per_serving_proteins: number;
-  per_serving_carbs: number;
-  per_serving_fats: number;
-  per_serving_fiber: number;
-  ingredients: unknown;
-}
-
-const CACHE_SELECT =
-  "title, servings, confidence, notes, source_image_url, source_description, ai_summary, source_author, prep_minutes, cook_minutes, tags, per_serving_calories, per_serving_proteins, per_serving_carbs, per_serving_fats, per_serving_fiber, ingredients";
-
-function cacheRowToExtraction(row: CacheRow): RecipeExtraction {
-  const ingredients = Array.isArray(row.ingredients) ? (row.ingredients as RecipeExtraction["ingredients"]) : [];
-  return {
-    title: row.title,
-    imageUrl: row.source_image_url,
-    servings: row.servings,
-    confidence: row.confidence ?? 0.5,
-    perServing: {
-      calories: row.per_serving_calories,
-      proteins: row.per_serving_proteins,
-      carbs: row.per_serving_carbs,
-      fats: row.per_serving_fats,
-      fiber: row.per_serving_fiber,
-    },
-    ingredients,
-    notes: row.notes ?? "",
-    originalCaption: row.source_description,
-    aiSummary: row.ai_summary,
-    authorHandle: row.source_author,
-    prepMinutes: row.prep_minutes,
-    cookMinutes: row.cook_minutes,
-    tags: row.tags ?? [],
-  };
-}
 
 /**
  * Recette déjà analysée par n'importe quel utilisateur pour ce lien — évite de
@@ -273,41 +234,15 @@ export async function findCachedRecipe(
 ): Promise<RecipeExtraction | null> {
   const { data, error } = await admin
     .from("recipe_import_cache")
-    .select(CACHE_SELECT)
+    .select(`title, ingredients, ${EXTRACTION_COLUMNS}`)
     .eq("source_kind", source)
     .eq("source_url", sourceUrl)
     .gte("language_rule_version", LANGUAGE_RULE_VERSION)
-    .maybeSingle();
+    .maybeSingle<
+      ExtractionRow & { title: string; ingredients: RecipeExtraction["ingredients"] | null }
+    >();
   if (error || !data) return null;
-  return cacheRowToExtraction(data as CacheRow);
-}
-
-
-function extractionToCacheRow(source: RecipeSourceKind, sourceUrl: string, extraction: RecipeExtraction) {
-  return {
-    source_kind: source,
-    source_url: sourceUrl,
-    title: extraction.title,
-    servings: extraction.servings,
-    confidence: extraction.confidence,
-    notes: extraction.notes || null,
-    source_image_url: extraction.imageUrl,
-    source_description: extraction.originalCaption,
-    ai_summary: extraction.aiSummary,
-    source_author: extraction.authorHandle,
-    prep_minutes: extraction.prepMinutes,
-    cook_minutes: extraction.cookMinutes,
-    tags: extraction.tags.length > 0 ? extraction.tags : null,
-    per_serving_calories: extraction.perServing.calories,
-    per_serving_proteins: extraction.perServing.proteins,
-    per_serving_carbs: extraction.perServing.carbs,
-    per_serving_fats: extraction.perServing.fats,
-    per_serving_fiber: extraction.perServing.fiber,
-    ingredients: extraction.ingredients,
-    // Version de la règle de langue appliquée — sert d'invalidation du cache :
-    // une entrée plus ancienne n'est plus lue (voir findCachedRecipe).
-    language_rule_version: LANGUAGE_RULE_VERSION,
-  };
+  return toExtraction(data, data.title, data.ingredients ?? []);
 }
 
 /**
@@ -315,39 +250,26 @@ function extractionToCacheRow(source: RecipeSourceKind, sourceUrl: string, extra
  * (source_kind, source_url) : une entrée existante mais NON CONFORME à la
  * règle de langue courante (version antérieure, fiche restée en anglais) est
  * remplacée par la version française fraîchement analysée — c'est exactement
- * le mécanisme de migration du cache. Non-fatal : un échec d'écriture cache
- * ne fait jamais échouer l'import lui-même.
+ * le mécanisme de migration du cache, et celui de « Réanalyser la recette ».
+ * Non-fatal : un échec d'écriture cache ne fait jamais échouer l'import.
  */
 export async function saveCachedRecipe(
   admin: SupabaseClient,
   source: RecipeSourceKind,
   sourceUrl: string,
   extraction: RecipeExtraction,
-): Promise<RecipeExtraction> {
-  const { error } = await admin
-    .from("recipe_import_cache")
-    .upsert(extractionToCacheRow(source, sourceUrl, extraction), { onConflict: "source_kind,source_url" });
+): Promise<void> {
+  const { error } = await admin.from("recipe_import_cache").upsert(
+    {
+      source_kind: source,
+      source_url: sourceUrl,
+      title: extraction.title,
+      ingredients: extraction.ingredients,
+      ...toRow(extraction),
+      // Une entrée d'une version antérieure n'est plus lue (voir findCachedRecipe).
+      language_rule_version: LANGUAGE_RULE_VERSION,
+    },
+    { onConflict: "source_kind,source_url" },
+  );
   if (error) console.error("[recipe-db] cache upsert failed (non-fatal):", error);
-  return extraction;
-}
-
-
-/**
- * Réanalyse ("Réanalyser la recette") : remplace l'entrée de cache existante
- * par l'analyse fraîche — contrairement à `saveCachedRecipe`, on VEUT ici
- * écraser une entrée déjà présente (c'est tout le sens de la réanalyse).
- * Non-fatal comme `saveCachedRecipe` : un échec d'écriture cache ne doit
- * jamais faire échouer la réanalyse elle-même.
- */
-export async function refreshCachedRecipe(
-  admin: SupabaseClient,
-  source: RecipeSourceKind,
-  sourceUrl: string,
-  extraction: RecipeExtraction,
-): Promise<RecipeExtraction> {
-  const { error } = await admin
-    .from("recipe_import_cache")
-    .upsert(extractionToCacheRow(source, sourceUrl, extraction), { onConflict: "source_kind,source_url" });
-  if (error) console.error("[recipe-db] cache refresh failed (non-fatal):", error);
-  return extraction;
 }

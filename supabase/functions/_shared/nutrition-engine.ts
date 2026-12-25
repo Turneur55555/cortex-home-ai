@@ -4,14 +4,13 @@
 // numériques, valeurs par défaut, et score de confiance final. Aucun appel
 // réseau ici : logique pure, testable indépendamment du provider/parser.
 import {
-INGREDIENT_CATEGORIES,
-RECIPE_TAGS,
-safeConfidence,
-safeNum,
-type IngredientCategory,
-type RecipeExtraction,
-type RecipeIngredientExtraction,
-type RecipeMacrosExtraction,
+  INGREDIENT_CATEGORIES,
+  RECIPE_TAGS,
+  safeConfidence,
+  safeNum,
+  type RecipeExtraction,
+  type RecipeIngredientExtraction,
+  type RecipeMacrosExtraction,
 } from "./recipe-import.ts";
 
 interface SignalQuality {
@@ -41,15 +40,19 @@ function safeMinutes(v: unknown): number | null {
   return n > 0 && n <= 600 ? Math.round(n) : null;
 }
 
-/**
- * Rayon de courses IA, s'il fait partie de la liste fermée — `null` sinon
- * (repli client). Exportée : réutilisée par recipe-variant-engine.ts (mêmes
- * bornes que l'import de recette, jamais redéfinies deux fois).
- */
-export function sanitizeCategory(v: unknown): IngredientCategory | null {
-  return typeof v === "string" && (INGREDIENT_CATEGORIES as readonly string[]).includes(v)
-    ? (v as IngredientCategory)
-    : null;
+const boundedText = (v: unknown, max: number, fallback: string): string =>
+  (typeof v === "string" && v.trim().slice(0, max)) || fallback;
+
+/** Ingrédient rendu par l'IA ou envoyé par l'application, borné. Rayon hors liste fermée : `null`. */
+export function sanitizeIngredient(raw: unknown, fallbackName: string): RecipeIngredientExtraction {
+  const i = (raw ?? {}) as Record<string, unknown>;
+  return {
+    name: boundedText(i.name, 150, fallbackName),
+    quantity: safeNum(i.quantity, 1),
+    unit: boundedText(i.unit, 30, "pièce"),
+    grams: safeNum(i.grams, 0) || null,
+    category: INGREDIENT_CATEGORIES.find((c) => c === i.category) ?? null,
+  };
 }
 
 /** Ne garde que les tags de la liste fermée, dédupliqués, max 5. */
@@ -73,17 +76,7 @@ export function computeRecipeExtraction(
   passthrough: PassthroughContent,
 ): RecipeExtraction {
   const rawIngredients = Array.isArray(raw.ingredients) ? raw.ingredients : [];
-  const ingredients: RecipeIngredientExtraction[] = rawIngredients.slice(0, 40).map((it) => {
-    const i = (it ?? {}) as Record<string, unknown>;
-    const grams = safeNum(i.grams, 0);
-    return {
-      name: typeof i.name === "string" && i.name.trim() ? i.name.trim().slice(0, 150) : "Ingrédient",
-      quantity: safeNum(i.quantity, 1),
-      unit: typeof i.unit === "string" && i.unit.trim() ? i.unit.trim().slice(0, 30) : "pièce",
-      grams: grams > 0 ? grams : null,
-      category: sanitizeCategory(i.category),
-    };
-  });
+  const ingredients = rawIngredients.slice(0, 40).map((i) => sanitizeIngredient(i, "Ingrédient"));
 
   const ps = (raw.per_serving ?? {}) as Record<string, unknown>;
   const perServing: RecipeMacrosExtraction = {
@@ -96,12 +89,17 @@ export function computeRecipeExtraction(
 
   const servings = Math.max(1, Math.round(safeNum(raw.servings, 1)) || 1);
   const penalty = confidencePenalty(signals);
-  const confidence = safeConfidence(safeConfidence(raw.confidence, 0.6) * Math.max(0, Math.min(1, 1 - penalty)));
+  const confidence = safeConfidence(
+    safeConfidence(raw.confidence, 0.6) * Math.max(0, Math.min(1, 1 - penalty)),
+  );
 
   const { originalCaption, authorHandle } = passthrough;
 
   return {
-    title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 120) : "Recette importée",
+    title:
+      typeof raw.title === "string" && raw.title.trim()
+        ? raw.title.trim().slice(0, 120)
+        : "Recette importée",
     imageUrl: fallbackImageUrl,
     servings,
     confidence,
@@ -111,8 +109,12 @@ export function computeRecipeExtraction(
         ? ingredients
         : [{ name: "Ingrédient", quantity: 1, unit: "pièce", grams: null, category: null }],
     notes: typeof raw.notes === "string" ? raw.notes.trim().slice(0, 400) : "",
-    originalCaption: originalCaption && originalCaption.trim() ? originalCaption.trim().slice(0, 2200) : null,
-    aiSummary: typeof raw.ai_summary === "string" && raw.ai_summary.trim() ? raw.ai_summary.trim().slice(0, 1200) : null,
+    originalCaption:
+      originalCaption && originalCaption.trim() ? originalCaption.trim().slice(0, 2200) : null,
+    aiSummary:
+      typeof raw.ai_summary === "string" && raw.ai_summary.trim()
+        ? raw.ai_summary.trim().slice(0, 1200)
+        : null,
     authorHandle: authorHandle && authorHandle.trim() ? authorHandle.trim().slice(0, 60) : null,
     prepMinutes: safeMinutes(raw.prep_minutes),
     cookMinutes: safeMinutes(raw.cook_minutes),

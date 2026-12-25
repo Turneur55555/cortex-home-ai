@@ -13,9 +13,9 @@ const ANSWERS: SenseiAnswers = {
   duration_minutes: 45,
   equipment: "salle complète",
 };
-const CONTEXT = { recovery: [], autoProfile: inferSenseiAutoProfile([]) };
+const PROFILE = inferSenseiAutoProfile([]);
 const generate = (training_mode?: string) =>
-  generateStrengthSession({ ...ANSWERS, training_mode }, CONTEXT);
+  generateStrengthSession({ ...ANSWERS, training_mode }, PROFILE);
 
 beforeEach(() => {
   invoke.mockResolvedValue({
@@ -74,13 +74,11 @@ describe("generateStrengthSession", () => {
     await generate();
     expect(invoke).toHaveBeenCalledWith("coach-workout", {
       body: expect.objectContaining({
-        mode: "muscu",
         muscles: ["pectoraux"],
         duration_minutes: 45,
         equipment: "salle complète",
-        level: CONTEXT.autoProfile.level,
-        goal: CONTEXT.autoProfile.goal,
-        recovery: [],
+        level: PROFILE.level,
+        goal: PROFILE.goal,
       }),
     });
   });
