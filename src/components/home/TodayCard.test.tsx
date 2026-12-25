@@ -197,7 +197,7 @@ describe("TodayCard — affichage", () => {
     expect(section()?.getAttribute("aria-label")).toBe("Aujourd'hui");
     expect(section()?.getAttribute("data-kind")).toBe("planned");
     const text = container.textContent ?? "";
-    expect(text).toContain("Jeudi 1 octobre · aujourd'hui");
+    expect(text).toContain("Jeudi 1 octobre");
     expect(text).toContain("Épaules A");
     expect(text).toContain("Prévu dans ton rythme · 14 séries · 2 exos");
     expect(text).toContain("La dernière fois : 1 série · 400 kg · il y a 8 jours");

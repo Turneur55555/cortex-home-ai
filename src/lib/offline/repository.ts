@@ -1,6 +1,7 @@
 import type { Database } from "@/integrations/supabase/types";
 import { confirmedSince, readMarker } from "./confirmedWrites";
 import { entityKey, getOfflineDb } from "./db";
+import { notifyLocalDataChanged } from "./localDataChanges";
 import { getIsOnline } from "./networkStatus";
 import {
   enqueueOperation,
@@ -174,11 +175,18 @@ interface OfflineRepository<T extends BaseRow, NewRow = Omit<T, ContractColumn>>
   create(userId: string, data: NewRow): Promise<T>;
   update(id: string, userId: string, patch: Partial<T>, options?: OfflineUpdateOptions): Promise<T>;
   remove(id: string, userId: string): Promise<void>;
-  /** Rafraîchit le store local depuis le serveur. Best effort : hors connexion ou en cas d'échec,
-   *  l'appelant continue avec le store local. */
+  /**
+   * Rafraîchit le store local depuis le serveur. Best effort : hors connexion ou en cas d'échec,
+   * l'appelant continue avec le store local.
+   *
+   * N'ATTEND le serveur que si l'appareil n'a rien à montrer. Sinon la main est rendue tout de
+   * suite, et l'écran se relit si la réponse apporte du neuf (`localDataChanges.ts`).
+   * `shown` précise ce que l'écran montre (les repas d'UN jour, par exemple).
+   */
   refresh(
     userId: string,
     read: () => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+    shown?: (row: T) => boolean,
   ): Promise<void>;
 }
 
@@ -199,15 +207,21 @@ export function createOfflineRepository<T extends BaseRow>(
   }
 
   return {
-    async refresh(userId, read) {
+    async refresh(userId, read, shown = () => true) {
       if (!getIsOnline()) return;
-      const marker = readMarker();
-      try {
-        const { data, error } = await read();
-        if (!error && data) await hydrateEntitiesFromServer(table, userId, data as T[], { marker });
-      } catch {
-        // Hors ligne ou erreur réseau : le store local fait foi.
-      }
+      const fetchAndHydrate = async () => {
+        const marker = readMarker();
+        try {
+          const { data, error } = await read();
+          if (!error && data)
+            await hydrateEntitiesFromServer(table, userId, data as T[], { marker });
+        } catch {
+          // Hors ligne ou erreur réseau : le store local fait foi.
+        }
+      };
+      const refreshed = fetchAndHydrate();
+      if ((await this.list(userId)).some(shown)) return;
+      await withinPatience(refreshed);
     },
 
     async list(userId: string): Promise<T[]> {
@@ -490,12 +504,22 @@ export async function hydrateEntitiesFromServer<T extends BaseRow>(
   const isNewerThanResponse = (id: string) => confirmedSince(marker, table, id);
 
   const db = await getOfflineDb();
-  const tx = db.transaction("entities", "readwrite");
-  for (const row of rows) {
+  // La plupart des relectures n'apprennent rien : on ne réécrit que ce qui diffère. Une ligne
+  // identique ne bloque plus la base le temps d'une écriture, et ne fait relire aucun écran.
+  const known = new Map(
+    (await db.getAllFromIndex("entities", "by-table-user", IDBKeyRange.only([table, userId]))).map(
+      (entity) => [entity.localId, entity],
+    ),
+  );
+  const news = rows.filter((row) => !isSameServerRow(known.get(row.id), row));
+  let changed = false;
+  const tx = news.length > 0 ? db.transaction("entities", "readwrite") : null;
+  for (const row of tx ? news : []) {
     if (isNewerThanResponse(row.id)) continue;
     const key = entityKey(table, row.id);
-    const existing = await tx.store.get(key);
+    const existing = await tx!.store.get(key);
     if (existing && existing.syncStatus !== "synced") continue;
+    changed = true;
     const entity: OfflineEntity<T> = {
       key,
       table,
@@ -507,9 +531,10 @@ export async function hydrateEntitiesFromServer<T extends BaseRow>(
       localUpdatedAt: row.updated_at ?? new Date().toISOString(),
       deleted: false,
     };
-    await tx.store.put(entity as OfflineEntity);
+    await tx!.store.put(entity as OfflineEntity);
   }
-  await tx.done;
+  await tx?.done;
+  if (changed) notifyLocalDataChanged();
 
   if (!reconcileWithin) return { removedLocalIds: [] };
 
@@ -538,6 +563,29 @@ export async function hydrateEntitiesFromServer<T extends BaseRow>(
     removedLocalIds.push(local.localId);
   }
   await reconcileTx.done;
+  if (removedLocalIds.length > 0) notifyLocalDataChanged();
 
   return { removedLocalIds };
+}
+
+/** Sans rien à montrer, l'écran attend le serveur, mais jamais plus que ça. */
+const SERVER_PATIENCE_MS = 8_000;
+
+async function withinPatience(work: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const patience = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SERVER_PATIENCE_MS);
+  });
+  await Promise.race([work, patience]);
+  clearTimeout(timer);
+}
+
+/** La ligne locale est-elle déjà, champ par champ, celle du serveur ? */
+function isSameServerRow(local: OfflineEntity | undefined, row: BaseRow): boolean {
+  if (!local || local.syncStatus !== "synced" || local.deleted) return false;
+  const known = local.data as Record<string, unknown>;
+  return Object.entries(row).every(
+    ([field, value]) =>
+      Object.is(known[field], value) || JSON.stringify(known[field]) === JSON.stringify(value),
+  );
 }

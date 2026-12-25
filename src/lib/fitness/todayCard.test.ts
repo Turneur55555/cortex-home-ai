@@ -299,7 +299,7 @@ describe("resolveTodayCard — état « planned » (entraînement prévu aujourd
     const state = card({ plan, workouts: [done("2026-09-23", "Épaules A")] });
     expect(state).toEqual({
       kind: "planned",
-      kicker: "Jeudi 1 octobre · aujourd'hui",
+      kicker: "Jeudi 1 octobre",
       title: "Épaules A",
       subtitle: "Prévu dans ton rythme · 14 séries · 5 exos",
       lastTime: "La dernière fois : 14 séries · 3 840 kg · il y a 8 jours",
@@ -396,7 +396,7 @@ describe("resolveTodayCard — état « rest »", () => {
     const state = card({ plan: planOf({ 4: rest(4), 5: muscles(5, ["dos"]) }) });
     expect(state).toEqual({
       kind: "rest",
-      kicker: "Jeudi 1 octobre · aujourd'hui",
+      kicker: "Jeudi 1 octobre",
       title: "Repos",
       subtitle: "Prochaine séance : demain · Dos",
       lastTime: null,
@@ -453,7 +453,7 @@ describe("resolveTodayCard — états « none » et « free »", () => {
     const state = card({ workouts: [done("2026-09-28", "Jambes B")] });
     expect(state).toEqual({
       kind: "none",
-      kicker: "Jeudi 1 octobre · aujourd'hui",
+      kicker: "Jeudi 1 octobre",
       title: "Quoi faire aujourd'hui ?",
       subtitle: "Dernière séance : « Jambes B » · il y a 3 jours",
       lastTime: null,
@@ -481,7 +481,7 @@ describe("resolveTodayCard — états « none » et « free »", () => {
       const state = card({ workouts });
       expect(state).toEqual({
         kind: "none",
-        kicker: "Jeudi 1 octobre · aujourd'hui",
+        kicker: "Jeudi 1 octobre",
         title: "Jambes",
         subtitle: "La plus ancienne de tes séances habituelles.",
         lastTime: "La dernière fois : 14 séries · 3\u00a0840 kg · il y a 7 jours",

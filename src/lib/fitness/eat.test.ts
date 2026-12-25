@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { computeDailyEAT, estimateSessionCalories, type WorkoutForEAT } from "./eat";
+import { addDaysYMD } from "@/lib/dates";
+import {
+  averageDailyEAT,
+  computeDailyEAT,
+  estimateSessionCalories,
+  type WorkoutForEAT,
+} from "./eat";
 
 const TODAY = "2026-08-01";
 const YESTERDAY = "2026-07-31";
@@ -340,5 +346,32 @@ describe("computeDailyEAT", () => {
     const today = computeDailyEAT(workouts, 70, TODAY);
     const yesterday = computeDailyEAT(workouts, 70, YESTERDAY);
     expect(today.kcal).not.toBe(yesterday.kcal);
+  });
+});
+
+describe("averageDailyEAT — le sport moyen, pour dire combien manger", () => {
+  const strength = (date: string, minutes: number, sets: number) => ({
+    date,
+    discipline: "muscu",
+    duration_minutes: minutes,
+    exercises: [{ exercise_sets: Array.from({ length: sets }, () => ({ reps: 10, weight: 60 })) }],
+  });
+
+  it("ne tombe pas à zéro un jour de repos", () => {
+    const month = Array.from({ length: 16 }, (_, i) =>
+      strength(addDaysYMD("2026-12-24", -i), 60, 22),
+    );
+    // 16 séances × 4 MET nets × 70 kg × 1 h, sur 28 jours.
+    expect(averageDailyEAT(month, 70, "2026-12-25")).toBe(160);
+  });
+
+  it("une séance restée ouverte 10 h compte au plus 3 minutes par série", () => {
+    const open = averageDailyEAT([strength("2026-12-23", 600, 20)], 70, "2026-12-25");
+    expect(open).toBe(averageDailyEAT([strength("2026-12-23", 60, 20)], 70, "2026-12-25"));
+  });
+
+  it("ignore ce qui sort des 28 jours, et le futur", () => {
+    const outside = [strength("2026-11-20", 60, 20), strength("2026-12-30", 60, 20)];
+    expect(averageDailyEAT(outside, 70, "2026-12-25")).toBe(0);
   });
 });

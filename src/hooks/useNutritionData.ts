@@ -35,13 +35,16 @@ export function useNutrition(date: string) {
     staleTime: 30_000,
     queryFn: async (): Promise<NutritionRow[]> => {
       if (!userId) return [];
-      await nutritionRepo.refresh(userId, () =>
-        supabase
-          .from("nutrition")
-          .select("*")
-          .eq("user_id", userId)
-          .eq("date", date)
-          .order("created_at", { ascending: true }),
+      await nutritionRepo.refresh(
+        userId,
+        () =>
+          supabase
+            .from("nutrition")
+            .select("*")
+            .eq("user_id", userId)
+            .eq("date", date)
+            .order("created_at", { ascending: true }),
+        (row) => row.date === date,
       );
       const local = await nutritionRepo.list(userId);
       return local

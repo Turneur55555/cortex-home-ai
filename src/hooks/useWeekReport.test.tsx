@@ -18,7 +18,7 @@ const sources = vi.hoisted(() => ({
   today: "2026-10-05", // lundi
 }));
 
-vi.mock("@/hooks/use-fitness", () => ({ useWorkouts: () => sources.workouts }));
+vi.mock("@/hooks/use-fitness", () => ({ useTrainingHistory: () => sources.workouts }));
 vi.mock("@/hooks/useWeeklyPlan", () => ({ useWeeklyPlanRows: () => sources.plan }));
 vi.mock("@/hooks/useLocalToday", () => ({ useLocalToday: () => sources.today }));
 

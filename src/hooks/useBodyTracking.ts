@@ -1,15 +1,28 @@
+import { useAuth } from "@/hooks/use-auth";
 import { useUserMutation } from "@/hooks/useUserMutation";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { logActivity } from "@/lib/activity";
-import type { TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
+import { readLastKnown, writeLastKnown } from "@/lib/lastKnown";
+import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 
 type BodyMeasurementInsert = TablesInsert<"body_tracking">;
 type BodyMeasurementUpdate = TablesUpdate<"body_tracking">;
 
+/** Plusieurs années de mesures : à 180, la moitié de l'historique manquait (340 le 25/12/2026). */
+const BODY_READ_LIMIT = 1000;
+
 export function useBodyMeasurements() {
+  const userId = useAuth().user?.id ?? null;
+  const lastKnown = useMemo(
+    () => readLastKnown<Tables<"body_tracking">[]>(userId, "body_tracking"),
+    [userId],
+  );
   return useQuery({
     queryKey: ["body_tracking"],
+    initialData: lastKnown?.data,
+    initialDataUpdatedAt: lastKnown?.updatedAt,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("body_tracking")
@@ -18,8 +31,10 @@ export function useBodyMeasurements() {
           "weight.not.is.null,body_fat.not.is.null,muscle_mass.not.is.null,chest.not.is.null,waist.not.is.null,hips.not.is.null,left_arm.not.is.null,right_arm.not.is.null,left_thigh.not.is.null,right_thigh.not.is.null,notes.not.is.null",
         )
         .order("date", { ascending: false })
-        .limit(180);
+        .order("created_at", { ascending: false })
+        .limit(BODY_READ_LIMIT);
       if (error) throw error;
+      if (userId) writeLastKnown(userId, "body_tracking", data);
       return data;
     },
   });

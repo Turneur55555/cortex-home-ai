@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/hooks/use-fitness", () => ({
   useWorkouts: () => state.workouts,
+  useTrainingHistory: () => state.workouts,
   useActiveWorkout: () => state.active,
   useExerciseImageUrls: () => ({ data: new Map() }),
   useStartWorkoutFromTemplate: () => ({ mutate: state.startFromTemplate, isPending: false }),

@@ -17,6 +17,7 @@
 // d'une variation de poids sur 24-48h. Le calcul n'est fait que sur une
 // TENDANCE lissée, jamais sur des points bruts.
 
+import { addDaysYMD } from "@/lib/dates";
 import { movingAverage } from "./body";
 import { KCAL_PER_KG_BODY_MASS } from "./energyConstants";
 
@@ -161,9 +162,8 @@ function parseISODate(date: string): Date {
 }
 
 function addDaysISO(date: string, delta: number): string {
-  const d = parseISODate(date);
-  d.setDate(d.getDate() + delta);
-  return d.toISOString().slice(0, 10);
+  // Jamais `toISOString()` : à l'heure de Paris, il reculait d'un jour et ignorait la pesée du jour.
+  return addDaysYMD(date, delta);
 }
 
 function daysBetweenISO(a: string, b: string): number {

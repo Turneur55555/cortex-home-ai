@@ -30,7 +30,7 @@ import { SectionReveal } from "@/components/fitness/SectionReveal";
 import { PilotDay } from "@/components/fitness/pilot/PilotDay";
 import {
   useExerciseImageUrls,
-  useWorkouts,
+  useTrainingHistory,
   useActiveWorkout,
   useStartWorkoutFromTemplate,
   useStartHybridStrengthWorkout,
@@ -104,7 +104,7 @@ type SeancesTabProps = {
 export function SeancesTab(props: SeancesTabProps = {}) {
   const { initialNewSession, initialRepeatWorkoutId } = props;
   const routing = props.view === "chroniques" ? props.chroniques : null;
-  const { data, isLoading, error } = useWorkouts();
+  const { data, isLoading, error } = useTrainingHistory();
   const { data: activeWorkout, isLoading: activeLoading } = useActiveWorkout();
   // Phase pilote Course (2026-07-09) : séance active générique (segments
   // éditables live, voir useGenericActiveSession.ts) — musculation et

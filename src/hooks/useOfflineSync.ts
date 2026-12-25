@@ -2,6 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { subscribeLocalDataChanges } from "@/lib/offline/localDataChanges";
 import { isOfflineFirstQuery } from "@/lib/offline/offlineQuery";
 import { isServerConfirmedQuery } from "@/lib/offline/serverConfirmedQuery";
 import { markWorkoutsServerRefreshStale } from "@/lib/offline/workoutsRefreshWindow";
@@ -139,6 +140,19 @@ let mountedDrivers = 0;
  */
 export function useOfflineSyncDriver(): void {
   const { userId, isOnline, attemptSync, refresh } = useSyncRunner();
+  const queryClient = useQueryClient();
+
+  // Une relecture serveur faite derrière l'écran a apporté du neuf : les écrans affichés se relisent.
+  useEffect(
+    () =>
+      subscribeLocalDataChanges(() => {
+        void queryClient.invalidateQueries({
+          predicate: (query) => isOfflineFirstQuery(query) || isServerConfirmedQuery(query),
+          refetchType: "active",
+        });
+      }),
+    [queryClient],
+  );
 
   useEffect(() => {
     mountedDrivers += 1;

@@ -41,8 +41,23 @@ interface ServerRefreshGate {
   reset(): void;
 }
 
+async function orTimeout(work: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Le serveur n'a pas répondu")), ms);
+  });
+  try {
+    await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createServerRefreshGate(options: {
   windowMs: number;
+  /** Au-delà, l'aller-retour est tenu pour perdu : sans cela, une requête qui ne répond jamais
+   *  bloquerait toutes les relectures suivantes. */
+  timeoutMs?: number;
   now?: () => number;
 }): ServerRefreshGate {
   const now = options.now ?? (() => Date.now());
@@ -59,7 +74,7 @@ export function createServerRefreshGate(options: {
 
       const promise = (async () => {
         try {
-          await task();
+          await (options.timeoutMs ? orTimeout(task(), options.timeoutMs) : task());
           // Seul un passage réellement terminé referme la fenêtre : un échec
           // réseau ne doit pas faire croire à une donnée fraîche.
           lastSuccessAt.set(key, now());

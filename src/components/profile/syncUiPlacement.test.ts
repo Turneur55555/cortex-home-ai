@@ -168,10 +168,9 @@ describe("driver du moteur offline (CRIT-01)", () => {
       /import\s*\{[^}]*\bprocessSyncQueue\b/.test(readFileSync(file, "utf8")),
     ).map((file) => relative(SRC, file));
 
-    // `syncRuntime` porte le verrou de passe unique (driver + actions de
-    // l'UI) ; `syncFlush` est le coup de pouce ponctuel de la clôture de
-    // séance (chantier 4, CRIT-03), volontairement sans boucle ni timer.
-    expect(callers.sort()).toEqual(["lib/offline/syncFlush.ts", "lib/offline/syncRuntime.ts"]);
+    // `syncRuntime` porte le verrou de passe unique ; tous les autres, y compris le coup de pouce
+    // de la clôture (`syncFlush`), passent par lui (25/12/2026 : deux passes se doublaient).
+    expect(callers).toEqual(["lib/offline/syncRuntime.ts"]);
 
     for (const file of [
       join(SRC, "lib/offline/syncFlush.ts"),

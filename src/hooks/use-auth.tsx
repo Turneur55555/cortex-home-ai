@@ -9,6 +9,7 @@ import {
   refreshAuthSession,
   restoreAuthSession,
 } from "@/lib/authSession";
+import { forgetLastKnown } from "@/lib/lastKnown";
 import { purgeUserOfflineData } from "@/lib/offline/db";
 import { markWorkoutsServerRefreshStale } from "@/lib/offline/workoutsRefreshWindow";
 import { subscribeToNetworkStatus } from "@/lib/offline/networkStatus";
@@ -132,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // jamais laisser les données/opérations en attente d'un compte visibles
     // ou synchronisables pour le compte suivant sur le même appareil.
     if (outgoingUserId) {
+      forgetLastKnown(outgoingUserId);
       purgeUserOfflineData(outgoingUserId).catch(() => undefined);
     }
     // CHANTIER 4 (MAJ-04) : la fenêtre de fraîcheur des lectures serveur de

@@ -115,7 +115,7 @@ interface TodayCatchUp {
 
 export interface TodayCardState {
   kind: TodayCardKind;
-  /** Ligne d'en-tête, en capitales côté écran : « Jeudi 1 octobre · aujourd'hui ». */
+  /** Ligne d'en-tête, en capitales côté écran : « Jeudi 1 octobre ». */
   kicker: string;
   title: string;
   subtitle: string | null;
@@ -373,8 +373,7 @@ function startedAtLabel(createdAt: string): string | null {
 
 export function resolveTodayCard(input: TodayCardInput): TodayCardState {
   const { week, todayDate, templatesById, activeWorkout, workouts } = input;
-  const dateLine = longDayLabel(todayDate);
-  const kicker = `${dateLine} · aujourd'hui`;
+  const kicker = longDayLabel(todayDate);
 
   // 1. Une séance en cours prime sur tout le reste — y compris le rattrapage : on ne propose
   // pas d'enregistrer une autre séance pendant qu'on s'entraîne.

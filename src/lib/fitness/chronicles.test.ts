@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   computeRecordsBySession,
-  computeCareer,
   computeLegends,
   computeForgotten,
   computePlateaus,
@@ -36,20 +35,6 @@ describe("computeRecordsBySession", () => {
     const w2 = map.get("w2")!;
     expect(w2).toHaveLength(1); // le squat à 100 (égalité) ne compte pas
     expect(w2[0]).toMatchObject({ name: "Développé couché", weight: 90, isNew: false });
-  });
-});
-
-describe("computeCareer", () => {
-  it("additionne séances, tonnage et records battus", () => {
-    expect(computeCareer(HISTORY)).toEqual({
-      sessions: 3,
-      tonnage: 800 + 720 + 600 + 3 * 500,
-      prCount: 2, // DC 90 puis 100
-    });
-  });
-
-  it("aucune séance : tout à zéro", () => {
-    expect(computeCareer([])).toEqual({ sessions: 0, tonnage: 0, prCount: 0 });
   });
 });
 

@@ -1,0 +1,114 @@
+// La page Progrès : tout l'entraînement depuis le départ de la carte, mois par mois — zéro React.
+
+import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthGroups";
+import { computeRecordsBySession, type WorkoutLike } from "./chronicles";
+import { workoutTonnage } from "./strength";
+
+const isMuscu = (w: { discipline?: string | null }) => (w.discipline ?? "muscu") === "muscu";
+
+/**
+ * Séances terminées depuis le départ, la plus récente d'abord. Le départ est la première séance
+ * notée EN DÉTAIL (16/06/2026) : avant, il n'y a que des durées, sans exercice ni charge.
+ */
+export function sessionsSinceStart<W extends WorkoutLike & { status?: string | null }>(
+  workouts: readonly W[],
+): W[] {
+  const completed = workouts.filter(
+    (w) => w.date >= STRENGTH_FLOOR_DATE && (w.status ?? "completed") === "completed",
+  );
+  const start = completed
+    .filter((w) => (w.exercises?.length ?? 0) > 0)
+    .reduce<string | null>((min, w) => (min === null || w.date < min ? w.date : min), null);
+  if (start === null) return [];
+  return completed
+    .filter((w) => w.date >= start)
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) || (b.created_at ?? "").localeCompare(a.created_at ?? ""),
+    );
+}
+
+export interface ProgressMonth<W> {
+  /** « 2026-12 » */
+  key: string;
+  label: string;
+  sessions: W[];
+  tonnageKg: number;
+  records: number;
+}
+
+export interface Progress<W> {
+  startDate: string | null;
+  sessions: number;
+  tonnageKg: number;
+  records: number;
+  minutes: number;
+  months: ProgressMonth<W>[];
+  /** Records battus par séance (un exercice jamais fait n'est pas un record). */
+  recordsBySession: Map<string, number>;
+}
+
+/** Une durée oubliée ouverte (600 min le 23/12/2026) ne doit pas gonfler le temps d'entraînement. */
+const MAX_SESSION_MINUTES = 240;
+
+function monthLabel(key: string, startDate: string): string {
+  const name = new Date(`${key}-15T12:00:00`).toLocaleDateString("fr-FR", { month: "long" });
+  const label = name.charAt(0).toLocaleUpperCase("fr-FR") + name.slice(1);
+  const firstDay = Number(startDate.slice(8));
+  return startDate.startsWith(key) && firstDay > 1 ? `${label} (dès le ${firstDay})` : label;
+}
+
+/** `sessions` : la sortie de `sessionsSinceStart` (triée, la plus récente d'abord). */
+export function buildProgress<W extends WorkoutLike>(sessions: readonly W[]): Progress<W> {
+  const recordsBySession = new Map(
+    [...computeRecordsBySession(sessions.filter(isMuscu))].map(([id, records]) => [
+      id,
+      records.filter((record) => !record.isNew).length,
+    ]),
+  );
+  const startDate = sessions.at(-1)?.date ?? null;
+  const months: ProgressMonth<W>[] = [];
+  let minutes = 0;
+  for (const session of sessions) {
+    const key = session.date.slice(0, 7);
+    let month = months.at(-1);
+    if (month?.key !== key) {
+      month = { key, label: monthLabel(key, startDate!), sessions: [], tonnageKg: 0, records: 0 };
+      months.push(month);
+    }
+    month.sessions.push(session);
+    if (isMuscu(session)) month.tonnageKg += workoutTonnage(session.exercises ?? []);
+    month.records += recordsBySession.get(session.id) ?? 0;
+    minutes += Math.min(session.duration_minutes ?? 0, MAX_SESSION_MINUTES);
+  }
+  const total = (field: "tonnageKg" | "records") =>
+    months.reduce((sum, month) => sum + month[field], 0);
+  return {
+    startDate,
+    sessions: sessions.length,
+    tonnageKg: total("tonnageKg"),
+    records: total("records"),
+    minutes,
+    months,
+    recordsBySession,
+  };
+}
+
+/** Le tonnage de la séance d'AVANT du même nom : Épaule se compare à Épaule, jamais à Dos. */
+export function previousTonnageBySession(workouts: readonly WorkoutLike[]): Map<string, number> {
+  const last = new Map<string, number>();
+  const previous = new Map<string, number>();
+  const oldestFirst = workouts
+    .filter(isMuscu)
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || (a.created_at ?? "").localeCompare(b.created_at ?? ""),
+    );
+  for (const workout of oldestFirst) {
+    const name = workout.name.trim().toLocaleLowerCase("fr-FR");
+    const known = last.get(name);
+    if (known !== undefined) previous.set(workout.id, known);
+    last.set(name, Math.round(workoutTonnage(workout.exercises ?? [])));
+  }
+  return previous;
+}

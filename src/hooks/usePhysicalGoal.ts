@@ -140,6 +140,22 @@ export function useUpdatePhysicalGoalRate() {
   );
 }
 
+/** Corrige les cibles de l'objectif actif, quand le poids et la masse grasse visés se contredisent. */
+export function useUpdatePhysicalGoalTargets() {
+  return useUserMutation(
+    async (
+      userId,
+      input: { id: string; targetWeightKg: number | null; targetBodyFatPercent: number | null },
+    ) => {
+      await physicalGoalsRepo.update(input.id, userId, {
+        target_weight_kg: input.targetWeightKg,
+        target_body_fat_percent: input.targetBodyFatPercent,
+      });
+    },
+    { invalidates: [["physical_goals"]] },
+  );
+}
+
 /** Annule l'objectif actif — reste en base, historisé (§46). */
 export function useCancelPhysicalGoal() {
   return useUserMutation(

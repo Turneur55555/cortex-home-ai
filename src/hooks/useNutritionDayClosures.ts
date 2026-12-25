@@ -79,7 +79,8 @@ function useNutritionDayClosures() {
     staleTime: 60_000,
     queryFn: async (): Promise<string[]> => {
       if (!userId) return [];
-      await refreshClosuresFromServer(userId);
+      const refreshed = refreshClosuresFromServer(userId);
+      if ((await closuresRepo.list(userId)).length === 0) await refreshed;
       const rows = await closuresRepo.list(userId);
       return [...new Set(rows.map((r) => r.date))].sort().reverse();
     },

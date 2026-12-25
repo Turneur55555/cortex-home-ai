@@ -583,6 +583,8 @@ export interface PlayerCardModel {
   weakest: PlayerGroup | null;
   /** Séances retenues depuis le départ de la carte (musculation et cours). */
   sessionsCount: number;
+  /** Une séance recopiée au moins 3 fois de suite, et la marque à viser pour en sortir. */
+  repeated: { name: string; count: number; exerciseName: string; target: BestSet } | null;
   /** Plus longue stagnation de la note globale (≥ 6 semaines, gain ≤ 1,5). */
   plateau: { from: string; to: string; gain: number } | null;
 }
@@ -721,7 +723,10 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
     );
   }
   // Séances recopiées : la plus longue série en cours de séances identiques du même nom.
-  const streaks = new Map<string, { name: string; count: number; last: string; sig: string }>();
+  const streaks = new Map<
+    string,
+    { name: string; count: number; last: string; sig: string; exercises: SessionExercise[] }
+  >();
   for (const s of sessions) {
     if (!s.muscu || s.exercises.length === 0) continue;
     const k = normalize(s.workout.name ?? "");
@@ -730,12 +735,20 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
     const cur = streaks.get(k);
     if (cur && cur.sig === sig) cur.count += 1;
     else
-      streaks.set(k, { name: (s.workout.name ?? "").trim(), count: 1, last: s.workout.date, sig });
+      streaks.set(k, {
+        name: (s.workout.name ?? "").trim(),
+        count: 1,
+        last: s.workout.date,
+        sig,
+        exercises: s.exercises,
+      });
     streaks.get(k)!.last = s.workout.date;
   }
   const worst = [...streaks.values()]
     .filter((x) => x.count >= 3)
     .sort((a, b) => b.count - a.count)[0];
+  // La marque à battre : le premier exercice de cette séance qui a une charge.
+  const lever = worst?.exercises.find((e) => e.best && e.best.weight !== null);
   if (worst) {
     report.push({
       tone: "warn",
@@ -768,6 +781,15 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
   return {
     stats,
     sessionsCount: sessions.filter((x) => x.workout.date >= (sim.startDate ?? "9999")).length,
+    repeated:
+      worst && lever?.best
+        ? {
+            name: worst.name,
+            count: worst.count,
+            exerciseName: lever.name,
+            target: nextTarget(lever.best),
+          }
+        : null,
     plateau: longestPlateau(history),
     overall: overallOf(PLAYER_GROUPS.map((g) => stats[g].value)),
     overall30: overallOf(PLAYER_GROUPS.map((g) => stats[g].value30)),

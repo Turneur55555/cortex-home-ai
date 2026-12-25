@@ -85,7 +85,8 @@ export function useWeekPlanView(): WeekPlanView {
   const hasPlan = useMemo(() => ISO_DAYS.some((day) => plan[day] !== null), [plan]);
 
   return {
-    isLoading: rowsQuery.isLoading,
+    // Sans les séances, une semaine finie s'affichait « 0 / 4 faites » le temps du chargement.
+    isLoading: rowsQuery.isLoading || workoutsQuery.isLoading,
     today,
     plan,
     hasPlan,

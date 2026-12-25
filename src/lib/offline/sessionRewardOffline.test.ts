@@ -144,6 +144,15 @@ function createFakeSupabase(server: Map<string, Map<string, Row>>, opts: FakeSup
           if (filters.id) return { data: rows[0] ?? null, error: null };
           return { data: rows, error: null };
         }
+        if (op.type === "upsert" && Array.isArray(op.payload)) {
+          // Créations groupées : une instruction, toutes les lignes.
+          const rows = (op.payload as Row[]).map((r) => ({
+            ...r,
+            updated_at: new Date().toISOString(),
+          }));
+          for (const row of rows) store.set(row.id, row);
+          return { data: rows, error: null };
+        }
         if (op.type === "upsert") {
           const row = { ...(op.payload as Row), updated_at: new Date().toISOString() };
           const previousStatus = store.get(row.id)?.status as string | undefined;

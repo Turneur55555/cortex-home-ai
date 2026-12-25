@@ -93,7 +93,7 @@ function localReadIdentifiers(source: string): string[] {
   }
   // Repositories importés d'un autre hook (use-fitness expose les siens).
   for (const m of source.matchAll(/\b(\w+Repo)\b/g)) ids.add(m[1]);
-  for (const m of source.matchAll(/\b(refresh\w*FromServer)\b/g)) ids.add(m[1]);
+  for (const m of source.matchAll(/\b(refresh\w*(?:FromServer|LocalFirst))\b/g)) ids.add(m[1]);
   return [...ids];
 }
 

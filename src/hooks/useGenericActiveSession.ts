@@ -18,7 +18,7 @@ import {
   completeWorkout,
   createWorkoutSegments,
   refreshAfterCompletion,
-  refreshWorkoutsFromServer,
+  refreshWorkoutsLocalFirst,
   startActiveWorkout,
   workoutSegmentsRepo,
   workoutsRepo,
@@ -45,7 +45,7 @@ import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 // sync engine que le module musculation : plus de moteur parallèle
 // online-only. Toute écriture est locale d'abord (IndexedDB), mise en
 // queue de sync, avec hydratation en ligne + fallback local hors
-// connexion (`refreshWorkoutsFromServer`, partagée avec use-fitness.ts).
+// connexion (`refreshWorkoutsLocalFirst`, partagée avec use-fitness.ts).
 // ============================================================
 
 export type ActiveGenericSegment = {
@@ -124,7 +124,7 @@ export function useActiveGenericWorkout() {
     ...OFFLINE_FIRST_QUERY_OPTIONS,
     queryFn: async (): Promise<ActiveGenericWorkout | null> => {
       if (!userId) return null;
-      await refreshWorkoutsFromServer(userId);
+      await refreshWorkoutsLocalFirst(userId);
 
       const workouts = await workoutsRepo.list(userId);
       const candidates = workouts.filter((w) => w.status === "active" && w.discipline !== "muscu");
@@ -174,7 +174,7 @@ export function useActiveWorkoutSegments(
     ...OFFLINE_FIRST_QUERY_OPTIONS,
     queryFn: async (): Promise<ActiveGenericWorkout | null> => {
       if (!workout || !userId) return null;
-      await refreshWorkoutsFromServer(userId);
+      await refreshWorkoutsLocalFirst(userId);
       const segments = (await workoutSegmentsRepo.list(userId))
         .filter((s) => s.workout_id === workout.id)
         .sort((a, b) => a.position - b.position);

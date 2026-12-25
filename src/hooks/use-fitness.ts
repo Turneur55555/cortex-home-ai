@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { chunkIds, fetchAllRows, type RangeableQuery } from "@/lib/supabase/pagedRead";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
+import { getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { readMarker } from "@/lib/offline/confirmedWrites";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -37,6 +38,7 @@ import { indexExerciseHistory, startingSets } from "@/lib/fitness/startingSets";
 import { workoutsServerRefreshGate } from "@/lib/offline/workoutsRefreshWindow";
 import { requestSyncFlush } from "@/lib/offline/syncFlush";
 import { groupBy } from "@/lib/groupBy";
+import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthGroups";
 
 /**
  * Offline-first (cf. src/lib/offline/, CLAUDE.md) — Cœur Fitness (vague
@@ -122,6 +124,26 @@ export async function refreshWorkoutsFromServer(userId: string): Promise<void> {
 }
 
 /**
+ * La même relecture, sans faire attendre l'écran quand l'appareil a déjà l'historique : elle se
+ * fait derrière, et l'écran se relit si elle apporte du neuf (`lib/offline/localDataChanges.ts`).
+ * Sur un appareil neuf, on attend : afficher « aucune séance » serait faux.
+ */
+export async function refreshWorkoutsLocalFirst(userId: string): Promise<void> {
+  const refreshed = refreshWorkoutsFromServer(userId);
+  if (await hasLocalHistory(userId)) return;
+  await refreshed;
+}
+
+/** Les séries arrivent en dernier : leur présence prouve que l'historique est descendu en entier. */
+async function hasLocalHistory(userId: string): Promise<boolean> {
+  const db = await getOfflineDb();
+  const count = (table: string) =>
+    db.countFromIndex("entities", "by-table-user", IDBKeyRange.only([table, userId]));
+  const counts = await Promise.all(["workouts", "exercises", "exercise_sets"].map(count));
+  return counts.every((n) => n > 0);
+}
+
+/**
  * CHANTIER 3 — MAJ-08 : BORNAGE DÉTERMINISTE DE L'HYDRATATION FITNESS.
  *
  * AVANT (mesuré sur le projet `bcwfvpwxzlmkxobvbtzp`, 03/09/2026) : seules
@@ -180,15 +202,14 @@ async function fetchChildRows<T>(
   parentIds: Iterable<string>,
   buildQuery: (idChunk: string[]) => RangeableQuery,
 ): Promise<{ rows: T[]; complete: boolean }> {
-  const rows: T[] = [];
-  try {
-    for (const idChunk of chunkIds([...parentIds])) {
-      rows.push(...(await fetchAllRows<T>(() => buildQuery(idChunk))));
-    }
-    return { rows, complete: true };
-  } catch {
-    return { rows, complete: false };
-  }
+  // Les paquets partent ensemble : à la suite, chacun coûtait un aller-retour de plus.
+  const chunks = await Promise.allSettled(
+    chunkIds([...parentIds]).map((idChunk) => fetchAllRows<T>(() => buildQuery(idChunk))),
+  );
+  return {
+    rows: chunks.flatMap((chunk) => (chunk.status === "fulfilled" ? chunk.value : [])),
+    complete: chunks.every((chunk) => chunk.status === "fulfilled"),
+  };
 }
 
 /** Les lectures serveur réelles — appelées uniquement par la fenêtre de
@@ -221,6 +242,24 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
     throw error ?? new Error("Lecture des séances impossible");
   }
   const workoutRows = workouts as unknown as WorkoutRow[];
+  // La page Progrès compte depuis le départ : si la fenêtre s'arrête avant, on lit la suite. Sans
+  // cela, passé 200 séances, un téléphone neuf aurait des totaux faux.
+  while (
+    workoutRows.length < (workoutsCount ?? 0) &&
+    workoutRows.at(-1)!.date >= STRENGTH_FLOOR_DATE
+  ) {
+    const next = await supabase
+      .from("workouts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(workoutRows.length, workoutRows.length + WORKOUTS_HYDRATION_LIMIT - 1);
+    if (next.error || !next.data?.length) {
+      throw next.error ?? new Error("Lecture des séances impossible");
+    }
+    workoutRows.push(...(next.data as unknown as WorkoutRow[]));
+  }
 
   // RÉCONCILIATION DES SUPPRESSIONS (MAJ-03) — cf.
   // `hydrateEntitiesFromServer`. Le jeu de données des séances n'est prouvé
@@ -247,6 +286,9 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
     ...workoutRows.map((workout) => workout.id),
     ...removedWorkoutIds,
   ]);
+
+  // Les blocs ne dépendent que des séances : ils descendent en même temps que les exercices.
+  const segmentsHydrated = hydrateSegments(userId, parentWorkoutIds, marker);
 
   const exercises = await fetchChildRows<ExerciseRow>(parentWorkoutIds, (ids) =>
     supabase
@@ -299,7 +341,14 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
         }),
     },
   );
+  await segmentsHydrated;
+}
 
+async function hydrateSegments(
+  userId: string,
+  parentWorkoutIds: ReadonlySet<string>,
+  marker: number,
+): Promise<void> {
   const segments = await fetchChildRows<WorkoutSegmentRow>(parentWorkoutIds, (ids) =>
     supabase
       .from("workout_segments")
@@ -507,7 +556,7 @@ export function refreshAfterCompletion(
 const WORKOUTS_KEY = ["fitness", "workouts"] as const;
 export const ACTIVE_KEY = ["fitness", "active_workout"] as const;
 
-/** Nombre de séances affichées par `useWorkouts`. */
+/** Nombre de séances rendues par `useWorkouts` ; l'historique entier : `useTrainingHistory`. */
 const WORKOUTS_SHOWN = 60;
 
 /** Les séances du store local avec leurs exercices et leurs séries, la plus récente d'abord. */
@@ -520,30 +569,54 @@ export async function readWorkoutHistory(userId: string, limit?: number) {
   const setsByExercise = groupBy(sets, (row) => row.exercise_id);
   const exercisesByWorkout = groupBy(exercises, (row) => row.workout_id);
   return [...workouts]
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
     .slice(0, limit)
     .map((w) => ({
       ...w,
-      exercises: (exercisesByWorkout.get(w.id) ?? []).map((ex) => ({
-        ...ex,
-        exercise_sets: (setsByExercise.get(ex.id) ?? []).map((s) => ({
-          id: s.id,
-          set_number: s.set_number,
-          reps: s.reps,
-          weight: s.weight,
-          completed: s.completed,
-          rest_seconds: s.rest_seconds,
+      // Le store local range par identifiant : sans ce tri, le déroulé de la séance est mélangé.
+      exercises: [...(exercisesByWorkout.get(w.id) ?? [])]
+        .sort((a, b) => a.position - b.position)
+        .map((ex) => ({
+          ...ex,
+          exercise_sets: [...(setsByExercise.get(ex.id) ?? [])]
+            .sort((a, b) => a.set_number - b.set_number)
+            .map((s) => ({
+              id: s.id,
+              set_number: s.set_number,
+              reps: s.reps,
+              weight: s.weight,
+              completed: s.completed,
+              rest_seconds: s.rest_seconds,
+            })),
         })),
-      })),
     }));
 }
 
+type WorkoutHistory = Awaited<ReturnType<typeof readWorkoutHistory>>;
+const recentWorkouts = (all: WorkoutHistory) => all.slice(0, WORKOUTS_SHOWN);
+const allWorkouts = (all: WorkoutHistory) => all;
+
+/** Les séances récentes : ce qu'il faut pour aujourd'hui et cette semaine. */
 export function useWorkouts() {
+  return useWorkoutHistory(recentWorkouts);
+}
+
+/**
+ * TOUT l'historique de l'appareil. Une statistique, un record ou un total se calcule ici : sur les
+ * 60 dernières séances seulement, chaque nouvelle séance en effaçait une ancienne et l'app
+ * annonçait de faux records (25/12/2026).
+ */
+export function useTrainingHistory() {
+  return useWorkoutHistory(allWorkouts);
+}
+
+function useWorkoutHistory(select: (all: WorkoutHistory) => WorkoutHistory) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   return useQuery({
     queryKey: WORKOUTS_KEY,
     enabled: !!userId,
+    select,
     // Offline-first (test terrain réel 28/08/2026) : cette query lit
     // `workoutsRepo`/`exercisesRepo`/`exerciseSetsRepo` (100% local, réseau
     // uniquement best-effort via `refreshWorkoutsFromServer`, déjà gardé par
@@ -555,8 +628,8 @@ export function useWorkouts() {
     ...OFFLINE_FIRST_QUERY_OPTIONS,
     queryFn: async () => {
       if (!userId) return [];
-      await refreshWorkoutsFromServer(userId);
-      return readWorkoutHistory(userId, WORKOUTS_SHOWN);
+      await refreshWorkoutsLocalFirst(userId);
+      return readWorkoutHistory(userId);
     },
   });
 }
@@ -912,7 +985,7 @@ export function useActiveWorkout() {
     ...OFFLINE_FIRST_QUERY_OPTIONS,
     queryFn: async (): Promise<ActiveWorkout | null> => {
       if (!userId) return null;
-      await refreshWorkoutsFromServer(userId);
+      await refreshWorkoutsLocalFirst(userId);
       const workouts = await workoutsRepo.list(userId);
       const candidates = workouts.filter((w) => w.status === "active" && w.discipline === "muscu");
       const active = [...candidates].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];

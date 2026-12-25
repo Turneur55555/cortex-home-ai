@@ -62,23 +62,6 @@ export function computeRecordsBySession(
   return bySession;
 }
 
-// ─── Totaux carrière ──────────────────────────────────────────────────────────
-
-/** Compteurs animés du récap carrière : séances, tonnage, records battus. */
-export function computeCareer(workouts: WorkoutLike[]): {
-  sessions: number;
-  tonnage: number;
-  prCount: number;
-} {
-  const muscu = workouts.filter(isMuscu);
-  const groups = muscu.flatMap((w) => buildGroups(w.exercises ?? []));
-  return {
-    sessions: workouts.length,
-    tonnage: Math.round(groups.reduce((sum, g) => sum + g.volume, 0)),
-    prCount: [...computeRecordsBySession(muscu).values()].flat().filter((r) => !r.isNew).length,
-  };
-}
-
 // ─── Parcours d'un exercice ───────────────────────────────────────────────────
 
 interface ExerciseTimeline {

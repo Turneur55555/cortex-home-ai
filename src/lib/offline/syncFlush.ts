@@ -1,5 +1,6 @@
 import { getIsOnline } from "./networkStatus";
-import { processSyncQueue } from "./syncEngine";
+import { notifyLocalDataChanged } from "./localDataChanges";
+import { requestSyncPass } from "./syncRuntime";
 
 /**
  * CHANTIER 4 (CRIT-03) — demande un passage IMMÉDIAT de la sync queue.
@@ -20,16 +21,17 @@ import { processSyncQueue } from "./syncEngine";
  *
  * CONTRAT (chantier 1 respecté)
  * -----------------------------
- * Aucun mécanisme de queue n'est réimplémenté ici : on appelle le moteur
- * existant, explicitement documenté comme sûr à invoquer plusieurs fois, en
- * parallèle comme à la suite (prise de possession atomique par
- * `claimOperation`, ordre FIFO et idempotence inchangés). Volontairement
+ * Le passage prend le MÊME verrou que le balayage (`syncRuntime`, INVARIANTS §1.5). Il appelait
+ * auparavant le moteur directement : deux passes tournaient alors ensemble, un exercice partait
+ * avant sa séance, le serveur le refusait et l'XP arrivait 7 à 12 s plus tard. Volontairement
  * fire-and-forget : la clôture ne doit jamais bloquer l'utilisateur sur un
  * aller-retour réseau, et un échec repart tout seul par le backoff normal.
  */
 export function requestSyncFlush(userId: string | null | undefined): void {
   if (!userId || !getIsOnline()) return;
-  void processSyncQueue(userId).catch(() => {
+  requestSyncPass(userId, (result) => {
+    if (result.succeeded > 0 || result.conflicted > 0) notifyLocalDataChanged();
+  }).catch(() => {
     // Échec réseau : l'opération reste en file et repartira avec le backoff
     // normal (chantier 1). Rien à signaler ici — l'écran de récompense
     // affiche déjà un état honnête tant que rien n'est confirmé.

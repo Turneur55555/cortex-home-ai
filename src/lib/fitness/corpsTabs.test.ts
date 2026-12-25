@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CORPS_TAB_KEYS, CORPS_TAB_LABELS, corpsSearchSchema, resolveCorpsTab } from "./corpsTabs";
+import { CORPS_TAB_KEYS, CORPS_TAB_LABELS, corpsSearchSchema } from "./corpsTabs";
 
 describe("corpsTabs", () => {
   it("trois onglets, dans l'ordre de la maquette : Objectif | Mesures | Santé", () => {
@@ -8,22 +8,6 @@ describe("corpsTabs", () => {
       "Mesures",
       "Santé",
     ]);
-  });
-
-  describe("resolveCorpsTab", () => {
-    it("un onglet demandé dans l'URL l'emporte toujours", () => {
-      expect(resolveCorpsTab("sante", false)).toBe("sante");
-      expect(resolveCorpsTab("mesures", true)).toBe("mesures");
-      expect(resolveCorpsTab("objectif", false)).toBe("objectif");
-    });
-
-    it("sans onglet demandé : « Objectif » pour qui a un objectif actif", () => {
-      expect(resolveCorpsTab(undefined, true)).toBe("objectif");
-    });
-
-    it("sans onglet ni objectif : « Mesures » — jamais un écran de configuration vide", () => {
-      expect(resolveCorpsTab(undefined, false)).toBe("mesures");
-    });
   });
 
   describe("corpsSearchSchema — une valeur invalide est ignorée, jamais fatale", () => {

@@ -1,44 +1,18 @@
 // ============================================================
-// LES CHRONIQUES — Module « Progression ».
-//
-// Mission unique : raconter, avec les preuves, tout ce que le joueur a
-// fait et comment il évolue. Contient : le récap carrière, les exercices
-// oubliés, les plateaux et la Chronologie des séances (chacune ouvre sa
-// Chronique immersive). Zéro rang par muscle ici (→ Légendes).
-//
-// Note (suppression Hall of Fame + Tendances, 25/07/2026) : les deux
-// sections ont été retirées de cet écran à la demande produit. Les
-// helpers `computeCareer`, `computeForgotten`, `computePlateaus` et
-// le composant `WorkoutProgressCharts` restent utilisés ailleurs dans
-// l'app — on ne retire ici QUE leurs usages locaux devenus obsolètes.
+// LES CHRONIQUES — Module « Progression » : la page Progrès (`ProgressView`), la même que
+// `/progression`. Seule différence : une séance s'y déplie en carte complète, avec ses actions
+// (refaire en live, modèle, Chronique immersive).
 // ============================================================
 
 import { useMemo } from "react";
-import { Link } from "@tanstack/react-router";
-import {
-  CalendarRange,
-  ChevronRight,
-  Heart,
-  History,
-  Hourglass,
-  Sparkles,
-  TrendingUp,
-} from "lucide-react";
-
 import { WorkoutCard, type WorkoutRow } from "@/components/fitness/WorkoutCard";
 import { GenericHistoryCard } from "@/components/fitness/session/GenericHistoryCard";
-import { SectionReveal } from "@/components/fitness/SectionReveal";
-import { formatTonnage, workoutTonnage } from "@/lib/fitness/strength";
-import {
-  computeCareer,
-  computeForgotten,
-  computePlateaus,
-  computeRecordsBySession,
-} from "@/lib/fitness/chronicles";
+import { ProgressView } from "@/components/progress/ProgressView";
+import { computeRecordsBySession } from "@/lib/fitness/chronicles";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
+import { previousTonnageBySession } from "@/lib/fitness/progress";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
-import { AnimatedNumber, ModuleSectionTitle, PopIn, GoldCard } from "../livreParts";
 
 interface Props {
   workouts: WorkoutRow[];
@@ -50,219 +24,31 @@ interface Props {
   onOpenChronicle: (w: WorkoutRow) => void;
 }
 
-export function ProgressionModule({
-  workouts,
-  stats,
-  imageUrls,
-  onRepeatLive,
-  onOpenFromTemplate,
-  onSaveAsTemplate,
-  onOpenChronicle,
-}: Props) {
-  const career = useMemo(() => computeCareer(workouts), [workouts]);
-  const forgotten = useMemo(() => computeForgotten(workouts), [workouts]);
-  const plateaus = useMemo(() => computePlateaus(workouts), [workouts]);
-  // Records et tonnage de la séance précédente, calculés une fois pour toutes les cartes.
-  const { recordsBySession, previousTonnage } = useMemo(() => {
-    const muscu = workouts.filter((w) => (w.discipline ?? "muscu") === "muscu");
-    const oldestFirst = [...muscu].sort(
-      (a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at),
-    );
-    return {
-      recordsBySession: computeRecordsBySession(muscu),
-      previousTonnage: new Map(
-        oldestFirst
-          .slice(1)
-          .map((w, i) => [w.id, Math.round(workoutTonnage(oldestFirst[i].exercises ?? []))]),
+export function ProgressionModule({ workouts, ...card }: Props) {
+  const { recordsBySession, previousTonnage } = useMemo(
+    () => ({
+      recordsBySession: computeRecordsBySession(
+        workouts.filter((w) => (w.discipline ?? "muscu") === "muscu"),
       ),
-    };
-  }, [workouts]);
-
+      previousTonnage: previousTonnageBySession(workouts),
+    }),
+    [workouts],
+  );
   return (
-    <div className="flex flex-col gap-6">
-      {/* ── Récap carrière ─────────────────────────────────────────────── */}
-      <SectionReveal>
-        <div
-          className="relative overflow-hidden rounded-[26px] border border-white/[0.08] p-5 shadow-elevated"
-          style={{
-            background: `
-              radial-gradient(120% 80% at 50% 0%, rgba(234,179,8,0.14) 0%, transparent 55%),
-              linear-gradient(180deg,#171004 0%,#070502 100%)`,
-          }}
-        >
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl bg-white/[0.04] px-2 py-3 text-center ring-1 ring-white/5">
-              <AnimatedNumber
-                value={career.sessions}
-                className="text-xl font-bold tabular-nums text-white"
-              />
-              <p className="mt-0.5 text-[9px] font-medium uppercase tracking-wider text-white/50">
-                Séances
-              </p>
-            </div>
-            <div className="rounded-2xl bg-white/[0.04] px-2 py-3 text-center ring-1 ring-white/5">
-              <AnimatedNumber
-                value={career.tonnage}
-                format={(n) => formatTonnage(Math.round(n))}
-                className="text-xl font-bold tabular-nums text-white"
-              />
-              <p className="mt-0.5 text-[9px] font-medium uppercase tracking-wider text-white/50">
-                Soulevés
-              </p>
-            </div>
-            <div className="rounded-2xl bg-white/[0.04] px-2 py-3 text-center ring-1 ring-white/5">
-              <AnimatedNumber
-                value={career.prCount}
-                className="text-xl font-bold tabular-nums text-amber-300"
-              />
-              <p className="mt-0.5 text-[9px] font-medium uppercase tracking-wider text-white/50">
-                Records
-              </p>
-            </div>
-          </div>
-        </div>
-      </SectionReveal>
-
-      {/* ── Tes semaines (F26) : le bilan de chaque semaine, rattaché au livre ── */}
-      <SectionReveal>
-        <Link
-          to="/semaine"
-          className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 active:scale-[0.99]"
-        >
-          <CalendarRange aria-hidden className="h-5 w-5 shrink-0 text-amber-300" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold text-white">Tes semaines</span>
-            <span className="mt-0.5 block text-xs text-white/55">
-              Le bilan de chaque semaine d'entraînement : séances, volume, records.
-            </span>
-          </span>
-          <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-white/50" />
-        </Link>
-      </SectionReveal>
-
-      {/* ── Techniques oubliées ────────────────────────────────────────── */}
-      {forgotten.length > 0 && (
-        <SectionReveal>
-          <div>
-            <ModuleSectionTitle
-              icon={<History className="h-4 w-4" />}
-              hint="Des exercices que tu maîtrisais disparaissent de tes séances."
-            >
-              Techniques oubliées
-            </ModuleSectionTitle>
-            <div className="flex flex-col gap-3">
-              {forgotten.map((f, i) => {
-                const lastPr = stats.prByName.get(f.key) ?? null;
-                const mainMuscle = f.impact[0] ?? null;
-                return (
-                  <PopIn key={f.key} delay={i * 0.05}>
-                    <GoldCard className="border-orange-400/15">
-                      <div className="p-4">
-                        <div className="flex items-center justify-between gap-3">
-                          <h3 className="truncate text-sm font-bold text-white/90">{f.name}</h3>
-                          <span className="flex shrink-0 items-center gap-1 rounded-full bg-orange-500/10 px-2.5 py-1 text-[11px] font-bold tabular-nums text-orange-300">
-                            <Hourglass className="h-3 w-3" />
-                            {f.daysSince} j
-                          </span>
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {mainMuscle && (
-                            <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-white/70">
-                              {mainMuscle}
-                            </span>
-                          )}
-                          {lastPr != null && (
-                            <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                              Dernier PR {lastPr} kg
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-primary">
-                          <Sparkles className="h-3 w-3" />
-                          Suggestion : le réintroduire à ta prochaine séance.
-                        </p>
-                      </div>
-                    </GoldCard>
-                  </PopIn>
-                );
-              })}
-            </div>
-          </div>
-        </SectionReveal>
-      )}
-
-      {/* ── Potentiel caché (plateaux) ─────────────────────────────────── */}
-      {plateaus.length > 0 && (
-        <SectionReveal>
-          <div>
-            <ModuleSectionTitle
-              icon={<TrendingUp className="h-4 w-4" />}
-              hint="Des exercices encore joués, mais qui ne progressent plus."
-            >
-              Le potentiel caché
-            </ModuleSectionTitle>
-            <div className="flex flex-col gap-3">
-              {plateaus.map((p, i) => (
-                <PopIn key={p.key} delay={i * 0.05}>
-                  <GoldCard className="border-cyan-400/15">
-                    <div className="p-4">
-                      <h3 className="truncate text-sm font-bold text-white/90">{p.name}</h3>
-                      <p className="mt-2 text-[11px] text-white/50">
-                        {p.stalledSessions} séances sans dépasser le PR de {p.pr} kg.
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-primary">
-                        <Sparkles className="h-3 w-3" />
-                        Suggestion : varier les reps ou baisser la charge pour relancer.
-                      </p>
-                    </div>
-                  </GoldCard>
-                </PopIn>
-              ))}
-            </div>
-          </div>
-        </SectionReveal>
-      )}
-
-      {/* ── Chronologie ────────────────────────────────────────────────── */}
-      <SectionReveal>
-        <div>
-          <ModuleSectionTitle
-            icon={<Heart className="h-4 w-4" />}
-            hint="Chaque séance ouvre sa Chronique immersive."
-          >
-            Chronologie
-          </ModuleSectionTitle>
-          {workouts.length === 0 ? (
-            <p className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 text-center text-xs text-muted-foreground">
-              Encore vierge — lance-toi, ta première légende t'attend.
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {workouts.map((w) => {
-                if (
-                  ENGINE_REGISTRY[(w.discipline as DisciplineId | null) ?? "muscu"]?.toSessionView
-                ) {
-                  return <GenericHistoryCard key={w.id} workout={w} />;
-                }
-                return (
-                  <WorkoutCard
-                    key={w.id}
-                    w={w}
-                    stats={stats}
-                    imageUrls={imageUrls}
-                    sessionRecords={recordsBySession.get(w.id) ?? []}
-                    previousTonnage={previousTonnage.get(w.id)}
-                    onRepeatLive={onRepeatLive}
-                    onOpenFromTemplate={onOpenFromTemplate}
-                    onSaveAsTemplate={onSaveAsTemplate}
-                    onOpenChronicle={onOpenChronicle}
-                  />
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </SectionReveal>
-    </div>
+    <ProgressView
+      title={<h2 className="text-[24px] font-extrabold leading-tight tracking-tight">Progrès</h2>}
+      renderSession={(w) =>
+        ENGINE_REGISTRY[(w.discipline as DisciplineId | null) ?? "muscu"]?.toSessionView ? (
+          <GenericHistoryCard workout={w} />
+        ) : (
+          <WorkoutCard
+            w={w}
+            {...card}
+            sessionRecords={recordsBySession.get(w.id) ?? []}
+            previousTonnage={previousTonnage.get(w.id)}
+          />
+        )
+      }
+    />
   );
 }

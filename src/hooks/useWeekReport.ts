@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useWorkouts } from "@/hooks/use-fitness";
+import { useTrainingHistory } from "@/hooks/use-fitness";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useWeeklyPlanRows } from "@/hooks/useWeeklyPlan";
 import {
@@ -21,7 +21,7 @@ import {
  * bilan s'afficherait une demi-seconde sans sa comparaison « X / Y prévues ».
  */
 function useReportSources() {
-  const workoutsQuery = useWorkouts();
+  const workoutsQuery = useTrainingHistory();
   const planQuery = useWeeklyPlanRows();
   const today = useLocalToday();
   return {

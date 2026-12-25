@@ -3,9 +3,8 @@ import { ChevronRight, PersonStanding } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBodyMeasurements } from "@/hooks/use-fitness";
 import { useLocalToday } from "@/hooks/useLocalToday";
-import { usePhysicalGoal } from "@/hooks/usePhysicalGoal";
 import { findLatestValue } from "@/lib/fitness/body";
-import { formatSignedKg, formatWeightKg, summarizeGoal } from "@/lib/fitness/physicalGoalSummary";
+import { formatWeightKg } from "@/lib/fitness/physicalGoalSummary";
 import { relativeDaysLabel } from "@/lib/fitness/todayCard";
 
 /**
@@ -13,9 +12,8 @@ import { relativeDaysLabel } from "@/lib/fitness/todayCard";
  * il ne coûte aucun onglet (la barre reste à quatre) et donne un second chemin
  * vers Corps, qui reste rangé dans Profil.
  *
- * Ne dit que ce qui se lit dans les mesures et dans l'objectif : avec un objectif actif, l'écart au
- * poids de départ (« −4,2 kg depuis 7 semaines ») ; sinon le dernier poids et sa date. Aucune
- * projection, aucune tendance interprétée — elles vivent dans l'onglet Objectif de Corps.
+ * Dit le dernier poids et sa date, rien d'autre. « −0,5 kg depuis 7 semaines » comparait le poids de
+ * départ à une pesée vieille de 7 semaines : un progrès annoncé sans aucune mesure (25/12/2026).
  *
  * `useBodyMeasurements` lit le serveur directement (il n'est pas offline-first) :
  * hors connexion la requête échoue et `data` reste vide. Ce n'est PAS « aucune
@@ -24,21 +22,10 @@ import { relativeDaysLabel } from "@/lib/fitness/todayCard";
  */
 export function CorpsShortcutTile() {
   const { data, isLoading, isError } = useBodyMeasurements();
-  const { data: goal } = usePhysicalGoal();
   const today = useLocalToday();
 
   const latestWeight = findLatestValue(data, "weight");
   const latestDate = data?.find((d) => d.weight != null)?.date ?? null;
-  const goalSummary = goal
-    ? summarizeGoal({
-        goal: goal.goal,
-        startedAt: goal.startedAt,
-        startingWeightKg: goal.startingWeightKg,
-        targetWeightKg: goal.targetWeightKg,
-        currentWeightKg: latestWeight ?? null,
-        todayDate: today,
-      })
-    : null;
 
   return (
     <Link
@@ -57,10 +44,6 @@ export function CorpsShortcutTile() {
           <Skeleton className="mt-1 h-3.5 w-32" />
         ) : isError ? (
           <span className="mt-0.5 block text-xs text-muted-foreground">Voir mes mesures</span>
-        ) : goalSummary !== null && goalSummary.changeKg !== null ? (
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {formatSignedKg(goalSummary.changeKg)} kg {goalSummary.sinceLabel}
-          </span>
         ) : latestWeight == null ? (
           <span className="mt-0.5 block text-xs text-muted-foreground">
             Ajoute ta première mesure

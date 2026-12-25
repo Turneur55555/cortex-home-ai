@@ -6,7 +6,7 @@ import { useLocalToday } from "@/hooks/useLocalToday";
 import {
   exerciseSetsRepo,
   exercisesRepo,
-  refreshWorkoutsFromServer,
+  refreshWorkoutsLocalFirst,
   workoutsRepo,
 } from "@/hooks/use-fitness";
 import { getIsOnline } from "@/lib/offline/networkStatus";
@@ -72,7 +72,7 @@ function useTrainingInput(): { isLoading: boolean; input: PlayerCardInput | null
     staleTime: 0,
     refetchOnMount: "always",
     queryFn: async (): Promise<LocalTrainingData> => {
-      await refreshWorkoutsFromServer(userId!);
+      await refreshWorkoutsLocalFirst(userId!);
       const [workouts, exercises, sets] = await Promise.all([
         workoutsRepo.list(userId!),
         exercisesRepo.list(userId!),

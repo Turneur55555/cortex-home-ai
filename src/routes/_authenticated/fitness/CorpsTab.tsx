@@ -197,13 +197,15 @@ export function CorpsTab() {
           onClick={() => setQuickField({ key: "weight", label: "Poids", unit: "kg" })}
         />
         <Stat
-          label="Masse gr."
+          label="Muscle"
           value={latestMuscle}
           unit="kg"
-          onClick={() => setQuickField({ key: "muscle_mass", label: "Masse grasse", unit: "kg" })}
+          onClick={() =>
+            setQuickField({ key: "muscle_mass", label: "Masse musculaire", unit: "kg" })
+          }
         />
         <Stat
-          label="MG"
+          label="Graisse"
           value={latestBodyFat}
           unit="%"
           onClick={() => setQuickField({ key: "body_fat", label: "Masse grasse %", unit: "%" })}

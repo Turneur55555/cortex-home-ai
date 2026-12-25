@@ -37,7 +37,6 @@ import { fr } from "date-fns/locale";
 import { Link } from "@tanstack/react-router";
 import {
   useAddNutrition,
-  useAddNutritionBatch,
   useCopyNutritionDay,
   useCopyNutritionMeal,
   useDeleteNutrition,
@@ -47,7 +46,8 @@ import {
   useUpdateNutrition,
 } from "@/hooks/use-fitness";
 import { useNutritionTotals } from "@/hooks/useNutritionTotals";
-import { useNutritionHabits } from "@/hooks/useNutritionHabits";
+import { useNutritionHabits, useNutritionHabitsHistory } from "@/hooks/useNutritionHabits";
+import { useAddMealEntries } from "@/hooks/useAddMealEntries";
 import { useAutoSaveFrequentFoods } from "@/hooks/useAutoSaveFrequentFoods";
 import { shouldOfferQuickAi } from "@/lib/nutrition/quickAiOffer";
 import { useClosedNutritionDates, useSetNutritionDayClosed } from "@/hooks/useNutritionDayClosures";
@@ -58,6 +58,9 @@ import {
   type DayCompletion,
 } from "@/lib/nutrition/dayCompletion";
 import type { HabitualMeal } from "@/lib/nutrition/habits";
+import { dinnerEntries, dinnerIdeas } from "@/lib/nutrition/dinnerIdeas";
+import { DinnerIdeasCard } from "@/components/fitness/DinnerIdeasCard";
+import { Skeleton } from "@/components/ui/skeleton";
 import { vibrate } from "@/lib/haptics";
 import { useSupplements, useToggleSupplementLog } from "@/hooks/use-supplements";
 import { MealActionMenu } from "@/components/fitness/MealActionMenu";
@@ -160,23 +163,32 @@ const entryCopy = (m: JournalEntry) => ({
   entry_source: m.entry_source,
 });
 
-export function NutritionTab() {
+export function NutritionTab({
+  initialDate,
+  initialPhoto = false,
+}: {
+  /** Jour demandé dans l'URL (`?jour=`) : « Dîner d'hier », depuis l'Accueil. */
+  initialDate?: string;
+  /** `?ajout=photo` : ouvre la photo du dîner d'office. */
+  initialPhoto?: boolean;
+} = {}) {
   const today = format(new Date(), "yyyy-MM-dd");
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(initialDate ?? today);
   const previousDate = format(subDays(parseISO(date), 1), "yyyy-MM-dd");
   const { data, isLoading } = useNutrition(date);
   // La veille du jour affiché : sa complétude décide si « Copier hier » doit
   // prévenir, et sa lecture hydrate le store local que la copie relit.
   const { data: previousData } = useNutrition(previousDate);
-  const { data: goals } = useNutritionGoals();
+  const { data: goals, isLoading: goalsLoading } = useNutritionGoals();
   const del = useDeleteNutrition();
   const readd = useAddNutrition();
-  const addBatch = useAddNutritionBatch({ silent: true });
+  const { addMeal, isPending: addingMeal } = useAddMealEntries();
   const update = useUpdateNutrition();
   const copyDay = useCopyNutritionDay();
   const copyMeal = useCopyNutritionMeal();
   const deleteMeal = useDeleteNutritionMeal();
   const { habitualMeals } = useNutritionHabits(date);
+  const { data: habitsHistory } = useNutritionHabitsHistory();
   // Tout aliment saisi au moins deux fois rejoint « Mes aliments ».
   useAutoSaveFrequentFoods();
   const closedDates = useClosedNutritionDates();
@@ -213,10 +225,10 @@ export function NutritionTab() {
   const [library, setLibrary] = useState<{ meal?: MealSlug } | null>(null);
   // Créneau d'où part une analyse IA (photo, voix) ouverte depuis la bibliothèque
   // d'un repas : il est pré-sélectionné au lieu d'un repas deviné.
-  const [aiSlot, setAiSlot] = useState<MealSlug | null>(null);
+  const [aiSlot, setAiSlot] = useState<MealSlug | null>(initialPhoto ? DAY_COMPLETING_MEAL : null);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
-  const [scanOpen, setScanOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(initialPhoto);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [weightEditItem, setWeightEditItem] = useState<NutritionEntry | null>(null);
   const [analysisOpen, setAnalysisOpen] = useState(false);
@@ -279,28 +291,41 @@ export function NutritionTab() {
   };
 
   /** Le repas habituel du créneau, en un appui — annulable. */
-  const addHabitualMeal = (slot: MealSlug) => {
-    const habit = habitualMeals[slot];
-    if (!habit) return;
-    addBatch.mutate(
-      habit.items.map((it) => ({ date, meal: slot, ...it.entry, entry_source: "habit" })),
-      {
-        onSuccess: (created) => {
-          vibrate(30);
-          const n = created.length;
-          toast.success(
-            `${MEAL_LABELS[slot]} : ${n} aliment${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}`,
-            {
-              action: {
-                label: "Annuler",
-                onClick: () => created.forEach((row) => del.mutate(row.id)),
-              },
-              duration: 6000,
-            },
-          );
-        },
-      },
-    );
+  const addHabitualMeal = (slot: MealSlug) =>
+    addMeal(date, slot, habitualMeals[slot]?.items.map((it) => it.entry) ?? []);
+
+  // Le soir (ou dès que le déjeuner est noté), le créneau Dîner vide propose trois anciens dîners
+  // qui rentrent dans ce qu'il reste. Aucun ne rentre : le créneau habituel, sans rien forcer.
+  const hasLunch = (data ?? []).some((r) => r.meal === "dejeuner");
+  const remainingDinner =
+    remaining?.calories != null
+      ? {
+          calories: remaining.calories,
+          proteins:
+            goals?.proteins != null
+              ? Math.max(0, Math.round(goals.proteins - totals.proteins))
+              : null,
+        }
+      : null;
+  const offerDinner =
+    !isFuture &&
+    (hasLunch || shouldOfferQuickAi({ meal: "diner", date, today, hour: new Date().getHours() }));
+  const dinners = useMemo(
+    () =>
+      offerDinner
+        ? dinnerIdeas({
+            history: habitsHistory ?? [],
+            date,
+            remainingCalories: remainingDinner?.calories ?? null,
+            remainingProteins: remainingDinner?.proteins ?? null,
+          })
+        : [],
+    [offerDinner, habitsHistory, date, remainingDinner?.calories, remainingDinner?.proteins],
+  );
+  const openAi = (slot: MealSlug, mode: "scan" | "voice") => {
+    setAiSlot(slot);
+    if (mode === "scan") setScanOpen(true);
+    else setVoiceOpen(true);
   };
 
   const copyPreviousDay = () => copyDay.mutate({ from: previousDate, to: date });
@@ -655,6 +680,8 @@ export function NutritionTab() {
                 </div>
               </div>
             </>
+          ) : goalsLoading ? (
+            <Skeleton className="h-[74px] w-full rounded-2xl" aria-busy="true" />
           ) : (
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -747,6 +774,18 @@ export function NutritionTab() {
               {slots.map((slot, idx) =>
                 slot.group ? (
                   renderMealCard(slot.group, idx)
+                ) : slot.slug === DAY_COMPLETING_MEAL && dinners.length > 0 ? (
+                  <DinnerIdeasCard
+                    key={slot.key}
+                    ideas={dinners}
+                    eaten={totals}
+                    remaining={remainingDinner}
+                    pending={addingMeal}
+                    onAdd={(idea) => addMeal(date, "diner", dinnerEntries(idea))}
+                    onPhoto={() => openAi("diner", "scan")}
+                    onDictate={() => openAi("diner", "voice")}
+                    onSearch={() => setLibrary({ meal: "diner" })}
+                  />
                 ) : slot.slug ? (
                   <EmptyMealSlot
                     key={slot.key}
@@ -754,7 +793,7 @@ export function NutritionTab() {
                     label={MEAL_LABELS[slot.slug]}
                     visual={MEAL_VISUALS[slot.slug] ?? DEFAULT_VISUAL}
                     habit={isFuture ? undefined : habitualMeals[slot.slug]}
-                    pending={addBatch.isPending}
+                    pending={addingMeal}
                     onAddHabit={() => slot.slug && addHabitualMeal(slot.slug)}
                     onChoose={() => slot.slug && setLibrary({ meal: slot.slug })}
                     quickAi={shouldOfferQuickAi({
@@ -763,12 +802,7 @@ export function NutritionTab() {
                       today,
                       hour: new Date().getHours(),
                     })}
-                    onQuickAi={(mode) => {
-                      if (!slot.slug) return;
-                      setAiSlot(slot.slug);
-                      if (mode === "scan") setScanOpen(true);
-                      else setVoiceOpen(true);
-                    }}
+                    onQuickAi={(mode) => slot.slug && openAi(slot.slug, mode)}
                   />
                 ) : null,
               )}

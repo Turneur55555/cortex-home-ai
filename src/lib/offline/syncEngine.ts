@@ -644,6 +644,73 @@ async function applyOperation(
   }
 }
 
+/** Assez pour une séance entière, assez peu pour qu'une réponse perdue coûte peu à renvoyer. */
+const MAX_GROUPED_CREATES = 50;
+
+const payloadShape = (op: SyncOperation) =>
+  Object.keys((op.payload ?? {}) as Record<string, unknown>)
+    .sort()
+    .join("|");
+
+/** Le contenu d'une séance : les seules écritures nombreuses dont dépend une récompense. */
+const GROUPED_TABLES: ReadonlySet<string> = new Set(["exercises", "exercise_sets"]);
+
+/** Une création toute neuve, que rien ne retient : la seule opération qu'on sait grouper. */
+const isGroupable = (op: SyncOperation) =>
+  GROUPED_TABLES.has(op.table) &&
+  op.opType === "create" &&
+  op.status === "pending" &&
+  op.retryCount === 0 &&
+  !op.dependsOnRecords?.length;
+
+/**
+ * Les créations qui se SUIVENT dans la file, pour la même table : les 22 séries d'une séance
+ * partaient une par une, 22 allers-retours avant que la clôture, donc l'XP, puisse partir. L'ordre
+ * de la file est intact (rien n'est doublé, rien n'est lancé en parallèle, INVARIANTS §1.1).
+ */
+function groupedCreatesFrom(ops: readonly SyncOperation[], start: number): SyncOperation[] {
+  const first = ops[start];
+  if (!isGroupable(first)) return [first];
+  const shape = payloadShape(first);
+  const group = [first];
+  for (const op of ops.slice(start + 1, start + MAX_GROUPED_CREATES)) {
+    if (op.table !== first.table || !isGroupable(op) || payloadShape(op) !== shape) break;
+    group.push(op);
+  }
+  return group;
+}
+
+/**
+ * Envoie un groupe de créations en une requête : la base les prend toutes ou aucune. `false` au
+ * moindre doute (refus, réponse incomplète, réseau) : l'appelant les renvoie alors une par une, par
+ * le chemin normal, qui sait traiter chaque erreur. L'`upsert` par `id` rend ce renvoi sans effet
+ * sur une ligne déjà arrivée.
+ */
+async function applyGroupedCreates(group: SyncOperation[]): Promise<boolean> {
+  const { table } = group[0];
+  // Une modification fusionnée dans le `create` entre-temps a pu changer sa forme.
+  if (new Set(group.map(payloadShape)).size > 1) return false;
+  try {
+    const { data, error } = await withTimeout<SupabaseResult>(
+      (supabase as any)
+        .from(table)
+        .upsert(
+          group.map((op) => op.payload),
+          { onConflict: "id" },
+        )
+        .select(),
+      `création groupée ${table}`,
+    );
+    if (error || !Array.isArray(data)) return false;
+    const rows = new Map(data.map((row: { id: string }) => [row.id, row]));
+    if (!group.every((op) => rows.has(op.recordLocalId))) return false;
+    for (const op of group) await applyServerRowToEntity(op, rows.get(op.recordLocalId));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface SyncResult {
   succeeded: number;
   conflicted: number;
@@ -696,7 +763,8 @@ export async function processSyncQueue(
   result.reclaimed = await reclaimStaleSyncingOperations(userId);
 
   const ops = await listPendingOperations(userId);
-  for (const op of ops) {
+  for (let index = 0; index < ops.length; index += 1) {
+    const op = ops[index];
     // `respectBackoff` est utilisé par le balayage périodique automatique —
     // les déclencheurs ponctuels (retour réseau, bouton "Réessayer") doivent
     // retenter immédiatement.
@@ -757,24 +825,34 @@ export async function processSyncQueue(
     // Prise de possession atomique : une seule instance peut envoyer cette
     // opération. `claimOperation` renvoie l'état persisté (avec le
     // `lastAttemptAt` qui sert ensuite à détecter une orpheline).
-    const claimed = await claimOperation(op.id);
-    if (!claimed) {
-      result.skipped += 1;
+    const group: SyncOperation[] = [];
+    for (const candidate of groupedCreatesFrom(ops, index)) {
+      const claimed = await claimOperation(candidate.id);
+      if (claimed) group.push(claimed);
+      else result.skipped += 1;
+      index = ops.indexOf(candidate);
+    }
+
+    if (group.length > 1 && (await applyGroupedCreates(group))) {
+      for (const sent of group) await removeOperation(sent.id);
+      result.succeeded += group.length;
       continue;
     }
 
-    const outcome = await applyOperation(claimed);
-    if (outcome === "done") {
-      await removeOperation(claimed.id);
-      result.succeeded += 1;
-    } else if (outcome === "conflict") {
-      result.conflicted += 1;
-    } else if (outcome === "blocked") {
-      result.blocked += 1;
-    } else if (outcome === "remapped") {
-      result.remapped += 1;
-    } else {
-      result.retried += 1;
+    for (const claimed of group) {
+      const outcome = await applyOperation(claimed);
+      if (outcome === "done") {
+        await removeOperation(claimed.id);
+        result.succeeded += 1;
+      } else if (outcome === "conflict") {
+        result.conflicted += 1;
+      } else if (outcome === "blocked") {
+        result.blocked += 1;
+      } else if (outcome === "remapped") {
+        result.remapped += 1;
+      } else {
+        result.retried += 1;
+      }
     }
   }
   return result;

@@ -24,7 +24,7 @@ import {
   createWorkoutSegments,
   readWorkoutHistory,
   refreshAfterCompletion,
-  refreshWorkoutsFromServer,
+  refreshWorkoutsLocalFirst,
   startActiveWorkout,
 } from "@/hooks/use-fitness";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
@@ -197,6 +197,17 @@ async function refreshTemplatesFromServer(userId: string): Promise<void> {
   }
 }
 
+/** N'attend le serveur que si l'appareil n'a encore aucun modèle. */
+async function refreshTemplatesLocalFirst(userId: string): Promise<void> {
+  const refreshed = refreshTemplatesFromServer(userId);
+  const [templates, exercises] = await Promise.all([
+    templatesRepo.list(userId),
+    templateExercisesRepo.list(userId),
+  ]);
+  if (templates.length > 0 && exercises.length > 0) return;
+  await refreshed;
+}
+
 export function useWorkoutTemplates() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -207,7 +218,7 @@ export function useWorkoutTemplates() {
     queryFn: async (): Promise<WorkoutTemplateRow[]> => {
       if (!userId) return [];
       // Les séances d'abord : ce sont elles qui mettent les charges des modèles à jour.
-      await Promise.all([refreshTemplatesFromServer(userId), refreshWorkoutsFromServer(userId)]);
+      await Promise.all([refreshTemplatesLocalFirst(userId), refreshWorkoutsLocalFirst(userId)]);
       const [templates, exercises, segments, workouts] = await Promise.all([
         templatesRepo.list(userId),
         templateExercisesRepo.list(userId),

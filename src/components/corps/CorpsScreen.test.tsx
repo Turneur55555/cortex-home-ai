@@ -5,9 +5,9 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const holder = vi.hoisted(() => ({ goal: { data: null as unknown, isLoading: false } }));
-
-vi.mock("@/hooks/usePhysicalGoal", () => ({ usePhysicalGoal: () => holder.goal }));
+vi.mock("@/components/corps/CorpsOverview", () => ({
+  CorpsOverview: () => <div data-testid="overview" />,
+}));
 vi.mock("@/routes/_authenticated/fitness/CorpsTab", () => ({
   CorpsTab: () => <div data-testid="tab-mesures" />,
 }));
@@ -39,7 +39,6 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  holder.goal = { data: null, isLoading: false };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -83,35 +82,15 @@ describe("CorpsScreen — Objectif | Mesures | Santé", () => {
     expect(links().map((a) => a.getAttribute("aria-current"))).toEqual([null, null, "page"]);
   });
 
-  it("sans onglet demandé et SANS objectif : Mesures", () => {
+  it("sans onglet demandé : la page courte, sans barre d'onglets", () => {
     show(undefined);
-    expect(q("tab-mesures")).not.toBeNull();
+    expect(q("overview")).not.toBeNull();
+    expect(links()).toHaveLength(0);
   });
 
-  it("sans onglet demandé et AVEC un objectif actif : Objectif", () => {
-    holder.goal = { data: { id: "g1" }, isLoading: false };
-    show(undefined);
-    expect(q("tab-objectif")).not.toBeNull();
-  });
-
-  it("un onglet demandé l'emporte même avec un objectif actif", () => {
-    holder.goal = { data: { id: "g1" }, isLoading: false };
-    show("mesures");
-    expect(q("tab-mesures")).not.toBeNull();
-  });
-
-  it("sans onglet demandé, l'objectif encore en chargement : un squelette — pas de « Mesures » qui clignote", () => {
-    holder.goal = { data: undefined, isLoading: true };
-    show(undefined);
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(q("tab-mesures")).toBeNull();
-    expect(q("tab-objectif")).toBeNull();
-    expect(links().every((a) => a.getAttribute("aria-current") === null)).toBe(true);
-  });
-
-  it("onglet demandé et objectif en chargement : aucune attente, l'onglet s'affiche", () => {
-    holder.goal = { data: undefined, isLoading: true };
+  it("depuis un détail, un lien ramène à la page courte", () => {
     show("sante");
-    expect(q("tab-sante")).not.toBeNull();
+    expect(q("overview")).toBeNull();
+    expect(container.querySelector('a[aria-label="Retour à Corps"]')).not.toBeNull();
   });
 });

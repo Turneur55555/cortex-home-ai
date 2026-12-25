@@ -31,6 +31,7 @@ const WORKOUTS_SERVER_REFRESH_WINDOW_MS = 60_000;
 
 export const workoutsServerRefreshGate = createServerRefreshGate({
   windowMs: WORKOUTS_SERVER_REFRESH_WINDOW_MS,
+  timeoutMs: 45_000,
 });
 
 /**

@@ -25,8 +25,11 @@ garde-fou exécutable n'en est pas un : si vous en ajoutez un, ajoutez le test a
 égalités dans une rafale de taps, et le tri retomberait alors sur l'ordre des uuid).
 **Ne jamais paralléliser la file** : l'ordre est ce qui garantit qu'un `create` parent parte avant
 ses enfants.
-→ `src/lib/offline/syncQueue.ts` (`nextMonotonicIsoTimestamp`, `listPendingOperations`)
-→ vérifié par `syncQueueResilience.test.ts`, `fitnessCoreOffline.test.ts`
+Des créations qui se SUIVENT, même table (exercices, séries), peuvent partir en une requête : la
+base les prend toutes ou aucune, et un refus les renvoie une par une.
+→ `src/lib/offline/syncQueue.ts` (`nextMonotonicIsoTimestamp`, `listPendingOperations`),
+`syncEngine.ts` (`groupedCreatesFrom`)
+→ vérifié par `syncQueueResilience.test.ts`, `fitnessCoreOffline.test.ts`, `groupedCreates.test.ts`
 
 ### 1.2 Une opération n'est jamais perdue en silence
 
@@ -58,7 +61,8 @@ fois** au niveau authentifié. `runSyncQueueOnce` porte le verrou de passe uniqu
 synchronisation est purement lectrice, et vit **uniquement** dans le Profil — elle ne s'impose
 jamais par-dessus l'écran courant.
 → `src/lib/offline/syncRuntime.ts`, `src/hooks/useOfflineSync.ts`
-→ vérifié par `components/profile/syncUiPlacement.test.ts` (garde-fou de convention)
+→ vérifié par `components/profile/syncUiPlacement.test.ts` (garde-fou de convention),
+`offline/syncFlushLock.test.ts`
 
 ### 1.6 Déconnexion : purge et garde
 
@@ -146,6 +150,22 @@ lignes confirmées depuis. Un compteur, jamais une heure : aucun écart d'horlog
 → `src/lib/offline/confirmedWrites.ts`, `src/lib/offline/repository.ts` (`marker`, obligatoire dans
 le type : l'oublier ne compile pas)
 → vérifié par `offline/staleServerRead.test.ts`
+
+### 1.12 Un écran n'attend jamais le réseau pour montrer ce que l'appareil sait
+
+Une lecture offline-first rend la main dès que le store local a de quoi répondre ; la relecture
+serveur se fait derrière, et l'écran ne se relit que si elle apporte du neuf. Le serveur n'est
+attendu que si l'appareil n'a RIEN à montrer (un faux « aucune séance » serait pire). Attendre
+d'abord laissait Séances vide de 3 à 46 s, et indéfiniment sur un réseau qui ne répond pas.
+→ `src/lib/offline/repository.ts` (`refresh`), `src/hooks/use-fitness.ts`
+(`refreshWorkoutsLocalFirst`), `src/lib/offline/localDataChanges.ts`
+→ vérifié par `offline/instantDisplay.test.ts`
+
+### 1.13 Une connexion IndexedDB morte se rouvre
+
+iOS coupe IndexedDB quand l'app reste en arrière-plan. `getOfflineDb` vérifie la connexion à chaque
+appel et la rouvre : la garder rendait toute saisie impossible jusqu'au redémarrage de l'app.
+→ `src/lib/offline/db.ts` → vérifié par `offline/instantDisplay.test.ts` (« connexion coupée »)
 
 ---
 
@@ -296,6 +316,13 @@ verse jamais d'XP (§3.1).
 → vérifié par `playerCard.test.ts` (« au palier, seules les marques battues font monter », « un
 cours remplit ses zones mais ne perce jamais un palier »)
 
+### 3.7 Une statistique se calcule sur tout l'historique
+
+`useWorkouts` rend les 60 dernières séances : assez pour aujourd'hui et la semaine. Un total, un
+record ou un bilan passe par `useTrainingHistory`. Sur 60 séances, chaque nouvelle en efface une
+ancienne et l'app annonce de faux records. L'hydratation descend jusqu'au départ de la carte.
+→ `src/hooks/use-fitness.ts` → vérifié par `lib/fitness/progress.test.ts`
+
 ---
 
 ## 4. Lectures Supabase
@@ -367,6 +394,15 @@ elle garde une copie de la règle, dont l'équivalence avec celle du client est 
 → `supabase/functions/_shared/day-completion.ts`, `supabase/functions/nutrition-analysis/analysis.ts`
 → vérifié par `supabase/functions/_shared/day-completion.test.ts` (équivalence client ⇄ serveur),
 `supabase/functions/nutrition-analysis/analysis.test.ts`
+
+### 6.2 Le besoin calorique est celui d'une journée entière
+
+La dépense qui sert à dire combien manger additionne le sport MOYEN des 28 derniers jours et la
+digestion de l'objectif du jour, jamais le sport d'aujourd'hui ni ce qui est déjà mangé : un jour de
+repos, l'app recommandait 200 kcal de moins que le bon chiffre. `estimateSessionCalories` (secondes
+sous charge) reste un plancher à afficher sur une séance, jamais une base de calcul du besoin.
+→ `src/lib/fitness/eat.ts` (`averageDailyEAT`), `src/hooks/useSanteFacts.ts`
+→ vérifié par `eat.test.ts` (« averageDailyEAT »)
 
 ---
 

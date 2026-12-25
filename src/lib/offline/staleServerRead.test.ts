@@ -43,7 +43,11 @@ function table() {
   });
   return {
     select: () => ({ eq: (_c: string, id: string) => single(server.get(id)) }),
-    upsert: (row: ServerRow) => {
+    upsert: (row: ServerRow | ServerRow[]) => {
+      if (Array.isArray(row)) {
+        for (const one of row) server.set(one.id, { ...one });
+        return { select: async () => ({ data: row, error: null }) };
+      }
       server.set(row.id, { ...row });
       return { select: () => single(server.get(row.id)) };
     },

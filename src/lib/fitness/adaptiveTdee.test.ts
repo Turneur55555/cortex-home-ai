@@ -1,3 +1,4 @@
+import { addDaysYMD } from "@/lib/dates";
 import { describe, expect, it } from "vitest";
 import {
   ADAPTIVE_TDEE_THRESHOLDS,
@@ -8,11 +9,7 @@ import {
 
 const TODAY = "2026-08-01";
 
-function addDays(date: string, delta: number): string {
-  const d = new Date(`${date}T00:00:00`);
-  d.setDate(d.getDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
+const addDays = addDaysYMD;
 
 /** Série de poids parfaitement linéaire (aucun bruit) : w(i) = w0 + dailySlope*i. */
 function genLinearWeightSeries(

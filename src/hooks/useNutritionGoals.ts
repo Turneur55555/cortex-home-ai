@@ -1,7 +1,10 @@
 import { useUserMutation } from "@/hooks/useUserMutation";
+import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { readLastKnown, writeLastKnown } from "@/lib/lastKnown";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   isCalorieStrategyGoal,
@@ -49,8 +52,15 @@ interface NutritionGoalsWithStrategy extends NutritionGoals {
 }
 
 export function useNutritionGoals() {
+  const userId = useAuth().user?.id ?? null;
+  const lastKnown = useMemo(
+    () => readLastKnown<NutritionGoalsWithStrategy>(userId, "nutrition_goals"),
+    [userId],
+  );
   return useQuery({
     queryKey: ["nutrition_goals"],
+    initialData: lastKnown?.data,
+    initialDataUpdatedAt: lastKnown?.updatedAt,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<NutritionGoalsWithStrategy | null> => {
       const {
@@ -66,7 +76,7 @@ export function useNutritionGoals() {
         .maybeSingle();
       if (error) throw error;
       if (!data) return null;
-      return {
+      const goals: NutritionGoalsWithStrategy = {
         calories: data.calories,
         proteins: data.proteins,
         carbs: data.carbs,
@@ -80,6 +90,8 @@ export function useNutritionGoals() {
         carbsLocked: data.carbs_locked === true,
         fatLocked: data.fat_locked === true,
       };
+      writeLastKnown(user.id, "nutrition_goals", goals);
+      return goals;
     },
   });
 }

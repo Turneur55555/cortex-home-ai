@@ -19,6 +19,30 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-25 — Affichage immédiat, À noter, trois dîners, Corps et Progrès en une page
+Suite de l'analyse complète de l'app : Nathan a choisi quatre écrans sur maquette et l'accélération.
+- **Affichage immédiat** (INVARIANTS §1.12) : Séances et l'Accueil montrent le store local tout de
+  suite, le serveur est relu derrière (`localDataChanges.ts` relit les écrans seulement si ça change).
+  Mesuré sur une copie de l'app avec ses données : Séances 9,7 s → 1,3 s à 400 ms de latence. Les lectures
+  des enfants partent ensemble au lieu d'à la suite ; les lignes identiques ne sont plus réécrites.
+  `lib/lastKnown.ts` garde la dernière réponse des lectures sans store local (mesures, objectifs).
+- **Envoi des séances** : les séries d'un exercice partent en une requête (§1.1), 35 envois → 23 pour une
+  séance, sans refus de la base ; une fois le verrou respecté, c'est ce qui évite de ralentir l'XP.
+- **Réparés au passage** : connexion IndexedDB coupée par iOS (§1.13) ; deux passes d'envoi en
+  parallèle (§1.5) ; « 0 / 4 faites » pendant le chargement ; déroulé des séances mélangé ; pesée du
+  jour ignorée à l'heure de Paris ; « Masse gr. » qui montrait le muscle ; mesures coupées à 180.
+- **Accueil › À noter** (`components/home/ToNoteCard.tsx`, règle `lib/home/toNote.ts`) : dîner d'hier et
+  pesée de la semaine. Invisible si rien ne manque ; la croix la range jusqu'à demain.
+- **Nutrition › Ton dîner** (`DinnerIdeasCard.tsx`, règle `lib/nutrition/dinnerIdeas.ts`) : trois dîners
+  déjà mangés qui rentrent dans ce qu'il reste, dès que le déjeuner est noté ou à partir de 18 h.
+- **Corps** (`components/corps/CorpsOverview.tsx`) : poids, calories, objectif. Les trois anciens onglets
+  sont derrière (`?onglet=`). Besoin calorique corrigé (§6.2) : environ 2 400 kcal, pas 2 190.
+- **Progrès** (`components/progress/ProgressView.tsx`) : une seule page, deux portes (`/progression` et
+  Chroniques › Progression). Totaux sur tout l'historique (§3.7), séances rangées par mois ; rang, fiche,
+  exercices à relancer dépliables ; liens vers Tes semaines et Rapports.
+- **Laissés tels quels** : « Tenue du jour » reste sur l'Accueil ; le score de forme reste dans Mes mesures ;
+  les autres erreurs de l'analyse (export coupé, promotions, valeurs d'aliments) attendent sa décision.
+
 ## 2026-12-25 — Le Pilote : une série à la fois
 Demande de Nathan : refonte complète des Séances. Sur trois idées maquettées, il a choisi « le Pilote ».
 - **Avant** (`components/fitness/pilot/PilotDay.tsx`, règle pure `lib/fitness/pilotDay.ts`) : la

@@ -131,6 +131,23 @@ function createFakeSupabase(server: Map<string, Map<string, Row>>) {
           return { data: rows, error: null };
         }
 
+        if (op.type === "upsert" && Array.isArray(op.payload)) {
+          // Créations groupées : la base les prend toutes, ou aucune.
+          const rows = op.payload as Row[];
+          const refused = rows.find((row) => violatesSetNumberUnique(row));
+          if (refused) {
+            return {
+              data: null,
+              error: uniqueViolation(
+                "exercise_sets_exercise_id_set_number_key",
+                "exercise_id, set_number",
+                `${String(refused.exercise_id)}, ${String(refused.set_number)}`,
+              ),
+            };
+          }
+          for (const row of rows) store.set(row.id as string, row);
+          return { data: rows, error: null };
+        }
         if (op.type === "upsert") {
           const row: Row = { ...(op.payload as Row), updated_at: new Date().toISOString() };
           if (violatesSetNumberUnique(row)) {

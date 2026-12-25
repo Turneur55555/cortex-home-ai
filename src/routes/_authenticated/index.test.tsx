@@ -13,6 +13,9 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+vi.mock("@/components/home/ToNoteCard", () => ({
+  ToNoteCard: () => <section data-testid="to-note" />,
+}));
 vi.mock("@/components/home/TodayCard", () => ({
   TodayCard: () => <section data-testid="today-card" />,
 }));
@@ -62,9 +65,10 @@ const order = () =>
   );
 
 describe("Accueil — l'action d'abord, puis le Rang", () => {
-  it("Carte du jour → bandeau de la semaine → semaine → tes cours → carte de force → Corps → Tenue du jour", () => {
+  it("À noter → Carte du jour → bandeau de la semaine → semaine → tes cours → carte de force → Corps → Tenue du jour", () => {
     renderHome();
     expect(order()).toEqual([
+      "to-note",
       "today-card",
       "week-teaser",
       "week-card",

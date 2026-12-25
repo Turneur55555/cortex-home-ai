@@ -8,6 +8,7 @@ import {
   estimateStrengthCalories,
   estimateWorkoutCalories,
 } from "./calories";
+import { addDaysYMD } from "@/lib/dates";
 import { workoutActiveSeconds } from "./strength";
 
 type SetForEAT = {
@@ -149,6 +150,55 @@ export function estimateSessionCalories(
   });
   if (kcal == null) return null;
   return { kcal };
+}
+
+/**
+ * MET net d'une séance de musculation, repos entre séries compris : 5,0 (musculation modérée,
+ * Compendium of Physical Activities) moins 1,0, la dépense de repos déjà comptée dans le BMR.
+ */
+const STRENGTH_SESSION_NET_MET = 4;
+/** Au plus 3 minutes par série validée : une séance restée ouverte (600 min) ne compte pas. */
+const MAX_MINUTES_PER_SET = 3;
+/** Un mois : assez long pour lisser une semaine creuse, assez court pour suivre un vrai changement. */
+const AVERAGE_DAYS = 28;
+
+const completedSets = (workout: WorkoutForEAT) =>
+  (workout.exercises ?? []).reduce(
+    (total, exercise) =>
+      total + (exercise.exercise_sets ?? []).filter((set) => set.completed !== false).length,
+    0,
+  );
+
+/**
+ * Dépense d'une séance pour le calcul des besoins. `estimateSessionCalories` ne compte que les
+ * secondes sous charge (64 kcal pour une heure de dos) : un plancher prudent à afficher sur une
+ * séance, mais une dépense bien trop basse pour dire combien manger.
+ */
+function sessionExpenditure(workout: WorkoutForEAT, bodyWeightKg: number | null): number {
+  const sets = completedSets(workout);
+  const isStrength = (workout.discipline ?? STRENGTH_DISCIPLINE) === STRENGTH_DISCIPLINE;
+  if (!isStrength || sets === 0 || bodyWeightKg == null) {
+    return estimateSessionCalories(workout, bodyWeightKg)?.kcal ?? 0;
+  }
+  const minutes = Math.min(workout.duration_minutes ?? 0, sets * MAX_MINUTES_PER_SET);
+  return STRENGTH_SESSION_NET_MET * bodyWeightKg * (Math.max(0, minutes) / 60);
+}
+
+/**
+ * Dépense sportive MOYENNE par jour, sur les 28 derniers jours. Le besoin calorique d'une journée
+ * de repos ne tombe pas à zéro sport : compter la seule journée en cours faisait recommander
+ * 1 600 kcal les jours de repos (25/12/2026).
+ */
+export function averageDailyEAT(
+  workouts: ReadonlyArray<WorkoutForEAT> | undefined,
+  bodyWeightKg: number | null | undefined,
+  todayYMD: string,
+): number {
+  const from = addDaysYMD(todayYMD, -AVERAGE_DAYS);
+  const total = (workouts ?? [])
+    .filter((w) => w.date > from && w.date <= todayYMD)
+    .reduce((sum, w) => sum + sessionExpenditure(w, bodyWeightKg ?? null), 0);
+  return Math.round(total / AVERAGE_DAYS);
 }
 
 interface DailyEAT {

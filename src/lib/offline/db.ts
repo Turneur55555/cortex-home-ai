@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { openDB, unwrap, type DBSchema, type IDBPDatabase } from "idb";
 import type { ConflictRecord, OfflineEntity, SyncOperation } from "./types";
 
 /**
@@ -43,9 +43,35 @@ interface CortexOfflineDB extends DBSchema {
 
 let dbPromise: Promise<IDBPDatabase<CortexOfflineDB>> | null = null;
 
-export function getOfflineDb(): Promise<IDBPDatabase<CortexOfflineDB>> {
+/**
+ * La connexion partagée, ROUVERTE si elle est morte. iOS coupe IndexedDB quand l'app reste en
+ * arrière-plan : garder la connexion perdue rendait toute saisie impossible jusqu'à la fermeture
+ * complète de l'app (« Une erreur s'est produite » à chaque ajout, 25/12/2026).
+ */
+export async function getOfflineDb(): Promise<IDBPDatabase<CortexOfflineDB>> {
+  const opening = openConnection();
+  const db = await opening;
+  if (isAlive(db)) return db;
+  if (dbPromise === opening) dbPromise = null;
+  return openConnection();
+}
+
+/** Ouvrir une transaction est le seul moyen de savoir si la connexion tient encore. */
+function isAlive(db: IDBPDatabase<CortexOfflineDB>): boolean {
+  try {
+    unwrap(db).transaction("conflicts", "readonly");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function openConnection(): Promise<IDBPDatabase<CortexOfflineDB>> {
   if (!dbPromise) {
-    dbPromise = openDB<CortexOfflineDB>(DB_NAME, DB_VERSION, {
+    const opening = openDB<CortexOfflineDB>(DB_NAME, DB_VERSION, {
+      terminated() {
+        if (dbPromise === opening) dbPromise = null;
+      },
       upgrade(db) {
         if (!db.objectStoreNames.contains("entities")) {
           const store = db.createObjectStore("entities", { keyPath: "key" });
@@ -62,6 +88,11 @@ export function getOfflineDb(): Promise<IDBPDatabase<CortexOfflineDB>> {
           store.createIndex("by-user", "userId");
         }
       },
+    });
+    dbPromise = opening;
+    opening.catch(() => {
+      // Une ouverture ratée ne condamne pas la session : le prochain appel réessaie.
+      if (dbPromise === opening) dbPromise = null;
     });
   }
   return dbPromise;

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { Flame } from "lucide-react";
 import { NutritionTab } from "./fitness/NutritionTab";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,10 +13,21 @@ export const Route = createFileRoute("/_authenticated/nutrition")({
       { name: "description", content: "Tes macros, repas et objectifs nutritionnels." },
     ],
   }),
+  // Depuis « À noter » : la journée à compléter, et la photo ouverte d'office. Une valeur invalide
+  // est ignorée, jamais fatale.
+  validateSearch: z.object({
+    jour: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .catch(undefined),
+    ajout: z.literal("photo").optional().catch(undefined),
+  }),
   component: NutritionPage,
 });
 
 function NutritionPage() {
+  const { jour, ajout } = Route.useSearch();
   const { user } = useAuth();
   const fallback = user?.email?.split("@")[0] ?? "Toi";
   const { pseudo } = useProfile(fallback);
@@ -39,7 +51,7 @@ function NutritionPage() {
         )}
       </header>
 
-      <NutritionTab />
+      <NutritionTab key={jour} initialDate={jour} initialPhoto={ajout === "photo"} />
     </main>
   );
 }

@@ -34,7 +34,7 @@ import {
   type CalorieStrategyGoal,
   type TargetRate,
 } from "@/lib/fitness/calorieStrategy";
-import { computeDailyEAT } from "@/lib/fitness/eat";
+import { averageDailyEAT, computeDailyEAT } from "@/lib/fitness/eat";
 import { evaluateGoalProgress, isWeightGoalLikelyReached } from "@/lib/fitness/goalProgress";
 import {
   computeBodyFatTargetProjection,
@@ -107,8 +107,10 @@ export function useSanteFacts() {
     sex != null && age != null && weight != null && heightCm != null
       ? computeBMR(sex, age, weight, heightCm)
       : null;
-  const eat = computeDailyEAT(workouts, weight, today);
-  const tef = computeTEF(totals);
+  // Le besoin d'une journée ENTIÈRE : sport moyen du mois, digestion de l'objectif du jour. Le
+  // sport d'aujourd'hui et ce qui est déjà mangé à midi donnaient un conseil 200 kcal trop bas.
+  const eat = { kcal: averageDailyEAT(workouts, weight, today) };
+  const tef = computeTEF(goals?.proteins != null ? goals : totals);
   const neat = computeNEAT({
     bmr,
     activityLevel: profile?.activity_level,
@@ -116,7 +118,8 @@ export function useSanteFacts() {
     steps: todayActivity?.steps?.value ?? null,
     weightKg: weight,
     heightCm,
-    eatKcal: eat.kcal,
+    // La montre compte la journée en cours : on en retire le sport du jour, pas la moyenne.
+    eatKcal: computeDailyEAT(workouts, weight, today).kcal,
   });
   const tdee = computeDailyTDEE({
     bmr,

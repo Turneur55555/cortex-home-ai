@@ -126,7 +126,7 @@ export function TodayCard() {
         />
 
         <div className="flex items-center justify-between gap-3">
-          <p className="flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+          <p className="flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary-bright">
             <KindIcon kind={state.kind} />
             <span className="truncate">{state.kicker}</span>
           </p>
@@ -165,7 +165,7 @@ export function TodayCard() {
         </h2>
 
         {state.subtitle && (
-          <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{state.subtitle}</p>
+          <p className="mt-1.5 text-[13px] leading-snug text-[#c9c9d4]">{state.subtitle}</p>
         )}
 
         {(state.primary || state.secondary) && (
@@ -176,7 +176,7 @@ export function TodayCard() {
         )}
 
         {state.lastTime && (
-          <p className="mt-3 text-[11px] leading-snug text-muted-foreground">{state.lastTime}</p>
+          <p className="mt-3 text-[11px] leading-snug text-[#c9c9d4]">{state.lastTime}</p>
         )}
 
         {state.catchUp && (

@@ -428,3 +428,9 @@ export function evaluateAutoCalorieAdjustment(
 
   return autoAdjustmentResult(true, ["eligible"], proposedCalories);
 }
+
+/** Le changement de poids, en kg par semaine, d'un objectif calorique face à la dépense réelle. */
+export function weeklyChangeKg(goalKcal: number, needsKcal: number): number {
+  const change = Math.round((((goalKcal - needsKcal) * 7) / KCAL_PER_KG_BODY_MASS) * 10) / 10;
+  return change === 0 ? 0 : change;
+}

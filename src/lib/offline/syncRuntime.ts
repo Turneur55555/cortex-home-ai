@@ -231,6 +231,19 @@ export async function runSyncQueueOnce(
   }
 }
 
+/**
+ * Demande une passe SANS jamais en lancer une seconde en parallèle : si l'une tourne déjà, la
+ * nôtre part juste après elle (l'opération qu'on vient d'enfiler peut lui avoir échappé).
+ */
+export async function requestSyncPass(
+  userId: string,
+  onDone?: (result: SyncResult) => void,
+): Promise<void> {
+  while (runningPass) await runningPass.catch(() => undefined);
+  const result = await runSyncQueueOnce(userId);
+  if (result) onDone?.(result);
+}
+
 /** Une passe est-elle en vol ? (diagnostic / tests) */
 export function isSyncPassRunning(): boolean {
   return runningPass !== null;

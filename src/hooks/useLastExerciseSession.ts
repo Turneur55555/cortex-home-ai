@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   exerciseSetsRepo,
   exercisesRepo,
-  refreshWorkoutsFromServer,
+  refreshWorkoutsLocalFirst,
   workoutsRepo,
 } from "@/hooks/use-fitness";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
@@ -51,7 +51,7 @@ import {
  *    corrigée sur l'hydratation, restée ouverte ici.
  *
  * MAINTENANT : rafraîchissement serveur BEST-EFFORT (le même que les autres
- * écrans fitness — `refreshWorkoutsFromServer` passe par la fenêtre de
+ * écrans fitness — `refreshWorkoutsLocalFirst` passe par la fenêtre de
  * fraîcheur partagée, donc aucun aller-retour supplémentaire), puis lecture
  * du store local, borné et non tronquable par construction. La règle de
  * sélection vit dans `lib/fitness/lastExerciseSession.ts` (pure, testée).
@@ -103,7 +103,7 @@ export function useLastExerciseSessions(
     staleTime: 60 * 1000,
     queryFn: async (): Promise<Map<string, LastSession>> => {
       const id = userId as string;
-      await refreshWorkoutsFromServer(id);
+      await refreshWorkoutsLocalFirst(id);
       const [workouts, allExercises, allSets] = await Promise.all([
         workoutsRepo.list(id),
         exercisesRepo.list(id),
