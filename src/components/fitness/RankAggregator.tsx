@@ -15,11 +15,10 @@ interface ProbeResult {
  * hooks) — même pattern que `MiniRankTile` dans `ExerciseRankStrip`.
  */
 function RankProbe({ name, onReport }: { name: string; onReport: (r: ProbeResult) => void }) {
-  const { rank, sessionCount, isLoading, nextRankHint, best } = useExerciseProgression(name);
+  const { rank, sessionCount, isLoading } = useExerciseProgression(name);
   useEffect(() => {
     if (!isLoading && rank) onReport({ name, rank, sessionCount });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, rank, sessionCount, isLoading, nextRankHint, best.oneRM]);
+  }, [name, rank, sessionCount, isLoading, onReport]);
   return null;
 }
 
@@ -38,8 +37,7 @@ export interface RankAggregate {
 }
 
 /**
- * Agrège le rang de plusieurs exercices (typiquement `topExercises` de
- * `computePRs`) sans dupliquer ni modifier le moteur Rang/Maîtrise : chaque
+ * Agrège le rang de plusieurs exercices sans dupliquer ni modifier le moteur Rang/Maîtrise : chaque
  * exercice est sondé via le hook existant, cette couche ne fait qu'observer
  * et calculer un maximum/une moyenne d'index déjà produits ailleurs.
  */
@@ -70,15 +68,10 @@ export function RankAggregator({
     const values = exerciseNames.map((n) => reports[n]).filter(Boolean) as ProbeResult[];
     const withSessions = values.filter((v) => v.sessionCount > 0);
 
-    if (withSessions.length === 0) {
-      return {
-        best: null,
-        reports: [],
-      };
-    }
-
-    const best = withSessions.reduce((a, b) => (b.rank.tierIndex > a.rank.tierIndex ? b : a));
-
+    const best = withSessions.reduce<ProbeResult | null>(
+      (a, b) => (!a || b.rank.tierIndex > a.rank.tierIndex ? b : a),
+      null,
+    );
     return { best, reports: withSessions };
   }, [reports, exerciseNames]);
 

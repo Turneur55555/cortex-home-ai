@@ -20,6 +20,7 @@ import {
 } from "@/lib/fitness/chronicles";
 import { exerciseToMuscles } from "@/lib/fitness/muscleMapping";
 import { formatTonnage } from "@/lib/fitness/strength";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { RankIllustration } from "@/components/rpg/RankIllustration";
 import { specRankFromVolume } from "../livreData";
 import { RankPill, MasteryGauge } from "../livreParts";
@@ -27,29 +28,19 @@ import { RankPill, MasteryGauge } from "../livreParts";
 export function FamilyDetailSheet({
   family,
   workouts,
-  prByName,
-  histByName,
-  volByName,
-  nameByKey,
+  stats,
   onClose,
 }: {
   family: Specialization;
   workouts: WorkoutRow[];
-  prByName: Map<string, number>;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  nameByKey: Map<string, string>;
+  stats: ExerciseStats;
   onClose: () => void;
 }) {
   const sr = specRankFromVolume(family.volume);
   const pct = family.volume > 0 ? sr.rank.xp : 0;
 
-  // Clés identityKey des exercices de cette famille (même clé que
-  // prByName/histByName/volByName/nameByKey — buildGroups() et computePRs()
-  // partagent la même fonction identityKey(), voir workoutGrouping.ts) :
-  // ExerciseRankStrip peut donc les consommer directement, sans nouvelle
-  // dérivation. C'est ici, et nulle part ailleurs, que le rang PAR EXERCICE
-  // se lit (l'ancienne route /progression y renvoie désormais).
+  // Exercices de cette famille : c'est ici, et nulle part ailleurs, que le
+  // rang PAR EXERCICE se lit (l'ancienne route /progression y renvoie désormais).
   const contributorKeys = useMemo(() => {
     const group = SPECIALIZATION_GROUPS.find((g) => g.id === family.id);
     if (!group) return [];
@@ -107,14 +98,7 @@ export function FamilyDetailSheet({
               Aucun exercice construit sur la durée dans ce groupe pour l'instant.
             </p>
           ) : (
-            <ExerciseRankStrip
-              topExercises={contributorKeys}
-              nameByKey={nameByKey}
-              histByName={histByName}
-              volByName={volByName}
-              prByName={prByName}
-              layout="grid"
-            />
+            <ExerciseRankStrip exerciseKeys={contributorKeys} stats={stats} />
           )}
         </section>
       </div>

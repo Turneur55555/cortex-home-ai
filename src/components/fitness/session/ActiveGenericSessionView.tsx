@@ -58,7 +58,7 @@ import { DisciplineIcon } from "./DisciplineIcon";
 import { useFitnessStreak } from "@/hooks/useFitnessStreak";
 import { useCancelWorkout, useWorkouts } from "@/hooks/use-fitness";
 import { DisciplineExerciseLibrarySheet } from "../DisciplineExerciseLibrarySheet";
-import { Portal } from "@/components/Portal";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 
 export function ActiveGenericSessionView({
@@ -325,33 +325,15 @@ export function ActiveGenericSessionView({
 
       {/* ── Confirm cancel ── */}
       {confirmCancel && (
-        <Portal>
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-            <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-lg">
-              <h3 className="text-lg font-bold text-destructive">Annuler la séance ?</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Toutes les données seront perdues. Cette action est irréversible.
-              </p>
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(false)}
-                  className="flex-1 rounded-xl border border-border py-2.5 text-sm font-medium"
-                >
-                  Garder
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={closureBusy}
-                  className="flex-1 rounded-xl bg-destructive py-2.5 text-sm font-semibold text-destructive-foreground disabled:opacity-50"
-                >
-                  Annuler
-                </button>
-              </div>
-            </div>
-          </div>
-        </Portal>
+        <ConfirmDialog
+          title="Annuler la séance ?"
+          message="Toutes les données seront perdues. Cette action est irréversible."
+          cancelLabel="Garder"
+          confirmLabel="Annuler"
+          pending={closureBusy}
+          onCancel={() => setConfirmCancel(false)}
+          onConfirm={handleCancel}
+        />
       )}
 
       {/* ── Cartes exercice (une par type de segment, répétitions groupées) ── */}

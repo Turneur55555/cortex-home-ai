@@ -19,6 +19,7 @@ import type { RankAggregate } from "@/components/fitness/RankAggregator";
 import { ClassCard } from "@/components/profile/ClassCard";
 import { SectionReveal } from "@/components/fitness/SectionReveal";
 import type { WorkoutRow } from "@/components/fitness/WorkoutCard";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { computeLegendFamilies, type WorkoutLike } from "@/lib/fitness/chronicles";
 import { specRankFromVolume } from "../livreData";
 import { ModuleSectionTitle, PopIn, RankPill } from "../livreParts";
@@ -28,30 +29,10 @@ import { FamilyDetailSheet } from "./FamilyDetailSheet";
 interface Props {
   workouts: WorkoutRow[];
   rankAggregate: RankAggregate;
-  prByName: Map<string, number>;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  nameByKey: Map<string, string>;
-  classWorkouts: Array<{
-    date: string;
-    exercises: Array<{
-      name: string;
-      weight: number | null;
-      sets: number | null;
-      reps: number | null;
-    }>;
-  }>;
+  stats: ExerciseStats;
 }
 
-export function LegendesModule({
-  workouts,
-  rankAggregate,
-  prByName,
-  histByName,
-  volByName,
-  nameByKey,
-  classWorkouts,
-}: Props) {
+export function LegendesModule({ workouts, rankAggregate, stats }: Props) {
   const families = useMemo(() => computeLegendFamilies(workouts as WorkoutLike[]), [workouts]);
   const [openFamilyId, setOpenFamilyId] = useState<string | null>(null);
   const openFamily = families.find((f) => f.id === openFamilyId) ?? null;
@@ -59,7 +40,7 @@ export function LegendesModule({
   return (
     <div className="flex flex-col gap-6">
       <SectionReveal>
-        <ClassCard workouts={classWorkouts} rankAggregate={rankAggregate} />
+        <ClassCard workouts={workouts} rankAggregate={rankAggregate} />
       </SectionReveal>
 
       <SectionReveal delay={0.05}>
@@ -128,10 +109,7 @@ export function LegendesModule({
         <FamilyDetailSheet
           family={openFamily}
           workouts={workouts}
-          prByName={prByName}
-          histByName={histByName}
-          volByName={volByName}
-          nameByKey={nameByKey}
+          stats={stats}
           onClose={() => setOpenFamilyId(null)}
         />
       )}

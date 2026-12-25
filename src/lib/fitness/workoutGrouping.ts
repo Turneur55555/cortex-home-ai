@@ -9,7 +9,6 @@
 // d'exercice (identityKey). Aucune donnée métier n'est modifiée.
 // ============================================================
 
-import { estimate1RM } from "./strength";
 import { identityKey } from "./recentExercises";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "./muscleMapping";
 
@@ -98,16 +97,11 @@ export function buildGroups(rows: ExerciseLike[]): ExerciseGroup[] {
     let totalReps = 0;
     let volume = 0;
     let maxWeight: number | null = null;
-    let best1RM: number | null = null;
     for (const s of series) {
       if (s.reps != null) totalReps += s.reps;
       if (s.weight != null) {
         maxWeight = maxWeight == null ? s.weight : Math.max(maxWeight, s.weight);
-        if (s.reps != null) {
-          volume += s.reps * s.weight;
-          const rm = estimate1RM(s.weight, s.reps);
-          if (rm != null && (best1RM == null || rm > best1RM)) best1RM = rm;
-        }
+        volume += (s.reps ?? 0) * s.weight;
       }
     }
     groups.push({

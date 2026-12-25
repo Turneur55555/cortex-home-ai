@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { Portal } from "@/components/Portal";
 import {
-  Activity,
   AlertTriangle,
   Apple,
   Barcode,
@@ -15,7 +14,6 @@ import {
   Clock,
   Copy,
   Drumstick,
-  Flame,
   Loader2,
   Link2,
   Mic,
@@ -63,7 +61,7 @@ import type { HabitualMeal } from "@/lib/nutrition/habits";
 import { isHapticsEnabled } from "@/lib/haptics";
 import { useSupplements, useToggleSupplementLog } from "@/hooks/use-supplements";
 import { MealActionMenu } from "@/components/fitness/MealActionMenu";
-import { WorkoutDeleteDialog } from "@/components/fitness/WorkoutDeleteDialog";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { MoveMealMenu } from "@/components/fitness/MoveMealMenu";
 import type { MealSlug } from "@/lib/nutrition/meals";
 
@@ -966,8 +964,11 @@ export function NutritionTab() {
         />
       )}
       {confirmDeleteMeal && (
-        <WorkoutDeleteDialog
-          workoutName={confirmDeleteMeal.label}
+        <ConfirmDialog
+          title={`Supprimer « ${confirmDeleteMeal.label} » ?`}
+          message="Cette action est irréversible. Tous ses aliments seront supprimés."
+          confirmLabel="Supprimer"
+          pending={deleteMeal.isPending}
           onCancel={() => setConfirmDeleteMeal(null)}
           onConfirm={() => {
             const meal = confirmDeleteMeal.key;
@@ -1657,7 +1658,3 @@ function NutritionCommandCenter({
     </Portal>
   );
 }
-
-// Unused imports kept for tree-shake awareness — none.
-void Flame;
-void Activity;

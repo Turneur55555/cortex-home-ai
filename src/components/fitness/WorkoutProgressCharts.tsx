@@ -10,20 +10,15 @@ import {
 } from "recharts";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 
 export function WorkoutProgressCharts({
-  topExercises,
-  histByName,
-  prByName,
-  nameByKey,
+  exerciseKeys,
+  stats,
 }: {
-  topExercises: string[];
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  prByName: Map<string, number>;
-  nameByKey?: Map<string, string>;
+  exerciseKeys: string[];
+  stats: ExerciseStats;
 }) {
-  if (topExercises.length === 0) return null;
-
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="mb-3 flex items-center gap-2">
@@ -31,17 +26,19 @@ export function WorkoutProgressCharts({
         <h3 className="text-sm font-semibold">Progression — top exercices</h3>
       </div>
       <div className="space-y-4">
-        {topExercises.map((key) => {
-          const hist = histByName.get(key) ?? [];
+        {exerciseKeys.map((key) => {
+          const hist = stats.histByName.get(key) ?? [];
           const chart = hist.map((p) => ({
             date: format(parseISO(p.date), "d MMM", { locale: fr }),
             weight: p.weight,
           }));
-          const pr = prByName.get(key);
+          const pr = stats.prByName.get(key);
           return (
             <div key={key}>
               <div className="mb-1 flex items-center justify-between">
-                <p className="text-xs font-semibold capitalize">{nameByKey?.get(key) ?? key}</p>
+                <p className="text-xs font-semibold capitalize">
+                  {stats.nameByKey.get(key) ?? key}
+                </p>
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-warning">
                   <Trophy className="h-3 w-3" />
                   PR {pr} kg

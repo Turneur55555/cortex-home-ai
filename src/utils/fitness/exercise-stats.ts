@@ -29,82 +29,81 @@ type WorkoutWithExercises = {
   }> | null;
 };
 
-export function computePRs(workouts: WorkoutWithExercises[] | null | undefined) {
-  const prByName = new Map<string, number>();
-  const histByName = new Map<string, Array<{ date: string; weight: number }>>();
-  const volByName = new Map<string, Array<{ date: string; volume: number }>>();
-  const prByGym = new Map<string, Map<string, number>>();
-  const histByGym = new Map<string, Map<string, Array<{ date: string; weight: number }>>>();
-  const freq = new Map<string, number>();
-  const nameByKey = new Map<string, string>();
+/** Records et historique de chaque exercice, par clé d'identité (`identityKey`). */
+export interface ExerciseStats {
+  nameByKey: Map<string, string>;
+  prByName: Map<string, number>;
+  prByGym: Map<string, Map<string, number>>;
+  histByName: Map<string, Array<{ date: string; weight: number }>>;
+  volByName: Map<string, Array<{ date: string; volume: number }>>;
+}
 
-  if (!workouts)
-    return {
-      prByName,
-      histByName,
-      volByName,
-      prByGym,
-      histByGym,
-      nameByKey,
-      topExercises: [] as string[],
-    };
+const append = <T>(map: Map<string, T[]>, key: string, value: T) => {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+};
+
+const keepMax = (map: Map<string, number>, key: string, value: number) =>
+  map.set(key, Math.max(map.get(key) ?? value, value));
+
+export function computePRs(workouts: WorkoutWithExercises[]): ExerciseStats {
+  const stats: ExerciseStats = {
+    nameByKey: new Map(),
+    prByName: new Map(),
+    prByGym: new Map(),
+    histByName: new Map(),
+    volByName: new Map(),
+  };
 
   for (const w of workouts) {
     const sessionMax = new Map<string, number>();
     const sessionVol = new Map<string, number>();
-    const gym = (w.gym_location ?? "Salle inconnue") || "Salle inconnue";
+    const gym = w.gym_location || "Salle inconnue";
 
     for (const ex of w.exercises ?? []) {
       if (!ex.name.trim()) continue;
       // Étape 4.6 : identité par exercise_reference_id en priorité (même
       // fonction que les hooks déjà migrés), filet par nom normalisé sinon.
-      const key = identityKey({ name: ex.name, exercise_reference_id: ex.exercise_reference_id });
-      if (!nameByKey.has(key)) nameByKey.set(key, ex.name.trim());
-      freq.set(key, (freq.get(key) ?? 0) + 1);
+      const key = identityKey(ex);
+      if (!stats.nameByKey.has(key)) stats.nameByKey.set(key, ex.name.trim());
       const hasExplicitWeight = ex.weight != null;
       const reps = hasExplicitWeight ? ex.reps : (ex.sets ?? ex.reps);
       const weight = hasExplicitWeight ? ex.weight : ex.sets != null ? ex.reps : null;
-      if (weight != null) {
-        if (!sessionMax.has(key) || weight > sessionMax.get(key)!) sessionMax.set(key, weight);
-        if (!prByName.has(key) || weight > prByName.get(key)!) prByName.set(key, weight);
-        const vol = (reps ?? 1) * weight;
-        sessionVol.set(key, (sessionVol.get(key) ?? 0) + vol);
+      if (weight == null) continue;
 
-        // PR par salle
-        if (!prByGym.has(gym)) prByGym.set(gym, new Map());
-        const gymMap = prByGym.get(gym)!;
-        if (!gymMap.has(key) || weight > gymMap.get(key)!) gymMap.set(key, weight);
-      }
+      keepMax(sessionMax, key, weight);
+      keepMax(stats.prByName, key, weight);
+      sessionVol.set(key, (sessionVol.get(key) ?? 0) + (reps ?? 1) * weight);
+      if (!stats.prByGym.has(gym)) stats.prByGym.set(gym, new Map());
+      keepMax(stats.prByGym.get(gym)!, key, weight);
     }
 
-    for (const [k, v] of sessionMax) {
-      if (!histByName.has(k)) histByName.set(k, []);
-      histByName.get(k)!.push({ date: w.date, weight: v });
-
-      if (!histByGym.has(gym)) histByGym.set(gym, new Map());
-      const gymHist = histByGym.get(gym)!;
-      if (!gymHist.has(k)) gymHist.set(k, []);
-      gymHist.get(k)!.push({ date: w.date, weight: v });
-    }
-    for (const [k, v] of sessionVol) {
-      if (!volByName.has(k)) volByName.set(k, []);
-      volByName.get(k)!.push({ date: w.date, volume: v });
-    }
+    for (const [key, weight] of sessionMax) append(stats.histByName, key, { date: w.date, weight });
+    for (const [key, volume] of sessionVol) append(stats.volByName, key, { date: w.date, volume });
   }
 
-  for (const arr of histByName.values()) arr.sort((a, b) => a.date.localeCompare(b.date));
-  for (const arr of volByName.values()) arr.sort((a, b) => a.date.localeCompare(b.date));
-  for (const gymMap of histByGym.values()) {
-    for (const arr of gymMap.values()) arr.sort((a, b) => a.date.localeCompare(b.date));
+  for (const points of [...stats.histByName.values(), ...stats.volByName.values()]) {
+    points.sort((a, b) => a.date.localeCompare(b.date));
   }
+  return stats;
+}
 
-  const topExercises = Array.from(freq.entries())
-    .filter(([k, n]) => n >= 2 && (histByName.get(k)?.length ?? 0) >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([k]) => k);
-
-  return { prByName, histByName, volByName, prByGym, histByGym, nameByKey, topExercises };
+/** Noms des exercices faits au moins deux fois, du plus au moins fréquent. */
+export function mostPracticedExercises(workouts: WorkoutWithExercises[], limit = 8): string[] {
+  const byKey = new Map<string, { name: string; count: number }>();
+  for (const ex of workouts.flatMap((w) => w.exercises ?? [])) {
+    const name = ex.name.trim();
+    if (!name) continue;
+    const entry = byKey.get(identityKey(ex));
+    if (entry) entry.count += 1;
+    else byKey.set(identityKey(ex), { name, count: 1 });
+  }
+  return [...byKey.values()]
+    .filter((e) => e.count >= 2)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map((e) => e.name);
 }
 
 /**

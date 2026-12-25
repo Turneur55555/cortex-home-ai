@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, ChevronLeft, Loader2, Pencil, Pill, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, Loader2, Pencil, Pill, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
-import { Portal } from "@/components/Portal";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   useAllSupplements,
   useCreateSupplement,
@@ -336,63 +336,5 @@ function SupplementHistorySheet({ onClose }: { onClose: () => void }) {
         </ul>
       )}
     </Sheet>
-  );
-}
-
-function ConfirmDialog({
-  title,
-  message,
-  confirmLabel,
-  onConfirm,
-  onCancel,
-  pending,
-}: {
-  title: string;
-  message: string;
-  confirmLabel: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-  pending?: boolean;
-}) {
-  return (
-    <Portal>
-      <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center"
-        onClick={onCancel}
-      >
-        <div
-          className="m-4 w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-elevated"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="mb-1 flex items-start justify-between gap-3">
-            <p className="text-sm font-semibold">{title}</p>
-            <button
-              onClick={onCancel}
-              className="-mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
-              aria-label="Fermer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="mb-4 text-xs text-muted-foreground">{message}</p>
-          <div className="flex gap-3">
-            <button
-              onClick={onCancel}
-              className="flex-1 rounded-xl border border-border py-2.5 text-sm font-medium"
-            >
-              Annuler
-            </button>
-            <button
-              onClick={onConfirm}
-              disabled={pending}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-destructive py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {confirmLabel}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Portal>
   );
 }

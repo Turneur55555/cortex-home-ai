@@ -4,42 +4,16 @@ import { ExerciseRankBadge } from "./ExerciseRankBadge";
 import { ExerciseSheet } from "./ExerciseSheet";
 import { useExerciseProgression } from "@/hooks/useExerciseProgression";
 import { gradeName } from "@/lib/fitness/rpg/grade";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 
-function MiniRankTile({
-  exerciseKey,
-  exerciseName,
-  displayName,
-  onOpen,
-  histByName,
-  volByName,
-  prByName,
-  fixedWidth,
-}: {
-  /** Clé identityKey (id-priority) — utilisée pour retrouver hist/vol/PR,
-   *  jamais reconstruite par re-normalisation du nom affiché (Étape 4.6). */
-  exerciseKey: string;
-  exerciseName: string;
-  displayName: string;
-  onOpen: (key: string) => void;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  prByName: Map<string, number>;
-  fixedWidth: boolean;
-}) {
-  const { rank, sessionCount, isLoading } = useExerciseProgression(exerciseName);
-  void histByName;
-  void volByName;
-  void prByName;
+function MiniRankTile({ name, onOpen }: { name: string; onOpen: () => void }) {
+  const { rank, sessionCount, isLoading } = useExerciseProgression(name);
 
   // Ne jamais afficher un rang par défaut ("Mortel") avant que le vrai rang
   // ne soit résolu — squelette neutre le temps du chargement.
   if (isLoading || !rank) {
     return (
-      <div
-        className={`flex flex-col items-center gap-2 rounded-2xl border border-white/10 p-3 ${
-          fixedWidth ? "w-[150px] shrink-0" : "w-full"
-        }`}
-      >
+      <div className="flex w-full flex-col items-center gap-2 rounded-2xl border border-white/10 p-3">
         <div className="aspect-[4/5] w-16 animate-pulse rounded-2xl bg-white/5" />
         <div className="h-2 w-16 animate-pulse rounded-full bg-white/5" />
       </div>
@@ -50,10 +24,8 @@ function MiniRankTile({
 
   return (
     <button
-      onClick={() => onOpen(exerciseKey)}
-      className={`flex flex-col items-center gap-2 rounded-2xl border p-3 text-left transition-transform hover:scale-[1.02] ${
-        fixedWidth ? "w-[150px] shrink-0" : "w-full"
-      }`}
+      onClick={onOpen}
+      className="flex w-full flex-col items-center gap-2 rounded-2xl border p-3 text-left transition-transform hover:scale-[1.02]"
       style={{
         borderColor: colors.primary + "55",
         background: `linear-gradient(180deg, ${colors.primary}15 0%, transparent 60%), #0b0b0f`,
@@ -61,7 +33,7 @@ function MiniRankTile({
     >
       <ExerciseRankBadge rank={rank} size={64} />
       <div className="w-full text-center">
-        <p className="truncate text-[10px] font-semibold text-white/70">{displayName}</p>
+        <p className="truncate text-[10px] font-semibold text-white/70">{name}</p>
         <p className="mt-0.5 font-serif text-xs font-bold" style={{ color: colors.text }}>
           {gradeName(rank.rank.key, rank.levelInRank)}
         </p>
@@ -82,61 +54,30 @@ function MiniRankTile({
   );
 }
 
+/** Grille des rangs par exercice ; un appui ouvre la fiche de l'exercice. */
 export function ExerciseRankStrip({
-  topExercises,
-  nameByKey,
-  histByName,
-  volByName,
-  prByName,
-  layout = "carousel",
+  exerciseKeys,
+  stats,
 }: {
-  topExercises: string[]; // clés normalisées
-  nameByKey: Map<string, string>;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  prByName: Map<string, number>;
-  /** "carousel" (défaut, historique) : rangée qui défile horizontalement.
-   *  "grid" : grille pleine largeur — pour un écran dédié qui liste des
-   *  dizaines/centaines de maîtrises sans logique de swipe. */
-  layout?: "carousel" | "grid";
+  exerciseKeys: string[];
+  stats: ExerciseStats;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
-
-  if (topExercises.length === 0) return null;
+  const nameOf = (key: string) => stats.nameByKey.get(key) ?? key;
 
   return (
     <div className="overflow-hidden rounded-3xl border border-white/[0.06] bg-gradient-to-b from-white/[0.04] to-white/[0.01] p-4 shadow-card backdrop-blur-xl">
-      <div
-        className={
-          layout === "grid"
-            ? "grid grid-cols-2 gap-2 sm:grid-cols-3"
-            : "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
-        }
-      >
-        {topExercises.map((key) => {
-          const display = nameByKey.get(key) ?? key;
-          return (
-            <MiniRankTile
-              key={key}
-              exerciseKey={key}
-              exerciseName={display}
-              displayName={display}
-              onOpen={setOpenKey}
-              histByName={histByName}
-              volByName={volByName}
-              prByName={prByName}
-              fixedWidth={layout === "carousel"}
-            />
-          );
-        })}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {exerciseKeys.map((key) => (
+          <MiniRankTile key={key} name={nameOf(key)} onOpen={() => setOpenKey(key)} />
+        ))}
       </div>
 
       {openKey && (
         <ExerciseSheet
-          exerciseName={nameByKey.get(openKey) ?? openKey}
-          weightHistory={histByName.get(openKey) ?? []}
-          volumeHistory={volByName.get(openKey) ?? []}
-          pr={prByName.get(openKey)}
+          exerciseName={nameOf(openKey)}
+          exerciseKey={openKey}
+          stats={stats}
           onClose={() => setOpenKey(null)}
         />
       )}

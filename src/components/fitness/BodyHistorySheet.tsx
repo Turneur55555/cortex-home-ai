@@ -5,6 +5,7 @@ import { Pencil, Trash2, X } from "lucide-react";
 import { useBodyMeasurements, useDeleteBodyMeasurement } from "@/hooks/use-fitness";
 import { BodyMeasurementSheet } from "@/components/fitness/BodyMeasurementSheet";
 import { Portal } from "@/components/Portal";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { BODY_FAT_METHOD_LABELS, isKnownBodyFatMethod } from "@/lib/fitness/bodyComposition";
 import { useBodyPhotoAnalyses, useDeleteBodyPhotoAnalysis } from "@/hooks/useBodyPhotoEstimate";
 
@@ -159,52 +160,33 @@ export function BodyHistorySheet({ onClose }: { onClose: () => void }) {
         {editing && <BodyMeasurementSheet row={editing} onClose={() => setEditing(null)} />}
 
         {confirmId && (
-          <div
-            className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm"
-            onClick={() => setConfirmId(null)}
-          >
-            <div
-              className="mb-20 w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-elevated"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <p className="mb-1 text-sm font-semibold">Supprimer cette mesure ?</p>
-              <p className="mb-4 text-xs text-muted-foreground">Cette action est irréversible.</p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmId(null)}
-                  className="flex-1 rounded-xl border border-border py-2.5 text-sm font-medium"
-                >
-                  Annuler
-                </button>
-                <button
-                  onClick={async () => {
-                    const id = confirmId;
-                    setConfirmId(null);
-                    // Une mesure issue d'une analyse photo doit d'abord
-                    // supprimer les fichiers Storage (§37 du brief Phase
-                    // 6C) — jamais d'orphelins. Sinon, suppression simple
-                    // de la ligne (comportement inchangé Phase 6A/6B).
-                    const analysis = photoAnalyses?.find((a) => a.bodyTrackingId === id);
-                    if (analysis) {
-                      await deletePhotoAnalysis.mutateAsync({
-                        bodyTrackingId: id,
-                        paths: [
-                          analysis.frontPath,
-                          analysis.sidePath,
-                          ...(analysis.backPath ? [analysis.backPath] : []),
-                        ],
-                      });
-                    } else {
-                      await del.mutateAsync(id);
-                    }
-                  }}
-                  className="flex-1 rounded-xl bg-destructive py-2.5 text-sm font-semibold text-white"
-                >
-                  Supprimer
-                </button>
-              </div>
-            </div>
-          </div>
+          <ConfirmDialog
+            title="Supprimer cette mesure ?"
+            message="Cette action est irréversible."
+            confirmLabel="Supprimer"
+            onCancel={() => setConfirmId(null)}
+            onConfirm={async () => {
+              const id = confirmId;
+              setConfirmId(null);
+              // Une mesure issue d'une analyse photo doit d'abord
+              // supprimer les fichiers Storage (§37 du brief Phase
+              // 6C) — jamais d'orphelins. Sinon, suppression simple
+              // de la ligne (comportement inchangé Phase 6A/6B).
+              const analysis = photoAnalyses?.find((a) => a.bodyTrackingId === id);
+              if (analysis) {
+                await deletePhotoAnalysis.mutateAsync({
+                  bodyTrackingId: id,
+                  paths: [
+                    analysis.frontPath,
+                    analysis.sidePath,
+                    ...(analysis.backPath ? [analysis.backPath] : []),
+                  ],
+                });
+              } else {
+                await del.mutateAsync(id);
+              }
+            }}
+          />
         )}
       </div>
     </Portal>

@@ -198,10 +198,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // musculation, quel que soit le point d'entrée.
   const [catalogOpen, setCatalogOpen] = useState(false);
 
-  const { prByName, histByName, volByName, prByGym, histByGym, nameByKey, topExercises } = useMemo(
-    () => computePRs(data ?? []),
-    [data],
-  );
+  const stats = useMemo(() => computePRs(data ?? []), [data]);
 
   // Les URLs signées des photos d'exercices ne sont résolues que quand les
   // Chroniques sont ouvertes (même optimisation que l'ancien accordéon déplié).
@@ -213,7 +210,6 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     [data, chroniquesView],
   );
   const { data: listImageUrls } = useExerciseImageUrls(allImagePaths);
-  const latestDate = useMemo(() => data?.[0]?.date ?? "", [data]);
 
   // H1 : « Refaire » démarre une séance LIVE pré-remplie.
   const startFromTemplate = useStartWorkoutFromTemplate();
@@ -398,12 +394,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         {/* Catalogue accessible aussi pendant une séance active — bibliothèque
             de référence du module Exercices, atteignable partout dans l'app. */}
         {catalogOpen && (
-          <ExerciseCatalogSheet
-            onClose={() => setCatalogOpen(false)}
-            histByName={histByName}
-            volByName={volByName}
-            prByName={prByName}
-          />
+          <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} stats={stats} />
         )}
       </section>
     );
@@ -420,7 +411,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       {open && (
         <WorkoutSheet
           template={template}
-          priorPRs={prByName}
+          priorPRs={stats.prByName}
           onClose={() => {
             setOpen(false);
             setTemplate(null);
@@ -467,9 +458,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       <ChroniquePage
         workout={chronicleWorkout}
         allWorkouts={data ?? []}
-        prByName={prByName}
-        histByName={histByName}
-        nameByKey={nameByKey}
+        stats={stats}
         onBack={() => routing.onChronicleClose()}
         onNavigate={(w) => routing.onChronicleOpen(w.id, "replace")}
       />
@@ -486,15 +475,8 @@ export function SeancesTab(props: SeancesTabProps = {}) {
           module={routing.module}
           onModuleChange={routing.onModuleChange}
           workouts={data ?? []}
-          prByName={prByName}
-          histByName={histByName}
-          volByName={volByName}
-          prByGym={prByGym}
-          histByGym={histByGym}
-          nameByKey={nameByKey}
-          topExercises={topExercises}
+          stats={stats}
           imageUrls={listImageUrls}
-          latestDate={latestDate}
           onRepeatLive={repeatLive}
           onOpenFromTemplate={openFromTemplate}
           onSaveAsTemplate={saveAsTemplate}
@@ -505,12 +487,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
             l'accès pendant une séance active — un seul ExerciseCatalogSheet
             monté pour toute l'app. */}
         {catalogOpen && (
-          <ExerciseCatalogSheet
-            onClose={() => setCatalogOpen(false)}
-            histByName={histByName}
-            volByName={volByName}
-            prByName={prByName}
-          />
+          <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} stats={stats} />
         )}
         {sharedSheets}
       </section>
@@ -599,14 +576,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         />
       )}
 
-      {catalogOpen && (
-        <ExerciseCatalogSheet
-          onClose={() => setCatalogOpen(false)}
-          histByName={histByName}
-          volByName={volByName}
-          prByName={prByName}
-        />
-      )}
+      {catalogOpen && <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} stats={stats} />}
 
       {sharedSheets}
     </section>

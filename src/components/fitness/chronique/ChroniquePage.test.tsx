@@ -26,6 +26,7 @@ vi.mock("@/components/fitness/SectionReveal", () => ({
 }));
 
 import { ChroniquePage } from "./ChroniquePage";
+import { computePRs } from "@/utils/fitness/exercise-stats";
 
 function workout(over: Partial<WorkoutRow> & { id: string; date: string }): WorkoutRow {
   return {
@@ -82,9 +83,7 @@ function show(target: WorkoutRow, all: WorkoutRow[]) {
       <ChroniquePage
         workout={target}
         allWorkouts={all}
-        prByName={new Map()}
-        histByName={new Map()}
-        nameByKey={new Map()}
+        stats={computePRs([])}
         onBack={() => undefined}
         onNavigate={() => undefined}
       />,

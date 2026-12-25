@@ -4,6 +4,7 @@ import { ChevronLeft, Pencil, Plus, Star, Trash2, Zap } from "lucide-react";
 import { Portal } from "@/components/Portal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useExerciseAnalysis } from "@/hooks/useExerciseAnalysis";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { useExerciseCatalogEntry } from "@/hooks/useExerciseCatalogEntry";
 import { deriveExerciseBadges } from "@/lib/fitness/exerciseBadges";
 import { ExerciseActionsMenu, type ExerciseMenuAction } from "./ExerciseActionsMenu";
@@ -15,6 +16,11 @@ import { ExerciseMuscleSection } from "./exercise-sheet/ExerciseMuscleSection";
 import { ExercisePhysicalImpactCard } from "./exercise-sheet/ExercisePhysicalImpact";
 import { DeferredPart } from "@/components/shared/DeferredPart";
 import { lazyWithPreload } from "@/components/shared/lazyWithPreload";
+import {
+  ExerciseVariantsCard,
+  ExerciseSimilarCard,
+} from "./exercise-sheet/ExerciseVariantsAndSimilar";
+import { ExerciseAIAdviceCard } from "./exercise-sheet/ExerciseAIAdvice";
 
 // Graphiques de progression (recharts) chargés à l'ouverture de l'onglet, jamais avec la page.
 const ExerciseProgressionSection = lazyWithPreload(() =>
@@ -22,11 +28,6 @@ const ExerciseProgressionSection = lazyWithPreload(() =>
     default: m.ExerciseProgressionSection,
   })),
 );
-import {
-  ExerciseVariantsCard,
-  ExerciseSimilarCard,
-} from "./exercise-sheet/ExerciseVariantsAndSimilar";
-import { ExerciseAIAdviceCard } from "./exercise-sheet/ExerciseAIAdvice";
 
 // ============================================================
 // Fiche exercice — 2e itération (2026-07-29). Le Hero (média + rang RPG)
@@ -53,9 +54,8 @@ type SheetTab = "overview" | "technique" | "muscles" | "progression" | "media" |
 
 export function ExerciseSheet({
   exerciseName,
-  weightHistory,
-  volumeHistory,
-  pr,
+  exerciseKey,
+  stats,
   imageUrl,
   onClose,
   actions,
@@ -63,9 +63,9 @@ export function ExerciseSheet({
   onSelectSimilar,
 }: {
   exerciseName: string;
-  weightHistory: Array<{ date: string; weight: number }>;
-  volumeHistory: Array<{ date: string; volume: number }>;
-  pr: number | undefined;
+  /** Clé d'identité (`identityKey`) de l'exercice dans `stats`. */
+  exerciseKey: string;
+  stats?: ExerciseStats;
   imageUrl?: string | null;
   onClose: () => void;
   /** Actions contextuelles (Catalogue/Picker uniquement) — absentes ⇒ aucun bouton "...". */
@@ -306,9 +306,9 @@ export function ExerciseSheet({
                   >
                     <ExerciseProgressionSection
                       exerciseName={exerciseName}
-                      weightHistory={weightHistory}
-                      volumeHistory={volumeHistory}
-                      pr={pr}
+                      weightHistory={stats?.histByName.get(exerciseKey) ?? []}
+                      volumeHistory={stats?.volByName.get(exerciseKey) ?? []}
+                      pr={stats?.prByName.get(exerciseKey)}
                       analysis={analysis}
                     />
                   </DeferredPart>

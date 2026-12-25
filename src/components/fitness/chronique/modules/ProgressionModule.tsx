@@ -28,7 +28,7 @@ import {
 import { WorkoutCard, type WorkoutRow } from "@/components/fitness/WorkoutCard";
 import { GenericHistoryCard } from "@/components/fitness/session/GenericHistoryCard";
 import { SectionReveal } from "@/components/fitness/SectionReveal";
-import { formatTonnage } from "@/lib/fitness/strength";
+import { formatTonnage, workoutTonnage } from "@/lib/fitness/strength";
 import {
   computeCareer,
   computeForgotten,
@@ -37,17 +37,13 @@ import {
 } from "@/lib/fitness/chronicles";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { AnimatedNumber, ModuleSectionTitle, PopIn, GoldCard } from "../livreParts";
 
 interface Props {
   workouts: WorkoutRow[];
-  prByName: Map<string, number>;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  prByGym: Map<string, Map<string, number>>;
-  histByGym: Map<string, Map<string, Array<{ date: string; weight: number }>>>;
+  stats: ExerciseStats;
   imageUrls: Map<string, string> | undefined;
-  latestDate: string;
   onRepeatLive: (w: WorkoutRow) => void;
   onOpenFromTemplate: (w: WorkoutRow) => void;
   onSaveAsTemplate: (w: WorkoutRow) => void;
@@ -56,13 +52,8 @@ interface Props {
 
 export function ProgressionModule({
   workouts,
-  prByName,
-  histByName,
-  volByName,
-  prByGym,
-  histByGym,
+  stats,
   imageUrls,
-  latestDate,
   onRepeatLive,
   onOpenFromTemplate,
   onSaveAsTemplate,
@@ -71,13 +62,21 @@ export function ProgressionModule({
   const career = useMemo(() => computeCareer(workouts), [workouts]);
   const forgotten = useMemo(() => computeForgotten(workouts), [workouts]);
   const plateaus = useMemo(() => computePlateaus(workouts), [workouts]);
-  // Journal de progression (refonte 25/07/2026) : records tombés par
-  // séance, précalculés une seule fois pour tout l'historique musculation
-  // — alimente le bloc "Records" de chaque WorkoutCard de la Chronologie.
-  const recordsBySession = useMemo(
-    () => computeRecordsBySession(workouts.filter((w) => (w.discipline ?? "muscu") === "muscu")),
-    [workouts],
-  );
+  // Records et tonnage de la séance précédente, calculés une fois pour toutes les cartes.
+  const { recordsBySession, previousTonnage } = useMemo(() => {
+    const muscu = workouts.filter((w) => (w.discipline ?? "muscu") === "muscu");
+    const oldestFirst = [...muscu].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at),
+    );
+    return {
+      recordsBySession: computeRecordsBySession(muscu),
+      previousTonnage: new Map(
+        oldestFirst
+          .slice(1)
+          .map((w, i) => [w.id, Math.round(workoutTonnage(oldestFirst[i].exercises ?? []))]),
+      ),
+    };
+  }, [workouts]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -153,7 +152,7 @@ export function ProgressionModule({
             </ModuleSectionTitle>
             <div className="flex flex-col gap-3">
               {forgotten.map((f, i) => {
-                const lastPr = prByName.get(f.key) ?? null;
+                const lastPr = stats.prByName.get(f.key) ?? null;
                 const mainMuscle = f.impact[0] ?? null;
                 return (
                   <PopIn key={f.key} delay={i * 0.05}>
@@ -249,14 +248,10 @@ export function ProgressionModule({
                   <WorkoutCard
                     key={w.id}
                     w={w}
-                    prByName={prByName}
-                    histByName={histByName}
-                    volByName={volByName}
-                    prByGym={prByGym}
-                    histByGym={histByGym}
+                    stats={stats}
                     imageUrls={imageUrls}
-                    latestDate={latestDate}
                     sessionRecords={recordsBySession.get(w.id) ?? []}
+                    previousTonnage={previousTonnage.get(w.id)}
                     onRepeatLive={onRepeatLive}
                     onOpenFromTemplate={onOpenFromTemplate}
                     onSaveAsTemplate={onSaveAsTemplate}

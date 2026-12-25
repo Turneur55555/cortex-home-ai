@@ -21,6 +21,7 @@ import { findSimilarExercises } from "@/lib/fitness/exerciseSimilar";
 import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
 import { callFunction } from "@/lib/callFunction";
 import { photoToBase64 } from "@/lib/image";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { toast } from "sonner";
 import { Portal } from "@/components/Portal";
 import {
@@ -107,9 +108,7 @@ interface ExerciseExplorerSheetProps {
   /** Historique/records déjà calculés (computePRs) pour la fiche — optionnels,
    *  la fiche dégrade gracieusement si absents (ses propres requêtes internes
    *  restent la source de vérité pour sessionCount/analysis). */
-  histByName?: Map<string, Array<{ date: string; weight: number }>>;
-  volByName?: Map<string, Array<{ date: string; volume: number }>>;
-  prByName?: Map<string, number>;
+  stats?: ExerciseStats;
 }
 
 /**
@@ -126,9 +125,7 @@ export function ExerciseExplorerSheet({
   recentExercises = [],
   initialQuery = "",
   enableScan = false,
-  histByName = new Map(),
-  volByName = new Map(),
-  prByName = new Map(),
+  stats,
 }: ExerciseExplorerSheetProps) {
   const { data: catalog, isLoading } = useFullExerciseCatalog(discipline);
   const { data: userPhotos } = useUserExercisePhotos();
@@ -212,7 +209,7 @@ export function ExerciseExplorerSheet({
   };
 
   // Illustration de rang dans le Catalogue (2026-07-22) — uniquement les
-  // exercices déjà pratiqués (une entrée dans `prByName`, calculé une fois
+  // exercices déjà pratiqués (une entrée dans `stats.prByName`, calculé une fois
   // par SeancesTab via computePRs, zéro requête supplémentaire) : sonder le
   // Rang des ~100 exercices du catalogue entier serait coûteux et n'a de
   // toute façon aucun sens pour un exercice jamais loggé (sessionCount = 0).
@@ -221,11 +218,11 @@ export function ExerciseExplorerSheet({
     () =>
       mode === "catalog"
         ? items
-            .filter((it) => prByName.has(keyForBrowserExercise(it.name, it.id)))
+            .filter((it) => stats?.prByName.has(keyForBrowserExercise(it.name, it.id)))
             .map((it) => it.name)
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, prByName, mode],
+    [items, stats, mode],
   );
 
   const normQuery = normalize(query);
@@ -767,13 +764,8 @@ export function ExerciseExplorerSheet({
         {openExercise && (
           <ExerciseSheet
             exerciseName={openExercise.name}
-            weightHistory={
-              histByName.get(keyForBrowserExercise(openExercise.name, openExercise.id)) ?? []
-            }
-            volumeHistory={
-              volByName.get(keyForBrowserExercise(openExercise.name, openExercise.id)) ?? []
-            }
-            pr={prByName.get(keyForBrowserExercise(openExercise.name, openExercise.id))}
+            exerciseKey={keyForBrowserExercise(openExercise.name, openExercise.id)}
+            stats={stats}
             imageUrl={getPhoto(openExercise.name, openExercise.id)}
             onClose={() => setOpenExercise(null)}
             actions={analysisActionsFor(openExercise)}

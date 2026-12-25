@@ -15,18 +15,8 @@ import {
   rankThemeByKey,
 } from "@/components/rpg/rankTheme";
 
-interface WorkoutLike {
-  date: string;
-  exercises: Array<{
-    name: string;
-    weight: number | null;
-    sets: number | null;
-    reps: number | null;
-  }>;
-}
-
 interface Props {
-  workouts: WorkoutLike[];
+  workouts: Parameters<typeof computeCharacterClass>[0];
   rankAggregate: RankAggregate;
 }
 

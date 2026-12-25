@@ -1,12 +1,11 @@
 import { ExerciseExplorerSheet } from "./ExerciseExplorerSheet";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 
 interface Props {
   onClose: () => void;
   /** Historique/records déjà calculés par SeancesTab (computePRs) — réutilisés
    *  tels quels par la fiche d'analyse ouverte depuis le Catalogue. */
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  prByName: Map<string, number>;
+  stats: ExerciseStats;
 }
 
 /**
@@ -16,14 +15,6 @@ interface Props {
  * l'écran (recherche, liste, menu "...") est strictement identique à
  * ExercisePickerSheet — un seul écran, deux façons de l'ouvrir.
  */
-export function ExerciseCatalogSheet({ onClose, histByName, volByName, prByName }: Props) {
-  return (
-    <ExerciseExplorerSheet
-      mode="catalog"
-      onClose={onClose}
-      histByName={histByName}
-      volByName={volByName}
-      prByName={prByName}
-    />
-  );
+export function ExerciseCatalogSheet({ onClose, stats }: Props) {
+  return <ExerciseExplorerSheet mode="catalog" onClose={onClose} stats={stats} />;
 }

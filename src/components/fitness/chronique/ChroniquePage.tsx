@@ -37,6 +37,7 @@ import { format, parseISO, differenceInCalendarDays } from "date-fns";
 import { fr } from "date-fns/locale";
 
 import type { WorkoutRow } from "@/components/fitness/WorkoutCard";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { SectionReveal } from "@/components/fitness/SectionReveal";
 import { BodyMap } from "@/components/fitness/BodyMap";
 import { DeferredPart } from "@/components/shared/DeferredPart";
@@ -150,18 +151,14 @@ function GlassCard({
 export function ChroniquePage({
   workout,
   allWorkouts,
-  prByName,
-  histByName,
-  nameByKey,
+  stats,
   onBack,
   onNavigate,
 }: {
   workout: WorkoutRow;
   /** Historique complet (trié desc par date, tel que renvoyé par useWorkouts). */
   allWorkouts: WorkoutRow[];
-  prByName: Map<string, number>;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  nameByKey: Map<string, string>;
+  stats: ExerciseStats;
   onBack: () => void;
   onNavigate: (w: WorkoutRow) => void;
 }) {
@@ -238,9 +235,11 @@ export function ChroniquePage({
   // Progression : on cible les exercices de CETTE séance qui ont au moins 2
   // points d'historique (le composant existant ignore les autres).
   const sessionExerciseKeys = useMemo(() => {
-    const keys = groups.map((g) => g.key).filter((k) => (histByName.get(k)?.length ?? 0) >= 2);
+    const keys = groups
+      .map((g) => g.key)
+      .filter((k) => (stats.histByName.get(k)?.length ?? 0) >= 2);
     return Array.from(new Set(keys)).slice(0, 4);
-  }, [groups, histByName]);
+  }, [groups, stats]);
 
   // Comparaison : aujourd'hui vs moyenne 30 jours vs meilleure séance (volume).
   const comparison = useMemo(() => {
@@ -490,12 +489,7 @@ export function ChroniquePage({
             <DeferredPart
               fallback={<div className="h-48 animate-pulse rounded-2xl bg-white/[0.03]" />}
             >
-              <WorkoutProgressCharts
-                topExercises={sessionExerciseKeys}
-                histByName={histByName}
-                prByName={prByName}
-                nameByKey={nameByKey}
-              />
+              <WorkoutProgressCharts exerciseKeys={sessionExerciseKeys} stats={stats} />
             </DeferredPart>
           </div>
         </SectionReveal>

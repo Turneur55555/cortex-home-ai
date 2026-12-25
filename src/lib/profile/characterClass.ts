@@ -4,7 +4,7 @@
 // classification par famille vient telle quelle de
 // `lib/fitness/rank/familyClassification.ts` (moteur Rang/Maîtrise, non
 // modifié) ; ce module se contente d'agréger le volume déjà loggé par
-// famille (même logique que `computeBroadActivity`) et d'y accoler un nom
+// famille et d'y accoler un nom
 // de classe pour l'écran Profil.
 // ============================================================
 
@@ -80,7 +80,7 @@ export function computeCharacterClass(
   for (const w of workouts) {
     for (const ex of w.exercises ?? []) {
       if (!ex.name) continue;
-      // Même repli que computeBroadActivity : une ligne peut stocker soit un
+      // Même repli que computePRs : une ligne peut stocker soit un
       // poids explicite + reps, soit (pour le poids de corps) des séries+reps.
       const hasExplicitWeight = ex.weight != null;
       const reps = hasExplicitWeight ? ex.reps : (ex.sets ?? ex.reps);

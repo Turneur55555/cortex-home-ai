@@ -31,6 +31,7 @@ import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercis
 import { useLastExerciseSessions } from "@/hooks/useLastExerciseSession";
 import { ExerciseSheet } from "./ExerciseSheet";
 import { Portal } from "@/components/Portal";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useUserExercisePhotos, resolveCustomExerciseMuscles } from "@/hooks/useUserExercisePhotos";
 import { useExerciseMediaForExercises } from "@/hooks/useExerciseCatalogEntry";
 import { useBodyMeasurements } from "@/hooks/useBodyTracking";
@@ -213,7 +214,7 @@ export function ActiveWorkoutView({
   }, [menuOpen, closeMenu]);
 
   // PRs from history (excluding the active workout itself)
-  const { prByName, histByName, volByName } = useMemo(
+  const stats = useMemo(
     () => computePRs((allWorkouts ?? []).filter((w) => w.id !== workout.id)),
     [allWorkouts, workout.id],
   );
@@ -312,7 +313,7 @@ export function ActiveWorkoutView({
       seen.set(key, user && name ? loadSeenRankTier(user.id, name) : null);
     }
     const highlight = detectSessionHighlight(highlightBaseline.current, next, {
-      priorRecordByKey: prByName,
+      priorRecordByKey: stats.prByName,
       seenTierByKey: seen,
     });
     highlightBaseline.current = next;
@@ -328,7 +329,7 @@ export function ActiveWorkoutView({
         icon: <Trophy className="h-4 w-4 text-warning" />,
       });
     }
-  }, [live, allWorkouts, prByName, user]);
+  }, [live, allWorkouts, stats, user]);
 
   // Dernières séances de TOUS les exercices (groupé : fin du N+1).
   // Étape 4.5 : identité (exercise_reference_id) transmise en plus du nom,
@@ -536,33 +537,15 @@ export function ActiveWorkoutView({
 
       {/* ── Confirm cancel ── */}
       {confirmCancel && (
-        <Portal>
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-            <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-lg">
-              <h3 className="text-lg font-bold text-destructive">Annuler la séance ?</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Toutes les données seront perdues. Cette action est irréversible.
-              </p>
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(false)}
-                  className="flex-1 rounded-xl border border-border py-2.5 text-sm font-medium"
-                >
-                  Garder
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={closureBusy}
-                  className="flex-1 rounded-xl bg-destructive py-2.5 text-sm font-semibold text-destructive-foreground disabled:opacity-50"
-                >
-                  Annuler
-                </button>
-              </div>
-            </div>
-          </div>
-        </Portal>
+        <ConfirmDialog
+          title="Annuler la séance ?"
+          message="Toutes les données seront perdues. Cette action est irréversible."
+          cancelLabel="Garder"
+          confirmLabel="Annuler"
+          pending={closureBusy}
+          onCancel={() => setConfirmCancel(false)}
+          onConfirm={handleCancel}
+        />
       )}
 
       {/* ── Exercise cards ── */}
@@ -593,7 +576,7 @@ export function ActiveWorkoutView({
                 rank={liveRankState(identityKey(ex)) ?? ranksByName.get(identityKey(ex)) ?? null}
                 nextRank={nextRankLine(identityKey(ex))}
                 lastSession={lastSessions.get(identityKey(ex)) ?? null}
-                pr={prByName.get(identityKey(ex)) ?? null}
+                pr={stats.prByName.get(identityKey(ex)) ?? null}
                 recoveryMap={recoveryMap}
                 isFirst={i === 0}
                 isLast={i === (workout.exercises ?? []).length - 1}
@@ -734,9 +717,8 @@ export function ActiveWorkoutView({
       {statsTarget && (
         <ExerciseSheet
           exerciseName={statsTarget.name}
-          weightHistory={histByName.get(statsTarget.key) ?? []}
-          volumeHistory={volByName.get(statsTarget.key) ?? []}
-          pr={prByName.get(statsTarget.key)}
+          exerciseKey={statsTarget.key}
+          stats={stats}
           imageUrl={statsTarget.imageUrl}
           onClose={() => setStatsTarget(null)}
         />

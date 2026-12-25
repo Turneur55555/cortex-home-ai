@@ -21,13 +21,15 @@
 // d'étages « Arène | Chroniques » remplace l'ancien bouton « Retour ».
 // ============================================================
 
+import { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Crown, Hammer, TrendingUp } from "lucide-react";
 
 import type { WorkoutRow } from "@/components/fitness/WorkoutCard";
+import { mostPracticedExercises, type ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { SeancesStageSwitch } from "@/components/fitness/SeancesStageSwitch";
 import type { ChroniquesModuleKey } from "@/lib/fitness/chroniquesModules";
-import { ProfileRPGData } from "@/components/profile/rpg/ProfileRPGData";
+import { RankAggregator } from "@/components/fitness/RankAggregator";
 import { EASE_OUT } from "@/components/rpg/premium/tokens";
 import { LegendesModule } from "./modules/LegendesModule";
 import { ForgeModule } from "./modules/ForgeModule";
@@ -68,15 +70,8 @@ export function ChroniquesPage({
   module: active,
   onModuleChange,
   workouts,
-  prByName,
-  histByName,
-  volByName,
-  prByGym,
-  histByGym,
-  nameByKey,
-
+  stats,
   imageUrls,
-  latestDate,
   onRepeatLive,
   onOpenFromTemplate,
   onSaveAsTemplate,
@@ -87,15 +82,8 @@ export function ChroniquesPage({
   module: ModuleKey;
   onModuleChange: (module: ModuleKey) => void;
   workouts: WorkoutRow[];
-  prByName: Map<string, number>;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  prByGym: Map<string, Map<string, number>>;
-  histByGym: Map<string, Map<string, Array<{ date: string; weight: number }>>>;
-  nameByKey: Map<string, string>;
-  topExercises: string[];
+  stats: ExerciseStats;
   imageUrls: Map<string, string> | undefined;
-  latestDate: string;
   onRepeatLive: (w: WorkoutRow) => void;
   onOpenFromTemplate: (w: WorkoutRow) => void;
   onSaveAsTemplate: (w: WorkoutRow) => void;
@@ -103,6 +91,7 @@ export function ChroniquesPage({
   onOpenCatalog: () => void;
 }) {
   const activeModule = MODULES.find((m) => m.key === active)!;
+  const practicedExercises = useMemo(() => mostPracticedExercises(workouts), [workouts]);
 
   return (
     <motion.section
@@ -151,8 +140,8 @@ export function ChroniquesPage({
           Les trois modules sont des PAIRS (pas de push/retour entre eux) :
           on échange le contenu en place. Les drill-down (fiche de groupe,
           Chronique de séance) restent, eux, de vraies pages plein écran. */}
-      <ProfileRPGData>
-        {({ rankAggregate, workouts: classWorkouts }) => (
+      <RankAggregator exerciseNames={practicedExercises}>
+        {(rankAggregate) => (
           <AnimatePresence mode="wait">
             <motion.div
               key={active}
@@ -162,15 +151,7 @@ export function ChroniquesPage({
               transition={{ duration: 0.22, ease: EASE_OUT }}
             >
               {active === "legendes" && (
-                <LegendesModule
-                  workouts={workouts}
-                  rankAggregate={rankAggregate}
-                  prByName={prByName}
-                  histByName={histByName}
-                  volByName={volByName}
-                  nameByKey={nameByKey}
-                  classWorkouts={classWorkouts}
-                />
+                <LegendesModule workouts={workouts} rankAggregate={rankAggregate} stats={stats} />
               )}
               {active === "forge" && (
                 <ForgeModule rankAggregate={rankAggregate} onOpenCatalog={onOpenCatalog} />
@@ -178,13 +159,8 @@ export function ChroniquesPage({
               {active === "progression" && (
                 <ProgressionModule
                   workouts={workouts}
-                  prByName={prByName}
-                  histByName={histByName}
-                  volByName={volByName}
-                  prByGym={prByGym}
-                  histByGym={histByGym}
+                  stats={stats}
                   imageUrls={imageUrls}
-                  latestDate={latestDate}
                   onRepeatLive={onRepeatLive}
                   onOpenFromTemplate={onOpenFromTemplate}
                   onSaveAsTemplate={onSaveAsTemplate}
@@ -194,7 +170,7 @@ export function ChroniquesPage({
             </motion.div>
           </AnimatePresence>
         )}
-      </ProfileRPGData>
+      </RankAggregator>
     </motion.section>
   );
 }
