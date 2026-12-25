@@ -18,12 +18,11 @@ export const Route = createFileRoute("/_authenticated/")({
   component: HomePage,
 });
 
-// Accueil : l'ACTION D'ABORD (décision de Nathan, 30/09/2026), puis le Rang.
+// Accueil : l'ACTION D'ABORD (décision de Nathan, 30/09/2026), puis ta carte.
 //   À noter (dîner d'hier, pesée ; invisible si rien ne manque, 25/12/2026) → Carte du jour → (bandeau « Ta semaine est prête », lundi et mardi) → ta semaine →
 //   tes cours (créneaux de la semaine, invisible sans modèle de cours, 05/11/2026) →
-//   ta carte (de force) → Corps → Tenue du jour (Dressing, invisible si vide).
-// La carte de force (« carte obsidienne », choisie sur maquette par Nathan le 02/11/2026) porte
-// le Titre, l'XP avant le grade suivant et les records par groupe musculaire ; Nathan l'a voulue
+//   ta carte → Corps → Tenue du jour (Dressing, invisible si vide).
+// La carte joueur est la seule progression affichée par l'app ; Nathan l'a voulue
 // SOUS « Ton rythme » : d'abord quoi faire aujourd'hui et cette semaine, puis où l'on en est.
 // La Carte du jour dit quoi faire aujourd'hui, uniquement par des faits (voir
 // lib/fitness/todayCard.ts) ; la semaine n'apparaît que si un plan existe (sans

@@ -16,7 +16,6 @@ import type { DisciplineId, SessionSegment } from "@/lib/fitness/engines/types";
 import { formatLiveSegments } from "@/lib/fitness/engines/registry";
 import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
 import { identityKey } from "@/lib/fitness/recentExercises";
-import { verifyExerciseRanksForSession } from "@/hooks/useVerifyExerciseRanksForSession";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import { HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
@@ -55,11 +54,8 @@ import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthGroups";
  * (désormais offline-first via `workoutsRepo.update`), la séance peut donc
  * être terminée hors connexion, et l'XP est versée naturellement dès que la
  * sync queue pousse cette mise à jour au retour du réseau — aucune logique
- * de récompense dupliquée côté client. `verifyExerciseRanksForSession`
- * (montée de Rang par exercice) reste explicitement HORS PÉRIMÈTRE offline
- * (lecture/RPC arbitrée serveur, cf. brief) : appelée en best-effort
- * (fire-and-forget, déjà tolérante à l'échec réseau) à la clôture, sans
- * retry côté client si hors connexion — comportement assumé, documenté ici.
+ * de récompense dupliquée côté client. L'XP continue d'être tenue par la base, mais l'app ne
+ * l'affiche plus (rang, grades et XP retirés des écrans le 25/12/2026).
  */
 
 // ---------- Domaines extraits (re-exports pour rétro-compat) ----------
@@ -540,13 +536,13 @@ export async function completeWorkout(
   );
 }
 
-/** Après une clôture : relit historiques, séries d'activité et Niveau/XP, et envoie la file sans
+/** Après une clôture : relit historiques, séries d'activité, et envoie la file sans
  *  attendre le balayage périodique (la récompense n'existe qu'une fois la clôture en base). */
 export function refreshAfterCompletion(
   qc: ReturnType<typeof useQueryClient>,
   userId: string | undefined,
 ): void {
-  for (const key of ["fitness", "user_activity", "activity_streak", "user_stats"]) {
+  for (const key of ["fitness", "user_activity", "activity_streak"]) {
     qc.invalidateQueries({ queryKey: [key] });
   }
   requestSyncFlush(userId);
@@ -747,7 +743,7 @@ export function useDeleteWorkout() {
       await cascadeDeleteWorkoutChildren(userId, id);
       await workoutsRepo.remove(id, userId);
     },
-    { success: "Séance supprimée", invalidates: [WORKOUTS_KEY, ["user_stats"]] },
+    { success: "Séance supprimée", invalidates: [WORKOUTS_KEY] },
   );
 }
 
@@ -1244,8 +1240,6 @@ export function useFinishWorkout() {
         // Pas de toast : l'écran de récompense s'affiche systématiquement à la clôture.
         logActivity("workout", `Séance terminée : ${workout.name}`, { workout_id: workout.id });
         refreshAfterCompletion(qc, userId);
-        // Montée de Rang par exercice : lecture arbitrée serveur, hors périmètre offline.
-        verifyExerciseRanksForSession(workout.exercises);
       },
     },
   );
@@ -1331,12 +1325,6 @@ export function useLogDoneWorkout() {
           date: input.date,
         });
         refreshAfterCompletion(qc, userId);
-        verifyExerciseRanksForSession(
-          input.exercises.map((e) => ({
-            name: e.name,
-            exercise_reference_id: e.exerciseReferenceId,
-          })),
-        );
       },
     },
   );
@@ -1359,7 +1347,7 @@ export function useCancelWorkout() {
         await workoutsRepo.remove(workoutId, userId);
       });
     },
-    { success: "Séance annulée", invalidates: [["fitness"], ["user_stats"]] },
+    { success: "Séance annulée", invalidates: [["fitness"]] },
   );
 }
 

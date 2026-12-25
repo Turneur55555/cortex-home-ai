@@ -15,25 +15,16 @@ des Saisons (décision Nathan). Ne pas le réintroduire, sous aucune forme.
 
 ## Standard premium — direction artistique (validé par Nathan, 17/07/2026)
 CORTEX vise à être **le plus beau RPG de progression du fitness**, pas une app de suivi gamifiée.
-- **Le Rang est la star** (Titan, Olympien…). Le joueur retient son RANG, jamais son niveau. Le
-  Niveau/XP ne fait que raconter le chemin vers le prochain Rang — toujours au service du Rang.
-- **Chaque famille de Rang a son illustration officielle**, pas une couleur générée en CSS/SVG.
-- **Signature visuelle partagée** : depuis le 21/07/2026, le rang se représente **uniquement** via
-  `RankIllustration` (`src/components/rpg/RankIllustration.tsx`), qui sélectionne l'image
-  `src/assets/ranks/<clé>.webp` du rang courant. Un seul système, aucune autre façon de représenter un
-  rang (plus de Disque/Blason/sigils SVG) — réutiliser `RankIllustration` sur TOUS les écrans premium
-  (récompenses, montées de rang, Chroniques) pour un univers cohérent.
-  `premium/tokens.ts` reste la source des courbes d'animation/durées partagées.
-- **RankTheme — garde-fou anti-duplication (validé par Nathan, 22/07/2026)** : toute couleur affichée
-  pour un RANG (halo, liseré, glow de texte — `boxShadow`/`textShadow` construits à partir de
-  `rank.colors.*`) doit passer par `src/components/rpg/rankTheme.ts` (`rankRingInset`, `rankGlowShadow`,
-  `rankSurfaceShadow`, `rankTextGlow`, `rankTierByKey`/`rankThemeByKey`) — **jamais** réassembler une
-  chaîne `` `inset 0 0 0 1px ${colors.primary}30, ...` `` à la main dans un composant. Si le helper qui
-  manque n'existe pas encore, l'ajouter dans `rankTheme.ts`, pas en inline. Cette règle ne concerne QUE
-  le rang par exercice / Titre global (`RANK_TIERS`) — elle ne s'applique jamais aux palettes
-  volontairement distinctes (récompense XP, rareté des Légendes `rarityVisuals.ts`) : ce sont des
-  domaines produit séparés, pas des doublons du thème de rang, et ils ne doivent pas être migrés
-  vers `rankTheme.ts`.
+- **La carte joueur est la star** : la note, les six groupes musculaires, la marque à battre pour le
+  prochain +1. C'est la SEULE progression affichée (`ProfileHeroCard`, fiche `PlayerSheet`, règle
+  `lib/fitness/rpg/playerCard.ts`).
+- ⚠️ **Rang, grades, rang par exercice et XP : retirés de tous les écrans le 25/12/2026** (demande de
+  Nathan). Ne pas les réintroduire, sous aucune forme (`abandonedSystems.test.ts`). La base garde les
+  données et les triggers.
+- **Un seul thème, l'or, fixe** : un composant ordinaire utilise les tokens de `styles.css` ; les halos,
+  liserés et dégradés inline passent par `src/components/rpg/appTheme.ts` (`ringInset`, `glowShadow`,
+  `surfaceShadow`, `textGlow`…) — jamais une chaîne d'ombre réassemblée à la main.
+  `premium/tokens.ts` reste la source des courbes d'animation partagées.
 - **Deux questions avant d'ajouter** : (1) renforce-t-elle la boucle entraîner→progresser→récompenser→
   revenir ? (2) crée-t-elle un vrai effet « Waouh » ? Si non aux deux → pas prioritaire.
 - **Test de chaque itération premium** : *« Si un utilisateur ouvrait cet écran pour la première fois,
@@ -88,7 +79,7 @@ CORTEX vise à être **le plus beau RPG de progression du fitness**, pas une app
 
 ## Avant chaque modification, lire obligatoirement :
 1. **`docs/INVARIANTS.md`** — les règles à ne jamais casser (moteur offline, clôture de séance,
-   barrière XP, lectures bornées). Document COURT, avec pour chaque invariant l'endroit où il est
+   fin de séance, lectures bornées). Document COURT, avec pour chaque invariant l'endroit où il est
    appliqué et le test qui le vérifie. C'est le filet de sécurité : on le relit avant de toucher au
    moteur, à la séance ou à la récompense.
 2. MEMORY.md — le JOURNAL des chantiers (antichronologique). Il raconte l'histoire, il ne porte pas

@@ -7,29 +7,22 @@ interface AppShellProps {
 /**
  * Mobile-first container, max-width 430px centered, with ambient glow.
  *
- * Point unique par lequel TOUT écran authentifié passe (Outlet + BottomNav) :
- * c'est ici que le grain de matériau, la respiration du halo ambiant et
- * l'éclat de lumière du rang (RankTheme) sont posés une seule fois pour
- * couvrir 100% de l'app, plutôt que d'être dupliqués carte par carte. Le
- * fond (bg-background) reste inchangé — seuls un relief discret (grain), un
- * rythme de halo et un passage de lumière propres au rang (RANK_AMBIANCE) se
- * superposent.
+ * Point unique par lequel TOUT écran authentifié passe (Outlet + BottomNav) : le halo, le grain de
+ * matériau et l'éclat de lumière y sont posés une seule fois, jamais dupliqués carte par carte.
  */
 export function AppShell({ children }: AppShellProps) {
   return (
     <div className="relative min-h-dvh w-full bg-background">
-      {/* Ambient top glow — respire au rythme du rang (RANK_AMBIANCE.haloDuration) */}
+      {/* Halo ambiant, en haut */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-x-0 top-0 h-[500px] bg-gradient-glow animate-rank-breathe"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[500px] bg-gradient-glow animate-halo-breathe"
       />
-      {/* Grain de matériau du rang — sur tout le viewport, très discret */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 bg-rank-grain" />
-      {/* Éclat de lumière du rang — un seul passage diagonal, cadencé par
-          RANK_AMBIANCE.sweepDuration (reflets cuivrés/éclats dorés/reflets
-          cristallins/braises, selon la couleur et le rythme du rang) */}
+      {/* Grain de matériau — sur tout le viewport, très discret */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 bg-material-grain" />
+      {/* Éclat de lumière — un passage diagonal */}
       <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -inset-y-1/4 -inset-x-1/2 rank-glint-layer" />
+        <div className="absolute -inset-y-1/4 -inset-x-1/2 light-glint-layer" />
       </div>
       <div
         className="relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col"

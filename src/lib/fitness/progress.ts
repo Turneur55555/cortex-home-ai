@@ -112,3 +112,12 @@ export function previousTonnageBySession(workouts: readonly WorkoutLike[]): Map<
   }
   return previous;
 }
+
+/** « 45 min », « 12 h », « 12 h 05 ». */
+export function formatDuration(minutes: number): string {
+  if (!minutes || minutes <= 0) return "0 min";
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+}

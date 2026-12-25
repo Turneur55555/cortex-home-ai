@@ -8,16 +8,8 @@ import { requestSyncPass } from "./syncRuntime";
  * POURQUOI
  * --------
  * La clôture d'une séance est une écriture offline-first : elle est locale,
- * puis poussée par la queue. Or c'est son ARRIVÉE EN BASE qui déclenche le
- * trigger `award_xp_on_workout_complete`, donc la récompense. Sans ce coup de
- * pouce, la clôture attend le prochain balayage automatique de
- * `useOfflineSync` (jusqu'à 4 s) avant même de partir, et l'écran de
- * récompense reste inutilement en attente.
- *
- * Ce n'est PAS un délai qui masque une course : on ne fait pas patienter
- * l'écran, on déclenche plus tôt le travail réel dont il attend le résultat.
- * L'écran, lui, n'affiche jamais de valeur non confirmée (cf.
- * `lib/fitness/rpg/rewardConfirmation.ts`), que ce passage réussisse ou non.
+ * puis poussée par la queue. Sans ce coup de pouce, elle attend le prochain balayage automatique de
+ * `useOfflineSync` (jusqu'à 4 s) avant même de partir : la base (XP, autres appareils) prend du retard.
  *
  * CONTRAT (chantier 1 respecté)
  * -----------------------------
@@ -33,7 +25,6 @@ export function requestSyncFlush(userId: string | null | undefined): void {
     if (result.succeeded > 0 || result.conflicted > 0) notifyLocalDataChanged();
   }).catch(() => {
     // Échec réseau : l'opération reste en file et repartira avec le backoff
-    // normal (chantier 1). Rien à signaler ici — l'écran de récompense
-    // affiche déjà un état honnête tant que rien n'est confirmé.
+    // normal (chantier 1). Rien à signaler ici.
   });
 }

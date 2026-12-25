@@ -340,20 +340,27 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     setRecapOpen(false);
     setFinished({ id, createdAt, recap });
   };
+  const finishedRecords = finished
+    ? (recordsBySession.get(finished.id) ?? []).filter((r) => !r.isNew).length
+    : 0;
   const postClose =
     finished &&
     (recapOpen ? (
       <SessionRecapScreen
         recap={finished.recap}
         date={finished.createdAt ? new Date(finished.createdAt) : undefined}
-        prCount={(recordsBySession.get(finished.id) ?? []).filter((r) => !r.isNew).length}
+        prCount={finishedRecords}
         onFinish={() => {
           setFinished(null);
           setRecapOpen(false);
         }}
       />
     ) : (
-      <SessionRewardScreen workoutId={finished.id} onContinue={() => setRecapOpen(true)} />
+      <SessionRewardScreen
+        workoutId={finished.id}
+        recordCount={finishedRecords}
+        onContinue={() => setRecapOpen(true)}
+      />
     ));
 
   // ── VUE SÉANCE ACTIVE GÉNÉRIQUE (phase pilote Course, 2026-07-09) ────────

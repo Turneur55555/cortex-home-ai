@@ -297,7 +297,6 @@ import {
 import { discardBlockedOperation, processSyncQueue } from "./syncEngine";
 import type { SyncOperation } from "./types";
 import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
-import { resolveRewardConfirmation } from "@/lib/fitness/rpg/rewardConfirmation";
 
 const USER = "user-a1";
 
@@ -652,28 +651,12 @@ describe("Confirmation de la récompense (CRIT-03) après collision", () => {
       created_at: new Date().toISOString(),
     });
 
-    // Tant que la clôture est en file, aucune XP ne peut être présentée.
     expect(await hasQueuedOperationsForRecord(USER, "workouts", workout.id)).toBe(true);
-    expect(
-      resolveRewardConfirmation({
-        snapshot: null,
-        hasQueuedWorkoutOps: true,
-        isOnline: true,
-      }),
-    ).toBe("syncing");
 
     for (let i = 0; i < 4; i += 1) await processSyncQueue(USER);
 
-    // La clôture a atteint le serveur : l'écran de récompense n'est plus figé.
+    // La clôture a atteint le serveur.
     expect(await hasQueuedOperationsForRecord(USER, "workouts", workout.id)).toBe(false);
-    expect(
-      resolveRewardConfirmation({
-        // Ce que le trigger `award_xp_on_workout_complete` dépose sur la séance.
-        snapshot: { xp_before: 100, xp_after: 180, level_before: 3, level_after: 3 },
-        hasQueuedWorkoutOps: false,
-        isOnline: true,
-      }),
-    ).toBe("confirmed");
   });
 });
 

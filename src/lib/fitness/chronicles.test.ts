@@ -4,7 +4,6 @@ import {
   computeLegends,
   computeForgotten,
   computePlateaus,
-  projectVolumeToRankTier,
   type WorkoutLike,
 } from "./chronicles";
 
@@ -80,25 +79,5 @@ describe("computePlateaus", () => {
     expect(plateaus[0].weeksSinceImprovement).toBeGreaterThanOrEqual(3);
     // Le Développé couché progresse à chaque séance : jamais en plateau.
     expect(plateaus.find((p) => p.name === "Développé couché")).toBeUndefined();
-  });
-});
-
-describe("projectVolumeToRankTier", () => {
-  it("projette un volume sur l'échelle à 30 paliers, croissante et bornée", () => {
-    expect(projectVolumeToRankTier(0)).toEqual({ tierIndex: 0, masteryPercent: 0 });
-    expect(projectVolumeToRankTier(-5)).toEqual({ tierIndex: 0, masteryPercent: 0 });
-    const small = projectVolumeToRankTier(1000); // 10^3 → bas du tier 0
-    expect(small.tierIndex).toBe(0);
-    const mid = projectVolumeToRankTier(1_000_000); // 10^6 → ~tier 20 (Olympien I)
-    expect(mid.tierIndex).toBe(20);
-    const huge = projectVolumeToRankTier(1e12);
-    expect(huge.tierIndex).toBe(29);
-    expect(huge.masteryPercent).toBe(100);
-    // Monotonie
-    expect(projectVolumeToRankTier(50_000).tierIndex).toBeGreaterThanOrEqual(
-      projectVolumeToRankTier(5_000).tierIndex,
-    );
-    expect(mid.masteryPercent).toBeGreaterThanOrEqual(0);
-    expect(mid.masteryPercent).toBeLessThanOrEqual(100);
   });
 });

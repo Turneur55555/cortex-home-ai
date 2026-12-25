@@ -48,8 +48,7 @@ afterEach(() => {
   container.remove();
 });
 
-const show = (report: WeeklyReport) =>
-  act(() => root.render(<WeekShareCard report={report} rankKey="guerrier" />));
+const show = (report: WeeklyReport) => act(() => root.render(<WeekShareCard report={report} />));
 const text = () => (container.textContent ?? "").replace(/\u00a0/g, " ");
 
 describe("WeekShareCard — les faits du bilan, tels quels", () => {

@@ -14,7 +14,7 @@ import { buildSessionRecap } from "@/lib/fitness/rpg/sessionRecap";
  * « Déjà faite », de bout en bout, depuis l'Accueil ou Séances : la feuille de confirmation, puis
  * l'écran de récompense et la carte récap — LES MÊMES qu'à la clôture d'une séance en direct
  * (`SeancesTab`). Une séance saisie après coup méritait jusqu'ici un simple toast : c'était le
- * cas de six séances sur sept, et ce sera celui de la prochaine montée de grade.
+ * cas de six séances sur sept.
  *
  * Les records de la carte récap viennent du système existant (`computeRecordsBySession`) —
  * jamais d'une nouvelle détection.
@@ -62,5 +62,11 @@ export function DoneSessionFlow({
     );
   }
 
-  return <SessionRewardScreen workoutId={logged.workoutId} onContinue={() => setRecapOpen(true)} />;
+  return (
+    <SessionRewardScreen
+      workoutId={logged.workoutId}
+      recordCount={prCount}
+      onContinue={() => setRecapOpen(true)}
+    />
+  );
 }

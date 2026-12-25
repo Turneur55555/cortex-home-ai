@@ -59,7 +59,11 @@ interface LocalTrainingData {
  *   seules références utilisées (lecture paginée bornée, INVARIANTS §4.1), gardé en cache local ;
  *   sans aucun cache, la règle retombe sur les mots-clés du nom.
  */
-function useTrainingInput(): { isLoading: boolean; input: PlayerCardInput | null } {
+function useTrainingInput(): {
+  isLoading: boolean;
+  isFetching: boolean;
+  input: PlayerCardInput | null;
+} {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const today = useLocalToday();
@@ -139,7 +143,7 @@ function useTrainingInput(): { isLoading: boolean; input: PlayerCardInput | null
     };
   }, [local.data, categories.data, userId, today]);
 
-  return { isLoading: local.isLoading, input };
+  return { isLoading: local.isLoading, isFetching: local.isFetching, input };
 }
 
 /** La carte joueur complète (Accueil, page Progression). */
@@ -151,14 +155,19 @@ export function usePlayerCard(): { isLoading: boolean; card: PlayerCardModel | n
 
 /** Le combat d'une séance contre son fantôme, et ce qu'elle a fait bouger sur la carte. */
 export function useSessionFight(workoutId: string): {
+  /** Faux tant que la séance qui vient d'être close n'est pas relue sur l'appareil. */
+  ready: boolean;
   fight: Fight | null;
   changes: StatChange[];
 } {
-  const { input } = useTrainingInput();
+  const { input, isFetching } = useTrainingInput();
+  const ready =
+    !isFetching ||
+    (input?.workouts.some((w) => w.id === workoutId && w.status === "completed") ?? false);
   const fight = useMemo(() => (input ? buildFight(input, workoutId) : null), [input, workoutId]);
   const changes = useMemo(
     () => (input ? statChangesForWorkout(input, workoutId) : []),
     [input, workoutId],
   );
-  return { fight, changes };
+  return { ready, fight, changes };
 }

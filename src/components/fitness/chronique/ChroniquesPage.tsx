@@ -2,7 +2,7 @@
 // LES CHRONIQUES — refonte premium (23/07/2026, décisions Nathan).
 //
 // Le livre de vie du joueur : rétrospectif (on vient se souvenir, jamais
-// agir), organisé en TROIS modules pairs — Les Légendes (maîtrise par
+// agir), organisé en TROIS modules pairs — Les Légendes (travail par
 // groupe musculaire), La Forge (bibliothèque d'exercices, "pas un
 // créateur de séance"), Progression (tout ce qui raconte l'évolution :
 // records, tendances, chronologie). Aucune quatrième destination. Chaque
@@ -21,15 +21,13 @@
 // d'étages « Arène | Chroniques » remplace l'ancien bouton « Retour ».
 // ============================================================
 
-import { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Crown, Hammer, TrendingUp } from "lucide-react";
 
 import type { WorkoutRow } from "@/components/fitness/WorkoutCard";
-import { mostPracticedExercises, type ExerciseStats } from "@/utils/fitness/exercise-stats";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { SeancesStageSwitch } from "@/components/fitness/SeancesStageSwitch";
 import type { ChroniquesModuleKey } from "@/lib/fitness/chroniquesModules";
-import { RankAggregator } from "@/components/fitness/RankAggregator";
 import { EASE_OUT } from "@/components/rpg/premium/tokens";
 import { LegendesModule } from "./modules/LegendesModule";
 import { ForgeModule } from "./modules/ForgeModule";
@@ -50,7 +48,7 @@ const MODULES: Array<{
     key: "legendes",
     label: "Légendes",
     icon: <Crown className="h-3.5 w-3.5" />,
-    mission: "Ta maîtrise, groupe musculaire par groupe musculaire.",
+    mission: "Ton travail, groupe musculaire par groupe musculaire.",
   },
   {
     key: "forge",
@@ -91,7 +89,6 @@ export function ChroniquesPage({
   onOpenCatalog: () => void;
 }) {
   const activeModule = MODULES.find((m) => m.key === active)!;
-  const practicedExercises = useMemo(() => mostPracticedExercises(workouts), [workouts]);
 
   return (
     <motion.section
@@ -140,37 +137,29 @@ export function ChroniquesPage({
           Les trois modules sont des PAIRS (pas de push/retour entre eux) :
           on échange le contenu en place. Les drill-down (fiche de groupe,
           Chronique de séance) restent, eux, de vraies pages plein écran. */}
-      <RankAggregator exerciseNames={practicedExercises}>
-        {(rankAggregate) => (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={active}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: EASE_OUT }}
-            >
-              {active === "legendes" && (
-                <LegendesModule workouts={workouts} rankAggregate={rankAggregate} stats={stats} />
-              )}
-              {active === "forge" && (
-                <ForgeModule rankAggregate={rankAggregate} onOpenCatalog={onOpenCatalog} />
-              )}
-              {active === "progression" && (
-                <ProgressionModule
-                  workouts={workouts}
-                  stats={stats}
-                  imageUrls={imageUrls}
-                  onRepeatLive={onRepeatLive}
-                  onOpenFromTemplate={onOpenFromTemplate}
-                  onSaveAsTemplate={onSaveAsTemplate}
-                  onOpenChronicle={onOpenChronicle}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-        )}
-      </RankAggregator>
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={active}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.22, ease: EASE_OUT }}
+        >
+          {active === "legendes" && <LegendesModule workouts={workouts} stats={stats} />}
+          {active === "forge" && <ForgeModule onOpenCatalog={onOpenCatalog} />}
+          {active === "progression" && (
+            <ProgressionModule
+              workouts={workouts}
+              stats={stats}
+              imageUrls={imageUrls}
+              onRepeatLive={onRepeatLive}
+              onOpenFromTemplate={onOpenFromTemplate}
+              onSaveAsTemplate={onSaveAsTemplate}
+              onOpenChronicle={onOpenChronicle}
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
     </motion.section>
   );
 }

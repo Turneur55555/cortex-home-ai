@@ -13,7 +13,7 @@
 //
 // Les zones sont des `MuscleId` (vocabulaire du moteur de récupération) : une
 // INDICATION déclarative des zones travaillées par le cours, pas une mesure.
-// Elles alimentent la carte de récupération, jamais le Rang par exercice.
+// Elles alimentent la carte de récupération, jamais la carte joueur.
 // ============================================================
 
 import { MUSCLE_META, type MuscleId } from "./muscleMapping";

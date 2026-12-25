@@ -1,10 +1,9 @@
 import { Lock } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { rankRingOutset, rankThemeByKey } from "@/components/rpg/rankTheme";
+import { APP_THEME as theme, ringOutset } from "@/components/rpg/appTheme";
 import { useAuth } from "@/hooks/use-auth";
 import { usePlayerCard } from "@/hooks/usePlayerCard";
 import { useProfile } from "@/hooks/useProfile";
-import type { RankKey } from "@/lib/fitness/exerciseRanks";
 import {
   PLAYER_GROUPS,
   PLAYER_GROUP_NAMES,
@@ -16,11 +15,10 @@ import {
  * Attributs sur 20 (corps et entraînement), courbe de la note depuis le départ de la carte, et
  * rapport de l'entraîneur. Tout vient de `lib/fitness/rpg/playerCard.ts`.
  */
-export function PlayerSheet({ rankKey }: { rankKey: RankKey }) {
+export function PlayerSheet() {
   const { user } = useAuth();
   const { pseudo, avatarUrl } = useProfile(user?.email?.split("@")[0] ?? "Toi");
   const { card } = usePlayerCard();
-  const theme = rankThemeByKey(rankKey);
 
   if (!card) return <Skeleton className="h-[520px] w-full rounded-2xl" />;
 
@@ -33,7 +31,7 @@ export function PlayerSheet({ rankKey }: { rankKey: RankKey }) {
       <div className="grid grid-cols-[58px_1fr_auto] items-center gap-3">
         <div
           className="h-[58px] w-[58px] overflow-hidden rounded-full bg-white/5"
-          style={{ boxShadow: rankRingOutset(theme.primary, "ff", 2) }}
+          style={{ boxShadow: ringOutset(theme.primary, "ff", 2) }}
         >
           {avatarUrl && (
             <img
@@ -66,7 +64,7 @@ export function PlayerSheet({ rankKey }: { rankKey: RankKey }) {
             style={{
               color: theme.text,
               background: `linear-gradient(160deg, color-mix(in oklch, ${theme.primary} 32%, transparent), transparent)`,
-              boxShadow: rankRingOutset(theme.secondary, "b3", 1.5),
+              boxShadow: ringOutset(theme.secondary, "b3", 1.5),
             }}
           >
             {card.overall}

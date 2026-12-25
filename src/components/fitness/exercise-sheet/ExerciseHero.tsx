@@ -1,17 +1,12 @@
 import { ExerciseMediaSection } from "./ExerciseMedia";
-import { ExerciseRankCard } from "../ExerciseRankCard";
+import { ExerciseRecordCard } from "../ExerciseRecordCard";
 import { StarRating } from "../ExerciseAnalysisPrimitives";
 import { RELEVANCE_LABELS, type ExerciseAnalysis } from "@/lib/fitness/analysis";
 import type { ExerciseMediaItem } from "@/hooks/useExerciseCatalogEntry";
 
 // ============================================================
-// Hero de la fiche exercice — 2e itération (2026-07-29) : le rang RPG est
-// la récompense principale du joueur (règle produit validée par Nathan),
-// il doit donc être visible IMMÉDIATEMENT à l'ouverture, avant tout scroll
-// et avant toute autre section. Le Hero regroupe : média pleine largeur
-// (photo/GIF/vidéo du dataset), badges dérivés, alias, puis la carte de
-// rang complète (illustration, maîtrise, records) — rien d'autre n'est
-// affiché au-dessus.
+// Hero de la fiche exercice : média pleine largeur (photo/GIF/vidéo du dataset), badges dérivés,
+// alias, puis le record — visibles dès l'ouverture, avant tout scroll et toute autre section.
 // ============================================================
 
 export function ExerciseHero({
@@ -60,7 +55,7 @@ export function ExerciseHero({
         </div>
       )}
 
-      <ExerciseRankCard exerciseName={exerciseName} />
+      <ExerciseRecordCard exerciseName={exerciseName} />
     </div>
   );
 }

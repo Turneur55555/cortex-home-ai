@@ -6,11 +6,9 @@ import type { WeeklyReport } from "@/lib/fitness/weeklyReport";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const stats = vi.hoisted(() => ({ value: { data: undefined as { xp: number } | undefined } }));
 const run = vi.hoisted(() => vi.fn());
 const busy = vi.hoisted(() => ({ value: null as null | "share" | "download" }));
 
-vi.mock("@/hooks/useUserStats", () => ({ useUserStats: () => stats.value }));
 vi.mock("@/components/share/useShareImage", () => ({
   useShareImage: () => ({ exportRef: { current: null }, busy: busy.value, run }),
 }));
@@ -37,7 +35,6 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  stats.value = { data: undefined };
   busy.value = null;
   run.mockReset();
   container = document.createElement("div");
@@ -76,30 +73,10 @@ describe("WeekShare — « Partager ma semaine »", () => {
     expect(exported().textContent).toContain("Cortex");
   });
 
-  describe("le rang de la signature n'est jamais inventé", () => {
-    it("XP inconnue (chargement, erreur) : mot-marque seul, aucun rang affiché", () => {
-      stats.value = { data: undefined };
-      show();
-      expect(exported().textContent).not.toContain("Mortel");
-      // Ni médaillon, ni image de rang : le pied de carte n'a que le mot-marque.
-      expect(exported().querySelector("img")).toBeNull();
-    });
-
-    it("XP connue : le Titre et le grade du joueur, avec son médaillon", () => {
-      stats.value = { data: { xp: 0 } };
-      show();
-      expect(exported().querySelectorAll("img").length).toBeGreaterThanOrEqual(1);
-      expect(exported().textContent).toMatch(/Mortel\s·/);
-    });
-
-    it("une XP plus haute change le Titre imprimé", () => {
-      stats.value = { data: { xp: 0 } };
-      show();
-      const low = exported().textContent;
-      stats.value = { data: { xp: 400000 } };
-      show();
-      expect(exported().textContent).not.toBe(low);
-    });
+  it("aucun rang ni grade sur l'image", () => {
+    show();
+    expect(exported().querySelector("img")).toBeNull();
+    expect(exported().textContent).not.toMatch(/\brang\b|\bgrade\b/i);
   });
 
   it("pendant la capture : bouton désactivé et occupé — pas de double partage", () => {

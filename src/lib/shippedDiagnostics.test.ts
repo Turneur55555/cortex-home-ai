@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 //
 // Le 31/07/2026, un diagnostic de l'illustration de rang sur iOS Safari a été
 // mené directement sur `main` : mode DEBUG, puis « test temporaire » qui
-// remplaçait `RankIllustration` par deux <img> bruts sur fond vert dont un
+// remplaçait l'illustration officielle par deux <img> bruts sur fond vert dont un
 // chargé depuis un domaine tiers (placehold.co). L'enquête n'a jamais été
 // refermée : pendant plus de deux mois, l'affiche de rang partagée par les
 // utilisateurs affichait ce montage — panneau de mesures compris — et
@@ -73,7 +73,7 @@ describe("Aucun échafaudage de diagnostic livré (invariant 5)", () => {
     "const DEBUG_MODE = true;",
     "export const DEBUG_MODE=true",
     "// MODE DEBUG TEMPORAIRE — diagnostic",
-    "{/* TEST TEMPORAIRE — RankIllustration écarté */}",
+    "{/* TEST TEMPORAIRE — illustration écartée */}",
     'src="https://placehold.co/600x800/png"',
     'background: "lime",',
   ])("les marqueurs sont bien reconnus : %s", (text) => {

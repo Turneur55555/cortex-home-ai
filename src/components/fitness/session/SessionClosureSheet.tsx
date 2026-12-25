@@ -152,8 +152,8 @@ export function SessionClosureSheet({
             </p>
             <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
               {notDone
-                ? "Elles ne compteront ni pour tes records, ni pour ton rang."
-                : "Une série non cochée ne compte ni pour tes records, ni pour ton rang."}
+                ? "Elles ne compteront ni pour tes records, ni pour ta carte."
+                : "Une série non cochée ne compte ni pour tes records, ni pour ta carte."}
             </p>
             <ul className="mt-2 flex flex-col gap-1">
               {review.pendingSets.slice(0, PENDING_PREVIEW_LIMIT).map((s) => (

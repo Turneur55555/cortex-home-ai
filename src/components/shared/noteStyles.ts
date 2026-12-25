@@ -1,6 +1,6 @@
 /**
- * Les écrans courts (À noter, Ton dîner, Corps, Progrès) partagent ces quatre formes. Les couleurs
- * suivent le Rang ; le fond est opaque, pour rester lisible sur le halo de la page.
+ * Les écrans courts (À noter, Ton dîner, Corps, Progrès) partagent ces quatre formes. Le fond
+ * est opaque, pour rester lisible sur le halo de la page.
  */
 export const PLAIN_CARD = "rounded-3xl border border-white/[0.09] bg-[#121118] p-4";
 export const NOTE_CARD =

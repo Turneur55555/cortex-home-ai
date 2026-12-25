@@ -21,8 +21,7 @@ const STATE_SPOKEN: Record<DayState, string> = {
 
 /**
  * Chaque état a sa propre silhouette, uniquement à partir des jetons du thème
- * (`primary` suit le rang courant via RankTheme, `success` est le vert de
- * validation) : la bande se recolore seule à chaque montée de Rang.
+ * (`primary` est l'or de l'app, `success` le vert de validation).
  *
  * « Manqué » reste volontairement sobre — atténué, jamais rouge vif : on
  * informe, on ne punit pas.

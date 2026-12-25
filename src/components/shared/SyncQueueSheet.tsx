@@ -235,10 +235,6 @@ const FIELD_LABELS_FR: Record<string, string> = {
   discipline: "Discipline",
   duration_minutes: "Durée (min)",
   gym_location: "Lieu",
-  level_before: "Niveau avant",
-  level_after: "Niveau après",
-  xp_before: "XP avant",
-  xp_after: "XP après",
   status: "Statut",
   metadata: "Métadonnées",
   label: "Libellé",
@@ -298,7 +294,8 @@ function formatFieldLabel(field: string): string {
 
 function VersionPreview({ data }: { data: Record<string, unknown> }) {
   const entries = Object.entries(data).filter(
-    ([field]) => !["id", "user_id", "created_at", "updated_at"].includes(field),
+    ([field]) =>
+      !["id", "user_id", "created_at", "updated_at"].includes(field) && !/^(xp|level)_/.test(field),
   );
   return (
     <dl className="space-y-0.5">

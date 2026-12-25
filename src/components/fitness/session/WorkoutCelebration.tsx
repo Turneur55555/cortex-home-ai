@@ -1,6 +1,6 @@
 // ============================================================
 // Primitive visuelle partagée de l'écran de clôture de séance (confetti) —
-// utilisée par SessionRewardScreen (écran XP/Progression RPG).
+// utilisée par SessionRewardScreen (écran de résultat).
 // ============================================================
 
 import { useMemo } from "react";

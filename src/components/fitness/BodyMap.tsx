@@ -332,7 +332,7 @@ export function ExerciseMuscleBodyMap({ muscles }: { muscles: MuscleContribution
 
 // ─── Le Pilote — un exercice sans image ───────────────────────────────────────
 
-/** Le même corps, face et dos, à la hauteur de son cadre : les muscles travaillés, à la couleur du rang. */
+/** Le même corps, face et dos, à la hauteur de son cadre : les muscles travaillés, à la couleur de l'app. */
 export function WorkedMuscles({ muscles }: { muscles: readonly MuscleId[] }) {
   const data = [
     { name: "worked", muscles: muscles.flatMap((id) => MUSCLE_TO_LIB_SLUG[id]) as Muscle[] },

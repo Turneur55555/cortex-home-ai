@@ -252,13 +252,12 @@ Le montant d'XP est décidé par le trigger `award_xp_on_workout_complete`, déc
 `workouts.status` passe à `'completed'` **en base**. Aucun montant n'est jamais calculé côté
 client.
 
-### 3.2 La barrière de confirmation ne se contourne pas
+### 3.2 L'écran de fin de séance n'attend jamais le serveur
 
-Tant que le serveur n'a pas déposé ses compteurs (`workouts.xp_before/xp_after/level_before/
-level_after`), l'écran affiche un état honnête — **jamais** une valeur repliée sur `user_stats`,
-qui afficherait « +0 XP » avec une barre figée sur l'XP d'avant la séance.
-→ `src/lib/fitness/rpg/rewardConfirmation.ts`
-→ vérifié par `rewardConfirmation.test.ts`, `offline/sessionRewardOffline.test.ts`
+Le combat, ce que la séance fait bouger sur la carte et les records sont calculés sur l'appareil :
+l'écran est complet hors connexion. Il n'affiche ni XP, ni rang, ni grade (§3.4).
+→ `src/components/fitness/session/SessionRewardScreen.tsx`
+→ vérifié par `SessionRewardScreen.test.tsx`
 
 ### 3.3 La progression vient de l'entraînement
 
@@ -271,7 +270,7 @@ Il ne verse ni séance muscu, ni série, ni progression d'exercice.
 `supabase/migrations/20261104150000_course_templates_and_xp.sql`
 → vérifié par `src/lib/fitness/courses.test.ts` (« économie du cours », scan de la migration)
 
-### 3.4 Deux systèmes abandonnés, jamais réintroduits
+### 3.4 Trois systèmes abandonnés, jamais réintroduits
 
 - **RPE / RIR** — supprimé le 02/07/2026 (colonne `exercise_sets.rpe` droppée, aucune valeur non
   nulle). CORTEX ne collecte que charge, répétitions et série validée. Ni champ de saisie, ni
@@ -279,6 +278,9 @@ Il ne verse ni séance muscu, ni série, ni progression d'exercice.
 - **Saisons** — abandonnées le 30/09/2026. Points de Saison, paliers et track saisonnier n'ont
   jamais tourné en production : aucun PS n'a été versé à quiconque. Le pilier RPG « aller au bout
   de la saison » a été retiré en même temps (`CLAUDE.md` n'en compte plus que trois).
+- **Rang, grades, rang par exercice et XP à l'écran** — retirés le 25/12/2026 à la demande de Nathan :
+  la carte joueur (§3.6) est la seule progression montrée. La base garde tables, triggers et montants
+  (`user_stats`, `xp_events`, `rank_promotions`) : rien n'est effacé, l'export les contient toujours.
 
 → `supabase/migrations/20260702100030_seances_status_completed_drop_rpe.sql`,
 `supabase/migrations/20260930090000_drop_seasons_and_dead_tables.sql`
@@ -294,16 +296,13 @@ et des séries (FIFO), sans jamais se redéclencher (garde `OLD.status IS DISTIN
 séances rattrapées des 26 et 27/10/2026). `useLogDoneWorkout` (« Je l'ai faite ») crée la séance
 ACTIVE sous la garde §2.1, écrit exercices et séries cochées, puis clôt par une opération SÉPARÉE
 (`neverMergeIntoPendingCreate`) retenue par `dependsOnRecords` sur tous ses enfants — la même
-garantie que `useFinishWorkout`. Corollaire : quand le serveur confirme la récompense,
-`useSessionReward` invalide l'XP affichée ailleurs (`user_stats`).
+garantie que `useFinishWorkout`.
 Même chemin pour un cours enregistré d'un toucher (« J'y étais », `useLogCourseFromTemplate`,
 `hooks/useWorkoutTemplates.ts`) → vérifié par `offline/logCourseOffline.test.tsx`.
 **Exception connue, à migrer** : le formulaire historique « Enregistrer comme séance passée »
 (`WorkoutSheet` → `useAddWorkout`) insère encore la séance déjà terminée.
-→ `src/hooks/use-fitness.ts` (`useLogDoneWorkout`), `src/lib/fitness/doneSession.ts`,
-`src/hooks/useSessionReward.ts`
-→ vérifié par `lib/offline/logDoneWorkoutOffline.test.tsx` (ordre et forme de la file),
-`hooks/useSessionReward.test.tsx`
+→ `src/hooks/use-fitness.ts` (`useLogDoneWorkout`), `src/lib/fitness/doneSession.ts`
+→ vérifié par `lib/offline/logDoneWorkoutOffline.test.tsx` (ordre et forme de la file)
 
 ### 3.6 La carte joueur ne monte pas sans progrès réel
 
@@ -357,12 +356,12 @@ présenté comme « toutes vos données ».
   **zéro** slug d'UI dans le domaine.
 - `/src/hooks/**` : connexion Supabase. `/src/components/**` : UI seulement.
 - Jamais de doublon de composant, jamais de réintroduction d'un composant supprimé.
-- Le rang se représente **uniquement** via `RankIllustration` ; toute couleur de rang passe par
-  `rankTheme.ts` (voir `CLAUDE.md` pour le détail et les exceptions explicites).
+- L'app a **un seul thème, l'or**, fixe : tokens de `styles.css`, et `components/rpg/appTheme.ts` pour les
+  halos et dégradés en style inline → vérifié par `appTheme.test.ts`
 - **Aucun échafaudage de diagnostic dans `src/`** : ni mode DEBUG activé en dur, ni bloc « TEST
   TEMPORAIRE », ni image de contrôle externe (`placehold.co`). Un diagnostic se mène sur une
   branche ou derrière une variable d'environnement. (Un montage iOS laissé sur `main` le
-  31/07/2026 a circulé deux mois dans l'affiche de rang partagée.)
+  31/07/2026 a circulé deux mois dans l'affiche de record partagée.)
   → vérifié par `src/lib/shippedDiagnostics.test.ts`
 - **Une seule capture d'image** : toute carte exportée passe par `lib/share/shareImage.ts`
   (partage natif, repli en téléchargement, résultat explicite) et son cadre d'export signé

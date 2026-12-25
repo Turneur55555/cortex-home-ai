@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { RankSection } from "@/components/progress/RankSection";
+import { SheetSection } from "@/components/progress/SheetSection";
 import { KICKER, NOTE_CARD, PLAIN_CARD, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTrainingHistory } from "@/hooks/use-fitness";
@@ -87,8 +87,8 @@ export function ProgressView({
       <Fold title="Exercices à relancer" detail="Oubliés, ou bloqués à la même charge">
         <ToRevive sessions={data ?? []} />
       </Fold>
-      <Fold title="Ton rang et ta fiche" detail="XP, grade, attributs, promotions">
-        <RankSection minutes={progress.minutes} />
+      <Fold title="Ta fiche" detail="Attributs, courbe, rapport de l'entraîneur">
+        <SheetSection minutes={progress.minutes} />
       </Fold>
       <Row to="/semaine" title="Tes semaines" detail="Le bilan de chaque semaine" />
       <Row to="/rapports" title="Rapports" detail="Les analyses écrites" />

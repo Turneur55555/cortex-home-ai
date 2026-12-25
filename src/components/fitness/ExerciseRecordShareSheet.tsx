@@ -1,42 +1,35 @@
 import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Share2, Download, X, Loader2 } from "lucide-react";
-import { RankIllustration } from "@/components/rpg/RankIllustration";
+import { Share2, Download, X, Loader2, Trophy } from "lucide-react";
 import {
-  MATERIAL_GRAIN,
-  rankMetallicGradient,
-  rankRelief,
-  rankSurfaceShadow,
-  rankTextGlow,
-} from "@/components/rpg/rankTheme";
-import type { RankState } from "@/lib/fitness/exerciseRanks";
-import { gradeName } from "@/lib/fitness/rpg/grade";
-import type { ExerciseBest } from "@/hooks/useExerciseProgression";
+  APP_THEME as colors,
+  metallicGradient,
+  relief,
+  surfaceShadow,
+  textGlow,
+} from "@/components/rpg/appTheme";
+import type { ExerciseBest } from "@/hooks/useExerciseBest";
 import { Portal } from "@/components/Portal";
 import { ShareWordmark } from "@/components/share/ShareSignature";
 import { useShareImage } from "@/components/share/useShareImage";
-import { rankShareCopy } from "@/lib/share/shareCopy";
+import { recordShareCopy } from "@/lib/share/shareCopy";
 
 /**
  * Carte de partage 2:3 — une affiche de victoire, pas une fiche de stats :
- * illustration monumentale, "RECORD BATTU", résultat brut. Rien d'autre.
+ * trophée monumental, "RECORD BATTU", résultat brut. Rien d'autre.
  */
-export function ExerciseRankShareSheet({
+export function ExerciseRecordShareSheet({
   exerciseName,
-  rank,
   best,
   onClose,
 }: {
   exerciseName: string;
-  rank: RankState;
   best: ExerciseBest;
   onClose: () => void;
 }) {
   // La carte capturée est la carte elle-même (2:3), pas un nœud 9:16 : `cacheBust` reste actif ici,
-  // l'illustration vient d'un fichier local (aucune URL signée à préserver).
+  // aucune URL signée à préserver.
   const { exportRef: captureRef, busy, run } = useShareImage();
-  const { colors } = rank.rank;
-  const grade = gradeName(rank.rank.key, rank.levelInRank);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -44,12 +37,7 @@ export function ExerciseRankShareSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const copy = rankShareCopy({
-    rankKey: rank.rank.key,
-    rankLabel: rank.rank.label,
-    grade,
-    exerciseName,
-  });
+  const copy = recordShareCopy({ exerciseName, weight: best.weight, reps: best.reps });
   const handleShare = () => void run({ ...copy, cacheBust: true });
   const handleDownload = () => void run({ ...copy, cacheBust: true, mode: "download" });
 
@@ -79,7 +67,7 @@ export function ExerciseRankShareSheet({
             onClick={(e) => e.stopPropagation()}
             className="flex w-full max-w-[380px] flex-col items-center gap-4 px-5 pb-8"
           >
-            {/* Carte à capturer — ratio 2:3, affiche de victoire : illustration → record → résultat */}
+            {/* Carte à capturer — ratio 2:3, affiche de victoire : trophée → record → résultat */}
             <div
               ref={captureRef}
               className="relative isolate w-full overflow-hidden rounded-[28px]"
@@ -90,7 +78,7 @@ export function ExerciseRankShareSheet({
                   `radial-gradient(ellipse 60% 42% at 50% 42%, ${colors.glow}, transparent 70%)`,
                   "#050505",
                 ].join(", "),
-                boxShadow: rankSurfaceShadow(colors, { y: 30, blur: 80, spread: -30 }),
+                boxShadow: surfaceShadow(colors, { y: 30, blur: 80, spread: -30 }),
                 transform: "translateZ(0)",
               }}
             >
@@ -114,30 +102,22 @@ export function ExerciseRankShareSheet({
               <div
                 className="pointer-events-none absolute inset-0 opacity-[0.07] mix-blend-overlay"
                 style={{
-                  backgroundImage: MATERIAL_GRAIN,
+                  backgroundImage: "var(--material-grain)",
                   backgroundSize: "180px",
                   transform: "translateZ(0)",
                 }}
               />
 
               <div className="absolute inset-0 flex flex-col p-4 pt-4">
-                {/* En-tête — le grade seul, l'illustration porte déjà l'identité du rang */}
-                <p
-                  className="shrink-0 text-center text-[12px] font-extrabold uppercase leading-none tracking-[0.4em] text-white/90"
-                  style={{ textShadow: rankTextGlow(colors.glow, 14) }}
-                >
-                  {grade}
-                </p>
-
                 {/* Nom de l'exercice — indispensable : c'est ce que le partage raconte */}
                 <h2
                   className="shrink-0 text-center font-serif text-[21px] font-extrabold uppercase leading-[1.08] tracking-wide text-white"
-                  style={{ textShadow: rankTextGlow(colors.glow, 18, "0 1px 6px rgba(0,0,0,0.6)") }}
+                  style={{ textShadow: textGlow(colors.glow, 18, "0 1px 6px rgba(0,0,0,0.6)") }}
                 >
                   {exerciseName}
                 </h2>
 
-                {/* Illustration monumentale — dominante, mais jamais devant le texte */}
+                {/* Trophée monumental — dominant, mais jamais devant le texte */}
                 <div className="relative mt-3.5 min-h-0 flex-[3.4] overflow-visible rounded-[24px]">
                   <div
                     className="pointer-events-none absolute -inset-6 rounded-[40px]"
@@ -155,16 +135,17 @@ export function ExerciseRankShareSheet({
                     className="relative isolate h-full w-full overflow-hidden rounded-[24px]"
                     style={{ transform: "translateZ(0)" }}
                   >
-                    <RankIllustration
-                      rankKey={rank.rank.key}
-                      label={rank.rank.label}
-                      className="absolute inset-0 h-full w-full"
+                    <Trophy
+                      aria-hidden
+                      strokeWidth={1}
+                      className="absolute left-1/2 top-1/2 h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2"
+                      style={{ color: colors.secondary }}
                     />
-                    {/* Grain/débris — texture procédurale partagée du système de rang */}
+                    {/* Grain/débris — la même texture que le fond */}
                     <div
                       className="pointer-events-none absolute inset-0 opacity-25 mix-blend-overlay"
                       style={{
-                        backgroundImage: MATERIAL_GRAIN,
+                        backgroundImage: "var(--material-grain)",
                         backgroundSize: "160px",
                         transform: "translateZ(0)",
                       }}
@@ -179,7 +160,7 @@ export function ExerciseRankShareSheet({
                   </div>
                 </div>
 
-                {/* Bloc victoire — titre de trophée, gravé dans le métal du rang */}
+                {/* Bloc victoire — titre de trophée, gravé dans l'or */}
                 <div className="mt-2 flex shrink-0 flex-col items-center">
                   <div
                     className="h-px w-14"
@@ -190,7 +171,7 @@ export function ExerciseRankShareSheet({
                   <p
                     className="mt-1.5 bg-clip-text text-center font-serif text-[27px] italic font-extrabold uppercase leading-none tracking-[0.14em] text-transparent"
                     style={{
-                      backgroundImage: rankMetallicGradient(colors),
+                      backgroundImage: metallicGradient(colors),
                       filter: `drop-shadow(0 0 32px ${colors.glow}) drop-shadow(0 2px 3px rgba(0,0,0,0.5))`,
                     }}
                   >
@@ -202,7 +183,7 @@ export function ExerciseRankShareSheet({
                 <div
                   className="relative mt-2 shrink-0 overflow-hidden rounded-2xl p-px"
                   style={{
-                    background: rankMetallicGradient(colors),
+                    background: metallicGradient(colors),
                     boxShadow: "0 10px 24px -12px rgba(0,0,0,0.7)",
                   }}
                 >
@@ -210,7 +191,7 @@ export function ExerciseRankShareSheet({
                     className="relative overflow-hidden rounded-[15px] px-3 py-2"
                     style={{
                       background: "linear-gradient(180deg, #161616 0%, #0a0a0a 55%, #050505 100%)",
-                      boxShadow: rankRelief(colors, 0.22),
+                      boxShadow: relief(colors, 0.22),
                     }}
                   >
                     {/* Sheen — reflet diagonal discret, la signature d'une surface polie */}
@@ -226,7 +207,7 @@ export function ExerciseRankShareSheet({
                         className="font-serif text-[74px] font-extrabold leading-none text-white"
                         style={{ textShadow: "0 4px 20px rgba(0,0,0,0.6)" }}
                       >
-                        {best.weight > 0 ? best.weight : "—"}
+                        {best.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
                       </span>
                       <span className="ml-1 text-[11px] font-bold uppercase tracking-wide text-white/45">
                         kg
@@ -238,7 +219,7 @@ export function ExerciseRankShareSheet({
                         className="font-serif text-[74px] font-extrabold leading-none"
                         style={{
                           color: colors.secondary,
-                          textShadow: rankTextGlow(colors.glow, 26, "0 4px 20px rgba(0,0,0,0.6)"),
+                          textShadow: textGlow(colors.glow, 26, "0 4px 20px rgba(0,0,0,0.6)"),
                         }}
                       >
                         {best.reps > 0 ? best.reps : "—"}
@@ -269,7 +250,7 @@ export function ExerciseRankShareSheet({
                 style={{
                   background: `linear-gradient(180deg, ${colors.primary}, ${colors.primary}cc)`,
                   color: colors.text,
-                  boxShadow: rankSurfaceShadow(colors, {
+                  boxShadow: surfaceShadow(colors, {
                     ringAlpha: "40",
                     y: 10,
                     blur: 26,

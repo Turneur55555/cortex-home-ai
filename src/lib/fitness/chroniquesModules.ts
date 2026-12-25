@@ -7,8 +7,7 @@ export const CHRONIQUES_MODULE_KEYS = ["legendes", "forge", "progression"] as co
 export type ChroniquesModuleKey = (typeof CHRONIQUES_MODULE_KEYS)[number];
 
 /**
- * Sans module demandé : Les Légendes — le module le plus identitaire et le plus « capturable »
- * (illustrations de rang), jamais un lanceur de cartes ni des graphiques (règle DA : le Rang est
- * la star).
+ * Sans module demandé : Les Légendes — le module le plus identitaire, jamais un lanceur de cartes ni
+ * des graphiques.
  */
 export const DEFAULT_CHRONIQUES_MODULE: ChroniquesModuleKey = "legendes";

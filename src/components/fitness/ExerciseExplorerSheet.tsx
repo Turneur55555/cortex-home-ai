@@ -43,32 +43,10 @@ import {
 import { ExerciseListBrowser, type BrowserExercise } from "./ExerciseListBrowser";
 import { ExerciseActionsMenu, type ExerciseMenuAction } from "./ExerciseActionsMenu";
 import { ExerciseSheet, type ExerciseSheetActions } from "./ExerciseSheet";
-import { RankAggregator, type ProbeResult } from "./RankAggregator";
-import type { RankState } from "@/lib/fitness/exerciseRanks";
 import type { RecentExercise } from "@/lib/fitness/recentExercises";
 import { identityKey } from "@/lib/fitness/recentExercises";
 
 export type { RecentExercise };
-
-/**
- * Ponte invisible entre `RankAggregator` (render-prop) et l'état local du
- * Catalogue : ne fait que recopier `reports` (un ProbeResult par exercice
- * déjà pratiqué) dans une Map<nom, RankState> consommable directement par
- * `ExerciseListBrowser`, sans imposer de restructurer tout l'arbre JSX
- * existant autour d'un render-prop.
- */
-function RankByNameSync({
-  reports,
-  onChange,
-}: {
-  reports: ProbeResult[];
-  onChange: (map: Map<string, RankState>) => void;
-}) {
-  useEffect(() => {
-    onChange(new Map(reports.map((r) => [r.name, r.rank])));
-  }, [reports, onChange]);
-  return null;
-}
 
 export type PickedExercise = {
   name: string;
@@ -145,7 +123,6 @@ export function ExerciseExplorerSheet({
   const [editingExercise, setEditingExercise] = useState<DbCatalogRow | null>(null);
   const [promotingName, setPromotingName] = useState<string | null>(null);
   const [openExercise, setOpenExercise] = useState<BrowserExercise | null>(null);
-  const [rankByName, setRankByName] = useState<Map<string, RankState>>(new Map());
 
   // Picker uniquement : scan caméra IA.
   const [scanning, setScanning] = useState(false);
@@ -204,23 +181,6 @@ export function ExerciseExplorerSheet({
     if (entry.hasVideo) return "video";
     return null;
   };
-
-  // Illustration de rang dans le Catalogue (2026-07-22) — uniquement les
-  // exercices déjà pratiqués (une entrée dans `stats.prByName`, calculé une fois
-  // par SeancesTab via computePRs, zéro requête supplémentaire) : sonder le
-  // Rang des ~100 exercices du catalogue entier serait coûteux et n'a de
-  // toute façon aucun sens pour un exercice jamais loggé (sessionCount = 0).
-  // Réservé au mode "catalog" : le Picker garde son comportement existant.
-  const rankedExerciseNames = useMemo(
-    () =>
-      mode === "catalog"
-        ? items
-            .filter((it) => stats?.prByName.has(keyForBrowserExercise(it.name, it.id)))
-            .map((it) => it.name)
-        : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, stats, mode],
-  );
 
   const normQuery = normalize(query);
   const filteredRecents = useMemo(() => {
@@ -460,11 +420,6 @@ export function ExerciseExplorerSheet({
   return (
     <Portal>
       <div className="fixed inset-0 z-[60] flex items-end justify-center" onClick={onClose}>
-        {rankedExerciseNames.length > 0 && (
-          <RankAggregator exerciseNames={rankedExerciseNames}>
-            {({ reports }) => <RankByNameSync reports={reports} onChange={setRankByName} />}
-          </RankAggregator>
-        )}
         <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
         <div
@@ -561,7 +516,6 @@ export function ExerciseExplorerSheet({
               getPhoto={getPhoto}
               badges={badgesFor}
               mediaBadge={mediaBadgeFor}
-              rankByName={mode === "catalog" ? rankByName : undefined}
               onRowTap={handleRowTap}
               renderRowMenu={(ex) => (
                 <ExerciseActionsMenu title={ex.name} actions={buildMenuActions(ex)} />

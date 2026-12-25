@@ -45,9 +45,6 @@ vi.mock("@/hooks/use-auth", () => ({
 }));
 vi.mock("@/lib/activity", () => ({ logActivity: () => undefined }));
 vi.mock("@/lib/offline/syncFlush", () => ({ requestSyncFlush: () => undefined }));
-vi.mock("@/hooks/useVerifyExerciseRanksForSession", () => ({
-  verifyExerciseRanksForSession: () => undefined,
-}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/services/exerciseResolution", () => ({
   resolveExerciseIds: async (labels: unknown[]) => labels.map(() => null),

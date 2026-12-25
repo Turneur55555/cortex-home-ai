@@ -24,7 +24,6 @@ const KNOWN_NOT_IN_CI = new Set([
   "analyze-wardrobe-item",
   "estimate-body-fat-photo",
   "scan-exercise",
-  "verify-exercise-rank",
 ]);
 
 const ROOT = process.cwd();

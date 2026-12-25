@@ -16,8 +16,6 @@ import { Hammer } from "lucide-react";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { DisciplineIcon } from "@/components/fitness/session/DisciplineIcon";
-import { RankIllustration } from "@/components/rpg/RankIllustration";
-import type { RankAggregate } from "@/components/fitness/RankAggregator";
 import { DisciplineExerciseLibrarySheet } from "@/components/fitness/DisciplineExerciseLibrarySheet";
 import { EASE_OUT, stagger } from "@/components/rpg/premium/tokens";
 import { ModuleSectionTitle } from "../livreParts";
@@ -25,10 +23,8 @@ import { ModuleSectionTitle } from "../livreParts";
 const DISCIPLINES = Object.values(ENGINE_REGISTRY).filter((e) => e.id !== "autre");
 
 export function ForgeModule({
-  rankAggregate,
   onOpenCatalog,
 }: {
-  rankAggregate: RankAggregate;
   /** Musculation garde son propre catalogue (ExerciseCatalogSheet), monté
    *  dans SeancesTab — partagé avec l'accès pendant une séance active. */
   onOpenCatalog: () => void;
@@ -51,7 +47,6 @@ export function ForgeModule({
 
       <ul className="flex flex-col gap-2">
         {DISCIPLINES.map((d, i) => {
-          const muscuRank = d.id === "muscu" ? rankAggregate.best?.rank : null;
           return (
             <motion.li
               key={d.id}
@@ -64,21 +59,11 @@ export function ForgeModule({
                 onClick={() => handlePick(d.id)}
                 className="flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5 text-left transition-colors active:scale-[0.99] hover:bg-white/[0.06]"
               >
-                {muscuRank ? (
-                  <div className="relative aspect-[4/5] w-10 shrink-0 overflow-hidden rounded-xl shadow-elevated">
-                    <RankIllustration
-                      rankKey={muscuRank.rank.key}
-                      label={muscuRank.rank.label}
-                      className="absolute inset-0 h-full w-full"
-                    />
-                  </div>
-                ) : (
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 ${d.accentClassName}`}
-                  >
-                    <DisciplineIcon icon={d.icon} className="h-4.5 w-4.5" />
-                  </span>
-                )}
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 ${d.accentClassName}`}
+                >
+                  <DisciplineIcon icon={d.icon} className="h-4.5 w-4.5" />
+                </span>
                 <span className="text-sm font-semibold text-white/90">{d.label}</span>
               </button>
             </motion.li>

@@ -1,5 +1,4 @@
-import { rankGlowShadow, rankTextGlow, rankThemeByKey } from "@/components/rpg/rankTheme";
-import type { RankKey } from "@/lib/fitness/exerciseRanks";
+import { APP_THEME as theme, glowShadow, textGlow } from "@/components/rpg/appTheme";
 import { formatKg } from "@/lib/fitness/todayCard";
 import { describeMinutes, type WeeklyReport } from "@/lib/fitness/weeklyReport";
 
@@ -12,11 +11,9 @@ const MAX_RECORDS = 3;
  * Purement présentationnelle, et que des faits : chaque chiffre vient du bilan déjà affiché sur la
  * page de la semaine (`buildWeeklyReport`) — rien n'est recalculé ici. Un bloc dont le fait
  * manque n'apparaît pas (pas de volume nul, pas de comparaison sans semaine précédente, pas de
- * phrase sans fait) ; une baisse de volume reste sobre, jamais en rouge. Les couleurs sont celles
- * du rang du joueur, via `rankTheme.ts`.
+ * phrase sans fait) ; une baisse de volume reste sobre, jamais en rouge.
  */
-export function WeekShareCard({ report, rankKey }: { report: WeeklyReport; rankKey: RankKey }) {
-  const theme = rankThemeByKey(rankKey);
+export function WeekShareCard({ report }: { report: WeeklyReport }) {
   const delta = report.volumeDeltaPercent;
   const shown = report.records.slice(0, MAX_RECORDS);
   const hidden = report.records.length - shown.length;
@@ -29,7 +26,7 @@ export function WeekShareCard({ report, rankKey }: { report: WeeklyReport; rankK
           `radial-gradient(120% 70% at 50% 0%, ${theme.glow} 0%, transparent 62%)`,
           "linear-gradient(180deg, #161311 0%, #0b0a09 100%)",
         ].join(", "),
-        boxShadow: rankGlowShadow(theme.glow, -10, 60, -28),
+        boxShadow: glowShadow(theme.glow, -10, 60, -28),
       }}
     >
       <header className="text-center">
@@ -41,14 +38,14 @@ export function WeekShareCard({ report, rankKey }: { report: WeeklyReport; rankK
         </p>
         <h2
           className="mt-3 font-serif text-[36px] font-semibold italic leading-[1.1] tracking-wide text-white"
-          style={{ textShadow: rankTextGlow(theme.glow, 16) }}
+          style={{ textShadow: textGlow(theme.glow, 16) }}
         >
           {report.headline}
         </h2>
       </header>
 
       <div className="mt-6 grid grid-cols-2 gap-2.5">
-        <Stat label="Séances" theme={theme}>
+        <Stat label="Séances">
           {report.sessions}
           {report.plannedSessions !== null && (
             <small className="ml-1 text-[13px] font-semibold text-white/50">
@@ -56,7 +53,7 @@ export function WeekShareCard({ report, rankKey }: { report: WeeklyReport; rankK
             </small>
           )}
         </Stat>
-        <Stat label="Volume" theme={theme}>
+        <Stat label="Volume">
           {report.volumeKg > 0 ? (
             <>
               {formatKg(report.volumeKg)}
@@ -66,14 +63,10 @@ export function WeekShareCard({ report, rankKey }: { report: WeeklyReport; rankK
             <span className="text-white/40">—</span>
           )}
         </Stat>
-        <Stat label="Séries" theme={theme} wide={report.minutes === null}>
+        <Stat label="Séries" wide={report.minutes === null}>
           {report.sets}
         </Stat>
-        {report.minutes !== null && (
-          <Stat label="Temps" theme={theme}>
-            {describeMinutes(report.minutes)}
-          </Stat>
-        )}
+        {report.minutes !== null && <Stat label="Temps">{describeMinutes(report.minutes)}</Stat>}
       </div>
 
       {delta !== null && (
@@ -128,12 +121,10 @@ export function WeekShareCard({ report, rankKey }: { report: WeeklyReport; rankK
 
 function Stat({
   label,
-  theme,
   wide,
   children,
 }: {
   label: string;
-  theme: ReturnType<typeof rankThemeByKey>;
   wide?: boolean;
   children: React.ReactNode;
 }) {
@@ -144,7 +135,7 @@ function Stat({
       <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/40">{label}</p>
       <p
         className="mt-1 text-[30px] font-black leading-none tracking-tight tabular-nums"
-        style={{ color: theme.secondary, textShadow: rankTextGlow(theme.glow, 18) }}
+        style={{ color: theme.secondary, textShadow: textGlow(theme.glow, 18) }}
       >
         {children}
       </p>

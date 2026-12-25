@@ -7,7 +7,7 @@
 // ============================================================
 
 import { normalize } from "../exerciseCatalog";
-import { exerciseDifficulty } from "../exerciseRanks";
+import { exerciseDifficulty } from "../exerciseDifficulty";
 import type { MuscleId } from "../muscleMapping";
 import type { PhysicalTrait, TrainingObjective, TraitImpact } from "./types";
 import { TRAIT_LABELS } from "./types";

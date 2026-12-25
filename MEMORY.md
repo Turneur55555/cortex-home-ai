@@ -19,6 +19,18 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-25 — Rang et grades retirés partout
+Demande de Nathan : « Supprime partout le rang et les grades ». Avec la carte joueur, ils faisaient doublon.
+- **Retirés** : rang et grades du joueur, rang de chaque exercice (fanions, « prochain grade », montée de
+  grade, illustrations), historique des promotions, et l'XP, qui ne servait plus qu'à eux (fin de séance,
+  « Tes cours »). Environ 30 fichiers et 13 images supprimés.
+- **À la place** : la fin de séance montre le combat, la carte et les records, sans attendre le serveur (§3.2) ;
+  la fiche d'exercice ouvre sur « Ton record » (`ExerciseRecordCard`), son affiche partagée porte la marque ;
+  Les Légendes montrent le tonnage par groupe et les records ; Progrès déplie « Ta fiche ».
+- **Couleurs** : l'or, qui suivait le rang, est devenu le thème fixe (`styles.css`, `rpg/appTheme.ts`).
+- **Base inchangée** : XP, `rank_promotions` et triggers restent. L'app n'appelle plus `verify-exercise-rank`
+  (idempotente : un rappel rattraperait les montées). La fonction reste déployée, sans appelant.
+
 ## 2026-12-25 — Export complet et montées de grade
 - **Export** (`lib/health/exportData.ts`, INVARIANTS §4.3) : il s'arrêtait à 1 000 lignes par table, sans le
   dire, et oubliait dressing, livres, compléments, planning, modèles et XP. Il lit maintenant tout, ou échoue

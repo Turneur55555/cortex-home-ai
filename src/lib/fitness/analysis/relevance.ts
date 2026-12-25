@@ -6,7 +6,7 @@
 // ============================================================
 
 import { normalize } from "../exerciseCatalog";
-import { exerciseDifficulty } from "../exerciseRanks";
+import { exerciseDifficulty } from "../exerciseDifficulty";
 import type { MuscleId } from "../muscleMapping";
 import type { RelevanceLabel, RelevanceScore, TrainingObjective } from "./types";
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // ============================================================
 // Garde-fou anti-réintroduction — invariant 3.4 (docs/INVARIANTS.md).
 //
-// Deux systèmes ont été retirés de CORTEX sur décision explicite de
+// Trois systèmes ont été retirés de CORTEX sur décision explicite de
 // Nathan, et ne doivent jamais revenir :
 //
 //  - le RPE / RIR (ressenti d'effort), supprimé le 02/07/2026 — la
@@ -13,7 +13,10 @@ import { describe, expect, it } from "vitest";
 //    aucune valeur non nulle ;
 //  - les Saisons (Points de Saison, paliers, track saisonnier),
 //    abandonnées le 30/09/2026 — elles n'ont jamais tourné en
-//    production, aucun PS n'a été versé.
+//    production, aucun PS n'a été versé ;
+//  - le rang, les grades, le rang par exercice et l'XP affichée, retirés
+//    le 25/12/2026 : la carte joueur est la seule progression montrée. La
+//    base garde ses tables et ses triggers, seul l'écran a changé.
 //
 // Sans ce test, la seule trace de ces décisions serait de la
 // documentation : un futur chantier pourrait les réintroduire de bonne
@@ -74,6 +77,15 @@ const FORBIDDEN: ForbiddenPattern[] = [
   { label: "composant SeasonTrackCard", pattern: /\bSeasonTrackCard\b/ },
   { label: "domaine seasonTierProgress", pattern: /\bseasonTierProgress\b/ },
   { label: "« Points de Saison »", pattern: /points de saison/i },
+
+  // ── Rang, grades, XP à l'écran ──────────────────────────────────
+  { label: "table de rangs RANK_TIERS", pattern: /\bRANK_TIERS\b/ },
+  { label: "illustration de rang", pattern: /\bRankIllustration\b/ },
+  { label: "noms de grades", pattern: /\bGRADE_NAMES|\bgradeName\b/ },
+  { label: "progression de Titre par l'XP", pattern: /\btitleProgressForXp\b/ },
+  { label: "rang par exercice", pattern: /\bcomputeRankState\b/ },
+  { label: "lecture des promotions", pattern: /from\("rank_promotions"\)/ },
+  { label: "familles de rang", pattern: /\b(Mortel|Guerrier|Olympien)\b/ },
 ];
 
 function listSourceFiles(dir: string): string[] {

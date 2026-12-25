@@ -7,7 +7,7 @@
  * ── Le constat (production, 09/10 → 30/10/2026) ──
  * En séance live, 1 à 3 séries par séance restaient saisies (charge, répétitions) mais NON
  * cochées — 15 validées sur 18 le 30/10. Une série non cochée n'est pas faite : elle ne compte ni
- * pour le record, ni pour le rang, ni pour l'objectif, ni pour le tonnage — et « Terminer » ne
+ * pour le record, ni pour la carte, ni pour l'objectif, ni pour le tonnage — et « Terminer » ne
  * prévenait pas. Le joueur perdait des séries qu'il avait peut-être faites, sans le savoir.
  * Les séances saisies après coup via « Refaire en live » s'enregistraient en « 1 min ».
  *

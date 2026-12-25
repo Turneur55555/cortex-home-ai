@@ -13,11 +13,9 @@ import { buildPlayerCard, type PlayerCardInput } from "@/lib/fitness/rpg/playerC
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const holder = vi.hoisted(() => ({
-  stats: undefined as unknown,
   player: { isLoading: false, card: null } as unknown,
 }));
 
-vi.mock("@/hooks/useUserStats", () => ({ useUserStats: () => ({ data: holder.stats }) }));
 vi.mock("@/hooks/usePlayerCard", () => ({ usePlayerCard: () => holder.player }));
 vi.mock("@/hooks/use-auth", () => ({
   useAuth: () => ({ user: { id: "u1", email: "nathan@x.fr" } }),
@@ -28,11 +26,6 @@ vi.mock("@/hooks/useProfile", () => ({
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, ...rest }: { to: string } & Record<string, unknown>) => (
     <a href={to} {...(rest as object)} />
-  ),
-}));
-vi.mock("@/components/rpg/RankIllustration", () => ({
-  RankIllustration: ({ rankKey, label }: { rankKey: string; label: string }) => (
-    <img data-testid="rank-illustration" data-rank={rankKey} alt={label} />
   ),
 }));
 
@@ -69,7 +62,6 @@ function plateauInput(): PlayerCardInput {
 }
 
 beforeEach(() => {
-  holder.stats = undefined;
   holder.player = { isLoading: false, card: null };
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -94,13 +86,10 @@ describe("ProfileHeroCard — la carte joueur", () => {
     expect(text()).not.toContain("PEC");
   });
 
-  it("affiche la note, les 6 stats, le blason du rang et la marque à battre en points", () => {
-    holder.stats = { xp: 79487, level: 1, total_actions: 0 };
+  it("affiche la note, les 6 stats et la marque à battre en points", () => {
     holder.player = { isLoading: false, card: buildPlayerCard(plateauInput()) };
     render();
-    expect(
-      container.querySelector('[data-testid="rank-illustration"]')?.getAttribute("data-rank"),
-    ).toBe("olympien");
+    expect(text()).not.toMatch(/\brang\b|\bgrade\b|\bXP\b/i);
     expect(text()).toContain("Nathan");
     for (const code of ["PEC", "DOS", "ÉPA", "BRA", "JAM", "ABS"]) expect(text()).toContain(code);
     expect(text()).toContain("Prochain +1");
@@ -112,7 +101,6 @@ describe("ProfileHeroCard — la carte joueur", () => {
   });
 
   it("sans aucune séance : la règle du jeu à la place du radar", () => {
-    holder.stats = { xp: 0, level: 1, total_actions: 0 };
     holder.player = {
       isLoading: false,
       card: buildPlayerCard({

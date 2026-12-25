@@ -28,7 +28,7 @@ const SegmentMetricChart = lazyWithPreload(() =>
 // en cours (voir exerciseCard/ActiveExerciseCard.tsx (kind="generic")). Réutilise les primitives
 // visuelles génériques (SectionCard/StatTileMini/TrendIcon) pour rester
 // cohérente avec la fiche exercice, SANS réutiliser les sections propres
-// à la musculation (muscles sollicités, impact physique, rang RPG) qui
+// à la musculation (muscles sollicités, impact physique) qui
 // n'ont pas d'équivalent ici.
 //
 // CORRECTION 2026-07-11 (retour de Nathan) : cette fiche représente UN
@@ -43,12 +43,6 @@ const SegmentMetricChart = lazyWithPreload(() =>
 //
 // Sections volontairement absentes de cette v1 (voir rapport de
 // livraison) :
-// - Niveau/Maîtrise/Rang : le système de Rang actuel (lib/fitness/rank/)
-//   est scopé musculation et ne doit pas être modifié (consigne
-//   explicite) ; aucun système de rang équivalent n'existe pour la
-//   course. Ajouter cette section nécessiterait soit d'étendre le
-//   moteur de Rang existant, soit d'en construire un nouveau — hors
-//   périmètre "enrichir simplement le pilote".
 // - Recommandation de surcharge progressive : aucun algorithme de ce
 //   type n'existe dans l'app, ni pour la course ni pour la musculation.
 //   Affichée ci-dessous comme un emplacement réservé explicite

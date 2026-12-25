@@ -1,14 +1,8 @@
 // ============================================================
 // Signature visuelle CORTEX — tokens de design premium partagés.
 //
-// UNE seule source pour le langage graphique du RPG : courbes d'animation,
-// durées, respiration, halos. Réutilisé par tous les écrans premium (Hero,
-// montées de rang, récompenses, Chroniques) qui affichent
-// un rang via `RankIllustration` (src/components/rpg/RankIllustration.tsx +
-// src/assets/ranks) — pour que chaque écran appartienne au même univers.
-//
-// Purement des constantes, zéro dépendance. Aucune couleur de rang ici : les
-// couleurs viennent de `exerciseRanks.ts` (par rang).
+// UNE seule source pour les courbes d'animation des écrans premium (carte, fin de séance, Chroniques).
+// Purement des constantes ; les couleurs vivent dans `styles.css` et `rpg/appTheme.ts`.
 // ============================================================
 
 /** Entrée « premium » — décélération franche puis pose douce. */

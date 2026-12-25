@@ -85,8 +85,6 @@ import {
   parseMetricInput,
   toDisplayString,
 } from "../session/ActiveSegmentCard";
-import type { RankKey, RankState } from "@/lib/fitness/exerciseRanks";
-import { RankFlag } from "@/components/rpg/RankFlag";
 import { GhostDuelStrip } from "@/components/fitness/exerciseCard/GhostDuelStrip";
 import {
   ExerciseCardConfirmDelete,
@@ -112,11 +110,6 @@ type MuscuCardProps = {
   /** Photo/GIF du dataset — priorité sur `imageUrl` (voir ExercisePhotoTile). */
   datasetPhotoUrl?: string | null;
   datasetGifUrl?: string | null;
-  /** Rang RPG déjà calculé (rang EN DIRECT, voir `lib/fitness/rank/liveRank.ts`) — jamais
-   *  recalculé ici. */
-  rank?: RankState | null;
-  /** Ce qui sépare du grade suivant, déjà formulé (`describeNextRank`) — carte dépliée seulement. */
-  nextRank?: { title: string; detail: string; rankKey: RankKey; rankLabel: string } | null;
   lastSession: LastSession | null;
   pr: number | null;
   recoveryMap?: Map<MuscleId, MuscleRecovery>;
@@ -325,8 +318,6 @@ function MuscuExerciseCard({
   imageUrl,
   datasetPhotoUrl,
   datasetGifUrl,
-  rank,
-  nextRank,
   lastSession,
   pr,
   onOpenStats,
@@ -433,26 +424,15 @@ function MuscuExerciseCard({
   const handleDeleteSet = (id: string) => deleteSet.mutate(id);
   const handleDeleteExercise = () => deleteExercises.mutate([exercise.id]);
 
-  // Carte de séance V5 (2026-07-30, retour de Nathan) — hiérarchie verticale
-  // stricte sous le nom : Fanion de rang, seul sur sa ligne, parfaitement
-  // centré — plus jamais de texte coloré, le fanion est l'unique
-  // représentation du rang ici. Carte fermée (V6, 2026-07-30, retour de
-  // Nathan) : SEULS la miniature, le nom et le fanion restent visibles.
-  // Record ne s'affiche qu'une fois la carte dépliée (voir plus bas). Le
-  // nombre de séries, lui, reste visible même carte fermée (2026-08-05,
-  // retour de Nathan) — juste sous le fanion, texte secondaire discret ;
-  // dérivé de `exercise.exercise_sets`, aucune colonne supplémentaire. Le
-  // reste (groupe musculaire, équipement, type, historique...) n'existe
-  // que dans la fiche détaillée (bouton statistiques → ExerciseSheet).
+  // Carte fermée : SEULS la miniature, le nom et le nombre de séries restent visibles (retours de
+  // Nathan, 30/07 et 05/08/2026). Le record ne s'affiche qu'une fois la carte dépliée ; le reste
+  // n'existe que dans la fiche détaillée (bouton statistiques → ExerciseSheet).
   const setsCount = sortedSets.length;
-  const badges = (rank || setsCount > 0) && (
+  const badges = setsCount > 0 && (
     <div className="mt-0.5 flex w-full flex-col items-center gap-0.5">
-      {rank && <RankFlag rankKey={rank.rank.key} label={rank.rank.label} />}
-      {setsCount > 0 && (
-        <span className="text-[10px] font-medium leading-none text-muted-foreground/60">
-          {setsCount} série{setsCount > 1 ? "s" : ""}
-        </span>
-      )}
+      <span className="text-[10px] font-medium leading-none text-muted-foreground/60">
+        {setsCount} série{setsCount > 1 ? "s" : ""}
+      </span>
     </div>
   );
 
@@ -534,24 +514,6 @@ function MuscuExerciseCard({
               {doneCount} / {sortedSets.length} série{sortedSets.length > 1 ? "s" : ""}
             </span>
           )}
-        </div>
-      )}
-
-      {!collapsed && nextRank && (
-        <div className="mt-2 flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2">
-          <RankFlag
-            rankKey={nextRank.rankKey}
-            label={nextRank.rankLabel}
-            className="h-6 max-w-[96px] shrink-0"
-          />
-          <div className="min-w-0">
-            <p className="text-[12px] font-semibold leading-snug text-foreground">
-              {nextRank.title}
-            </p>
-            <p className="text-[12px] leading-snug text-muted-foreground tabular-nums">
-              {nextRank.detail}
-            </p>
-          </div>
         </div>
       )}
 
@@ -667,7 +629,7 @@ function GenericExerciseCard({
 
   // Addendum 3 (2026-07-15, audit convergence UX) : badge "Nouveau record"
   // générique — pendant du badge Trophy de MuscuExerciseCard (isPR/isNewPR),
-  // sans toucher au moteur de Rang/PR musculation (invariant 9.9, hors
+  // sans toucher aux records de musculation (invariant 9.9, hors
   // scope). Historique = séances PASSÉES uniquement (la séance active n'est
   // pas encore sauvegardée) via le même hook que SegmentAnalysisSheet.
   const numericInstances = group.instances.map((s) => ({

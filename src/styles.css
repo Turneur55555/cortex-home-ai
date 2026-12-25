@@ -55,34 +55,24 @@
   /* Backgrounds */
   --background: oklch(0.12 0.015 280);
   --foreground: oklch(0.98 0.005 280);
-  /* Surface/card/border : repli neutre avant que le rang ne
-     soit connu — recolorés (color-mix) au premier rendu par applyRankTheme,
-     voir src/components/rpg/rankTheme.ts. Le fond de l'app (--background)
-     n'est jamais modifié par le rang. */
-  --surface: oklch(0.16 0.02 280);
-  --surface-elevated: oklch(0.19 0.025 280);
-  /* Grain de matériau appliqué par .bg-rank-grain — vide tant que le rang
-     n'est pas connu (pas de bruit avant applyRankTheme). */
-  --material-grain: none;
-  --rank-grain-opacity: 0.4;
-  --rank-grain-scale: 160px;
-  --rank-halo-duration: 5s;
-  --rank-sweep-duration: 6s;
+  /* Surfaces, cartes et bordures : un brun sombre tiré de l'or. */
+  --surface: color-mix(in oklch, #ca8a04 22%, oklch(0.16 0 0));
+  --surface-elevated: color-mix(in oklch, #ca8a04 24%, oklch(0.19 0 0));
+  /* Grain de matériau (bruit procédural, aucun fichier) appliqué par .bg-material-grain. */
+  --material-grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22140%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.85%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%20result%3D%22noise%22%2F%3E%3CfeColorMatrix%20in%3D%22noise%22%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url(%23n)%22%2F%3E%3C%2Fsvg%3E");
 
-  --card: oklch(0.16 0.02 280);
+  --card: color-mix(in oklch, #ca8a04 22%, oklch(0.16 0 0));
   --card-foreground: oklch(0.98 0.005 280);
   --popover: oklch(0.18 0.022 280);
   --popover-foreground: oklch(0.98 0.005 280);
 
-  /* Primary — recoloré au premier rendu par RankTheme (applyRankTheme),
-     voir src/components/rpg/rankTheme.ts. Ces valeurs ne servent que de
-     repli avant que le rang courant ne soit connu (FOUC). */
-  --primary: oklch(0.62 0.22 285);
+  /* Primary — l'or de CORTEX. Mêmes teintes que src/components/rpg/appTheme.ts (test à l'appui). */
+  --primary: #ca8a04;
   --primary-foreground: oklch(0.99 0.005 280);
-  --primary-glow: oklch(0.72 0.2 285);
-  /* Variante translucide du halo du rang (halos ambiants, glows de boutons). */
-  --primary-glow-soft: oklch(0.62 0.22 285 / 0.35);
-  /* Grandes surfaces du Pilote, texte sombre dessus : entre la couleur du rang et son éclat. */
+  --primary-glow: #fde047;
+  /* Variante translucide (halos ambiants, glows de boutons). */
+  --primary-glow-soft: rgba(250, 204, 21, 0.65);
+  /* Grandes surfaces du Pilote, texte sombre dessus : entre la couleur et son éclat. */
   --primary-bright: color-mix(in oklch, var(--primary) 45%, var(--primary-glow));
 
   /* Accent — cyan electric */
@@ -101,19 +91,21 @@
   --success: oklch(0.7 0.18 155);
   --success-foreground: oklch(0.15 0.02 280);
 
-  --border: oklch(1 0 0 / 0.06);
+  --border: color-mix(in oklch, #fde047 32%, oklch(1 0 0 / 0.06));
   --input: oklch(1 0 0 / 0.08);
-  --ring: oklch(0.62 0.22 285);
+  --ring: #ca8a04;
 
   /* Gradients */
-  --gradient-primary: linear-gradient(135deg, oklch(0.62 0.22 285), oklch(0.72 0.2 220));
-  --gradient-glow: radial-gradient(circle at 50% 0%, oklch(0.62 0.22 285 / 0.25), transparent 60%);
+  --gradient-primary: linear-gradient(90deg, #78350f 0%, #ca8a04 45%, #fde047 100%);
+  --gradient-glow: radial-gradient(circle at 50% 0%, var(--primary-glow-soft), transparent 60%);
 
-  /* Shadows — repli avant que le rang ne soit connu ; recolorées et
-     enrichies (relief + profondeur, voir RANK_AMBIANCE) par applyRankTheme. */
-  --shadow-card: 0 8px 24px -8px oklch(0 0 0 / 0.5);
-  --shadow-elevated: 0 16px 40px -12px oklch(0 0 0 / 0.6);
-  --shadow-glow: 0 0 32px -4px oklch(0.62 0.22 285 / 0.4);
+  /* Shadows — relief clair en haut de surface, profondeur dessous. */
+  --surface-relief: inset 0 1px 0 #fffbeb29, inset 0 -12px 24px -16px rgba(0, 0, 0, 0.5);
+  --shadow-card: var(--surface-relief), 0 8px 24px -8px oklch(0 0 0 / 0.5);
+  --shadow-elevated:
+    var(--surface-relief), 0 16px 40px -12px oklch(0 0 0 / 0.5),
+    0 0 42px -8px var(--primary-glow-soft);
+  --shadow-glow: 0 0 42px -8px var(--primary-glow-soft);
 }
 
 @layer base {
@@ -196,25 +188,18 @@
   .shadow-glow {
     box-shadow: var(--shadow-glow);
   }
-  /* Grain de matériau du rang courant — bruit procédural partagé (voir
-     MATERIAL_GRAIN, rankTheme.ts), teinté par ce qui se trouve dessous via
-     le mode de fusion : même texture pour les 6 rangs, seule la couleur en
-     dessous change la perception du "métal". Intensité (grossier/discret)
-     pilotée par --rank-grain-opacity (RANK_AMBIANCE). */
-  .bg-rank-grain {
+  /* Grain de matériau : une texture unique, teintée par ce qui se trouve dessous. */
+  .bg-material-grain {
     background-image: var(--material-grain);
-    background-size: var(--rank-grain-scale) var(--rank-grain-scale);
+    background-size: 100px 100px;
     mix-blend-mode: overlay;
-    opacity: var(--rank-grain-opacity);
+    opacity: 0.22;
   }
 }
 
 @layer utilities {
-  /* Respiration du halo ambiant — rythme propre au rang (RANK_AMBIANCE),
-     lente et vaste pour le cosmos, brève et nerveuse pour la flamme/foudre.
-     Opt-in : tout composant premium, présent ou futur, hérite du même
-     rythme en appliquant simplement cette classe. */
-  @keyframes rank-breathe {
+  /* Respiration du halo ambiant. */
+  @keyframes halo-breathe {
     0%,
     100% {
       opacity: 0.5;
@@ -223,32 +208,24 @@
       opacity: 0.85;
     }
   }
-  .animate-rank-breathe {
-    animation: rank-breathe var(--rank-halo-duration) ease-in-out infinite;
+  .animate-halo-breathe {
+    animation: halo-breathe 3.2s ease-in-out infinite;
   }
-  /* Respecte la préférence "Animations" (Réglages) et prefers-reduced-motion
-     système — la seule boucle infinie posée par RankTheme reste opt-in. */
-  .motion-reduce .animate-rank-breathe {
+  /* Respecte la préférence "Animations" (Réglages) et prefers-reduced-motion système. */
+  .motion-reduce .animate-halo-breathe {
     animation: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-rank-breathe {
+  .animate-halo-breathe {
     animation: none;
   }
 }
 
 @layer utilities {
-  /*
-   * Éclat de lumière ambiant — UNE seule primitive pour "reflets cuivrés"
-   * (Guerrier), "éclats lumineux" (Olympien), "reflets cristallins"
-   * (Primordial), "fissures incandescentes" (Titan) : un même passage de
-   * lumière diagonale, dont seule la couleur (--primary-glow-soft) et la
-   * cadence (--rank-sweep-duration, RANK_AMBIANCE) changent par rang — pas
-   * six effets distincts. transform+opacity uniquement (GPU, pas de reflow).
-   */
-  @keyframes rank-glint {
+  /* Éclat de lumière ambiant : un passage diagonal. transform+opacity uniquement (GPU, pas de reflow). */
+  @keyframes light-glint {
     0% {
       transform: translateX(-140%) skewX(-18deg);
       opacity: 0;
@@ -264,24 +241,24 @@
       opacity: 0;
     }
   }
-  .rank-glint-layer {
+  .light-glint-layer {
     background: linear-gradient(
       75deg,
       transparent 42%,
       var(--primary-glow-soft) 50%,
       transparent 58%
     );
-    animation: rank-glint var(--rank-sweep-duration) ease-in-out infinite;
+    animation: light-glint 4.5s ease-in-out infinite;
     will-change: transform;
   }
-  .motion-reduce .rank-glint-layer {
+  .motion-reduce .light-glint-layer {
     animation: none;
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rank-glint-layer {
+  .light-glint-layer {
     animation: none;
     opacity: 0;
   }

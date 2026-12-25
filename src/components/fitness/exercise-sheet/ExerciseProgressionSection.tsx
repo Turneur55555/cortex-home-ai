@@ -19,9 +19,8 @@ import type { ExerciseAnalysis } from "@/lib/fitness/analysis";
 
 // ============================================================
 // Progression personnelle — graphiques, records, comparaison à la séance
-// précédente, historique de séries. Le rang RPG (ExerciseRankCard) est
-// affiché dans le Hero de la fiche, pas ici — cette section ne montre que
-// le détail chiffré, pas le rang lui-même (évite la double apparition).
+// précédente, historique de séries. Le record (ExerciseRecordCard) est
+// affiché dans le Hero de la fiche ; cette section montre le détail.
 // ============================================================
 
 type Tab = "weight" | "volume" | "1rm";

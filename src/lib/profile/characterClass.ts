@@ -2,17 +2,16 @@
 // Classe principale — présentation RPG de la famille d'exercices dominante.
 // Domaine pur, zéro import React. Ne redéfinit aucune règle métier : la
 // classification par famille vient telle quelle du
-// moteur de Rang (`_shared/rankEngine.ts`) ; ce module agrège le volume déjà
+// classifieur partagé avec le serveur (`_shared/rankEngine.ts`) ; ce module agrège le volume déjà
 // loggé par famille et y accole un nom de classe pour l'écran Profil.
 // ============================================================
 
 import { classifyExerciseFamily } from "../../../supabase/functions/_shared/rankEngine.ts";
 import type { ExerciseFamily } from "../../../supabase/functions/_shared/rankEngine.ts";
-import type { RankState } from "@/lib/fitness/exerciseRanks";
 
 /**
  * Un même mouvement de poussée (couché ou militaire) donne la même classe :
- * la distinction fine appartient au moteur de rang, pas à cette étiquette
+ * la distinction fine n'a pas sa place dans cette étiquette
  * narrative. `isolation` est le repli du classifieur pour tout mouvement non
  * reconnu (curls, extensions, écartés, abdos...) — présenté comme "Polyvalent"
  * plutôt que comme une fausse spécialisation.
@@ -36,7 +35,6 @@ interface CharacterClassFamilyShare {
   sessionsCount: number;
   exerciseCount: number;
   topExerciseName: string | null;
-  bestRank: RankState | null;
 }
 
 export interface CharacterClassResult {
@@ -44,7 +42,6 @@ export interface CharacterClassResult {
   dominantShare: number;
   /** Triée par volume décroissant — la première entrée est la classe principale. */
   breakdown: CharacterClassFamilyShare[];
-  bestRankInFamily: RankState | null;
 }
 
 interface WorkoutExerciseLike {
@@ -59,14 +56,8 @@ interface WorkoutLike {
   exercises?: WorkoutExerciseLike[] | null;
 }
 
-interface RankProbeLike {
-  name: string;
-  rank: RankState;
-}
-
 export function computeCharacterClass(
   workouts: WorkoutLike[] | null | undefined,
-  rankProbes: RankProbeLike[] = [],
 ): CharacterClassResult | null {
   if (!workouts || workouts.length === 0) return null;
 
@@ -102,15 +93,6 @@ export function computeCharacterClass(
 
   if (totalVolume === 0) return null;
 
-  const bestRankByFamily = new Map<ExerciseFamily, RankState>();
-  for (const probe of rankProbes) {
-    const family = classifyExerciseFamily(probe.name);
-    const existing = bestRankByFamily.get(family);
-    if (!existing || probe.rank.tierIndex > existing.tierIndex) {
-      bestRankByFamily.set(family, probe.rank);
-    }
-  }
-
   const breakdown = Array.from(volumeByFamily.entries())
     .map(([family, volume]): CharacterClassFamilyShare => {
       const freq = exerciseFreqByFamily.get(family)!;
@@ -124,7 +106,6 @@ export function computeCharacterClass(
         sessionsCount: datesByFamily.get(family)?.size ?? 0,
         exerciseCount: freq.size,
         topExerciseName,
-        bestRank: bestRankByFamily.get(family) ?? null,
       };
     })
     .sort((a, b) => b.volume - a.volume);
@@ -134,6 +115,5 @@ export function computeCharacterClass(
     className: dominant.className,
     dominantShare: dominant.share,
     breakdown,
-    bestRankInFamily: dominant.bestRank,
   };
 }

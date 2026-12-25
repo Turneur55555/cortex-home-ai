@@ -38,7 +38,7 @@ function KindIcon({ kind }: { kind: TodayCardKind }) {
  *     parcours de séance en direct — ce parcours n'est PAS dupliqué sur l'Accueil.
  *
  * Aucune estimation affichée : jamais de pourcentage de récupération.
- * Couleurs : uniquement les jetons du thème (`primary` suit le Rang courant).
+ * Couleurs : uniquement les jetons du thème.
  */
 export function TodayCard() {
   const { isLoading, state } = useTodayCard();

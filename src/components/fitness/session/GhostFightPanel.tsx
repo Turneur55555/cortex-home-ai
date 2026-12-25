@@ -155,39 +155,45 @@ export function GhostFightPanel({
         </p>
       </motion.div>
 
-      {changes.length > 0 && (
-        <ul className="mt-3 flex flex-wrap justify-center gap-1.5">
-          {changes.map((c) => (
-            <li
-              key={c.group}
-              className={`font-card flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-bold tracking-wide ${
-                c.after > c.before
-                  ? "bg-emerald-400/15 text-emerald-300"
-                  : "bg-white/[0.06] text-white/75"
-              }`}
-            >
-              {PLAYER_GROUP_CODES[c.group]}{" "}
-              {c.after > c.before ? (
-                <>
-                  {c.before} → {c.after}
-                  {c.broke && <span className="text-[10.5px] font-semibold">palier percé</span>}
-                </>
-              ) : c.lockedAfter ? (
-                <>
-                  {c.after} <Lock className="h-2.5 w-2.5" aria-label="palier à percer" />
-                </>
-              ) : (
-                <>
-                  {c.after}{" "}
-                  <span className="text-[10.5px] font-semibold text-white/50">
-                    {c.gaugeAfter}/{c.needAfter}
-                  </span>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <StatChanges changes={changes} />
     </div>
+  );
+}
+
+/** Ce que la séance a fait bouger sur la carte : une pastille par groupe travaillé. */
+export function StatChanges({ changes }: { changes: StatChange[] }) {
+  if (changes.length === 0) return null;
+  return (
+    <ul className="mt-3 flex flex-wrap justify-center gap-1.5">
+      {changes.map((c) => (
+        <li
+          key={c.group}
+          className={`font-card flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-bold tracking-wide ${
+            c.after > c.before
+              ? "bg-emerald-400/15 text-emerald-300"
+              : "bg-white/[0.06] text-white/75"
+          }`}
+        >
+          {PLAYER_GROUP_CODES[c.group]}{" "}
+          {c.after > c.before ? (
+            <>
+              {c.before} → {c.after}
+              {c.broke && <span className="text-[10.5px] font-semibold">palier percé</span>}
+            </>
+          ) : c.lockedAfter ? (
+            <>
+              {c.after} <Lock className="h-2.5 w-2.5" aria-label="palier à percer" />
+            </>
+          ) : (
+            <>
+              {c.after}{" "}
+              <span className="text-[10.5px] font-semibold text-white/50">
+                {c.gaugeAfter}/{c.needAfter}
+              </span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

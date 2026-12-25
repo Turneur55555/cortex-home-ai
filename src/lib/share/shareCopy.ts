@@ -55,17 +55,17 @@ export function weekShareCopy(report: {
   };
 }
 
-/** Rang d'un exercice (affiche de record). */
-export function rankShareCopy(input: {
-  rankKey: string;
-  rankLabel: string;
-  grade: string;
+/** Record d'un exercice. */
+export function recordShareCopy(input: {
   exerciseName: string;
+  weight: number;
+  reps: number;
 }): ShareCopy {
-  const gradeLabel = `${input.rankLabel} — ${input.grade}`;
+  const kg = input.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  const mark = `${kg} kg × ${input.reps}`;
   return {
-    title: `${gradeLabel} — ${input.exerciseName}`,
-    text: `Rang ${gradeLabel} sur ${BRAND_NAME} 💪`,
-    filename: `${BRAND_NAME.toLowerCase()}-${input.rankKey}.png`,
+    title: `Record battu — ${BRAND_NAME}`,
+    text: `${input.exerciseName} : ${mark} 💪`,
+    filename: `${BRAND_NAME.toLowerCase()}-record.png`,
   };
 }

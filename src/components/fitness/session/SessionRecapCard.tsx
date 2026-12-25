@@ -1,17 +1,13 @@
 import { useId } from "react";
-import { RankIllustration } from "@/components/rpg/RankIllustration";
-import { rankGlowShadow, rankThemeByKey, rankTextGlow } from "@/components/rpg/rankTheme";
-import type { RankKey } from "@/lib/fitness/exerciseRanks";
+import { APP_THEME as theme, glowShadow, textGlow } from "@/components/rpg/appTheme";
 import type { SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 
 /**
  * Carte récapitulative de fin de séance — 2e écran du flow de clôture
- * (après l'écran XP/progression, qui reste inchangé).
+ * (après l'écran de résultat).
  *
  * Purement présentationnelle : toutes les valeurs viennent du snapshot de
- * la séance (`buildSessionRecap`) et du système de rang existant
- * (titleProgress + RankIllustration + RankTheme). Aucun XP, aucune durée,
- * aucune barre de progression ici — c'est l'objet partageable.
+ * la séance (`buildSessionRecap`). Aucune durée ici — c'est l'objet partageable.
  *
  * `variant="export"` : même carte, densité légèrement augmentée, pour le
  * rendu 9:16 capturé lors du partage.
@@ -22,9 +18,6 @@ interface SessionRecapCardProps {
   /** Nombre de records personnels battus pendant cette séance (système
    *  existant `computeRecordsBySession` — jamais recalculé ici). */
   prCount: number;
-  rankKey: RankKey;
-  rankLabel: string;
-  grade: string;
   variant?: "screen" | "export";
 }
 
@@ -34,12 +27,8 @@ export function SessionRecapCard({
   recap,
   dateLabel,
   prCount,
-  rankKey,
-  rankLabel,
-  grade,
   variant = "screen",
 }: SessionRecapCardProps) {
-  const theme = rankThemeByKey(rankKey);
   const glowFilterId = useId();
   const max = MAX_EXERCISES[variant];
   // Une ligne par exercice réellement réalisé — jamais un exercice à 0 série.
@@ -55,12 +44,11 @@ export function SessionRecapCard({
           `radial-gradient(120% 70% at 50% 0%, ${theme.glow} 0%, transparent 62%)`,
           "linear-gradient(180deg, #161311 0%, #0b0a09 100%)",
         ].join(", "),
-        boxShadow: rankGlowShadow(theme.glow, -10, 60, -28),
+        boxShadow: glowShadow(theme.glow, -10, 60, -28),
       }}
     >
       {/* Éclairs d'ambiance — derrière le contenu uniquement, très discrets,
-          teintés par la couleur officielle du rang (RankTheme, jamais une
-          couleur inventée). Purement décoratif : `pointer-events-none`, et
+          purement décoratifs : `pointer-events-none`, et
           les blocs de contenu (fond opaque) les recouvrent naturellement là
           où ça compte pour la lecture. */}
       <svg
@@ -104,7 +92,7 @@ export function SessionRecapCard({
           </p>
           <p
             className="mt-1 text-[20px] font-black uppercase leading-tight tracking-wide text-white"
-            style={{ textShadow: rankTextGlow(theme.glow, 14) }}
+            style={{ textShadow: textGlow(theme.glow, 14) }}
           >
             {dateLabel}
           </p>
@@ -112,13 +100,9 @@ export function SessionRecapCard({
 
         {/* Totaux */}
         <div className="mt-5 grid grid-cols-3 gap-2">
-          <Stat label="Séries" value={String(recap.totalSets)} theme={theme} />
-          <Stat label="Records" value={String(prCount)} theme={theme} highlight={prCount > 0} />
-          <Stat
-            label="Volume"
-            value={`${recap.totalVolumeKg.toLocaleString("fr-FR")} kg`}
-            theme={theme}
-          />
+          <Stat label="Séries" value={String(recap.totalSets)} />
+          <Stat label="Records" value={String(prCount)} highlight={prCount > 0} />
+          <Stat label="Volume" value={`${recap.totalVolumeKg.toLocaleString("fr-FR")} kg`} />
         </div>
 
         {/* Exercices réalisés — nom + nombre de séries, aucune icône */}
@@ -143,31 +127,6 @@ export function SessionRecapCard({
           )}
         </div>
       </div>
-
-      {/* Bandeau rang / grade — élément fort de la carte : asset à gauche,
-          rang au centre, grade à droite. */}
-      <div
-        className="relative flex items-center gap-3 border-t border-white/10 px-5 py-5"
-        style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.4))" }}
-      >
-        <div
-          className="h-[88px] w-[72px] shrink-0 overflow-hidden rounded-2xl"
-          style={{ boxShadow: rankGlowShadow(theme.glow, 6, 24, -12) }}
-        >
-          <RankIllustration rankKey={rankKey} label={rankLabel} className="h-full w-full" />
-        </div>
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-          <Tag
-            label="Rang"
-            value={rankLabel}
-            color={theme.secondary}
-            glow={theme.glow}
-            align="center"
-          />
-          <div className="h-10 w-px shrink-0 bg-white/15" />
-          <Tag label="Grade" value={grade} color="#ffffff" align="right" />
-        </div>
-      </div>
     </div>
   );
 }
@@ -175,12 +134,10 @@ export function SessionRecapCard({
 function Stat({
   label,
   value,
-  theme,
   highlight = false,
 }: {
   label: string;
   value: string;
-  theme: ReturnType<typeof rankThemeByKey>;
   /** Léger accent (liseré + glow renforcé) — utilisé pour Records > 0. */
   highlight?: boolean;
 }) {
@@ -197,34 +154,8 @@ function Stat({
         className="mt-0.5 text-[22px] font-black leading-none tracking-tight"
         style={{
           color: theme.secondary,
-          textShadow: rankTextGlow(theme.glow, highlight ? 26 : 18),
+          textShadow: textGlow(theme.glow, highlight ? 26 : 18),
         }}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function Tag({
-  label,
-  value,
-  color,
-  glow,
-  align,
-}: {
-  label: string;
-  value: string;
-  color: string;
-  glow?: string;
-  align: "center" | "right";
-}) {
-  return (
-    <div className={`min-w-0 flex-1 ${align === "center" ? "text-center" : "text-right"}`}>
-      <p className="text-[9px] font-semibold uppercase tracking-[0.25em] text-white/35">{label}</p>
-      <p
-        className="break-words text-[16px] font-black uppercase leading-tight tracking-wide"
-        style={{ color, textShadow: glow ? rankTextGlow(glow, 18) : undefined }}
       >
         {value}
       </p>

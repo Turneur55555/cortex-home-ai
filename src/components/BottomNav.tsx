@@ -20,7 +20,7 @@ export function BottomNav() {
   // survenir pendant n'importe quel écran ; sans ce point discret sur
   // l'onglet Profil (seul endroit où ils se résolvent), rien ne les fait
   // découvrir hors de Profil. Une opération bloquée retient en plus la
-  // clôture de la séance qui en dépend, donc sa récompense XP : c'est
+  // clôture de la séance qui en dépend : c'est
   // précisément le cas où l'utilisateur DOIT savoir qu'on l'attend.
   // Volontairement minimal : PAS l'ancien indicateur global de
   // synchronisation (celui-ci ne réagit jamais aux opérations en

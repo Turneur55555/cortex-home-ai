@@ -27,7 +27,7 @@ import type { ExercisePicture } from "./pilot/ExerciseStage";
 import { ActiveExerciseCard } from "./exerciseCard/ActiveExerciseCard";
 import { AddExerciseButton } from "./exerciseCard/ExerciseCardPrimitives";
 import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
-import { computePRs, computeRanksByName } from "@/utils/fitness/exercise-stats";
+import { computePRs } from "@/utils/fitness/exercise-stats";
 import { ExercisePickerSheet, type PickedExercise } from "./ExercisePickerSheet";
 import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
 import { indexExerciseHistory } from "@/lib/fitness/startingSets";
@@ -58,40 +58,13 @@ import { SessionGoalBar } from "./session/SessionGoalBar";
 import { SessionClosureSheet } from "./session/SessionClosureSheet";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import { useAuth } from "@/hooks/use-auth";
-import { toRankState } from "@/hooks/useExerciseProgression";
-import { localDateYMD } from "@/lib/dates";
-import {
-  describeNextRank,
-  detectSessionHighlight,
-  evaluateLiveRank,
-  rankHistoryByExercise,
-  tierLabel,
-  type ExerciseLiveSnapshot,
-  type LiveRank,
-} from "@/lib/fitness/rank/liveRank";
-import type {
-  SessionInput,
-  SessionSetInput,
-} from "../../../supabase/functions/_shared/rankEngine.ts";
-import type { RankState } from "@/lib/fitness/exerciseRanks";
-import { loadSeenRankTier, saveSeenRankTier } from "@/lib/fitness/rpg/rankUpSeen";
-import { RankUpOverlay } from "./RankUpOverlay";
+import { detectSessionRecord, liveBestByExercise } from "@/lib/fitness/sessionRecord";
 import {
   applyClosureDecision,
   closureDecision,
   reviewSessionBeforeClosure,
   type ClosureDecision,
 } from "@/lib/fitness/closureReview";
-
-const EMPTY_HISTORY: SessionInput[] = [];
-
-interface LiveRankCacheEntry {
-  history: SessionInput[];
-  setsSignature: string;
-  bodyweightKg: number;
-  date: string;
-  value: LiveRank;
-}
 
 // ─── Main view ───────────────────────────────────────────────────────────────
 
@@ -159,9 +132,7 @@ export function ActiveWorkoutView({
   // Carte de séance V3 (2026-07-29) — deux requêtes batchées (jamais une par
   // carte) : médias du dataset (photo/GIF, seule information "catalogue"
   // encore affichée sur la carte — le reste vit exclusivement dans la fiche
-  // détaillée) et poids de corps pour le rang RPG. Le rang lui-même est
-  // calculé en mémoire à partir de `allWorkouts` (déjà chargé), voir
-  // computeRanksByName.
+  // détaillée) et poids de corps pour le Pilote.
   //
   // CHANTIER A (AUD-02) : la lecture portait sur TOUTE la table
   // `exercise_media` (2 566 lignes) pour afficher la poignée d'exercices de
@@ -232,118 +203,30 @@ export function ActiveWorkoutView({
     [allWorkouts, workout.id],
   );
 
-  const ranksByName = useMemo(
-    () => computeRanksByName(allWorkouts, bodyweightKg),
-    [allWorkouts, bodyweightKg],
+  // ── Record pendant la séance (`lib/fitness/sessionRecord.ts`) : fêté quand la série est validée,
+  // jamais à la reprise, jamais avant que l'historique soit chargé (tout paraîtrait « nouveau »).
+  const live = useMemo(
+    () =>
+      liveBestByExercise(
+        (workout.exercises ?? []).map((ex) => ({
+          key: identityKey(ex),
+          name: ex.name,
+          sets: ex.exercise_sets ?? [],
+        })),
+      ),
+    [workout.exercises],
   );
-
-  // ── Rang pendant la séance (`lib/fitness/rank/liveRank.ts`) ───────────────
-  // Le VRAI moteur de rang tourne sur l'historique (séance en cours exclue) PLUS les séries
-  // validées du jour : le fanion de la carte suit la séance, la carte dit ce qui sépare du
-  // grade suivant, et une montée de grade se célèbre au moment où elle se produit. Purement
-  // visuel : la promotion officielle et son XP restent arbitrées côté serveur à la clôture.
-  const { user } = useAuth();
-  const rankHistory = useMemo(
-    () => rankHistoryByExercise(allWorkouts, workout.id),
-    [allWorkouts, workout.id],
-  );
-  const sessionDate = useMemo(
-    () => localDateYMD(new Date(workout.created_at)),
-    [workout.created_at],
-  );
-  // Cache par exercice : seul l'exercice dont une série vient de changer est recalculé.
-  const liveRankCache = useRef(new Map<string, LiveRankCacheEntry>());
-  const live = useMemo(() => {
-    const byKey = new Map<string, { name: string; sets: SessionSetInput[] }>();
-    for (const ex of workout.exercises ?? []) {
-      const key = identityKey(ex);
-      const entry = byKey.get(key) ?? { name: ex.name, sets: [] };
-      for (const s of ex.exercise_sets ?? []) {
-        if (s.completed) entry.sets.push({ reps: s.reps, weight: s.weight });
-      }
-      byKey.set(key, entry);
-    }
-    const ranks = new Map<string, LiveRank>();
-    const bestWeight = new Map<string, number | null>();
-    const validatedCount = new Map<string, number>();
-    const names = new Map<string, string>();
-    for (const [key, { name, sets }] of byKey) {
-      names.set(key, name);
-      validatedCount.set(key, sets.length);
-      const weights = sets
-        .filter((s) => (s.reps ?? 0) > 0)
-        .map((s) => s.weight ?? 0)
-        .filter((w) => w > 0);
-      bestWeight.set(key, weights.length > 0 ? Math.max(...weights) : null);
-      const history = rankHistory.get(key) ?? EMPTY_HISTORY;
-      const setsSignature = JSON.stringify(sets);
-      const cached = liveRankCache.current.get(key);
-      if (
-        cached &&
-        cached.history === history &&
-        cached.setsSignature === setsSignature &&
-        cached.bodyweightKg === bodyweightKg &&
-        cached.date === sessionDate
-      ) {
-        ranks.set(key, cached.value);
-        continue;
-      }
-      const value = evaluateLiveRank({
-        exerciseName: name,
-        history,
-        currentSets: sets,
-        bodyweightKg,
-        today: sessionDate,
-      });
-      liveRankCache.current.set(key, {
-        history,
-        setsSignature,
-        bodyweightKg,
-        date: sessionDate,
-        value,
-      });
-      ranks.set(key, value);
-    }
-    return { ranks, bestWeight, validatedCount, names };
-  }, [workout.exercises, rankHistory, bodyweightKg, sessionDate]);
-
-  // Célébrations : au plus une à la fois, jamais au premier calcul (reprise de séance), jamais
-  // avant que l'historique soit chargé (sinon tout paraîtrait « nouveau »).
-  const [rankUp, setRankUp] = useState<RankState | null>(null);
-  // Stable : la cinématique relance ses minuteurs et ses confettis quand ce rappel change.
-  const endRankUp = useCallback(() => setRankUp(null), []);
-  const highlightBaseline = useRef<Map<string, ExerciseLiveSnapshot> | null>(null);
+  const recordBaseline = useRef<typeof live | null>(null);
   useEffect(() => {
     if (!allWorkouts) return;
-    const next = new Map<string, ExerciseLiveSnapshot>();
-    const seen = new Map<string, number | null>();
-    for (const [key, lr] of live.ranks) {
-      next.set(key, {
-        tierIndex: lr.tierIndex,
-        promoted: lr.promoted,
-        bestWeight: live.bestWeight.get(key) ?? null,
-      });
-      const name = live.names.get(key);
-      seen.set(key, user && name ? loadSeenRankTier(user.id, name) : null);
-    }
-    const highlight = detectSessionHighlight(highlightBaseline.current, next, {
-      priorRecordByKey: stats.prByName,
-      seenTierByKey: seen,
+    const record = detectSessionRecord(recordBaseline.current, live, stats.prByName);
+    recordBaseline.current = live;
+    if (!record) return;
+    toast.success(`Nouveau record · ${record.name}`, {
+      description: `${record.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg`,
+      icon: <Trophy className="h-4 w-4 text-warning" />,
     });
-    highlightBaseline.current = next;
-    if (!highlight) return;
-    const name = live.names.get(highlight.key) ?? "";
-    if (highlight.kind === "rankUp") {
-      const lr = live.ranks.get(highlight.key);
-      setRankUp(toRankState(highlight.tierIndex, lr?.masteryPercent ?? 0));
-      if (user && name) saveSeenRankTier(user.id, name, highlight.tierIndex);
-    } else {
-      toast.success(`Nouveau record · ${name}`, {
-        description: `${highlight.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg`,
-        icon: <Trophy className="h-4 w-4 text-warning" />,
-      });
-    }
-  }, [live, allWorkouts, stats, user]);
+  }, [live, allWorkouts, stats]);
 
   // Dernières séances de TOUS les exercices (groupé : fin du N+1).
   // Étape 4.5 : identité (exercise_reference_id) transmise en plus du nom,
@@ -470,21 +353,6 @@ export function ActiveWorkoutView({
     }
   };
 
-  const liveRankState = (key: string): RankState | null => {
-    const lr = live.ranks.get(key);
-    if (!lr) return null;
-    // Jamais un « Mortel » inventé : sans historique ni série validée, pas de fanion.
-    if (lr.beforeTierIndex === null && (live.validatedCount.get(key) ?? 0) === 0) return null;
-    return toRankState(lr.tierIndex, lr.masteryPercent);
-  };
-  const nextRankLine = (key: string) => {
-    const lr = live.ranks.get(key);
-    const text = describeNextRank(lr?.next ?? null);
-    if (!lr?.next || !text) return null;
-    const label = tierLabel(lr.next.tierIndex);
-    return { ...text, rankKey: label.rankKey, rankLabel: label.rankLabel };
-  };
-
   return (
     <div className="flex flex-col gap-4">
       {isPiloting ? (
@@ -495,9 +363,7 @@ export function ActiveWorkoutView({
           pictures={pictures}
           openBlocks={sortedBlocks.filter((block) => !block.completed).length}
           busy={closureBusy}
-          covered={
-            closureReviewOpen || confirmCancel || pickerOpen || statsTarget !== null || !!rankUp
-          }
+          covered={closureReviewOpen || confirmCancel || pickerOpen || statsTarget !== null}
           onFinish={requestFinish}
           onClose={(minutes) =>
             void handleFinish(
@@ -632,10 +498,6 @@ export function ActiveWorkoutView({
                     imageUrl={exImage}
                     datasetPhotoUrl={datasetEntry?.primaryPhotoUrl ?? null}
                     datasetGifUrl={datasetEntry?.primaryGifUrl ?? null}
-                    rank={
-                      liveRankState(identityKey(ex)) ?? ranksByName.get(identityKey(ex)) ?? null
-                    }
-                    nextRank={nextRankLine(identityKey(ex))}
                     lastSession={lastSessions.get(identityKey(ex)) ?? null}
                     pr={stats.prByName.get(identityKey(ex)) ?? null}
                     recoveryMap={recoveryMap}
@@ -680,8 +542,8 @@ export function ActiveWorkoutView({
               choix "Musculation / HYROX / Hybride" — l'utilisateur ajoute
               simplement ce dont il a besoin. `discipline` reste "muscu" en
               base (voir useFinishWorkout) ; chaque bloc porte SA propre
-              discipline (workout_segments.discipline), jamais lu par le
-              moteur de Rang (feedsRankEngine réservé à "muscu"/exercises). ── */}
+              discipline (workout_segments.discipline), jamais comptée
+              dans la carte joueur (réservée aux exercices de musculation). ── */}
           {blockGroups.length > 0 && (
             <div className="flex flex-col gap-3">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
@@ -798,9 +660,6 @@ export function ActiveWorkoutView({
           onClose={() => setPickerOpen(false)}
         />
       )}
-
-      {/* Montée de grade pendant la séance — même cinématique que la fiche d'exercice. */}
-      <RankUpOverlay rank={rankUp} onDone={endRankUp} />
 
       {/* Fiche détaillée exercice */}
       {statsTarget && (

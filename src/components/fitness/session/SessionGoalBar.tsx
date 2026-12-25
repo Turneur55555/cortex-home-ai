@@ -23,8 +23,7 @@ const BEATEN_VIBRATION_PATTERN = [30, 70, 30];
  *
  * La barre dit où tu en es (séries cochées sur séries prévues), le volume dit si
  * tu fais mieux. La cible est un miroir du passé, jamais une consigne de charge.
- * Couleurs : jetons du thème uniquement — `primary` suit le Rang courant, donc la
- * variante « dépassé » prend la matière du rang.
+ * Couleurs : jetons du thème uniquement — `primary` pour la variante « dépassé ».
  */
 export function SessionGoalBar({
   name,

@@ -6,7 +6,7 @@
 // qu'aucun composant ne réimplémente sa propre version de ces règles.
 // ============================================================
 
-import { exerciseDifficulty } from "./exerciseRanks";
+import { exerciseDifficulty } from "./exerciseDifficulty";
 
 interface ExerciseBadgeSource {
   category?: string | null;

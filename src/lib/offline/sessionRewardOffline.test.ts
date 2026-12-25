@@ -232,12 +232,28 @@ import { resetOfflineDbForTests } from "./db";
 import { createOfflineRepository } from "./repository";
 import { hasQueuedOperationsForRecord, listAllOperations } from "./syncQueue";
 import { processSyncQueue } from "./syncEngine";
-import { resolveRewardConfirmation } from "@/lib/fitness/rpg/rewardConfirmation";
-import {
-  buildLevelTransitionFromServer,
-  totalSessionXp,
-  type SessionXpEvent,
-} from "@/lib/fitness/rpg/sessionReward";
+/** Ce que le trigger a déposé en base pour une séance. */
+interface XpEvent {
+  source: string;
+  amount: number;
+}
+interface XpSnapshot {
+  xp_before: number | null;
+  xp_after: number | null;
+  level_before: number | null;
+  level_after: number | null;
+}
+
+const totalXp = (events: XpEvent[]) => events.reduce((sum, e) => sum + e.amount, 0);
+/** `confirmed` : l'XP est en base. `syncing` : la clôture n'est pas encore arrivée au serveur. */
+function rewardState(input: {
+  snapshot: XpSnapshot | null;
+  hasQueuedWorkoutOps: boolean;
+  isOnline: boolean;
+}): "confirmed" | "syncing" | "awaiting-server" {
+  if (input.snapshot && Object.values(input.snapshot).every((v) => v != null)) return "confirmed";
+  return !input.isOnline || input.hasQueuedWorkoutOps ? "syncing" : "awaiting-server";
+}
 
 const USER = "user-reward";
 
@@ -341,7 +357,7 @@ const activeWorkout = (): Omit<WorkoutRow, "id" | "user_id" | "created_at" | "up
   level_after: null,
 });
 
-/** Ce que l'écran de récompense lit réellement du serveur, pour un workout. */
+/** Ce que le serveur porte réellement pour une séance. */
 async function readRewardFromServer(workoutId: string) {
   const workoutsStore = serverStore.get("workouts");
   const row = workoutsStore?.get(workoutId) ?? null;
@@ -353,7 +369,7 @@ async function readRewardFromServer(workoutId: string) {
         level_after: (row.level_after ?? null) as number | null,
       }
     : null;
-  const events: SessionXpEvent[] = Array.from(serverStore.get("xp_events")?.values() ?? [])
+  const events: XpEvent[] = Array.from(serverStore.get("xp_events")?.values() ?? [])
     .filter((e) => e.workout_id === workoutId)
     .map((e) => ({ source: e.source as string, amount: e.amount as number }));
   return { snapshot, events };
@@ -378,7 +394,7 @@ describe("CRIT-03 — récompense d'une séance terminée EN LIGNE", () => {
     });
     expect(events).toHaveLength(0);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", w.id),
         isOnline: true,
@@ -394,17 +410,16 @@ describe("CRIT-03 — récompense d'une séance terminée EN LIGNE", () => {
 
     const { snapshot, events } = await readRewardFromServer(w.id);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", w.id),
         isOnline: true,
       }),
     ).toBe("confirmed");
 
-    expect(totalSessionXp(events)).toBe(XP_PER_MUSCU_SESSION);
-    const level = buildLevelTransitionFromServer(snapshot!.xp_before!, snapshot!.xp_after!);
-    expect(level.xpBefore).toBe(0);
-    expect(level.xpAfter).toBe(XP_PER_MUSCU_SESSION);
+    expect(totalXp(events)).toBe(XP_PER_MUSCU_SESSION);
+    expect(snapshot!.xp_before).toBe(0);
+    expect(snapshot!.xp_after).toBe(XP_PER_MUSCU_SESSION);
     expect(await hasQueuedOperationsForRecord(USER, "workouts", w.id)).toBe(false);
   });
 
@@ -447,22 +462,18 @@ describe("CRIT-03 — récompense d'une séance terminée EN LIGNE", () => {
     // transition de la première (xp 0 → 150).
     const pending = await readRewardFromServer(second.id);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot: pending.snapshot,
         hasQueuedWorkoutOps: true,
         isOnline: true,
       }),
     ).toBe("syncing");
-    expect(totalSessionXp(pending.events)).toBe(0);
+    expect(totalXp(pending.events)).toBe(0);
 
     await processSyncQueue(USER);
     const done = await readRewardFromServer(second.id);
-    const level = buildLevelTransitionFromServer(
-      done.snapshot!.xp_before!,
-      done.snapshot!.xp_after!,
-    );
-    expect(level.xpBefore).toBe(XP_PER_MUSCU_SESSION);
-    expect(level.xpAfter).toBe(XP_PER_MUSCU_SESSION * 2);
+    expect(done.snapshot!.xp_before).toBe(XP_PER_MUSCU_SESSION);
+    expect(done.snapshot!.xp_after).toBe(XP_PER_MUSCU_SESSION * 2);
   });
 });
 
@@ -484,7 +495,7 @@ describe("CRIT-03 — fin de séance HORS LIGNE : aucune fausse confirmation", (
 
     const { snapshot } = await readRewardFromServer(w.id);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", w.id),
         isOnline: false,
@@ -499,7 +510,7 @@ describe("CRIT-03 — fin de séance HORS LIGNE : aucune fausse confirmation", (
 
     expect(serverStore.get("workouts")?.size ?? 0).toBe(0);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot: null,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", w.id),
         isOnline: false,
@@ -521,13 +532,13 @@ describe("CRIT-03 — fin de séance HORS LIGNE : aucune fausse confirmation", (
 
     const { snapshot, events } = await readRewardFromServer(w.id);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", w.id),
         isOnline: true,
       }),
     ).toBe("confirmed");
-    expect(totalSessionXp(events)).toBe(XP_PER_MUSCU_SESSION);
+    expect(totalXp(events)).toBe(XP_PER_MUSCU_SESSION);
   });
 
   it("une coupure PENDANT la synchronisation laisse l'état honnête, puis converge au retry", async () => {
@@ -539,7 +550,7 @@ describe("CRIT-03 — fin de séance HORS LIGNE : aucune fausse confirmation", (
     await processSyncQueue(USER);
     const afterFailure = await readRewardFromServer(w.id);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot: afterFailure.snapshot,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", w.id),
         isOnline: true,
@@ -549,14 +560,14 @@ describe("CRIT-03 — fin de séance HORS LIGNE : aucune fausse confirmation", (
     await processSyncQueue(USER);
     const afterRetry = await readRewardFromServer(w.id);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot: afterRetry.snapshot,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", w.id),
         isOnline: true,
       }),
     ).toBe("confirmed");
     // Aucun doublon d'XP malgré le retry (idempotence de la file).
-    expect(totalSessionXp(afterRetry.events)).toBe(XP_PER_MUSCU_SESSION);
+    expect(totalXp(afterRetry.events)).toBe(XP_PER_MUSCU_SESSION);
   });
 });
 
@@ -706,7 +717,7 @@ describe("DISC-01 — séance vécue ENTIÈREMENT hors ligne", () => {
     await finishWorkoutLocally(workout.id);
 
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot: null,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", workout.id),
         isOnline: false,
@@ -717,13 +728,13 @@ describe("DISC-01 — séance vécue ENTIÈREMENT hors ligne", () => {
     await processSyncQueue(USER);
     const { snapshot, events } = await readRewardFromServer(workout.id);
     expect(
-      resolveRewardConfirmation({
+      rewardState({
         snapshot,
         hasQueuedWorkoutOps: await hasQueuedOperationsForRecord(USER, "workouts", workout.id),
         isOnline: true,
       }),
     ).toBe("confirmed");
-    expect(totalSessionXp(events)).toBe(XP_PER_MUSCU_SESSION);
+    expect(totalXp(events)).toBe(XP_PER_MUSCU_SESSION);
   });
 
   it("un retry après coupure ne verse pas l'XP deux fois", async () => {

@@ -5,28 +5,18 @@ import { Portal } from "@/components/Portal";
 import { SessionRecapCard } from "@/components/fitness/session/SessionRecapCard";
 import { EXPORT_HEIGHT, EXPORT_WIDTH, ShareExportFrame } from "@/components/share/ShareExportFrame";
 import { useShareImage } from "@/components/share/useShareImage";
-import { useUserStats } from "@/hooks/useUserStats";
-import { titleProgressForXp } from "@/lib/fitness/rpg/titleProgress";
 import { formatRecapDate, type SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 import { sessionShareCopy } from "@/lib/share/shareCopy";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
- * 2e écran du flow de fin de séance (après l'écran XP/progression, qui
- * reste inchangé) : la carte récap partageable, puis « Terminer ».
+ * 2e écran du flow de fin de séance (après l'écran de résultat) : la carte récap partageable, puis
+ * « Terminer ». Le récap vient du snapshot de la séance déjà en mémoire (`buildSessionRecap`).
  *
- * Aucune donnée nouvelle : le récap vient du snapshot de la séance déjà en
- * mémoire (`buildSessionRecap`), le rang/grade du système existant
- * (`user_stats.xp` → `titleProgressForXp`), les vignettes des mêmes URLs
- * signées que le reste de l'app.
- *
- * Partage : on capture UNIQUEMENT un nœud dédié 9:16 (1080×1920 après
- * pixelRatio 2), rendu hors écran — jamais une capture de l'écran. Repli
- * en téléchargement si le partage natif de fichiers est indisponible
- * (`lib/share/shareImage.ts`, commun à toutes les cartes). Le pied de carte signé
- * « Cortex » est ajouté par le cadre d'export ; le rang n'y est pas répété, la
- * carte porte déjà son bandeau Rang/Grade.
+ * Partage : on capture UNIQUEMENT un nœud dédié 9:16 (1080×1920 après pixelRatio 2), rendu hors écran
+ * — jamais une capture de l'écran. Repli en téléchargement si le partage natif de fichiers est
+ * indisponible (`lib/share/shareImage.ts`). Le pied signé « Cortex » est ajouté par le cadre d'export.
  */
 export function SessionRecapScreen({
   recap,
@@ -43,8 +33,6 @@ export function SessionRecapScreen({
   onFinish: () => void;
 }) {
   const { exportRef, busy, run } = useShareImage();
-  const { data: stats } = useUserStats();
-  const progress = titleProgressForXp(stats?.xp ?? 0);
 
   const dateLabel = useMemo(() => formatRecapDate(date ?? new Date()), [date]);
 
@@ -52,9 +40,6 @@ export function SessionRecapScreen({
     recap,
     dateLabel,
     prCount,
-    rankKey: progress.title.key,
-    rankLabel: progress.title.label,
-    grade: progress.grade,
   };
 
   function handleShare() {

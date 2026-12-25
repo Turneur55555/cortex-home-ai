@@ -181,7 +181,7 @@ export const SPECIALIZATION_GROUPS: Array<{ id: string; title: string; muscles: 
   { id: "pecs", title: "Seigneur des Pectoraux", muscles: ["pectoraux"] },
   {
     id: "jambes",
-    title: "Titan des Jambes",
+    title: "Pilier des Jambes",
     muscles: ["quadriceps", "ischio", "fessiers", "mollets"],
   },
   { id: "bras", title: "Forgeron des Bras", muscles: ["biceps", "triceps", "avant-bras"] },
@@ -189,14 +189,10 @@ export const SPECIALIZATION_GROUPS: Array<{ id: string; title: string; muscles: 
   { id: "tronc", title: "Bastion du Tronc", muscles: ["abdos", "obliques"] },
 ];
 
-// ─── Les Légendes — rang par groupe musculaire (module Chroniques) ───────────
+// ─── Les Légendes — volume par groupe musculaire (module Chroniques) ─────────
 //
-// Variante de computeSpecializations() qui ne filtre JAMAIS une famille : les
-// 6 familles anatomiques sont une constante du domaine (pas une donnée
-// inventée), donc toujours affichées — seule leur progression (volume/sets,
-// à 0 si jamais entraînée) reflète les vraies séances. C'est la carte
-// mère du module « Les Légendes » (un rang par groupe musculaire, toujours
-// dérivé du même moteur de projection que le Profil — specRankFromVolume).
+// Ne filtre JAMAIS une famille : les 6 familles anatomiques sont une constante du domaine, donc
+// toujours affichées ; seul leur volume (0 si jamais entraînée) reflète les vraies séances.
 
 export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[] {
   const totals = new Map<MuscleId, { volume: number; sets: number }>();
@@ -222,30 +218,4 @@ export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[]
     return { id: grp.id, title: grp.title, volume: Math.round(volume), sets };
   });
   return cards.sort((a, b) => b.volume - a.volume);
-}
-
-// ─── LOT C3 — Projection sur l'échelle de rangs RPG existante ─────────────────
-//
-// Purement PRÉSENTATIONNELLE : projette un volume cumulé sur la MÊME échelle
-// à 30 paliers (6 rangs × 5 niveaux : Mortel → Titan) que le profil
-// principal. Ne recalcule AUCUN rang du moteur RPG (rank/engine.ts) — le
-// résultat est destiné à être passé tel quel à `toRankState` (le builder
-// d'affichage déjà utilisé par le Profil), pour habiller les spécialisations
-// dans le même univers visuel. Échelle logarithmique : ~1 t = bas de Mortel,
-// ~1 000 t cumulées ≈ Olympien I, Titan reste une aspiration lointaine.
-
-export function projectVolumeToRankTier(volumeKg: number): {
-  tierIndex: number;
-  masteryPercent: number;
-} {
-  if (!(volumeKg > 0)) return { tierIndex: 0, masteryPercent: 0 };
-  const BASE_LOG = 3; // 10^3 = 1 000 kg → bas du tier 0 (Mortel I)
-  const STEP = 0.15; // 10^6 kg cumulés ≈ tier 20 (Olympien I)
-  const raw = (Math.log10(volumeKg) - BASE_LOG) / STEP;
-  const clamped = Math.max(0, Math.min(29, raw));
-  const tierIndex = Math.floor(clamped);
-  return {
-    tierIndex,
-    masteryPercent: tierIndex >= 29 ? 100 : Math.round((clamped - tierIndex) * 100),
-  };
 }

@@ -31,10 +31,8 @@ const ExerciseProgressionSection = lazyWithPreload(() =>
 );
 
 // ============================================================
-// Fiche exercice — 2e itération (2026-07-29). Le Hero (média + rang RPG)
-// reste toujours visible au-dessus, sans scroll : le rang est la
-// récompense principale du joueur, il doit se voir immédiatement à
-// l'ouverture. Le reste de la fiche est organisé en onglets (inspiré de
+// Fiche exercice — 2e itération (2026-07-29). Le Hero (média + record)
+// reste toujours visible au-dessus, sans scroll. Le reste de la fiche est organisé en onglets (inspiré de
 // "Mes aliments" — @/components/ui/tabs) plutôt qu'un long scroll unique.
 // Un onglet dont le contenu serait entièrement vide n'apparaît pas — aucune
 // section vide affichée, jamais de donnée inventée (voir composants de
@@ -81,7 +79,7 @@ export function ExerciseSheet({
   // Actions contextuelles (menu "..." + CTA) — construites une seule fois à
   // partir des callbacks fournis par l'appelant (Catalogue/Picker). Aucune
   // action ⇒ aucun bouton, comportement identique aux 3 autres appelants
-  // (WorkoutCard, ExerciseRankStrip, ActiveWorkoutView) qui ne passent pas
+  // (WorkoutCard, ExerciseRecordStrip, ActiveWorkoutView) qui ne passent pas
   // `actions`.
   const primaryActionLabel = actions?.onAddToActiveWorkout
     ? "Ajouter à la séance en cours"
@@ -245,7 +243,7 @@ export function ExerciseSheet({
                 "calc(var(--bottom-nav-height, 5.75rem) + env(safe-area-inset-bottom) + 2rem)",
             }}
           >
-            {/* Hero — média + rang, toujours visible en premier, avant tout scroll */}
+            {/* Hero — média + record, toujours visible en premier, avant tout scroll */}
             <ExerciseHero
               exerciseName={exerciseName}
               media={catalog?.media ?? []}

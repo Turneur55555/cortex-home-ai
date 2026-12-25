@@ -9,9 +9,6 @@ import type { SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 const shareImage = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/share/shareImage", () => ({ shareImage }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/hooks/useUserStats", () => ({
-  useUserStats: () => ({ data: { xp: 0, level: 1, total_actions: 0 } }),
-}));
 
 import { SessionRecapScreen } from "./SessionRecapScreen";
 
@@ -63,10 +60,10 @@ describe("SessionRecapScreen — le partage signé « Cortex » (G28)", () => {
     expect(document.body.textContent).not.toMatch(/icortex/i);
   });
 
-  it("le rang n'est pas répété dans le pied : la carte porte déjà son bandeau Rang/Grade", () => {
-    const cardImages = exportNode().querySelectorAll("img").length;
-    // Une illustration de rang (celle du bandeau de la carte) — pas de médaillon en plus.
-    expect(cardImages).toBe(1);
+  it("ni rang, ni grade, ni image : la carte ne porte que les faits de la séance", () => {
+    expect(exportNode().querySelectorAll("img")).toHaveLength(0);
+    expect(exportNode().textContent).not.toMatch(/rang|grade|XP/i);
+    expect(exportNode().textContent).toContain("Développé militaire");
   });
 
   it("Partager capture le nœud 9:16 avec le texte signé et le nom de fichier", async () => {

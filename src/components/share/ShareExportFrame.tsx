@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { ShareSignature, type SignatureRank } from "@/components/share/ShareSignature";
+import { ShareSignature } from "@/components/share/ShareSignature";
 
 /** Une image exportée fait 540×960 CSS — 1080×1920 après `pixelRatio: 2`. */
 export const EXPORT_WIDTH = 540;
@@ -15,11 +15,9 @@ export const EXPORT_BACKGROUND = "#050505";
  */
 export function ShareExportFrame({
   exportRef,
-  rank,
   children,
 }: {
   exportRef: Ref<HTMLDivElement>;
-  rank?: SignatureRank | null;
   children: React.ReactNode;
 }) {
   return (
@@ -34,7 +32,7 @@ export function ShareExportFrame({
         style={{ background: "linear-gradient(180deg, #0a0908 0%, #050505 100%)" }}
       >
         {children}
-        <ShareSignature rank={rank} />
+        <ShareSignature />
       </div>
     </div>
   );

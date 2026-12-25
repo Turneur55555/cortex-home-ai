@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { BRAND_NAME } from "@/lib/brand";
-import { rankShareCopy, sessionShareCopy, weekShareCopy } from "@/lib/share/shareCopy";
+import { recordShareCopy, sessionShareCopy, weekShareCopy } from "@/lib/share/shareCopy";
 
 const week = { weekStart: "2026-09-21", weekNumber: 39, sessions: 5, sets: 68, volumeKg: 18420 };
-const rank = {
-  rankKey: "guerrier",
-  rankLabel: "Guerrier",
-  grade: "Vétéran",
-  exerciseName: "Squat",
-};
+const record = { exerciseName: "Squat", weight: 82.5, reps: 5 };
 
 describe("shareCopy — chaque carte signe sous le même nom", () => {
   it("le nom du produit est « Cortex »", () => {
@@ -18,7 +13,7 @@ describe("shareCopy — chaque carte signe sous le même nom", () => {
   it.each([
     ["séance", sessionShareCopy({ totalSets: 15, totalVolumeKg: 4120 })],
     ["semaine", weekShareCopy(week)],
-    ["rang", rankShareCopy(rank)],
+    ["record", recordShareCopy(record)],
   ])("%s : titre ou texte signé « Cortex », jamais l'ancienne graphie", (_name, copy) => {
     const all = `${copy.title} ${copy.text}`;
     expect(all).toContain("Cortex");
@@ -64,12 +59,11 @@ describe("shareCopy — chaque carte signe sous le même nom", () => {
     });
   });
 
-  describe("rang", () => {
-    it("grade, exercice, signature", () => {
-      const copy = rankShareCopy(rank);
-      expect(copy.title).toBe("Guerrier — Vétéran — Squat");
-      expect(copy.text).toBe("Rang Guerrier — Vétéran sur Cortex 💪");
-      expect(copy.filename).toBe("cortex-guerrier.png");
+  it("record : exercice, charge exacte (jamais arrondie) et répétitions", () => {
+    expect(recordShareCopy(record)).toEqual({
+      title: "Record battu — Cortex",
+      text: "Squat : 82,5 kg × 5 💪",
+      filename: "cortex-record.png",
     });
   });
 });

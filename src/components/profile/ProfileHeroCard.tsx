@@ -2,22 +2,13 @@ import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 
-import { RankIllustration } from "@/components/rpg/RankIllustration";
 import { PlayerRadar } from "@/components/rpg/playerCard/PlayerRadar";
 import { EASE_OUT } from "@/components/rpg/premium/tokens";
-import {
-  rankFlagGlow,
-  rankGlowShadow,
-  rankMetallicGradient,
-  rankRingOutset,
-  rankTextGlow,
-  rankThemeByKey,
-} from "@/components/rpg/rankTheme";
+import { APP_THEME as theme, metallicGradient, textGlow } from "@/components/rpg/appTheme";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { usePlayerCard } from "@/hooks/usePlayerCard";
 import { useProfile } from "@/hooks/useProfile";
-import { useUserStats } from "@/hooks/useUserStats";
 import {
   PLAYER_GROUP_CODES,
   formatKgRepsFr,
@@ -26,7 +17,6 @@ import {
   type PlayerGroup,
   type PlayerStat,
 } from "@/lib/fitness/rpg/playerCard";
-import { titleProgressForXp } from "@/lib/fitness/rpg/titleProgress";
 
 /** Silhouette de la carte (300 × 420) : coins hauts chanfreinés, pointe de blason en bas. */
 const CARD_PATH =
@@ -39,18 +29,17 @@ const RIGHT: PlayerGroup[] = ["bras", "jambes", "abdos"];
  *
  * Ta photo, ta note globale, tes 6 stats avec leur jauge, le radar contre toi-même il y a 30 jours,
  * et la marque exacte à battre pour chaque +1. Toute la règle (farm, paliers, points) vit dans
- * `lib/fitness/rpg/playerCard.ts`. Le rang reste le blason de la carte, via `RankIllustration`, et
- * teinte toute la matière via `rankTheme.ts`.
+ * `lib/fitness/rpg/playerCard.ts`. C'est la SEULE progression affichée par l'app : ni rang, ni grade,
+ * ni XP (retirés le 25/12/2026).
  *
  * Toucher la carte ouvre la fiche complète (page Progression).
  */
 export function ProfileHeroCard() {
   const { user } = useAuth();
   const { pseudo, avatarUrl } = useProfile(user?.email?.split("@")[0] ?? "Toi");
-  const { data: userStats } = useUserStats();
   const { isLoading, card } = usePlayerCard();
 
-  if (!card || !userStats) {
+  if (!card) {
     return (
       <section aria-busy={isLoading} className="mb-4">
         <Skeleton className="mx-auto h-[420px] w-[300px] rounded-[24px]" />
@@ -58,9 +47,6 @@ export function ProfileHeroCard() {
     );
   }
 
-  const rankKey = titleProgressForXp(userStats.xp).title.key;
-  const rankLabel = titleProgressForXp(userStats.xp).title.label;
-  const theme = rankThemeByKey(rankKey);
   const gain = card.overall - card.overall30;
   const empty = card.startDate === null;
 
@@ -105,7 +91,7 @@ export function ProfileHeroCard() {
               `linear-gradient(168deg, color-mix(in oklch, ${theme.primary} 28%, oklch(0.16 0.01 70)) 0%, oklch(0.13 0.01 70) 42%, oklch(0.09 0.005 70) 100%)`,
           }}
         >
-          {/* Portrait : ta photo de profil ; à défaut, l'illustration de ton rang. */}
+          {/* Portrait : ta photo de profil ; à défaut, ton initiale. */}
           {avatarUrl ? (
             <img
               src={avatarUrl}
@@ -118,32 +104,27 @@ export function ProfileHeroCard() {
               }}
             />
           ) : (
-            <div className="absolute left-[110px] top-[24px] h-[200px] w-[160px] opacity-90">
-              <RankIllustration rankKey={rankKey} label={rankLabel} className="h-full w-full" />
+            <div
+              aria-hidden
+              className="font-card absolute left-[110px] top-[40px] grid h-[160px] w-[160px] place-items-center rounded-full text-[92px] font-black"
+              style={{ color: theme.secondary, background: "rgba(255,255,255,0.05)" }}
+            >
+              {pseudo.charAt(0).toUpperCase()}
             </div>
           )}
 
           <div
             className="font-card absolute left-[22px] top-[18px] text-[70px] font-black leading-[0.8] tracking-tight"
             style={{
-              backgroundImage: rankMetallicGradient(theme),
+              backgroundImage: metallicGradient(theme),
               WebkitBackgroundClip: "text",
               backgroundClip: "text",
               color: "transparent",
-              filter: rankFlagGlow(theme.glow, 6),
+              filter: `drop-shadow(0 0 6px ${theme.glow})`,
             }}
           >
             {card.overall}
           </div>
-          <div
-            className="absolute left-[27px] top-[84px] h-[52.5px] w-[42px] overflow-hidden rounded-md bg-black"
-            style={{
-              boxShadow: `${rankRingOutset(theme.secondary, "bf")}, ${rankGlowShadow(theme.glow, 4, 14, 0)}`,
-            }}
-          >
-            <RankIllustration rankKey={rankKey} label={rankLabel} className="h-full w-full" />
-          </div>
-
           <div className="absolute inset-x-0 top-[226px] flex items-center gap-3 px-[26px]">
             <i
               className="h-px flex-1"
@@ -151,7 +132,7 @@ export function ProfileHeroCard() {
             />
             <span
               className="font-card whitespace-nowrap text-[31px] font-extrabold uppercase tracking-[0.12em]"
-              style={{ color: theme.text, textShadow: rankTextGlow(theme.glow, 18) }}
+              style={{ color: theme.text, textShadow: textGlow(theme.glow, 18) }}
             >
               {pseudo.length > 12 ? `${pseudo.slice(0, 11)}…` : pseudo}
             </span>

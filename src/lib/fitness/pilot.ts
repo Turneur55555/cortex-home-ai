@@ -7,8 +7,8 @@
  * qu'on y propose et de ce qu'on en dit vit ici ; l'écran (`components/fitness/pilot/`) affiche.
  *
  * ── Un seul objectif par série ──
- * L'écran d'avant en montrait quatre à la fois (points du fantôme, marque à battre, prochain
- * grade, charge préremplie). Ici une phrase, tirée de l'historique : ce qui a été fait, et le plus
+ * L'écran d'avant en montrait quatre à la fois (points du fantôme, marque à battre, palier
+ * suivant, charge préremplie). Ici une phrase, tirée de l'historique : ce qui a été fait, et le plus
  * petit pas qui fait mieux. Jamais une charge à soulever « parce que l'app le dit ».
  *
  * ── Des chiffres vrais ──

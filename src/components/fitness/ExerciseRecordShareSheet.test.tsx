@@ -2,8 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { RANK_TIERS, type RankState } from "@/lib/fitness/exerciseRanks";
-import { gradeName } from "@/lib/fitness/rpg/grade";
 
 /**
  * L'affiche de record partagée. Ce test existe parce que, du 31/07/2026 à la remise en état, cette
@@ -18,18 +16,9 @@ const shareImage = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/share/shareImage", () => ({ shareImage }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { ExerciseRankShareSheet } from "./ExerciseRankShareSheet";
+import { ExerciseRecordShareSheet } from "./ExerciseRecordShareSheet";
 
-const GUERRIER = RANK_TIERS.find((tier) => tier.key === "guerrier")!;
-const RANK: RankState = {
-  tierIndex: 6,
-  rank: GUERRIER,
-  levelInRank: 2,
-  xp: 40,
-  progress: 0.4,
-  isMax: false,
-};
-const BEST = { tonnage: 4800, weight: 120, reps: 5, oneRM: 140 };
+const BEST = { weight: 122.5, reps: 5, oneRM: 140 };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -42,9 +31,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   act(() =>
-    root.render(
-      <ExerciseRankShareSheet exerciseName="Squat" rank={RANK} best={BEST} onClose={onClose} />,
-    ),
+    root.render(<ExerciseRecordShareSheet exerciseName="Squat" best={BEST} onClose={onClose} />),
   );
 });
 
@@ -63,40 +50,36 @@ const click = async (button: HTMLButtonElement) =>
     button.click();
   });
 
-describe("ExerciseRankShareSheet — ce que contient l'affiche", () => {
-  it("l'illustration OFFICIELLE du rang, et aucun montage de diagnostic", () => {
-    expect(body().querySelector('img[alt="Illustration du rang Guerrier"]')).not.toBeNull();
-    expect(body().querySelectorAll("img")).toHaveLength(1);
-    expect(body().innerHTML).not.toMatch(/placehold\.co|colosse\.webp|DEBUG|lime/i);
-    expect(body().textContent).not.toMatch(/\(brut\)|contrôle externe|naturalWidth/i);
+describe("ExerciseRecordShareSheet — ce que contient l'affiche", () => {
+  it("aucune image, aucun montage de diagnostic, ni rang ni grade", () => {
+    expect(body().querySelectorAll("img")).toHaveLength(0);
+    expect(body().innerHTML).not.toMatch(/placehold\.co|DEBUG|lime/i);
+    expect(body().textContent).not.toMatch(/\brang\b|\bgrade\b/i);
   });
 
-  it("le nom de l'exercice, le grade et le record, tels quels", () => {
+  it("le nom de l'exercice et le record, tels quels", () => {
     const text = body().textContent ?? "";
     expect(text).toContain("Squat");
-    expect(text).toContain(gradeName("guerrier", 2));
-    expect(text).toContain("120");
+    expect(text).toContain("122,5");
     expect(text).toContain("Record battu");
   });
 });
 
-describe("ExerciseRankShareSheet — le partage", () => {
-  it("la carte capturée est signée « Cortex » et porte l'illustration", async () => {
+describe("ExerciseRecordShareSheet — le partage", () => {
+  it("la carte capturée est signée « Cortex »", async () => {
     await click(buttonByText("Partager"));
     expect(shareImage).toHaveBeenCalledTimes(1);
     const node = shareImage.mock.calls[0][0] as HTMLElement;
     expect(node.textContent).toContain("Cortex");
     expect(node.textContent).toContain("Squat");
-    expect(node.querySelector("img")).not.toBeNull();
   });
 
-  it("Partager : texte signé, fichier cortex-<rang>.png, cacheBust conservé", async () => {
+  it("Partager : texte signé, fichier cortex-record.png, cacheBust conservé", async () => {
     await click(buttonByText("Partager"));
-    const grade = gradeName("guerrier", 2);
     expect(shareImage.mock.calls[0][1]).toEqual({
-      title: `Guerrier — ${grade} — Squat`,
-      text: `Rang Guerrier — ${grade} sur Cortex 💪`,
-      filename: "cortex-guerrier.png",
+      title: "Record battu — Cortex",
+      text: "Squat : 122,5 kg × 5 💪",
+      filename: "cortex-record.png",
       cacheBust: true,
       backgroundColor: "#050505",
     });

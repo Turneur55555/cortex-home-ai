@@ -40,8 +40,8 @@ export function useBodyMeasurements() {
   });
 }
 
-/** Tant qu'aucune pesée n'existe : un poids plausible, pour le rang et la silhouette de séance. */
-export const DEFAULT_BODYWEIGHT_KG = 75;
+/** Tant qu'aucune pesée n'existe : un poids plausible, pour la silhouette de séance. */
+const DEFAULT_BODYWEIGHT_KG = 75;
 
 /** Le dernier poids connu, en kilos. */
 export function useBodyweightKg(): number {

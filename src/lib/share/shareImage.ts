@@ -3,7 +3,7 @@ import { toPng } from "html-to-image";
 /**
  * G28 — LA CAPTURE ET LE PARTAGE D'UNE IMAGE, UNE SEULE FOIS POUR TOUTES LES CARTES.
  *
- * Avant, la fin de séance et l'affiche de rang portaient chacune leur copie de ce code (capture →
+ * Avant, la fin de séance et l'affiche de record portaient chacune leur copie de ce code (capture →
  * blob → partage natif → repli en téléchargement), avec deux comportements qui divergeaient en
  * silence. Un troisième moment partageable (la semaine) en aurait fait une troisième copie.
  *
