@@ -112,7 +112,6 @@ describe("BottomNav — l'onglet allumé (E20 : Séances porte deux étages)", (
     ["/nutrition", ["nav-nutrition"]],
     ["/profil", ["nav-profil"]],
     ["/corps?onglet=sante", ["nav-profil"]], // Corps est rangé dans Profil (E19)
-    ["/rapports", []],
   ])("sur %s : %j", async (path, expected) => {
     await render(path);
     expect(current()).toEqual(expected);

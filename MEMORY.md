@@ -19,6 +19,19 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-25 — Exercices perso, valeurs pour 100 g, trois pages retirées
+- **Exercices perso** : depuis le 29/08, chaque exercice inconnu tentait d'entrer dans le catalogue commun,
+  refus silencieux de la base. Il va maintenant dans `user_exercise_reference`, avec son groupe déduit du nom
+  (`catalogGroupOf`) ; sa fiche le lit. Ajouté en séance, il garde la référence de son historique. « Avant-bras » rejoint les groupes du catalogue.
+- **Valeurs pour 100 g** (données, compte de Nathan seulement) : 151 lignes du journal de juin à novembre portaient
+  les valeurs de la portion. Poids lu dans le nom ou dans une autre saisie du même aliment ; 5 aliments perso
+  corrigés. Calories des journées inchangées (contrôlé dans la transaction). Plats de restaurant sans poids :
+  valeur pour 100 g vidée. Anciennes valeurs : `data_backups`, `payload->>'kind' = 'correction_valeurs_100g'`.
+  Le second compte a le même défaut, non touché.
+- **Retirés** : Planning de repas, Liste de courses, Rapports (IA). Tables et fonction `generate-weekly-report`
+  restent en base, sans appelant.
+- **Accueil** : la tuile « Tenue du jour » est retirée, à la demande de Nathan. La tenue reste dans Dressing.
+
 ## 2026-12-25 — Rang et grades retirés partout
 Demande de Nathan : « Supprime partout le rang et les grades ». Avec la carte joueur, ils faisaient doublon.
 - **Retirés** : rang et grades du joueur, rang de chaque exercice (fanions, « prochain grade », montée de

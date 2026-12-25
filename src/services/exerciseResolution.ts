@@ -4,7 +4,7 @@
 //
 // Résout un libellé texte (généré par un moteur, ou saisi librement par
 // l'utilisateur) vers un `exercise_id` stable dans `exercise_reference`,
-// en créant l'entrée si elle n'existe pas encore pour cette discipline.
+// un exercice inconnu étant rangé dans le catalogue personnel (voir resolveExerciseId).
 //
 // Étape 2 (double écriture) : ce service est appelé EN PLUS du chemin
 // d'écriture par libellé existant — aucun chemin de LECTURE ne change
@@ -12,20 +12,11 @@
 // nullable partout ; une erreur de résolution ne doit jamais bloquer
 // l'écriture principale (voir `tryResolveExerciseId`).
 //
-// Concurrence : s'appuie sur la contrainte unique (discipline_id, name)
-// posée sur exercise_reference en Étape 0. L'upsert ciblé sur ces deux
-// colonnes est donc idempotent : deux appels concurrents pour le même
-// (discipline, libellé canonique exact) convergent vers la même ligne
-// sans dupliquer, et aucune autre colonne (description/media/config/
-// aliases/is_active/category) n'est jamais écrasée par un appel de
-// résolution.
-//
 // Étape 3 — règle de normalisation anti-doublon de casse : avant de créer
 // une nouvelle référence, on cherche d'abord une référence existante dans
 // la même discipline dont le nom est identique À LA CASSE PRÈS (ex.
 // "squat" doit retrouver "Squat", pas créer une seconde ligne). Si elle
-// existe, elle est réutilisée telle quelle (jamais renommée). Sinon, une
-// nouvelle référence est créée avec le libellé canonique (voir ci-dessous).
+// existe, elle est réutilisée telle quelle (jamais renommée).
 // Cette même règle est appliquée par le script de backfill historique
 // (supabase/scripts/phase3_step3_backfill_historique.sql) — voir
 // docs/phase3-backfill-log.md pour le détail et la justification.
@@ -47,6 +38,7 @@
 // future générant ce type de variantes, sans logique dispersée.
 // ============================================================
 
+import { catalogGroupOf } from "@/lib/fitness/muscleMapping";
 import { supabase } from "@/integrations/supabase/client";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { getIsOnline } from "@/lib/offline/networkStatus";
@@ -108,43 +100,54 @@ export function canonicalizeExerciseLabel(rawLabel: string): string {
 }
 
 /**
- * Résout (ou crée) l'exercise_id correspondant à `label` pour `discipline`.
- * Retourne `null` si le libellé est vide après trim (rien à résoudre).
- * Lève une erreur Supabase en cas d'échec réseau/RLS — à la charge de
- * l'appelant de décider si cela doit bloquer l'écriture principale (pour
- * Étape 2, la réponse est non : voir commentaire d'en-tête).
+ * `exercise_reference.id` correspondant à `label` pour `discipline`, ou `null` si le catalogue commun ne
+ * le connaît pas.
+ *
+ * Le catalogue commun est en LECTURE SEULE pour l'app depuis le 29/08/2026 (CTX-06) : y créer une ligne
+ * est toujours refusé par la base. Un exercice inconnu est donc rangé dans le catalogue PERSONNEL
+ * (`user_exercise_reference`) et garde son nom pour identité (`identityKey`).
  */
 export async function resolveExerciseId(
   discipline: DisciplineId,
   label: string,
 ): Promise<string | null> {
-  const trimmed = label.trim();
-  if (!trimmed) return null;
-  const name = canonicalizeExerciseLabel(trimmed);
+  const name = canonicalizeExerciseLabel(label.trim());
   if (!name) return null;
 
-  // 1) Recherche insensible à la casse : ne jamais créer de doublon d'un
-  // exercice déjà référencé sous une autre casse.
-  const { data: existing, error: lookupError } = await supabase
+  const { data: existing, error } = await supabase
     .from("exercise_reference")
     .select("id")
     .eq("discipline_id", discipline)
     .ilike("name", escapeForIlike(name))
     .maybeSingle();
-  if (lookupError) throw lookupError;
+  if (error) throw error;
   if (existing?.id) return existing.id;
 
-  // 2) Aucune correspondance : création avec le libellé canonique.
-  const { data, error } = await supabase
-    .from("exercise_reference")
-    .upsert(
-      { discipline_id: discipline, name },
-      { onConflict: "discipline_id,name", ignoreDuplicates: false },
-    )
+  await savePersonalExercise(discipline, name);
+  return null;
+}
+
+/** Range un exercice inconnu du catalogue commun dans celui de l'utilisateur ; déjà rangé, rien ne change. */
+async function savePersonalExercise(discipline: DisciplineId, name: string): Promise<void> {
+  const { data: known, error: lookupError } = await supabase
+    .from("user_exercise_reference")
     .select("id")
-    .single();
-  if (error) throw error;
-  return data?.id ?? null;
+    .eq("discipline_id", discipline)
+    .ilike("name", escapeForIlike(name))
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (known) return;
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return;
+  const { error } = await supabase.from("user_exercise_reference").insert({
+    user_id: userId,
+    discipline_id: discipline,
+    name,
+    category: discipline === "muscu" ? catalogGroupOf(name) : null,
+  });
+  // 23505 : un autre appel vient de le créer, c'est ce qu'on voulait.
+  if (error && error.code !== "23505") throw error;
 }
 
 /** Au-delà, l'écriture part sans l'identité : on ne fait pas attendre quelqu'un devant sa barre. */

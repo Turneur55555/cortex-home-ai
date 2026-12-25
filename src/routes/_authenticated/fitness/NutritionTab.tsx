@@ -6,7 +6,6 @@ import {
   Apple,
   Barcode,
   Calendar,
-  CalendarRange,
   Camera,
   Check,
   ChevronLeft,
@@ -22,7 +21,6 @@ import {
   Pill,
   Plus,
   Search,
-  ShoppingCart,
   Sparkles,
   Target,
   Trash2,
@@ -71,7 +69,6 @@ import type { MealSlug } from "@/lib/nutrition/meals";
 import { BarcodeScannerSheet } from "@/components/BarcodeScannerSheet";
 import { MealScanSheet } from "@/components/fitness/MealScanSheet";
 import { FoodLibrarySheet } from "@/components/fitness/FoodLibrarySheet";
-import { MealPlanSheet } from "@/components/fitness/MealPlanSheet";
 import { GoalsSheet } from "@/components/fitness/GoalsSheet";
 import { NutritionAnalysisSheet } from "@/components/fitness/NutritionAnalysisSheet";
 import { WeightEditModal } from "@/components/fitness/WeightEditModal";
@@ -79,7 +76,6 @@ import { NutritionHistorySheet } from "@/components/fitness/NutritionHistoryShee
 import { VoiceLogSheet } from "@/components/fitness/VoiceLogSheet";
 import { RecipeImportSheet } from "@/components/fitness/RecipeImportSheet";
 import { RecipesListSheet } from "@/components/fitness/RecipesListSheet";
-import { ShoppingListSheet } from "@/components/fitness/ShoppingListSheet";
 import { SwipeableNutritionItem } from "@/components/fitness/SwipeableNutritionItem";
 import { useCreateSavedMeal } from "@/hooks/use-saved-meals";
 import { getWeightBadge } from "@/lib/nutrition/utils";
@@ -227,7 +223,6 @@ export function NutritionTab({
   // d'un repas : il est pré-sélectionné au lieu d'un repas deviné.
   const [aiSlot, setAiSlot] = useState<MealSlug | null>(initialPhoto ? DAY_COMPLETING_MEAL : null);
   const [goalsOpen, setGoalsOpen] = useState(false);
-  const [planOpen, setPlanOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(initialPhoto);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [weightEditItem, setWeightEditItem] = useState<NutritionEntry | null>(null);
@@ -235,7 +230,6 @@ export function NutritionTab({
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [recipeImportOpen, setRecipeImportOpen] = useState(false);
   const [recipesListOpen, setRecipesListOpen] = useState(false);
-  const [shoppingListOpen, setShoppingListOpen] = useState(false);
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
   const createSavedMeal = useCreateSavedMeal();
   const [saveGroupKey, setSaveGroupKey] = useState<string | null>(null);
@@ -848,10 +842,8 @@ export function NutritionTab({
           else if (action === "voice") setVoiceOpen(true);
           else if (action === "import-recipe") setRecipeImportOpen(true);
           else if (action === "recipes") setRecipesListOpen(true);
-          else if (action === "shopping-list") setShoppingListOpen(true);
           else if (action === "analysis") setAnalysisOpen(true);
           else if (action === "history") setHistoryOpen(true);
-          else if (action === "plan") setPlanOpen(true);
           else if (action === "goals") setGoalsOpen(true);
           else if (action === "copy-yesterday") {
             // Une veille incomplète (sans dîner ni clôture) recopiée fabriquerait
@@ -882,7 +874,6 @@ export function NutritionTab({
         />
       )}
       {goalsOpen && <GoalsSheet current={goals ?? null} onClose={() => setGoalsOpen(false)} />}
-      {planOpen && <MealPlanSheet onClose={() => setPlanOpen(false)} />}
       {historyOpen && <NutritionHistorySheet onClose={() => setHistoryOpen(false)} />}
       {scanOpen && (
         <MealScanSheet onClose={() => setScanOpen(false)} date={date} initialMeal={aiSlot} />
@@ -896,7 +887,6 @@ export function NutritionTab({
       {recipesListOpen && (
         <RecipesListSheet date={date} onClose={() => setRecipesListOpen(false)} />
       )}
-      {shoppingListOpen && <ShoppingListSheet onClose={() => setShoppingListOpen(false)} />}
       {copyOpen && (
         <Portal>
           <div
@@ -1369,10 +1359,8 @@ type CommandAction =
   | "voice"
   | "import-recipe"
   | "recipes"
-  | "shopping-list"
   | "analysis"
   | "history"
-  | "plan"
   | "copy-yesterday"
   | "copy-day"
   | "goals";
@@ -1443,19 +1431,13 @@ const COMMAND_SECTIONS: CommandSection[] = [
     key: "tools",
     emoji: "🧠",
     title: "Outils",
-    description: "Analyse, historique, planning et objectifs nutritionnels.",
+    description: "Analyse, historique et objectifs nutritionnels.",
     items: [
       {
         action: "recipes",
         icon: Utensils,
         title: "Mes recettes",
         description: "Retrouver, modifier et journaliser tes recettes enregistrées.",
-      },
-      {
-        action: "shopping-list",
-        icon: ShoppingCart,
-        title: "Liste de courses",
-        description: "Voir et cocher ta liste de courses par rayon.",
       },
       {
         action: "analysis",
@@ -1468,12 +1450,6 @@ const COMMAND_SECTIONS: CommandSection[] = [
         icon: Clock,
         title: "Historique",
         description: "Consulter l'historique de tes repas passés.",
-      },
-      {
-        action: "plan",
-        icon: CalendarRange,
-        title: "Planning",
-        description: "Planifier tes repas de la semaine.",
       },
       {
         action: "copy-yesterday",

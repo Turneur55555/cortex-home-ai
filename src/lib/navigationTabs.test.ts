@@ -42,9 +42,7 @@ describe("isTabActive — quel onglet est allumé", () => {
     expect(activeTabs("/corpsX")).toEqual([]); // jamais un simple préfixe de texte
   });
 
-  it("un écran qui n'est dans aucun onglet n'en allume aucun (Rapports, Documents…)", () => {
-    expect(activeTabs("/rapports")).toEqual([]);
-    expect(activeTabs("/rapports/abc")).toEqual([]);
+  it("un écran qui n'est dans aucun onglet n'en allume aucun (Documents…)", () => {
     expect(activeTabs("/documents")).toEqual([]);
   });
 

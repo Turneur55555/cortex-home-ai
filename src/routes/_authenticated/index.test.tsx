@@ -34,9 +34,6 @@ vi.mock("@/components/profile/ProfileHeroCard", () => ({
 vi.mock("@/components/home/CorpsShortcutTile", () => ({
   CorpsShortcutTile: () => <a data-testid="corps-tile" href="/corps" />,
 }));
-vi.mock("@/components/home/TodayOutfitTile", () => ({
-  TodayOutfitTile: () => <section data-testid="outfit-tile" />,
-}));
 
 import { Route } from "./index";
 
@@ -65,7 +62,7 @@ const order = () =>
   );
 
 describe("Accueil — l'action d'abord, puis le Rang", () => {
-  it("À noter → Carte du jour → bandeau de la semaine → semaine → tes cours → carte de force → Corps → Tenue du jour", () => {
+  it("À noter → Carte du jour → bandeau de la semaine → semaine → tes cours → carte de force → Corps", () => {
     renderHome();
     expect(order()).toEqual([
       "to-note",
@@ -75,7 +72,6 @@ describe("Accueil — l'action d'abord, puis le Rang", () => {
       "course-week",
       "character-sheet",
       "corps-tile",
-      "outfit-tile",
     ]);
   });
 });

@@ -15,8 +15,8 @@ import { normalize } from "@/lib/fitness/exerciseCatalog";
 // Résolution par nom (ilike, sans wildcard = comparaison exacte insensible
 // à la casse) : même stratégie que resolveExerciseId
 // (services/exerciseResolution.ts), pour rester cohérent avec le reste du
-// domaine. Un exercice personnalisé (aucune ligne exercise_reference)
-// retourne simplement `null` — la fiche doit alors se contenter des
+// domaine. Un exercice personnel (`user_exercise_reference`) ne donne que son
+// groupe ; un nom inconnu partout donne `null` — la fiche se contente alors des
 // données de progression, jamais planter ni inventer de contenu.
 // ============================================================
 
@@ -179,7 +179,26 @@ export function useExerciseCatalogEntry(exerciseName: string | null | undefined)
         .ilike("name", escapeForIlike(exerciseName.trim()))
         .maybeSingle();
       if (error) throw error;
-      if (!rawRow) return null;
+      if (!rawRow) {
+        // Exercice personnel : on en connaît le groupe, rien d'autre (ni média, ni consigne inventée).
+        const { data: own, error: ownError } = await supabase
+          .from("user_exercise_reference")
+          .select("category")
+          .eq("discipline_id", "muscu")
+          .ilike("name", escapeForIlike(exerciseName.trim()))
+          .maybeSingle();
+        if (ownError) throw ownError;
+        if (!own) return null;
+        return {
+          category: own.category,
+          aliases: [],
+          description: null,
+          equipment: null,
+          instructionSteps: [],
+          media: [],
+          variants: [],
+        };
+      }
       const row = rawRow as {
         id: string;
         name: string;

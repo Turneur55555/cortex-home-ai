@@ -156,7 +156,7 @@ appliquées par Nathan, plus aucun t-shirt manches courtes seul proposé en nove
 3. **Rien n'est supprimé** : « Générer » devient le Composer (étape 2), `/dressing/historique`
    rejoint l'onglet Style (redirection avant rendu, un lien existant ne casse jamais),
    `/dressing/semaine` reste (ouvert depuis la bande).
-4. **Tuile Accueil** (`TodayOutfitTile`) : même `OutfitLook`, même bouton.
+4. **Tuile Accueil** : retirée le 25/12/2026, à la demande de Nathan.
 
 Tests : rendu `OutfitLook` (catégories manquantes), redirections, tuile invisible si dressing
 vide (comportement actuel conservé). Sortie : test de la capture d'écran passé sur iPhone.

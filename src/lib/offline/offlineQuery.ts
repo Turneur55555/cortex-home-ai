@@ -10,7 +10,7 @@ import type { NetworkMode, Query, QueryMeta } from "@tanstack/react-query";
  * met une query EN PAUSE tant que `navigator.onLine` est faux : sa `queryFn`
  * n'est jamais appelée. C'est le bon défaut pour une query qui n'a de sens
  * qu'avec le réseau, mais c'est FAUX pour les queries offline-first du projet
- * (`useRecipes`, `useNutrition`, `useShoppingList`, `useWorkouts`...) : leur
+ * (`useRecipes`, `useNutrition`, `useWorkouts`...) : leur
  * `queryFn` ne fait qu'un rafraîchissement serveur BEST-EFFORT (déjà gardé
  * par `getIsOnline()` + `try/catch`) avant de lire le store local via
  * `createOfflineRepository`. Mise en pause, elle ne lit jamais IndexedDB :

@@ -14,6 +14,7 @@ export const CATALOG_GROUPS: string[] = [
   "Épaules",
   "Biceps",
   "Triceps",
+  "Avant-bras",
   "Jambes",
   "Fessiers",
   "Abdominaux",

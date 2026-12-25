@@ -9,8 +9,7 @@
  * Aucune tâche planifiée ne remplit la table `weekly_reports`. Une dérivation locale est
  * offline-first, immédiate, rétroactive (toute l'histoire a ses semaines) et ne peut pas
  * diverger des séances — exactement le principe du plan (B06).
- * Le système existant (`/rapports`, `weekly_reports`, `generate-weekly-report`) n'est pas
- * touché : c'est un autre produit (bilan IA avec nutrition et corps, à la demande).
+ * Les anciens « Rapports » écrits par l'IA ont été retirés de l'app le 26/12/2026.
  *
  * ── Des faits, jamais une estimation ──
  * Chaque chiffre se lit dans les séances. Aucune phrase générique, aucune félicitation

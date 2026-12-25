@@ -114,3 +114,26 @@ export function exerciseToMuscles(exerciseName: string): MuscleId[] {
   }
   return [];
 }
+
+const CATALOG_GROUP: Record<MuscleId, string> = {
+  pectoraux: "Pectoraux",
+  dos: "Dos",
+  lombaires: "Dos",
+  epaules: "Épaules",
+  trapeze: "Épaules",
+  biceps: "Biceps",
+  triceps: "Triceps",
+  "avant-bras": "Avant-bras",
+  abdos: "Abdominaux",
+  obliques: "Abdominaux",
+  quadriceps: "Jambes",
+  ischio: "Jambes",
+  fessiers: "Fessiers",
+  mollets: "Mollets",
+};
+
+/** Groupe du catalogue (`CATALOG_GROUPS`) d'un exercice, d'après son nom ; `null` si rien ne le dit. */
+export function catalogGroupOf(exerciseName: string): string | null {
+  const [main] = exerciseToMuscles(exerciseName);
+  return main ? CATALOG_GROUP[main] : null;
+}

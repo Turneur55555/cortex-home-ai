@@ -27,12 +27,10 @@ import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCorpsRouteImport } from './routes/_authenticated/corps'
 import { Route as AuthenticatedChroniquesRouteImport } from './routes/_authenticated/chroniques'
 import { Route as AuthenticatedSemaineIndexRouteImport } from './routes/_authenticated/semaine/index'
-import { Route as AuthenticatedRapportsIndexRouteImport } from './routes/_authenticated/rapports/index'
 import { Route as AuthenticatedLivresIndexRouteImport } from './routes/_authenticated/livres/index'
 import { Route as AuthenticatedFitnessIndexRouteImport } from './routes/_authenticated/fitness/index'
 import { Route as AuthenticatedDressingIndexRouteImport } from './routes/_authenticated/dressing/index'
 import { Route as AuthenticatedSemaineWeekStartRouteImport } from './routes/_authenticated/semaine/$weekStart'
-import { Route as AuthenticatedRapportsIdRouteImport } from './routes/_authenticated/rapports/$id'
 import { Route as AuthenticatedLivresAjouterRouteImport } from './routes/_authenticated/livres/ajouter'
 import { Route as AuthenticatedDressingVestiaireRouteImport } from './routes/_authenticated/dressing/vestiaire'
 import { Route as AuthenticatedDressingSemaineRouteImport } from './routes/_authenticated/dressing/semaine'
@@ -140,12 +138,6 @@ const AuthenticatedSemaineIndexRoute =
     path: '/semaine/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedRapportsIndexRoute =
-  AuthenticatedRapportsIndexRouteImport.update({
-    id: '/rapports/',
-    path: '/rapports/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedLivresIndexRoute =
   AuthenticatedLivresIndexRouteImport.update({
     id: '/livres/',
@@ -170,11 +162,6 @@ const AuthenticatedSemaineWeekStartRoute =
     path: '/semaine/$weekStart',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedRapportsIdRoute = AuthenticatedRapportsIdRouteImport.update({
-  id: '/rapports/$id',
-  path: '/rapports/$id',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedLivresAjouterRoute =
   AuthenticatedLivresAjouterRouteImport.update({
     id: '/livres/ajouter',
@@ -275,12 +262,10 @@ export interface FileRoutesByFullPath {
   '/dressing/semaine': typeof AuthenticatedDressingSemaineRoute
   '/dressing/vestiaire': typeof AuthenticatedDressingVestiaireRoute
   '/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
-  '/rapports/$id': typeof AuthenticatedRapportsIdRoute
   '/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
   '/dressing/': typeof AuthenticatedDressingIndexRoute
   '/fitness/': typeof AuthenticatedFitnessIndexRoute
   '/livres/': typeof AuthenticatedLivresIndexRoute
-  '/rapports/': typeof AuthenticatedRapportsIndexRoute
   '/semaine/': typeof AuthenticatedSemaineIndexRoute
   '/livres/$id/modifier': typeof AuthenticatedLivresIdModifierRoute
   '/livres/$id/': typeof AuthenticatedLivresIdIndexRoute
@@ -312,12 +297,10 @@ export interface FileRoutesByTo {
   '/dressing/semaine': typeof AuthenticatedDressingSemaineRoute
   '/dressing/vestiaire': typeof AuthenticatedDressingVestiaireRoute
   '/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
-  '/rapports/$id': typeof AuthenticatedRapportsIdRoute
   '/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
   '/dressing': typeof AuthenticatedDressingIndexRoute
   '/fitness': typeof AuthenticatedFitnessIndexRoute
   '/livres': typeof AuthenticatedLivresIndexRoute
-  '/rapports': typeof AuthenticatedRapportsIndexRoute
   '/semaine': typeof AuthenticatedSemaineIndexRoute
   '/livres/$id/modifier': typeof AuthenticatedLivresIdModifierRoute
   '/livres/$id': typeof AuthenticatedLivresIdIndexRoute
@@ -351,12 +334,10 @@ export interface FileRoutesById {
   '/_authenticated/dressing/semaine': typeof AuthenticatedDressingSemaineRoute
   '/_authenticated/dressing/vestiaire': typeof AuthenticatedDressingVestiaireRoute
   '/_authenticated/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
-  '/_authenticated/rapports/$id': typeof AuthenticatedRapportsIdRoute
   '/_authenticated/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
   '/_authenticated/dressing/': typeof AuthenticatedDressingIndexRoute
   '/_authenticated/fitness/': typeof AuthenticatedFitnessIndexRoute
   '/_authenticated/livres/': typeof AuthenticatedLivresIndexRoute
-  '/_authenticated/rapports/': typeof AuthenticatedRapportsIndexRoute
   '/_authenticated/semaine/': typeof AuthenticatedSemaineIndexRoute
   '/_authenticated/livres/$id/modifier': typeof AuthenticatedLivresIdModifierRoute
   '/_authenticated/livres/$id/': typeof AuthenticatedLivresIdIndexRoute
@@ -390,12 +371,10 @@ export interface FileRouteTypes {
     | '/dressing/semaine'
     | '/dressing/vestiaire'
     | '/livres/ajouter'
-    | '/rapports/$id'
     | '/semaine/$weekStart'
     | '/dressing/'
     | '/fitness/'
     | '/livres/'
-    | '/rapports/'
     | '/semaine/'
     | '/livres/$id/modifier'
     | '/livres/$id/'
@@ -427,12 +406,10 @@ export interface FileRouteTypes {
     | '/dressing/semaine'
     | '/dressing/vestiaire'
     | '/livres/ajouter'
-    | '/rapports/$id'
     | '/semaine/$weekStart'
     | '/dressing'
     | '/fitness'
     | '/livres'
-    | '/rapports'
     | '/semaine'
     | '/livres/$id/modifier'
     | '/livres/$id'
@@ -465,12 +442,10 @@ export interface FileRouteTypes {
     | '/_authenticated/dressing/semaine'
     | '/_authenticated/dressing/vestiaire'
     | '/_authenticated/livres/ajouter'
-    | '/_authenticated/rapports/$id'
     | '/_authenticated/semaine/$weekStart'
     | '/_authenticated/dressing/'
     | '/_authenticated/fitness/'
     | '/_authenticated/livres/'
-    | '/_authenticated/rapports/'
     | '/_authenticated/semaine/'
     | '/_authenticated/livres/$id/modifier'
     | '/_authenticated/livres/$id/'
@@ -612,13 +587,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSemaineIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/rapports/': {
-      id: '/_authenticated/rapports/'
-      path: '/rapports'
-      fullPath: '/rapports/'
-      preLoaderRoute: typeof AuthenticatedRapportsIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/livres/': {
       id: '/_authenticated/livres/'
       path: '/livres'
@@ -645,13 +613,6 @@ declare module '@tanstack/react-router' {
       path: '/semaine/$weekStart'
       fullPath: '/semaine/$weekStart'
       preLoaderRoute: typeof AuthenticatedSemaineWeekStartRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/rapports/$id': {
-      id: '/_authenticated/rapports/$id'
-      path: '/rapports/$id'
-      fullPath: '/rapports/$id'
-      preLoaderRoute: typeof AuthenticatedRapportsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/livres/ajouter': {
@@ -764,12 +725,10 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDressingSemaineRoute: typeof AuthenticatedDressingSemaineRoute
   AuthenticatedDressingVestiaireRoute: typeof AuthenticatedDressingVestiaireRoute
   AuthenticatedLivresAjouterRoute: typeof AuthenticatedLivresAjouterRoute
-  AuthenticatedRapportsIdRoute: typeof AuthenticatedRapportsIdRoute
   AuthenticatedSemaineWeekStartRoute: typeof AuthenticatedSemaineWeekStartRoute
   AuthenticatedDressingIndexRoute: typeof AuthenticatedDressingIndexRoute
   AuthenticatedFitnessIndexRoute: typeof AuthenticatedFitnessIndexRoute
   AuthenticatedLivresIndexRoute: typeof AuthenticatedLivresIndexRoute
-  AuthenticatedRapportsIndexRoute: typeof AuthenticatedRapportsIndexRoute
   AuthenticatedSemaineIndexRoute: typeof AuthenticatedSemaineIndexRoute
   AuthenticatedLivresIdModifierRoute: typeof AuthenticatedLivresIdModifierRoute
   AuthenticatedLivresIdIndexRoute: typeof AuthenticatedLivresIdIndexRoute
@@ -800,12 +759,10 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDressingSemaineRoute: AuthenticatedDressingSemaineRoute,
   AuthenticatedDressingVestiaireRoute: AuthenticatedDressingVestiaireRoute,
   AuthenticatedLivresAjouterRoute: AuthenticatedLivresAjouterRoute,
-  AuthenticatedRapportsIdRoute: AuthenticatedRapportsIdRoute,
   AuthenticatedSemaineWeekStartRoute: AuthenticatedSemaineWeekStartRoute,
   AuthenticatedDressingIndexRoute: AuthenticatedDressingIndexRoute,
   AuthenticatedFitnessIndexRoute: AuthenticatedFitnessIndexRoute,
   AuthenticatedLivresIndexRoute: AuthenticatedLivresIndexRoute,
-  AuthenticatedRapportsIndexRoute: AuthenticatedRapportsIndexRoute,
   AuthenticatedSemaineIndexRoute: AuthenticatedSemaineIndexRoute,
   AuthenticatedLivresIdModifierRoute: AuthenticatedLivresIdModifierRoute,
   AuthenticatedLivresIdIndexRoute: AuthenticatedLivresIdIndexRoute,

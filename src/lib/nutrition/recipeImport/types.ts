@@ -59,7 +59,7 @@ interface ImportedIngredient {
   unit: string;
   /** Masse normalisée en grammes quand elle est estimable. */
   grams: number | null;
-  /** Rayon de courses — best-effort IA, `null` si non déterminable (repli côté client, voir ingredientCategory.ts). */
+  /** Rayon de courses — best-effort IA, `null` si non déterminable. */
   category: IngredientCategory | null;
 }
 

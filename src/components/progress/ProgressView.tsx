@@ -91,7 +91,6 @@ export function ProgressView({
         <SheetSection minutes={progress.minutes} />
       </Fold>
       <Row to="/semaine" title="Tes semaines" detail="Le bilan de chaque semaine" />
-      <Row to="/rapports" title="Rapports" detail="Les analyses écrites" />
     </div>
   );
 }
@@ -332,15 +331,7 @@ function Fold({ title, detail, children }: { title: string; detail: string; chil
   );
 }
 
-function Row({
-  to,
-  title,
-  detail,
-}: {
-  to: "/semaine" | "/rapports";
-  title: string;
-  detail: string;
-}) {
+function Row({ to, title, detail }: { to: "/semaine"; title: string; detail: string }) {
   return (
     <Link
       to={to}

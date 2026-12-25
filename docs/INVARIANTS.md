@@ -341,6 +341,12 @@ pages peuvent doublonner une ligne et en omettre une autre.
 La base fait foi. Migration → merge → `npm run gen:types` → commit. **Jamais d'édition à la main.**
 → `docs/architecture/supabase-types-source-of-truth.md`
 
+### 4.2 bis Le catalogue commun d'exercices est en lecture seule
+
+`exercise_reference` ne s'écrit jamais depuis l'app (CTX-06) : la base refuse, sans message à l'écran.
+Un exercice inconnu va dans `user_exercise_reference` ; son identité reste son nom (`identityKey`).
+→ `src/services/exerciseResolution.ts` → vérifié par `exerciseResolution.test.ts`
+
 ### 4.3 L'export est complet, ou il échoue
 
 Toute table portant un `user_id` est exportée ou écartée exprès (`NOT_EXPORTED`), et lue jusqu'au

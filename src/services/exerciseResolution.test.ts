@@ -1,13 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ online: true, lookup: vi.fn() }));
+const h = vi.hoisted(() => ({
+  online: true,
+  lookup: vi.fn(),
+  insert: vi.fn(async (_table: string, _row: unknown) => ({ error: null as unknown })),
+}));
 vi.mock("@/lib/offline/networkStatus", () => ({ getIsOnline: () => h.online }));
 vi.mock("@/integrations/supabase/client", () => {
   const query = { select: () => query, eq: () => query, ilike: () => query, maybeSingle: h.lookup };
-  return { supabase: { from: () => query } };
+  return {
+    supabase: {
+      from: (table: string) => ({ ...query, insert: (row: unknown) => h.insert(table, row) }),
+      auth: { getSession: async () => ({ data: { session: { user: { id: "u1" } } } }) },
+    },
+  };
 });
 
-import { canonicalizeExerciseLabel, tryResolveExerciseId } from "./exerciseResolution";
+import {
+  canonicalizeExerciseLabel,
+  resolveExerciseId,
+  tryResolveExerciseId,
+} from "./exerciseResolution";
 
 describe("canonicalizeExerciseLabel", () => {
   it("retire un suffixe de fraction i/reps", () => {
@@ -80,5 +93,38 @@ describe("tryResolveExerciseId — ne fait jamais attendre un démarrage de séa
     const resolved = tryResolveExerciseId("muscu", "Squat");
     await vi.advanceTimersByTimeAsync(2_500);
     await expect(resolved).resolves.toBeNull();
+  });
+});
+
+describe("resolveExerciseId — un exercice inconnu va dans le catalogue personnel", () => {
+  const none = { data: null, error: null };
+  beforeEach(() => {
+    h.online = true;
+    h.lookup.mockReset();
+    h.insert.mockClear();
+  });
+
+  it("jamais d'écriture dans le catalogue commun : la base la refuse depuis le 29/08/2026", async () => {
+    h.lookup.mockResolvedValue(none);
+    await expect(resolveExerciseId("muscu", "Curl poignet haltères")).resolves.toBeNull();
+    expect(h.insert).toHaveBeenCalledTimes(1);
+    expect(h.insert).toHaveBeenCalledWith("user_exercise_reference", {
+      user_id: "u1",
+      discipline_id: "muscu",
+      name: "Curl poignet haltères",
+      category: "Avant-bras",
+    });
+  });
+
+  it("déjà dans le catalogue personnel : rien n'est réécrit", async () => {
+    h.lookup.mockResolvedValueOnce(none).mockResolvedValueOnce({ data: { id: "p" }, error: null });
+    await expect(resolveExerciseId("muscu", "Curl poignet haltères")).resolves.toBeNull();
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
+  it("deux créations en même temps : le doublon refusé par la base n'est pas une erreur", async () => {
+    h.lookup.mockResolvedValue(none);
+    h.insert.mockResolvedValueOnce({ error: { code: "23505" } });
+    await expect(resolveExerciseId("muscu", "Curl poignet haltères")).resolves.toBeNull();
   });
 });

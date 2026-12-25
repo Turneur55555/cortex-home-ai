@@ -3,7 +3,6 @@ import { CorpsShortcutTile } from "@/components/home/CorpsShortcutTile";
 import { CourseWeekCard } from "@/components/home/CourseWeekCard";
 import { ToNoteCard } from "@/components/home/ToNoteCard";
 import { TodayCard } from "@/components/home/TodayCard";
-import { TodayOutfitTile } from "@/components/home/TodayOutfitTile";
 import { WeekReportTeaser } from "@/components/week/WeekReportTeaser";
 import { WeekPlanCard } from "@/components/fitness/plan/WeekPlanCard";
 import { ProfileHeroCard } from "@/components/profile/ProfileHeroCard";
@@ -21,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/")({
 // Accueil : l'ACTION D'ABORD (décision de Nathan, 30/09/2026), puis ta carte.
 //   À noter (dîner d'hier, pesée ; invisible si rien ne manque, 25/12/2026) → Carte du jour → (bandeau « Ta semaine est prête », lundi et mardi) → ta semaine →
 //   tes cours (créneaux de la semaine, invisible sans modèle de cours, 05/11/2026) →
-//   ta carte → Corps → Tenue du jour (Dressing, invisible si vide).
+//   ta carte → Corps. La tenue du jour vit dans Dressing, plus ici (Nathan, 25/12/2026).
 // La carte joueur est la seule progression affichée par l'app ; Nathan l'a voulue
 // SOUS « Ton rythme » : d'abord quoi faire aujourd'hui et cette semaine, puis où l'on en est.
 // La Carte du jour dit quoi faire aujourd'hui, uniquement par des faits (voir
@@ -43,7 +42,6 @@ function HomePage() {
       <CourseWeekCard />
       <ProfileHeroCard />
       <CorpsShortcutTile />
-      <TodayOutfitTile />
     </main>
   );
 }

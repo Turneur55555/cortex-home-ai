@@ -33,7 +33,7 @@ import {
 } from "@/lib/fitness/sessionDuration";
 import type { ClosureDecision } from "@/lib/fitness/closureReview";
 import { summarizeExerciseSetsForHistory } from "@/lib/fitness/sets";
-import { indexExerciseHistory, startingSets } from "@/lib/fitness/startingSets";
+import { indexExerciseHistory, pastPerformances, startingSets } from "@/lib/fitness/startingSets";
 import { workoutsServerRefreshGate } from "@/lib/offline/workoutsRefreshWindow";
 import { requestSyncFlush } from "@/lib/offline/syncFlush";
 import { groupBy } from "@/lib/groupBy";
@@ -1456,12 +1456,19 @@ export function useAddExerciseToActiveWorkout() {
   const qc = useQueryClient();
   return useUserMutation(
     async (userId, { workoutId, name }: { workoutId: string; name: string }) => {
-      const exerciseReferenceId = await tryResolveExerciseId("muscu", name);
+      const resolvedId = await tryResolveExerciseId("muscu", name);
+      const history = indexExerciseHistory(await readWorkoutHistory(userId));
+      // Un nom absent du catalogue commun garde l'identité de son historique : son record le suit.
+      const exerciseReferenceId =
+        resolvedId ??
+        pastPerformances(history, { name }).find((past) => past.exerciseReferenceId)
+          ?.exerciseReferenceId ??
+        null;
       const cached = qc.getQueryData<ActiveWorkout | null>(ACTIVE_KEY);
       const known = startingSets({
         exercise: { name, exercise_reference_id: exerciseReferenceId },
         sessionName: cached?.id === workoutId ? cached.name : "",
-        history: indexExerciseHistory(await readWorkoutHistory(userId)),
+        history,
       });
       const sets = known.length > 0 ? known : [{ reps: null, weight: null }];
       await createExerciseWithSets(
