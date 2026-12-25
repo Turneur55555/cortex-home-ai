@@ -39,12 +39,29 @@ function pctDelta(current: number | null, previous: number | null): number | nul
 }
 
 function trendOf(current: number | null, previous: number | null): Trend {
-  if (current == null && previous == null) return "none";
   if (current == null || previous == null) return "none";
   if (current > previous) return "up";
   if (current < previous) return "down";
   return "flat";
 }
+
+const METRICS: Array<
+  Pick<MetricComparison, "key" | "label"> & { read: (s: SessionSummary) => number | null }
+> = [
+  { key: "charge", label: "Charge (top set)", read: (s) => s.topWeight },
+  { key: "reps", label: "Répétitions (top set)", read: (s) => s.topReps },
+  { key: "volume", label: "Volume total", read: (s) => s.volume },
+  { key: "1rm", label: "1RM estimé", read: (s) => s.best1RM },
+];
+
+const RECORDS: Array<{
+  read: (s: SessionSummary) => number | null;
+  label: (value: number) => string;
+}> = [
+  { read: (s) => s.topWeight, label: (kg) => `Charge max : ${kg} kg` },
+  { read: (s) => s.volume, label: (kg) => `Volume : ${kg} kg` },
+  { read: (s) => s.best1RM, label: (kg) => `1RM estimé : ${Math.round(kg)} kg` },
+];
 
 /**
  * Construit le rapport de comparaison. `sessions` doit être trié par date
@@ -67,57 +84,24 @@ export function buildComparison(sessions: ReadonlyArray<SessionLike>): Compariso
   const current = summaries[summaries.length - 1];
   const previous = summaries.length >= 2 ? summaries[summaries.length - 2] : null;
 
-  const metrics: MetricComparison[] = [
-    {
-      key: "charge",
-      label: "Charge (top set)",
-      current: current.topWeight,
-      previous: previous?.topWeight ?? null,
-      deltaPct: pctDelta(current.topWeight, previous?.topWeight ?? null),
-      trend: trendOf(current.topWeight, previous?.topWeight ?? null),
-    },
-    {
-      key: "reps",
-      label: "Répétitions (top set)",
-      current: current.topReps,
-      previous: previous?.topReps ?? null,
-      deltaPct: pctDelta(current.topReps, previous?.topReps ?? null),
-      trend: trendOf(current.topReps, previous?.topReps ?? null),
-    },
-    {
-      key: "volume",
-      label: "Volume total",
-      current: current.volume,
-      previous: previous?.volume ?? null,
-      deltaPct: pctDelta(current.volume, previous?.volume ?? null),
-      trend: trendOf(current.volume, previous?.volume ?? null),
-    },
-    {
-      key: "1rm",
-      label: "1RM estimé",
-      current: current.best1RM,
-      previous: previous?.best1RM ?? null,
-      deltaPct: pctDelta(current.best1RM, previous?.best1RM ?? null),
-      trend: trendOf(current.best1RM, previous?.best1RM ?? null),
-    },
-  ];
+  const metrics = METRICS.map(({ key, label, read }): MetricComparison => {
+    const [now, before] = [read(current), previous && read(previous)];
+    return {
+      key,
+      label,
+      current: now,
+      previous: before,
+      deltaPct: pctDelta(now, before),
+      trend: trendOf(now, before),
+    };
+  });
 
   // Records battus : comparaison au meilleur historique AVANT la dernière séance.
-  const priorBest = {
-    weight: Math.max(0, ...summaries.slice(0, -1).map((s) => s.topWeight ?? 0)),
-    volume: Math.max(0, ...summaries.slice(0, -1).map((s) => s.volume)),
-    oneRM: Math.max(0, ...summaries.slice(0, -1).map((s) => s.best1RM ?? 0)),
-  };
-  const prsBroken: string[] = [];
-  if ((current.topWeight ?? 0) > priorBest.weight && priorBest.weight > 0) {
-    prsBroken.push(`Charge max : ${current.topWeight} kg`);
-  }
-  if (current.volume > priorBest.volume && priorBest.volume > 0) {
-    prsBroken.push(`Volume : ${current.volume} kg`);
-  }
-  if ((current.best1RM ?? 0) > priorBest.oneRM && priorBest.oneRM > 0) {
-    prsBroken.push(`1RM estimé : ${Math.round(current.best1RM as number)} kg`);
-  }
+  const prsBroken = RECORDS.flatMap(({ label, read }) => {
+    const best = Math.max(0, ...summaries.slice(0, -1).map((s) => read(s) ?? 0));
+    const now = read(current) ?? 0;
+    return best > 0 && now > best ? [label(now)] : [];
+  });
 
   const { state, explanation } = classify(current, previous, prsBroken.length > 0);
 

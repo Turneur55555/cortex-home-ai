@@ -99,47 +99,28 @@ function isImageFile(file: File): boolean {
   return /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
 }
 
-// Compression canvas — HEIC/HEIF exclus car les navigateurs ne savent pas les
-// dessiner sur un canvas ; l'edge function les gère nativement via magic bytes.
-async function compressImage(file: File): Promise<Blob> {
-  const isHeic =
-    /\.(heic|heif)$/i.test(file.name) || file.type === "image/heic" || file.type === "image/heif";
-  return isHeic ? file : shrinkPhoto(file, 1600);
-}
+// HEIC/HEIF non réduits : les navigateurs ne savent pas les dessiner sur un canvas ; la fonction
+// serveur les gère nativement via leurs premiers octets.
+const isHeic = (file: File) =>
+  /\.(heic|heif)$/i.test(file.name) || /^image\/hei[cf]$/.test(file.type);
 
-// Chaque étape réseau du pipeline est bornée par un timeout explicite : si une
-// promesse ne se résout jamais (cause historique du blocage "Analyse 1/1…"),
-// la mutation échoue proprement avec un message qui identifie l'étape en
-// cause, au lieu de laisser isPending=true indéfiniment.
-function withTimeout<T>(promise: PromiseLike<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(
-        new Error(`Timeout: l'étape "${label}" n'a pas répondu après ${Math.round(ms / 1000)}s.`),
-      );
-    }, ms);
-    promise.then(
-      (v) => {
-        clearTimeout(timer);
-        resolve(v);
-      },
-      (e) => {
-        clearTimeout(timer);
-        reject(e);
-      },
+/** Fait échouer une étape réseau restée sans réponse, avec un message qui la nomme. */
+async function withTimeout<T>(work: PromiseLike<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Timeout: l'étape "${label}" n'a pas répondu après ${ms / 1000}s.`)),
+      ms,
     );
   });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-function friendlyFunctionError(fnErr: unknown, isImage: boolean): string {
-  let msg = isImage
-    ? "Impossible d'analyser cette image. Essayez un format JPG ou PNG clair."
-    : "Impossible d'analyser ce document. Vérifiez que le fichier n'est pas corrompu.";
-  if (fnErr instanceof FunctionsFetchError) {
-    msg = "Service d'analyse inaccessible (erreur réseau). Réessaie dans un instant.";
-  }
-  return msg;
-}
+const DEPOSIT_MODULES = ["body", "nutrition", "supplements", "fitness_template"] as const;
 
 /**
  * Pipeline unique de déversement : upload → analyse IA (analyze-pdf) →
@@ -150,141 +131,107 @@ export function useDeposeDocument() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (file: File): Promise<DepositResult> => {
-      let stage = "start";
-      let createdDocId: string | null = null;
-      let analysisSaved = false;
-      const mark = (s: string) => {
-        stage = s;
+      let stage = "préparation";
+      const step = <T>(name: string, seconds: number, work: PromiseLike<T>) => {
+        stage = name;
+        return withTimeout(work, seconds * 1000, name);
       };
+      // Document créé mais pas encore analysé : à retirer si la suite échoue.
+      let stubId: string | null = null;
 
       try {
-        mark("auth:getUser");
-        const {
-          data: { user },
-        } = await withTimeout(supabase.auth.getUser(), 10_000, "auth.getUser");
-        if (!user) throw new Error("Non authentifié");
-
+        const { data: auth } = await step("auth.getUser", 10, supabase.auth.getUser());
+        if (!auth.user) throw new Error("Non authentifié");
         const isImage = isImageFile(file);
-        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-        if (!isImage && !isPdf) {
+        if (!isImage && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
           throw new Error("Format non supporté (PDF, JPG, PNG, WEBP, HEIC)");
         }
         if (file.size > 15 * 1024 * 1024) throw new Error("Fichier trop volumineux (max 15 Mo)");
 
-        let uploadBlob: Blob = file;
-        let contentType = file.type || "application/pdf";
-        const displayName = file.name.replace(/\.(heic|heif)$/i, ".jpg");
-
-        if (isImage) {
-          mark("compress:image");
-          uploadBlob = await compressImage(file);
-          contentType = "image/jpeg";
-        }
-
-        const path = `${user.id}/${Date.now()}-${displayName.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-
-        mark("storage:upload");
-        const { error: upErr } = await withTimeout(
-          supabase.storage
-            .from("pdf-documents")
-            .upload(path, uploadBlob, { contentType, upsert: false }),
-          30_000,
+        const name = file.name.replace(/\.(heic|heif)$/i, ".jpg");
+        const path = `${auth.user.id}/${Date.now()}-${name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const content = isImage && !isHeic(file) ? await shrinkPhoto(file, 1600) : file;
+        const upload = await step(
           "storage.upload",
+          30,
+          supabase.storage.from("pdf-documents").upload(path, content, {
+            contentType: isImage ? "image/jpeg" : file.type || "application/pdf",
+            upsert: false,
+          }),
         );
-        if (upErr) throw upErr;
+        if (upload.error) throw upload.error;
 
-        // Ligne "documents" créée avant l'analyse (module provisoire) pour que
-        // le RPC de déversement ait un document_id à référencer en traçabilité.
-        mark("db:insert-stub");
-        const { data: stubDoc, error: stubErr } = await withTimeout(
+        // Créé avant l'analyse (module provisoire) : le RPC a besoin d'un document_id.
+        const stub = await step(
+          "documents.insert (stub)",
+          15,
           supabase
             .from("documents")
-            .insert({
-              user_id: user.id,
-              name: displayName,
-              storage_path: path,
-              module: "documents",
-            })
+            .insert({ user_id: auth.user.id, name, storage_path: path, module: "documents" })
             .select()
             .single(),
-          15_000,
-          "documents.insert (stub)",
         );
-        if (stubErr) throw stubErr;
-        createdDocId = stubDoc.id;
+        if (stub.error) throw stub.error;
+        const documentId = stub.data.id;
+        stubId = documentId;
 
-        mark("edge-function:invoke");
-        const { data: ai, error: fnErr } = await withTimeout(
-          supabase.functions.invoke("analyze-pdf", {
-            body: { storage_path: path, name: displayName },
-          }),
-          60_000,
+        const { data, error: functionError } = await step(
           "functions.invoke(analyze-pdf)",
+          60,
+          supabase.functions.invoke<AnalysisResult & { error?: string }>("analyze-pdf", {
+            body: { storage_path: path, name },
+          }),
         );
-        if (fnErr) throw new Error(friendlyFunctionError(fnErr, isImage));
-        if ((ai as { error?: string })?.error) throw new Error((ai as { error: string }).error);
+        if (functionError) {
+          throw new Error(
+            functionError instanceof FunctionsFetchError
+              ? "Service d'analyse inaccessible (erreur réseau). Réessaie dans un instant."
+              : isImage
+                ? "Impossible d'analyser cette image. Essayez un format JPG ou PNG clair."
+                : "Impossible d'analyser ce document. Vérifiez que le fichier n'est pas corrompu.",
+          );
+        }
+        if (data?.error) throw new Error(data.error);
+        const analysis = data as AnalysisResult;
 
-        const analysis = ai as AnalysisResult;
-        const primaryModule: DocModule =
-          (analysis.detected_modules?.[0] as DocModule) ?? "documents";
-
-        mark("db:update-analysis");
-        const { error: updErr } = await withTimeout(
+        const saved = await step(
+          "documents.update (analyse)",
+          15,
           supabase
             .from("documents")
             .update({
-              module: primaryModule,
+              module: analysis.detected_modules?.[0] ?? "documents",
               summary: analysis.summary,
               key_insights: analysis.key_insights,
               alerts: analysis.alerts,
-              extracted_items: (analysis.modules?.documents ?? []) as never,
+              extracted_items: (analysis.modules?.documents ?? []) as Json[],
             })
-            .eq("id", createdDocId)
+            .eq("id", documentId)
             .select()
             .single(),
-          15_000,
-          "documents.update (analyse)",
         );
-        if (updErr) throw updErr;
-        analysisSaved = true;
+        if (saved.error) throw saved.error;
+        stubId = null;
 
-        const depositPayload: Record<string, unknown> = {};
-        if (analysis.modules?.body?.length) depositPayload.body = analysis.modules.body;
-        if (analysis.modules?.nutrition?.length)
-          depositPayload.nutrition = analysis.modules.nutrition;
-        if (analysis.modules?.supplements?.length)
-          depositPayload.supplements = analysis.modules.supplements;
-        if (analysis.modules?.fitness_template?.length)
-          depositPayload.fitness_template = analysis.modules.fitness_template;
-
-        let report: DepositReport = {};
-        if (Object.keys(depositPayload).length > 0) {
-          mark("rpc:deposit");
-          const { data: reportData, error: rpcErr } = await withTimeout(
-            supabase.rpc("deposit_document_analysis", {
-              p_document_id: createdDocId,
-              // depositPayload est un Record<string, unknown> (JSON déjà décodé
-              // depuis la réponse d'analyze-pdf) : structurellement, `unknown`
-              // n'est pas assignable à `Json` (le compilateur ne peut pas
-              // prouver l'absence de fonctions/symbols), d'où le double cast.
-              p_modules: depositPayload as unknown as Json,
-            }),
-            20_000,
-            "rpc.deposit_document_analysis",
-          );
-          if (rpcErr) throw rpcErr;
-          report = reportData as DepositReport;
-        }
-
-        return { analysis, report };
+        const modules = Object.fromEntries(
+          DEPOSIT_MODULES.map((key) => [key, analysis.modules?.[key] ?? []] as const).filter(
+            ([, items]) => items.length > 0,
+          ),
+        );
+        if (Object.keys(modules).length === 0) return { analysis, report: {} };
+        const deposit = await step(
+          "rpc.deposit_document_analysis",
+          20,
+          supabase.rpc("deposit_document_analysis", {
+            p_document_id: documentId,
+            p_modules: modules as Json,
+          }),
+        );
+        if (deposit.error) throw deposit.error;
+        return { analysis, report: deposit.data as DepositReport };
       } catch (e) {
         console.error(`[Documents] échec à l'étape "${stage}"`, e);
-        // Nettoyage best-effort : ne pas laisser un document "stub" sans
-        // analyse dans l'historique si l'échec survient avant que l'analyse
-        // ait pu être enregistrée dessus.
-        if (createdDocId && !analysisSaved) {
-          void supabase.from("documents").delete().eq("id", createdDocId);
-        }
+        if (stubId) void supabase.from("documents").delete().eq("id", stubId);
         throw e;
       }
     },

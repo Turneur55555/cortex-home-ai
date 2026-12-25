@@ -21,29 +21,16 @@ import {
 import { getCachedResult, setCachedResult } from "../_shared/ai-cache.ts";
 import { MEAL_SLUGS } from "../_shared/meals.ts";
 
-// Magic bytes — jamais se fier au seul Content-Type (iOS Safari le rapporte
-// parfois vide ou faux). Repris tel quel de l'ancienne analyze-image.
-function detectImageMime(bytes: Uint8Array): string | null {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)
-    return "image/png";
-  if (
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  )
-    return "image/webp";
-  if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
-    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
-    if (["heic", "heif", "heix", "mif1", "msf1", "avif"].includes(brand)) return "image/heic";
-  }
-  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)
-    return "application/pdf";
+const HEIC_BRANDS = ["heic", "heif", "heix", "mif1", "msf1", "avif"];
+
+/** Type réel d'après les premiers octets — iOS Safari rapporte parfois un Content-Type vide ou faux. */
+function detectMime(bytes: Uint8Array): string | null {
+  const head = String.fromCharCode(...bytes.subarray(0, 12));
+  if (head.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (head.startsWith("\x89PNG")) return "image/png";
+  if (head.startsWith("%PDF")) return "application/pdf";
+  if (head.startsWith("RIFF") && head.slice(8) === "WEBP") return "image/webp";
+  if (head.slice(4, 8) === "ftyp" && HEIC_BRANDS.includes(head.slice(8))) return "image/heic";
   return null;
 }
 
@@ -240,7 +227,7 @@ serve("analyze-pdf", { crash: "Erreur inattendue lors de l'analyse. Réessaie." 
     );
   }
 
-  const mime = detectImageMime(bytes) ?? "application/pdf";
+  const mime = detectMime(bytes) ?? "application/pdf";
   const label = mime === "application/pdf" ? "PDF" : "image";
   const title = promptText(name, 200) || "document";
 
