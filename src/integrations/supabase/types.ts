@@ -4732,6 +4732,7 @@ export type Database = {
       compute_achievement_stats: { Args: { _uid: string }; Returns: Json }
       compute_fitness_stats: { Args: { _uid: string }; Returns: Json }
       compute_level_from_xp: { Args: { _xp: number }; Returns: number }
+      compute_tier_index_from_xp: { Args: { _xp: number }; Returns: number }
       create_custom_food_with_barcode: {
         Args: {
           p_barcode: string
