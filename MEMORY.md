@@ -20,7 +20,33 @@
 > regroupés sous [`docs/archive/`](docs/archive/).
 
 ## Dernière mise à jour
-2026-12-15
+2026-12-25
+
+## Grand nettoyage du code : mort, doublons, complexité (2026-12-25, `main`)
+Demande de Nathan : supprimer le code dupliqué, mort ou non appelé et simplifier au maximum, sans
+rien casser. Code de production : 120 000 → 101 000 lignes ; duplication résiduelle 0,3 %.
+- **Points d'entrée partagés, à réutiliser** : `lib/callFunction.ts` (tout appel de fonction
+  serveur), `hooks/useUserMutation.ts` (toute écriture), `lib/offline/repository.ts` (tables hors
+  ligne), `lib/image.ts` (réduction de photo), `lib/groupBy.ts`,
+  `components/shared/ConfirmDialog.tsx` et `BackLink.tsx`,
+  `components/fitness/session/HistoryCard.tsx`, `components/fitness/GoalPickers.tsx`,
+  `hooks/useSegmentHistory.ts`, `components/wardrobe/WardrobeItemForm.tsx`.
+- **Côté serveur** : `_shared/edge.ts` (session, quota, erreurs), `_shared/ai.ts` (Gemini, repli
+  GPT-4o), `_shared/meal-analysis.ts`, `_shared/rankEngine.ts` (l'unique moteur de rang, importé
+  aussi par l'app : plus de copie à tenir en parité).
+- **`SanteView`** (2 100 lignes, 267 branches) : calculs dans `hooks/useSanteFacts.ts`, une petite
+  fonction par section.
+- **7 fonctions serveur sans appelant retirées du dépôt** : `chat`, `analyze-workout`,
+  `recipe-assistant`, `muscle-readiness`, `scan-fridge`, `cleanup-pdfs`,
+  `scheduled-weekly-report`. Elles restent déployées sur Supabase tant qu'on ne les y supprime pas.
+- **Conservés volontairement bien qu'inutilisés** : `MuscleMap.tsx` et `muscles/*` (règle absolue).
+- **Corrigé au passage** : les photos prises en portrait partaient couchées vers l'IA (rotation EXIF
+  appliquée deux fois) ; la récupération musculaire s'affiche de nouveau dans le Coach, et
+  « Épaules » y génère une séance ; `bun.lock` était désynchronisé de `package.json`.
+- **Défaut existant repéré, non corrigé** : une recette importée ouverte sur un autre appareil
+  n'affiche pas ses ingrédients.
+- **Méthode** : chaque moteur réécrit a été comparé à l'ancien sur des milliers de cas tirés au
+  hasard, les fonctions serveur sur 370 requêtes simulées, les écrans sur 350 états enregistrés.
 
 ## Carte joueur : la carte FIFA, la fiche manager, le combat contre le fantôme (2026-12-15, `main`)
 Demande de Nathan : « une vraie carte joueur avec un graphique à la FIFA / Football Manager / jeux

@@ -464,7 +464,7 @@ function FavoritesList({
       carbs: fav.carbs,
       fats: fav.fats,
       // nutrition_favorites ne stocke que des macros déjà scalés (aucun poids
-      // de référence) : base_* reste NULL, comme dans FavoritesSheet.
+      // de référence) : base_* reste NULL.
       base_calories: null,
       base_proteins: null,
       base_carbs: null,

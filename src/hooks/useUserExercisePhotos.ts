@@ -133,9 +133,6 @@ export function useUpsertExercisePhoto() {
       return path;
     },
     onSuccess: () => {
-      // Étape 0.2 : clés renommées sous le préfixe fitness (voir
-      // activeWorkoutGuard commentaire équivalent — use-fitness.ts /
-      // useExerciseImageUrls pour "exercise-image-urls").
       qc.invalidateQueries({ queryKey: PHOTOS_KEY });
       qc.invalidateQueries({ queryKey: ["fitness", "exercise-image-urls"] });
       qc.invalidateQueries({ queryKey: ["fitness", "workouts"] });

@@ -6,12 +6,9 @@
  * jamais stocké, jamais généré par une tâche planifiée, jamais écrit par une IA.
  *
  * ── Pourquoi dérivé, et pas généré ──
- * La maquette supposait qu'une fonction planifiée générait le contenu chaque lundi. En
- * production, c'est faux : `scheduled-weekly-report` ne crée que des lignes VIDES
- * (« generating ») et n'a jamais tourné — la table ne contient que 3 rapports, tous de
- * juin à début août. S'appuyer sur elle aurait livré un rapport qui n'arrive jamais. Une
- * dérivation locale est offline-first, immédiate, rétroactive (toute l'histoire a ses
- * semaines) et ne peut pas diverger des séances — exactement le principe du plan (B06).
+ * Aucune tâche planifiée ne remplit la table `weekly_reports`. Une dérivation locale est
+ * offline-first, immédiate, rétroactive (toute l'histoire a ses semaines) et ne peut pas
+ * diverger des séances — exactement le principe du plan (B06).
  * Le système existant (`/rapports`, `weekly_reports`, `generate-weekly-report`) n'est pas
  * touché : c'est un autre produit (bilan IA avec nutrition et corps, à la demande).
  *

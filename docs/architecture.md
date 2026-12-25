@@ -16,7 +16,7 @@ CoachSheet (sélection UI)
 ## Séparation des couches
 - /src/lib/fitness/ → domaine pur (zéro React)
 - /src/hooks/ → Supabase queries/mutations
-- /src/utils/fitness/ → utilitaires (fmtHours, formatWeight)
+- /src/utils/fitness/ → utilitaires (fmtHours, statistiques par exercice)
 - /src/components/fitness/ → UI seulement
 
 ## Workflow

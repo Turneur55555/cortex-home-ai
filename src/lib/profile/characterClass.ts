@@ -1,11 +1,9 @@
 // ============================================================
 // Classe principale — présentation RPG de la famille d'exercices dominante.
 // Domaine pur, zéro import React. Ne redéfinit aucune règle métier : la
-// classification par famille vient telle quelle de
-// `lib/fitness/rank/familyClassification.ts` (moteur Rang/Maîtrise, non
-// modifié) ; ce module se contente d'agréger le volume déjà loggé par
-// famille et d'y accoler un nom
-// de classe pour l'écran Profil.
+// classification par famille vient telle quelle du
+// moteur de Rang (`_shared/rankEngine.ts`) ; ce module agrège le volume déjà
+// loggé par famille et y accole un nom de classe pour l'écran Profil.
 // ============================================================
 
 import { classifyExerciseFamily } from "../../../supabase/functions/_shared/rankEngine.ts";
