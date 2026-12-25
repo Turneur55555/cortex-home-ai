@@ -22,7 +22,11 @@
 // remplace chaque étape verrouillée par la valeur imposée.
 
 import { calculateCaloriesFromMacros } from "@/lib/nutrition/macros";
-import type { CalorieStrategyGoal } from "./calorieStrategy";
+import {
+  isCalorieStrategyGoal,
+  type CalorieStrategyGoal,
+  type CalorieStrategyMode,
+} from "./calorieStrategy";
 
 // ---------------------------------------------------------------------
 // Constantes centralisées
@@ -160,10 +164,6 @@ function isValidNonNegativeFinite(value: number | null | undefined): value is nu
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-function isKnownGoal(value: string): value is CalorieStrategyGoal {
-  return value === "fat_loss" || value === "maintenance" || value === "muscle_gain";
-}
-
 function roundToStep(value: number, step: number): number {
   return Math.max(0, Math.round(value / step) * step);
 }
@@ -208,7 +208,7 @@ export function computeMacroStrategy(input: MacroStrategyInput): MacroStrategyRe
       "Poids corporel indisponible — nécessaire pour une recommandation de protéines fiable.",
     );
   }
-  if (!isKnownGoal(goal)) return unavailable(calorieTarget, "Objectif inconnu.");
+  if (!isCalorieStrategyGoal(goal)) return unavailable(calorieTarget, "Objectif inconnu.");
 
   const {
     PROTEIN_G_PER_KG,
@@ -351,39 +351,23 @@ export function computeMacroStrategy(input: MacroStrategyInput): MacroStrategyRe
 // automatiquement `nutrition_goals.proteins/carbs/fats`.
 // ---------------------------------------------------------------------
 
-interface MacroComparisonEntry {
-  current: number | null;
-  recommended: number | null;
-  /** `recommended - current`, en grammes. `null` si l'un des deux manque. */
-  differenceG: number | null;
-}
-
-interface MacroComparison {
-  proteins: MacroComparisonEntry;
-  carbs: MacroComparisonEntry;
-  fats: MacroComparisonEntry;
-}
-
 interface CurrentMacros {
   proteins: number | null;
   carbs: number | null;
   fats: number | null;
 }
 
-export function compareMacros(
-  current: CurrentMacros,
-  recommended: MacroStrategyResult,
-): MacroComparison {
-  const entry = (c: number | null, r: number | null): MacroComparisonEntry => ({
-    current: c,
-    recommended: r,
-    differenceG: c != null && r != null ? Math.round((r - c) * 10) / 10 : null,
-  });
-  return {
-    proteins: entry(current.proteins, recommended.proteinsG),
-    carbs: entry(current.carbs, recommended.carbsG),
-    fats: entry(current.fats, recommended.fatsG),
-  };
+/** Macros actives déjà égales à la recommandation, au dixième de gramme près. */
+export function macrosAligned(current: CurrentMacros, recommended: MacroStrategyResult): boolean {
+  const pairs = [
+    [current.proteins, recommended.proteinsG],
+    [current.carbs, recommended.carbsG],
+    [current.fats, recommended.fatsG],
+  ];
+  return pairs.every(
+    ([active, target]) =>
+      active != null && target != null && Math.round((target - active) * 10) === 0,
+  );
 }
 
 // ---------------------------------------------------------------------
@@ -425,48 +409,26 @@ export function clampAutomaticProteinTarget(
   return Math.min(upperBound, Math.max(lowerBound, rawTargetProteinG));
 }
 
-interface AutoMacroAdjustmentResult {
-  eligible: boolean;
-  /** Valeurs à appliquer si `eligible` (locked ou non — la RPC réécrit les trois pour rester atomique), sinon `null`. */
-  proposedProteinsG: number | null;
-  proposedCarbsG: number | null;
-  proposedFatsG: number | null;
-}
-
-export interface AutoMacroAdjustmentInput {
-  /** `nutrition_goals.macro_strategy_mode`. */
-  mode: "manual" | "automatic";
-  /** Résultat de `computeMacroStrategy` — DOIT déjà recevoir les verrous actifs (§10 : un verrou est prioritaire sur Cortex, y compris en automatique). */
-  recommended: MacroStrategyResult;
-  currentProteinsG: number | null;
-  currentCarbsG: number | null;
-  currentFatsG: number | null;
-}
-
 /**
- * Détermine si un réalignement AUTOMATIQUE de `nutrition_goals.proteins/carbs/fats` est autorisé
- * maintenant. Ne modifie rien — purement décisionnel (voir `useApplyMacroGoal` pour l'écriture).
+ * Un réalignement AUTOMATIQUE des macros est-il justifié ? `recommended` tient déjà compte des
+ * verrous, prioritaires sur Cortex. Purement décisionnel (voir `useApplyMacroGoal` pour l'écriture).
  */
-export function evaluateAutoMacroAdjustment(
-  input: AutoMacroAdjustmentInput,
-): AutoMacroAdjustmentResult {
-  const { recommended } = input;
+export function macrosNeedRealignment(
+  mode: CalorieStrategyMode,
+  recommended: MacroStrategyResult,
+  current: CurrentMacros,
+): boolean {
   // Comparaison au gramme près : ignore le bruit d'une saisie manuelle (160.0 vs 160).
   const aligned =
-    Math.round(input.currentProteinsG ?? NaN) === recommended.proteinsG &&
-    Math.round(input.currentCarbsG ?? NaN) === recommended.carbsG &&
-    Math.round(input.currentFatsG ?? NaN) === recommended.fatsG;
-  const eligible =
-    input.mode === "automatic" &&
+    Math.round(current.proteins ?? NaN) === recommended.proteinsG &&
+    Math.round(current.carbs ?? NaN) === recommended.carbsG &&
+    Math.round(current.fats ?? NaN) === recommended.fatsG;
+  return (
+    mode === "automatic" &&
     recommended.proteinsG != null &&
     !recommended.allMacrosLocked &&
     // Les verrous dépassent déjà l'enveloppe : jamais d'application automatique.
     !recommended.locksIncompatible &&
-    !aligned;
-  return {
-    eligible,
-    proposedProteinsG: eligible ? recommended.proteinsG : null,
-    proposedCarbsG: eligible ? recommended.carbsG : null,
-    proposedFatsG: eligible ? recommended.fatsG : null,
-  };
+    !aligned
+  );
 }

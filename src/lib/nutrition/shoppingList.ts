@@ -3,6 +3,8 @@
  * quantités d'unités différentes ne sont jamais additionnées entre elles.
  */
 
+import { groupBy } from "@/lib/groupBy";
+
 export interface PlannedIngredient {
   name: string;
   unit?: string | null;
@@ -45,3 +47,9 @@ export function buildShoppingList(planned: ReadonlyArray<PlannedIngredient>): Sh
   }
   return [...lines.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
+
+/** Articles par rayon, rayons triés par nom. */
+export const groupByAisle = <T extends { category: string | null }>(items: readonly T[]) =>
+  [...groupBy(items, (item) => item.category ?? "Divers")].sort(([a], [b]) =>
+    a.localeCompare(b, "fr"),
+  );

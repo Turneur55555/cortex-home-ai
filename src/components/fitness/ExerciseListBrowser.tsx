@@ -4,6 +4,7 @@ import { normalize } from "@/lib/fitness/exerciseCatalog";
 import { RankIllustration } from "@/components/rpg/RankIllustration";
 import { gradeName } from "@/lib/fitness/rpg/grade";
 import type { RankState } from "@/lib/fitness/exerciseRanks";
+import { groupBy } from "@/lib/groupBy";
 
 export interface BrowserExercise {
   id: string;
@@ -94,15 +95,7 @@ export function ExerciseListBrowser<T extends BrowserExercise>({
     return items.filter((e) => normalize(e.name).includes(q) || normalize(e.group).includes(q));
   }, [items, query]);
 
-  const byGroup = useMemo(() => {
-    const map = new Map<string, T[]>();
-    for (const e of filtered) {
-      const arr = map.get(e.group) ?? [];
-      arr.push(e);
-      map.set(e.group, arr);
-    }
-    return map;
-  }, [filtered]);
+  const byGroup = useMemo(() => groupBy(filtered, (e) => e.group), [filtered]);
 
   const orderedGroups = useMemo(() => {
     const preferred = (groupOrder ?? []).filter((g) => byGroup.has(g));

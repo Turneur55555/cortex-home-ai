@@ -6,8 +6,6 @@ import {
   MAINTENANCE_ZONE_PERCENT,
 } from "./goalTrajectory";
 
-const TODAY = "2026-08-14";
-
 describe("computeGoalTrajectory — rythmes perte (§48)", () => {
   it.each(["slow", "moderate", "fast"] as const)(
     "fat_loss %s → kg/semaine signé négatif, cohérent avec %% du poids courant",
@@ -17,7 +15,6 @@ describe("computeGoalTrajectory — rythmes perte (§48)", () => {
         targetRate: rate,
         currentWeightKg: 80,
         targetWeightKg: null,
-        todayIso: TODAY,
       });
       const expectedKg =
         -1 * 80 * (CALORIE_STRATEGY_RATES.fat_loss[rate].weeklyBodyWeightPercent / 100);
@@ -34,7 +31,6 @@ describe("computeGoalTrajectory — rythmes prise (§48)", () => {
       targetRate: rate,
       currentWeightKg: 70,
       targetWeightKg: null,
-      todayIso: TODAY,
     });
     const expectedKg =
       70 * (CALORIE_STRATEGY_RATES.muscle_gain[rate].weeklyBodyWeightPercent / 100);
@@ -53,7 +49,6 @@ describe("computeGoalTrajectory — modèle composé, pas une projection linéai
       targetRate: rate,
       currentWeightKg,
       targetWeightKg,
-      todayIso: TODAY,
     });
     expect(result.status).toBe("ok");
 
@@ -78,7 +73,6 @@ describe("computeGoalTrajectory — modèle composé, pas une projection linéai
       targetRate: "slow",
       currentWeightKg: 85,
       targetWeightKg: 80,
-      todayIso: TODAY,
     });
     expect(Number.isInteger(result.estimatedDurationWeeks)).toBe(true);
   });
@@ -89,7 +83,6 @@ describe("computeGoalTrajectory — modèle composé, pas une projection linéai
       targetRate: "moderate",
       currentWeightKg: 80,
       targetWeightKg: null,
-      todayIso: TODAY,
     });
     expect(result.status).toBe("ok");
     expect(result.weeklyTargetChangeKg).not.toBeNull();
@@ -104,7 +97,6 @@ describe("computeGoalTrajectory — maintien (§12/§44/§48)", () => {
       targetRate: null,
       currentWeightKg: 75,
       targetWeightKg: null,
-      todayIso: TODAY,
     });
     expect(result.status).toBe("ok");
     expect(result.weeklyTargetChangeKg).toBeNull();
@@ -120,7 +112,6 @@ describe("computeGoalTrajectory — maintien (§12/§44/§48)", () => {
       targetRate: null,
       currentWeightKg: null,
       targetWeightKg: null,
-      todayIso: TODAY,
     });
     expect(result.status).toBe("unavailable");
   });
@@ -133,7 +124,6 @@ describe("computeGoalTrajectory — déjà à la cible / absence de rythme", () 
       targetRate: "moderate",
       currentWeightKg: 80,
       targetWeightKg: 79.9,
-      todayIso: TODAY,
     });
     expect(result.status).toBe("already_at_target");
     expect(result.estimatedDurationWeeks).toBe(0);
@@ -145,7 +135,6 @@ describe("computeGoalTrajectory — déjà à la cible / absence de rythme", () 
       targetRate: null,
       currentWeightKg: 80,
       targetWeightKg: 75,
-      todayIso: TODAY,
     });
     expect(result.status).toBe("unavailable");
   });
@@ -157,7 +146,6 @@ describe("computeGoalTrajectory — déjà à la cible / absence de rythme", () 
         targetRate: "moderate",
         currentWeightKg: 80,
         targetWeightKg,
-        todayIso: TODAY,
       });
       expect(result.status).toBe("unavailable");
     }
@@ -170,7 +158,6 @@ describe("computeBodyFatTargetProjection — poids théorique à BF cible (§49)
       currentWeightKg: 80,
       currentBodyFatPercent: 20,
       targetBodyFatPercent: 15,
-      confidence: "medium",
     });
     expect(result.status).toBe("ok");
     expect(result.projectedWeightAtTargetBFKg).toBeCloseTo(64 / 0.85, 1);
@@ -181,7 +168,6 @@ describe("computeBodyFatTargetProjection — poids théorique à BF cible (§49)
       currentWeightKg: 80,
       currentBodyFatPercent: 22,
       targetBodyFatPercent: 18,
-      confidence: "low",
     });
     expect(result.status).toBe("ok");
   });
@@ -191,7 +177,6 @@ describe("computeBodyFatTargetProjection — poids théorique à BF cible (§49)
       currentWeightKg: 80,
       currentBodyFatPercent: 20,
       targetBodyFatPercent: null,
-      confidence: "medium",
     });
     expect(result.status).toBe("unavailable");
     expect(result.projectedWeightAtTargetBFKg).toBeNull();
@@ -202,7 +187,6 @@ describe("computeBodyFatTargetProjection — poids théorique à BF cible (§49)
       currentWeightKg: 80,
       currentBodyFatPercent: 20,
       targetBodyFatPercent: 95,
-      confidence: "medium",
     });
     expect(result.status).toBe("invalid_goal");
     expect(result.projectedWeightAtTargetBFKg).toBeNull();
@@ -213,7 +197,6 @@ describe("computeBodyFatTargetProjection — poids théorique à BF cible (§49)
       currentWeightKg: null,
       currentBodyFatPercent: null,
       targetBodyFatPercent: 15,
-      confidence: null,
     });
     expect(result.status).toBe("unavailable");
   });

@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { Field, Sheet, SubmitButton } from "@/components/shared/FormComponents";
 import { useCreatePhysicalGoal } from "@/hooks/usePhysicalGoal";
-import {
-  CALORIE_STRATEGY_RATES,
-  type CalorieStrategyGoal,
-  type FatLossRate,
-  type MuscleGainRate,
-} from "@/lib/fitness/calorieStrategy";
+import { GOAL_LABELS, RatePicker, Segmented } from "@/components/fitness/GoalPickers";
+import type { CalorieStrategyGoal, TargetRate } from "@/lib/fitness/calorieStrategy";
 import { validatePhysicalGoalInput } from "@/lib/fitness/physicalGoal";
 import {
   computeBodyFatTargetProjection,
@@ -38,7 +34,7 @@ export function PhysicalGoalSheet({
   const today = localDateYMD();
 
   const [goal, setGoal] = useState<CalorieStrategyGoal>(defaultGoal);
-  const [targetRate, setTargetRate] = useState<FatLossRate | MuscleGainRate | null>(
+  const [targetRate, setTargetRate] = useState<TargetRate | null>(
     goal === "maintenance" ? null : "moderate",
   );
   const [targetWeight, setTargetWeight] = useState("");
@@ -65,7 +61,6 @@ export function PhysicalGoalSheet({
           targetRate,
           currentWeightKg,
           targetWeightKg,
-          todayIso: today,
         })
       : null;
 
@@ -75,7 +70,6 @@ export function PhysicalGoalSheet({
           currentWeightKg,
           currentBodyFatPercent: startingBodyFatPercent,
           targetBodyFatPercent,
-          confidence: selectedBodyComposition?.confidence ?? null,
         })
       : null;
 
@@ -110,29 +104,7 @@ export function PhysicalGoalSheet({
           <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Objectif
           </p>
-          <div className="flex rounded-xl border border-border bg-card/50 p-0.5">
-            {(
-              [
-                { value: "fat_loss" as const, label: "Perte de gras" },
-                { value: "maintenance" as const, label: "Maintien" },
-                { value: "muscle_gain" as const, label: "Prise de masse" },
-              ] as const
-            ).map((g) => (
-              <button
-                key={g.value}
-                type="button"
-                onClick={() => handleGoalSelect(g.value)}
-                className={
-                  "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors " +
-                  (goal === g.value
-                    ? "bg-gradient-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground")
-                }
-              >
-                {g.label}
-              </button>
-            ))}
-          </div>
+          <Segmented options={GOAL_LABELS} value={goal} onChange={handleGoalSelect} />
         </div>
 
         {goal !== "maintenance" && (
@@ -140,23 +112,7 @@ export function PhysicalGoalSheet({
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Rythme
             </p>
-            <div className="flex gap-1.5">
-              {Object.entries(CALORIE_STRATEGY_RATES[goal]).map(([key, rate]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTargetRate(key as FatLossRate | MuscleGainRate)}
-                  className={
-                    "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-medium transition-colors " +
-                    (targetRate === key
-                      ? "border-primary bg-primary/10 text-foreground"
-                      : "border-border bg-surface text-muted-foreground")
-                  }
-                >
-                  {rate.label}
-                </button>
-              ))}
-            </div>
+            <RatePicker goal={goal} value={targetRate} onChange={setTargetRate} />
           </div>
         )}
 

@@ -10,11 +10,9 @@ export function computeReadingStats(books: readonly Book[]): ReadingStats {
   const read = books.filter((b) => b.status === "read");
 
   const years = new Map<number, number>();
-  const genres = new Map<string, number>();
   for (const b of read) {
     const y = b.finished_on ? Number(b.finished_on.slice(0, 4)) : NaN;
     if (Number.isFinite(y)) years.set(y, (years.get(y) ?? 0) + 1);
-    if (b.genre) genres.set(b.genre, (genres.get(b.genre) ?? 0) + 1);
   }
   return {
     readCount: read.length,

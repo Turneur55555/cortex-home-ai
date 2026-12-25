@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   clampAutomaticProteinTarget,
-  compareMacros,
   computeMacroStrategy,
-  evaluateAutoMacroAdjustment,
+  macrosAligned,
+  macrosNeedRealignment,
   MACRO_STRATEGY_COEFFICIENTS,
-  type AutoMacroAdjustmentInput,
   type MacroStrategyInput,
   type MacroStrategyResult,
 } from "./macroStrategy";
@@ -32,11 +31,11 @@ describe("computeMacroStrategy — protéines", () => {
   });
 
   it("maintenance → apport protéique intermédiaire adapté au maintien", () => {
-    const result = computeMacroStrategy(base({ goal: "maintenance" }));
+    expect(computeMacroStrategy(base({ goal: "maintenance" })).proteinsG).toBe(145);
   });
 
   it("muscle_gain → apport suffisant pour l'hypertrophie", () => {
-    const result = computeMacroStrategy(base({ goal: "muscle_gain" }));
+    expect(computeMacroStrategy(base({ goal: "muscle_gain" })).proteinsG).toBe(160);
   });
 
   it("différents poids produisent des protéines différentes (relatif au poids)", () => {
@@ -91,6 +90,7 @@ describe("computeMacroStrategy — lipides", () => {
   it("différents objectifs n'affectent pas directement le plancher lipides (basé sur poids/calories, pas l'objectif)", () => {
     const fatLoss = computeMacroStrategy(base({ goal: "fat_loss", calories: 3000 }));
     const muscleGain = computeMacroStrategy(base({ goal: "muscle_gain", calories: 3000 }));
+    expect(fatLoss.fatsG).toBe(muscleGain.fatsG);
   });
 
   it("enveloppe calorique confortable — lipides à leur cible, jamais réduits", () => {
@@ -171,10 +171,10 @@ describe("computeMacroStrategy — enveloppe calorique impossible (exemple du br
 describe("computeMacroStrategy — cohérence calorique", () => {
   it("P×4 + C×4 + L×9 reste dans la tolérance de l'objectif calorique", () => {
     const result = computeMacroStrategy(base({ calories: 2500, bodyWeightKg: 80 }));
-  });
-
-  it("l'écart n'est jamais caché, même après le nudge de tolérance", () => {
-    const result = computeMacroStrategy(base({ calories: 2517, bodyWeightKg: 73 }));
+    const total = macroCaloriesOf(result.proteinsG!, result.carbsG!, result.fatsG!);
+    expect(Math.abs(total - 2500)).toBeLessThanOrEqual(
+      MACRO_STRATEGY_COEFFICIENTS.CALORIE_TOLERANCE_KCAL,
+    );
   });
 });
 
@@ -197,35 +197,20 @@ describe("computeMacroStrategy — changement de calories à poids/objectif iden
   });
 });
 
-describe("computeMacroStrategy — comparaison", () => {
-  it("macros actuelles inférieures à la recommandation", () => {
-    const rec = computeMacroStrategy(base({}));
-    const cmp = compareMacros({ proteins: 100, carbs: 150, fats: 40 }, rec);
-    expect(cmp.proteins.differenceG!).toBeGreaterThan(0);
+describe("macrosAligned — macros actives vs recommandation", () => {
+  const rec = computeMacroStrategy(base({}));
+  const active = { proteins: rec.proteinsG, carbs: rec.carbsG, fats: rec.fatsG };
+
+  it("vrai seulement quand les trois valent la recommandation, au dixième de gramme", () => {
+    expect(macrosAligned(active, rec)).toBe(true);
+    expect(macrosAligned({ ...active, fats: rec.fatsG! + 0.04 }, rec)).toBe(true);
+    expect(macrosAligned({ ...active, fats: rec.fatsG! + 0.4 }, rec)).toBe(false);
+    expect(macrosAligned({ ...active, carbs: rec.carbsG! - 50 }, rec)).toBe(false);
   });
 
-  it("macros actuelles supérieures à la recommandation", () => {
-    const rec = computeMacroStrategy(base({}));
-    const cmp = compareMacros(
-      { proteins: rec.proteinsG! + 50, carbs: rec.carbsG! + 50, fats: rec.fatsG! + 50 },
-      rec,
-    );
-    expect(cmp.proteins.differenceG!).toBeLessThan(0);
-  });
-
-  it("macros actuelles identiques à la recommandation", () => {
-    const rec = computeMacroStrategy(base({}));
-    const cmp = compareMacros({ proteins: rec.proteinsG, carbs: rec.carbsG, fats: rec.fatsG }, rec);
-    expect(cmp.proteins.differenceG).toBe(0);
-    expect(cmp.carbs.differenceG).toBe(0);
-    expect(cmp.fats.differenceG).toBe(0);
-  });
-
-  it("macros actuelles absentes → differenceG null, recommended toujours exposé", () => {
-    const rec = computeMacroStrategy(base({}));
-    const cmp = compareMacros({ proteins: null, carbs: null, fats: null }, rec);
-    expect(cmp.proteins.differenceG).toBeNull();
-    expect(cmp.proteins.recommended).toBe(rec.proteinsG);
+  it("macro absente ou recommandation indisponible → jamais aligné", () => {
+    expect(macrosAligned({ ...active, proteins: null }, rec)).toBe(false);
+    expect(macrosAligned(active, computeMacroStrategy(base({ calories: null })))).toBe(false);
   });
 });
 
@@ -459,7 +444,10 @@ describe("computeMacroStrategy — verrous individuels", () => {
 
   it("cohérence énergétique P×4+G×4+L×9 respectée sur les valeurs verrouillées + calculées", () => {
     const result = computeMacroStrategy(base({ calories: 2200, lockedProteinsG: 160 }));
-    const recomputed = macroCaloriesOf(result.proteinsG!, result.carbsG!, result.fatsG!);
+    const total = macroCaloriesOf(result.proteinsG!, result.carbsG!, result.fatsG!);
+    expect(Math.abs(total - 2200)).toBeLessThanOrEqual(
+      MACRO_STRATEGY_COEFFICIENTS.CALORIE_TOLERANCE_KCAL,
+    );
   });
 });
 
@@ -467,109 +455,57 @@ describe("computeMacroStrategy — verrous individuels", () => {
 // Phase 5B — Mode automatique (§43/§44/§45 du brief).
 // =========================================================================
 
-function autoInput(overrides: Partial<AutoMacroAdjustmentInput>): AutoMacroAdjustmentInput {
-  const recommended: MacroStrategyResult = computeMacroStrategy(base({ calories: 2200 }));
-  return {
-    mode: "automatic",
-    recommended,
-    currentProteinsG: recommended.proteinsG! - 20,
-    currentCarbsG: recommended.carbsG,
-    currentFatsG: recommended.fatsG,
-    ...overrides,
-  };
-}
+type Macro = "proteins" | "carbs" | "fats";
+const recommendedAt = (overrides: Partial<MacroStrategyInput>) =>
+  computeMacroStrategy(base(overrides));
+/** Macros actives égales à la recommandation, sauf écart demandé. */
+const activeMacros = (
+  recommended: MacroStrategyResult,
+  gaps: Partial<Record<Macro, number>> = {},
+) => ({
+  proteins: recommended.proteinsG! + (gaps.proteins ?? 0),
+  carbs: recommended.carbsG! + (gaps.carbs ?? 0),
+  fats: recommended.fatsG! + (gaps.fats ?? 0),
+});
 
-describe("evaluateAutoMacroAdjustment", () => {
-  it("mode manuel → jamais éligible", () => {
-    const result = evaluateAutoMacroAdjustment(autoInput({ mode: "manual" }));
-    expect(result.eligible).toBe(false);
+describe("macrosNeedRealignment", () => {
+  const recommended = recommendedAt({ calories: 2200 });
+
+  it("écart réel en automatique → à réaligner, jamais en manuel", () => {
+    const current = activeMacros(recommended, { proteins: -20 });
+    expect(macrosNeedRealignment("automatic", recommended, current)).toBe(true);
+    expect(macrosNeedRealignment("manual", recommended, current)).toBe(false);
   });
 
-  it("recommandation indisponible → non éligible", () => {
-    const unavailable = computeMacroStrategy(base({ calories: null }));
-    const result = evaluateAutoMacroAdjustment(
-      autoInput({
-        recommended: unavailable,
-        currentProteinsG: null,
-        currentCarbsG: null,
-        currentFatsG: null,
-      }),
-    );
-    expect(result.eligible).toBe(false);
+  it("déjà aligné, au gramme près → aucune écriture (§27)", () => {
+    expect(macrosNeedRealignment("automatic", recommended, activeMacros(recommended))).toBe(false);
+    const typed = activeMacros(recommended, { proteins: 0.4, carbs: -0.4 });
+    expect(macrosNeedRealignment("automatic", recommended, typed)).toBe(false);
   });
 
-  it("toutes les macros verrouillées → non éligible, all_macros_locked", () => {
-    const allLocked = computeMacroStrategy(
-      base({ calories: 2200, lockedProteinsG: 160, lockedCarbsG: 220, lockedFatsG: 65 }),
-    );
-    const result = evaluateAutoMacroAdjustment(autoInput({ recommended: allLocked }));
-    expect(result.eligible).toBe(false);
+  it("recommandation indisponible → non", () => {
+    const none = { proteins: null, carbs: null, fats: null };
+    expect(macrosNeedRealignment("automatic", recommendedAt({ calories: null }), none)).toBe(false);
   });
 
-  it("locks incompatibles avec l'enveloppe → non éligible, locks_incompatible", () => {
-    const incompatible = computeMacroStrategy(
-      base({ calories: 1500, lockedProteinsG: 200, lockedFatsG: 100 }),
-    );
-    const result = evaluateAutoMacroAdjustment(autoInput({ recommended: incompatible }));
-    expect(result.eligible).toBe(false);
+  it("aucune macro active → à réaligner", () => {
+    const none = { proteins: null, carbs: null, fats: null };
+    expect(macrosNeedRealignment("automatic", recommended, none)).toBe(true);
   });
 
-  it("déjà aligné → non éligible, aucune écriture (§27)", () => {
-    const recommended = computeMacroStrategy(base({ calories: 2200 }));
-    const result = evaluateAutoMacroAdjustment(
-      autoInput({
-        recommended,
-        currentProteinsG: recommended.proteinsG,
-        currentCarbsG: recommended.carbsG,
-        currentFatsG: recommended.fatsG,
-      }),
-    );
-    expect(result.eligible).toBe(false);
+  it("toutes les macros verrouillées, ou verrous au-delà de l'enveloppe → non", () => {
+    const current = { proteins: 100, carbs: 100, fats: 100 };
+    const allLocked = { calories: 2200, lockedProteinsG: 160, lockedCarbsG: 220, lockedFatsG: 65 };
+    expect(macrosNeedRealignment("automatic", recommendedAt(allLocked), current)).toBe(false);
+    const incompatible = { calories: 1500, lockedProteinsG: 200, lockedFatsG: 100 };
+    expect(macrosNeedRealignment("automatic", recommendedAt(incompatible), current)).toBe(false);
   });
 
-  it("écart réel → éligible, propose les valeurs recommandées", () => {
-    const input = autoInput({});
-    const result = evaluateAutoMacroAdjustment(input);
-    expect(result.eligible).toBe(true);
-    expect(result.proposedProteinsG).toBe(input.recommended.proteinsG);
-    expect(result.proposedCarbsG).toBe(input.recommended.carbsG);
-    expect(result.proposedFatsG).toBe(input.recommended.fatsG);
-  });
-
-  it("§45 — protéines verrouillées : les calories changent, protéines restent strictement identiques dans la proposition", () => {
-    const recommended = computeMacroStrategy(base({ calories: 2200, lockedProteinsG: 160 }));
-    const result = evaluateAutoMacroAdjustment(
-      autoInput({
-        recommended,
-        currentProteinsG: 160,
-        currentCarbsG: recommended.carbsG! - 20,
-        currentFatsG: recommended.fatsG,
-      }),
-    );
-    expect(result.eligible).toBe(true);
-    expect(result.proposedProteinsG).toBe(160);
-  });
-
-  it("§45 — glucides et lipides verrouillés simultanément : proposition respecte les deux verrous", () => {
-    const recommended = computeMacroStrategy(
-      base({ calories: 2400, lockedCarbsG: 220, lockedFatsG: 65 }),
-    );
-    const result = evaluateAutoMacroAdjustment(
-      autoInput({
-        recommended,
-        currentProteinsG: recommended.proteinsG! - 15,
-        currentCarbsG: 220,
-        currentFatsG: 65,
-      }),
-    );
-    expect(result.eligible).toBe(true);
-    expect(result.proposedCarbsG).toBe(220);
-    expect(result.proposedFatsG).toBe(65);
-  });
-
-  it("§44 — indépendance des modes : ce module ne lit jamais calorie_strategy_mode (aucune référence dans l'input)", () => {
-    const input = autoInput({});
-    expect(Object.keys(input)).not.toContain("calorieStrategyMode");
+  it("§45 — la recommandation à appliquer respecte les verrous", () => {
+    const locked = recommendedAt({ calories: 2400, lockedCarbsG: 220, lockedFatsG: 65 });
+    expect([locked.carbsG, locked.fatsG]).toEqual([220, 65]);
+    const current = activeMacros(locked, { proteins: -15 });
+    expect(macrosNeedRealignment("automatic", locked, current)).toBe(true);
   });
 });
 

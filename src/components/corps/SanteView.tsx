@@ -17,88 +17,40 @@ import {
   Unlock,
   Wheat,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useBodyMeasurements, useWorkouts } from "@/hooks/use-fitness";
-import { useLatestBodyWeight } from "@/hooks/useLatestBodyWeight";
-import { useUserPreferences } from "@/hooks/useUserPreferences";
+import { useState, type ReactNode } from "react";
+import { DailyActivityEntrySheet } from "@/components/fitness/DailyActivityEntrySheet";
+import { GOAL_LABELS, RatePicker, Segmented } from "@/components/fitness/GoalPickers";
+import { InsufficientDataTile } from "@/components/fitness/InsufficientDataTile";
+import { MetabolicAnalysisSheet } from "@/components/fitness/MetabolicAnalysisSheet";
+import { MetabolicProfileSheet } from "@/components/fitness/MetabolicProfileSheet";
+import { PhysicalGoalSheet } from "@/components/fitness/PhysicalGoalSheet";
+import { StatTile } from "@/components/fitness/StatTile";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  useActivityForDate,
-  useLatestActivity,
-  useRestingHrHistory,
-} from "@/hooks/useDailyActivity";
-import { useMetabolicProfile } from "@/hooks/useMetabolicProfile";
-import { evaluateSystemicRecovery } from "@/lib/fitness/systemicRecovery";
-import { useNutrition, useNutritionRange } from "@/hooks/useNutritionData";
-import { useClosedNutritionDates } from "@/hooks/useNutritionDayClosures";
-import { completeDates } from "@/lib/nutrition/dayCompletion";
-import {
-  useApplyCalorieGoal,
-  useApplyMacroGoal,
   useLastAdjustment,
-  useNutritionGoals,
   useUpdateCalorieStrategyPreference,
   useUpdateMacroStrategyPreference,
 } from "@/hooks/useNutritionGoals";
-import { useNutritionTotals } from "@/hooks/useNutritionTotals";
-import { findLatestValue, findPreviousValue } from "@/lib/fitness/body";
-import { bmiCategory, computeBMI, computeBMR } from "@/lib/fitness/metabolism";
-import { computeWeeklyActivitySummary } from "@/lib/fitness/activitySummary";
-import { computeDailyEAT } from "@/lib/fitness/eat";
-import { computeTEF } from "@/lib/fitness/tef";
-import { computeNEAT, isNeatActivityLevel } from "@/lib/fitness/neat";
-import { computeDailyTDEE } from "@/lib/fitness/tdee";
-import { ADAPTIVE_TDEE_THRESHOLDS, computeAdaptiveTdee } from "@/lib/fitness/adaptiveTdee";
-import { computeAdaptiveTdeeCalibration } from "@/lib/fitness/adaptiveTdeeCalibration";
-import { buildMetabolicAnalysis } from "@/lib/fitness/metabolicAnalysis";
-import {
-  AUTO_CALORIE_ADJUSTMENT_CONFIG,
-  CALORIE_STRATEGY_RATES,
-  compareCalorieGoal,
-  computeCalorieStrategy,
-  evaluateAutoCalorieAdjustment,
-  type CalorieStrategyGoal,
-  type FatLossRate,
-  type MuscleGainRate,
-} from "@/lib/fitness/calorieStrategy";
-import {
-  clampAutomaticProteinTarget,
-  compareMacros,
-  computeMacroStrategy,
-  evaluateAutoMacroAdjustment,
-} from "@/lib/fitness/macroStrategy";
-import {
-  computeLeanMassProteinTargetG,
-  selectBodyCompositionForNutrition,
-  type BodyCompositionCandidate,
-} from "@/lib/fitness/bodyCompositionForNutrition";
-import { describeCortexBodyFatSources } from "@/lib/fitness/cortexBodyFat";
-import { computeFatMass, CONFIDENCE_LABELS } from "@/lib/fitness/bodyComposition";
-import {
-  computeBodyFatTargetProjection,
-  computeGoalTrajectory,
-} from "@/lib/fitness/goalTrajectory";
-import {
-  evaluateGoalProgress,
-  isWeightGoalLikelyReached,
-  type GoalProgressState,
-} from "@/lib/fitness/goalProgress";
+import { useNutritionHealthInsight } from "@/hooks/useNutritionHealthInsight";
 import {
   useCancelPhysicalGoal,
   useCompletePhysicalGoal,
-  usePhysicalGoal,
   useUpdatePhysicalGoalRate,
 } from "@/hooks/usePhysicalGoal";
-import { PhysicalGoalSheet } from "@/components/fitness/PhysicalGoalSheet";
-import { DailyActivityEntrySheet } from "@/components/fitness/DailyActivityEntrySheet";
-import { buildNutritionHealthAnalysisContext } from "@/lib/fitness/nutritionHealthContext";
-import { useNutritionHealthInsight } from "@/hooks/useNutritionHealthInsight";
-import { addDaysYMD, localDateYMD } from "@/lib/dates";
-import { StatTile } from "@/components/fitness/StatTile";
-import { InsufficientDataTile } from "@/components/fitness/InsufficientDataTile";
-import { MetabolicProfileSheet } from "@/components/fitness/MetabolicProfileSheet";
-import { MetabolicAnalysisSheet } from "@/components/fitness/MetabolicAnalysisSheet";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useSanteFacts, type SanteFacts } from "@/hooks/useSanteFacts";
+import { computeFatMass, CONFIDENCE_LABELS } from "@/lib/fitness/bodyComposition";
+import type { SelectedBodyComposition } from "@/lib/fitness/bodyCompositionForNutrition";
+import {
+  rateDefinition,
+  type CalorieStrategyGoal,
+  type CalorieStrategyMode,
+} from "@/lib/fitness/calorieStrategy";
+import { describeCortexBodyFatSources } from "@/lib/fitness/cortexBodyFat";
+import type { GoalProgressState } from "@/lib/fitness/goalProgress";
+import { buildMetabolicAnalysis } from "@/lib/fitness/metabolicAnalysis";
+import { bmiCategory } from "@/lib/fitness/metabolism";
 
 const BMI_LABELS: Record<ReturnType<typeof bmiCategory>, string> = {
   insuffisance: "Insuffisance pondérale",
@@ -107,8 +59,8 @@ const BMI_LABELS: Record<ReturnType<typeof bmiCategory>, string> = {
   obesite: "Obésité",
 };
 
-/** Vocabulaire neutre, jamais culpabilisant (§15/§24 du brief Phase 9) — partagé entre le Résumé et la section Objectif physique. */
-const GOAL_PROGRESS_STATE_LABELS: Record<GoalProgressState, string> = {
+/** Vocabulaire neutre, jamais culpabilisant. */
+const GOAL_PROGRESS_LABELS: Record<GoalProgressState, string> = {
   insufficient_data: "Pas encore assez de données",
   on_track: "Conforme",
   ahead: "En avance",
@@ -116,1935 +68,958 @@ const GOAL_PROGRESS_STATE_LABELS: Record<GoalProgressState, string> = {
   maintaining: "Stable",
 };
 
-/** Libellé du rythme (`CALORIE_STRATEGY_RATES`) pour un objectif physique — `fat_loss`/`muscle_gain` seulement, `maintenance` n'a pas de rythme. */
-function rateLabelFor(goal: CalorieStrategyGoal, rate: FatLossRate | MuscleGainRate): string {
-  if (goal === "fat_loss" && rate in CALORIE_STRATEGY_RATES.fat_loss) {
-    return CALORIE_STRATEGY_RATES.fat_loss[rate as FatLossRate].label;
-  }
-  if (goal === "muscle_gain" && rate in CALORIE_STRATEGY_RATES.muscle_gain) {
-    return CALORIE_STRATEGY_RATES.muscle_gain[rate as MuscleGainRate].label;
-  }
-  return rate;
-}
+const CALIBRATION_CAPTIONS = {
+  adapted: "Basé sur ton historique",
+  calibrating: "Calibration en cours",
+  model_only: "Modèle initial",
+};
+
+const RECOVERY_LABELS = { reduced: "Réduite", recovered: "Favorable", normal: "Normale" };
+
+const CARD =
+  "rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card";
+const LABEL = "text-[10px] uppercase tracking-wider text-muted-foreground";
+const NOTE = "text-[11px] leading-relaxed text-muted-foreground";
+const PILL =
+  "shrink-0 rounded-full border border-white/8 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/30";
+const NO_ENTRY = { reason: "Aucune donnée saisie" };
+
+const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
+
+type SheetName = "profile" | "analysis" | "goal" | "activity";
+type Open = (sheet: SheetName) => void;
 
 /**
- * La page « Santé nutritionnelle », désormais DEUX onglets de l'écran Corps (E19) — l'écran de Corps
- * est la porte unique, `/sante-nutritionnelle` redirige vers `/corps?onglet=sante`.
- *
- * Le contenu est celui de l'ancienne page, déplacé tel quel : il n'a pas été réécrit (2 000 lignes de
- * calculs métaboliques et nutritionnels sans test d'interface). `part` ne fait que choisir QUOI afficher :
- *   - `objectif` : la seule section « Objectif physique » (et sa feuille de réglage) ;
- *   - `sante`    : tout le reste.
- * Tous les hooks tournent dans les deux cas — l'objectif dépend du TDEE adaptatif et de la composition
- * corporelle calculés ici, ils ne sont donc ni dupliqués ni extraits : une seule source de calcul.
+ * La page « Santé nutritionnelle », en deux onglets de l'écran Corps : `objectif` montre le seul
+ * objectif physique, `sante` tout le reste. Les deux partagent les mêmes calculs (`useSanteFacts`).
  */
 export function SanteView({ part }: { part: "objectif" | "sante" }) {
-  const today = localDateYMD();
-  const [showMetabolicSheet, setShowMetabolicSheet] = useState(false);
-  const [showAnalysisSheet, setShowAnalysisSheet] = useState(false);
-  const [showAutoModeConfirm, setShowAutoModeConfirm] = useState(false);
-  const [showMacroAutoModeConfirm, setShowMacroAutoModeConfirm] = useState(false);
-  const [showPhysicalGoalSheet, setShowPhysicalGoalSheet] = useState(false);
-  const [showDailyActivitySheet, setShowDailyActivitySheet] = useState(false);
-
-  const { data: bodyRows, isLoading: bodyLoading } = useBodyMeasurements();
-  const { data: latestWeight } = useLatestBodyWeight();
-  const { prefs } = useUserPreferences();
-  const { data: metabolicProfile, isLoading: metabolicProfileLoading } = useMetabolicProfile();
-
-  const { data: nutritionRows, isLoading: nutritionLoading } = useNutrition(today);
-  const { data: nutritionGoals } = useNutritionGoals();
-  const updateCalorieStrategyPreference = useUpdateCalorieStrategyPreference();
-  const applyCalorieGoal = useApplyCalorieGoal();
-  const { data: lastCalorieAdjustment } = useLastAdjustment("calorie_goal_adjustments");
-  const updateMacroStrategyPreference = useUpdateMacroStrategyPreference();
-  const applyMacroGoal = useApplyMacroGoal();
-  const { data: lastMacroAdjustment } = useLastAdjustment("macro_goal_adjustments");
-  const { data: physicalGoal } = usePhysicalGoal();
-  const cancelPhysicalGoal = useCancelPhysicalGoal();
-  const completePhysicalGoal = useCompletePhysicalGoal();
-  const updatePhysicalGoalRate = useUpdatePhysicalGoalRate();
-  const { totals, remaining } = useNutritionTotals(nutritionRows, nutritionGoals ?? null);
-
-  const adaptiveWindowStart = addDaysYMD(
-    today,
-    -(ADAPTIVE_TDEE_THRESHOLDS.ANALYSIS_WINDOW_DAYS - 1),
-  );
-  const { data: nutritionRangeRows, isLoading: nutritionRangeLoading } = useNutritionRange(
-    adaptiveWindowStart,
-    today,
-  );
-  // Seules les journées complètes (bouclées, ou dîner saisi) entrent dans le
-  // TDEE observé : un dîner non noté n'est pas un déficit.
-  const closedDates = useClosedNutritionDates();
-  const nutritionCompleteDates = useMemo(
-    () => completeDates(nutritionRangeRows ?? [], closedDates),
-    [nutritionRangeRows, closedDates],
-  );
-
-  const { data: workouts, isLoading: workoutsLoading } = useWorkouts();
-  const { data: activity } = useLatestActivity();
-  const { data: todayActivity, isLoading: todayActivityLoading } = useActivityForDate(today);
-  const { data: restingHrHistory } = useRestingHrHistory();
-  const systemicRecovery = evaluateSystemicRecovery(restingHrHistory ?? []);
-
-  const weight = findLatestValue(bodyRows, "weight") ?? latestWeight ?? null;
-  const previousWeight = findPreviousValue(bodyRows, "weight");
-  const weightDelta =
-    weight != null && previousWeight != null
-      ? Math.round((weight - previousWeight) * 10) / 10
-      : null;
-  const bmi =
-    weight != null && prefs.height_cm != null ? computeBMI(weight, prefs.height_cm) : null;
-
-  const metabolicSex = metabolicProfile?.sex ?? null;
-  const metabolicAge = metabolicProfile?.age ?? null;
-  const metabolicProfileIncomplete =
-    !metabolicProfileLoading && (metabolicSex == null || metabolicAge == null);
-  const activityLevelMissing =
-    !metabolicProfileLoading &&
-    !metabolicProfileIncomplete &&
-    !isNeatActivityLevel(metabolicProfile?.activity_level);
-  const bmr =
-    metabolicSex != null && metabolicAge != null && weight != null && prefs.height_cm != null
-      ? computeBMR(metabolicSex, metabolicAge, weight, prefs.height_cm)
-      : null;
-
-  const weeklyActivity = computeWeeklyActivitySummary(workouts ?? undefined, weight, 7);
-  const dailyEAT = computeDailyEAT(workouts ?? undefined, weight, today);
-  const dailyTEF = computeTEF(totals);
-  const dailyNEAT = computeNEAT({
-    bmr,
-    activityLevel: metabolicProfile?.activity_level,
-    activeCalories: todayActivity?.activeCalories?.value ?? null,
-    steps: todayActivity?.steps?.value ?? null,
-    weightKg: weight,
-    heightCm: prefs.height_cm,
-    eatKcal: dailyEAT.kcal,
-  });
-
-  const dailyTDEE = computeDailyTDEE({
-    bmr,
-    neatKcal: dailyNEAT.kcal,
-    eatKcal: dailyEAT.kcal,
-    tefKcal: dailyTEF.totalKcal,
-  });
-
-  const adaptiveTdee = computeAdaptiveTdee({
-    weightSamples: bodyRows ?? [],
-    nutritionLogs: nutritionRangeRows ?? [],
-    today,
-    completeDates: nutritionCompleteDates,
-  });
-
-  const adaptiveTdeeCalibration = computeAdaptiveTdeeCalibration({
-    modeledTdeeKcal: dailyTDEE.totalKcal,
-    observedTdeeKcal: adaptiveTdee.observedTdeeKcal,
-    observedStatus: adaptiveTdee.status,
-    observedConfidence: adaptiveTdee.confidence,
-  });
-
-  const calorieGoal = nutritionGoals?.calories ?? null;
-
-  const metabolicAnalysis = buildMetabolicAnalysis({
-    dailyTDEE,
-    adaptiveTdee,
-    calibration: adaptiveTdeeCalibration,
-    calorieGoalKcal: calorieGoal,
-  });
-
-  // Préférence de stratégie persistée (nutrition_goals.goal/target_rate/
-  // calorie_strategy_mode) — jamais un state React local reparti à zéro à
-  // chaque ouverture de page (limite connue de la Phase 4A, résolue ici).
-  const strategyMode = nutritionGoals?.calorieStrategyMode ?? "manual";
-  const strategyGoal: CalorieStrategyGoal = nutritionGoals?.goal ?? "maintenance";
-  const strategyRate: FatLossRate | MuscleGainRate = nutritionGoals?.targetRate ?? "moderate";
-
-  const calorieStrategy = computeCalorieStrategy({
-    goal: strategyGoal,
-    rate: strategyGoal === "maintenance" ? undefined : strategyRate,
-    weightKg: weight,
-    calibration: adaptiveTdeeCalibration,
-  });
-  const calorieGoalComparison = compareCalorieGoal(
-    calorieGoal,
-    calorieStrategy.recommendedCalories,
-  );
-
-  // Répartition macros — travaille sur l'objectif calorique ACTIF
-  // (`calorieGoal`, nutrition_goals.calories), jamais sur une
-  // recommandation Cortex pas encore appliquée (§2 du brief Phase 5A).
-  // Les verrous (Phase 5B) transmettent la valeur ACTIVE correspondante —
-  // jamais une valeur dédiée séparée (§4 du brief Phase 5B).
-  const macroStrategyMode = nutritionGoals?.macroStrategyMode ?? "manual";
-  const proteinLocked = nutritionGoals?.proteinLocked ?? false;
-  const carbsLocked = nutritionGoals?.carbsLocked ?? false;
-  const fatLocked = nutritionGoals?.fatLocked ?? false;
-
-  // Body Fat Cortex (correctif "estimation indépendante") — n'est JAMAIS
-  // une dépendance obligatoire : sans mensurations/photos exploitables,
-  // tout ce qui suit retombe silencieusement sur le pipeline poids
-  // corporel Phase 5 (§30 du brief Phase 7 ; §17 du correctif). `bodyRows`
-  // est déjà trié du plus récent au plus ancien (`useBodyMeasurements`) —
-  // même ordre attendu par `selectBodyCompositionForNutrition`. Le poids
-  // ACTUEL (`weight`, jamais un poids historique attaché à une mesure BF
-  // externe) détermine seul les masses grasse/maigre actuelles (§14).
-  const bodyCompositionCandidates: BodyCompositionCandidate[] = (bodyRows ?? []).map((row) => ({
-    date: row.date,
-    bodyFatPercent: row.body_fat,
-    bodyFatMinPercent: row.body_fat_min_percent,
-    bodyFatMaxPercent: row.body_fat_max_percent,
-    method: row.body_fat_method,
-  }));
-  const selectedBodyComposition = selectBodyCompositionForNutrition(
-    bodyCompositionCandidates,
-    today,
-    weight,
-  );
-  const rawLeanMassProteinTargetG = selectedBodyComposition
-    ? computeLeanMassProteinTargetG(strategyGoal, selectedBodyComposition.leanMassKg)
-    : null;
-  // Réservé au mode AUTOMATIQUE : `null` tant que la composition
-  // corporelle sélectionnée n'est pas assez fiable pour un déclenchement
-  // automatique (§21/§22 du brief) — une estimation photo reste utilisable
-  // pour la recommandation MANUELLE ci-dessous, jamais pour l'automatique
-  // seule. Plafonné (§24/§41) pour qu'un seul ajustement automatique ne
-  // saute jamais brutalement.
-  const autoLeanMassProteinTargetG =
-    selectedBodyComposition?.usableForAutomaticAdjustment && rawLeanMassProteinTargetG != null
-      ? clampAutomaticProteinTarget(rawLeanMassProteinTargetG, nutritionGoals?.proteins ?? null)
-      : null;
-
-  // Phase 8 — objectif physique : ORCHESTRE les moteurs existants
-  // (calorieStrategy pour la définition du rythme, adaptiveTdee pour le
-  // poids lissé/la tendance déjà calculés plus haut) — ne recalcule
-  // JAMAIS un TDEE/une calorie/une macro elle-même (§28/§29/§30/§31 du
-  // brief). Le poids "actuel" utilisé pour la trajectoire préfère le
-  // poids LISSÉ (`adaptiveTdee.weight.endTrendKg`) au poids brut, avec
-  // repli explicite si pas encore assez de données (§41).
-  const goalCurrentWeightKg = adaptiveTdee.weight.endTrendKg ?? weight;
-  const physicalGoalTrajectory = physicalGoal
-    ? computeGoalTrajectory({
-        goal: physicalGoal.goal,
-        targetRate: physicalGoal.targetRate,
-        currentWeightKg: goalCurrentWeightKg,
-        targetWeightKg: physicalGoal.targetWeightKg,
-        todayIso: today,
-      })
-    : null;
-  const physicalGoalBodyFatProjection =
-    physicalGoal && physicalGoal.targetBodyFatPercent != null
-      ? computeBodyFatTargetProjection({
-          currentWeightKg: goalCurrentWeightKg,
-          currentBodyFatPercent: selectedBodyComposition?.bodyFatPercent ?? null,
-          targetBodyFatPercent: physicalGoal.targetBodyFatPercent,
-          confidence: selectedBodyComposition?.confidence ?? null,
-        })
-      : null;
-  const maintenanceToleranceKg = physicalGoalTrajectory?.maintenanceZoneKg
-    ? (physicalGoalTrajectory.maintenanceZoneKg.maxKg -
-        physicalGoalTrajectory.maintenanceZoneKg.minKg) /
-      2
-    : null;
-  const physicalGoalProgress = physicalGoal
-    ? evaluateGoalProgress({
-        goal: physicalGoal.goal,
-        weeklyTargetChangeKg: physicalGoalTrajectory?.weeklyTargetChangeKg ?? null,
-        maintenanceToleranceKg,
-        observedWeeklyTrendKg: adaptiveTdee.weight.weeklyTrendKg,
-        measurementCount: adaptiveTdee.weight.measurementCount,
-        windowCalendarDays: adaptiveTdee.window.calendarDays,
-      })
-    : null;
-  const physicalGoalLikelyReached =
-    physicalGoal != null &&
-    isWeightGoalLikelyReached({
-      targetWeightKg: physicalGoal.targetWeightKg,
-      smoothedCurrentWeightKg: adaptiveTdee.weight.endTrendKg,
-      measurementCount: adaptiveTdee.weight.measurementCount,
-    });
-
-  const currentMacros = {
-    proteins: nutritionGoals?.proteins ?? null,
-    carbs: nutritionGoals?.carbs ?? null,
-    fats: nutritionGoals?.fats ?? null,
-  };
-  const macroStrategyFor = (calories: number | null, proteinTargetOverrideG: number | null) =>
-    computeMacroStrategy({
-      calories,
-      bodyWeightKg: weight,
-      goal: strategyGoal,
-      lockedProteinsG: proteinLocked ? currentMacros.proteins : null,
-      lockedCarbsG: carbsLocked ? currentMacros.carbs : null,
-      lockedFatsG: fatLocked ? currentMacros.fats : null,
-      proteinTargetOverrideG,
-    });
-  const macroStrategy = macroStrategyFor(calorieGoal, rawLeanMassProteinTargetG);
-  const macroComparison = compareMacros(currentMacros, macroStrategy);
-
-  const autoAdjustment = evaluateAutoCalorieAdjustment({
-    mode: strategyMode,
-    currentCalories: calorieGoal,
-    recommendedCalories: calorieStrategy.recommendedCalories,
-    calibrationState: adaptiveTdeeCalibration.state,
-    lastAutoAdjustmentAt: nutritionGoals?.lastAutoAdjustmentAt ?? null,
-    now: new Date().toISOString(),
-  });
-  const calorieAutoEligible =
-    strategyMode === "automatic" &&
-    autoAdjustment.eligible &&
-    autoAdjustment.proposedCalories != null;
-
-  // Macros en automatique : à calories inchangées, et aux calories que l'ajustement automatique
-  // propose (§21/§22 du brief Phase 5B, calories et macros dans la même RPC). La cible de protéines
-  // automatique est plafonnée, à la différence de celle de `macroStrategy`, réservée au manuel.
-  const autoMacroAdjustmentFor = (recommended: ReturnType<typeof computeMacroStrategy>) =>
-    evaluateAutoMacroAdjustment({
-      mode: macroStrategyMode,
-      recommended,
-      currentProteinsG: currentMacros.proteins,
-      currentCarbsG: currentMacros.carbs,
-      currentFatsG: currentMacros.fats,
-    });
-  const macroStrategyForAutoAtCurrentCalories = macroStrategyFor(
-    calorieGoal,
-    autoLeanMassProteinTargetG,
-  );
-  const macroStrategyAtProposedCalories = macroStrategyFor(
-    calorieAutoEligible ? autoAdjustment.proposedCalories : calorieGoal,
-    autoLeanMassProteinTargetG,
-  );
-  const autoMacroAdjustmentAtCurrentCalories = autoMacroAdjustmentFor(
-    macroStrategyForAutoAtCurrentCalories,
-  );
-  const autoMacroAdjustmentAtProposedCalories = autoMacroAdjustmentFor(
-    macroStrategyAtProposedCalories,
-  );
-
-  // Évaluation à un moment concret (chargement de la page) — pas de faux
-  // scheduler d'arrière-plan (Cortex est une PWA, voir calorieStrategy.ts).
-  // `autoAppliedRef` protège contre les écritures répétées si la page se
-  // re-render plusieurs fois avant que l'invalidation React Query ne
-  // rafraîchisse `lastAutoAdjustmentAt` (qui fait ensuite retomber
-  // `autoAdjustment.eligible` à false via le cooldown, naturellement).
-  // `autoMacroAppliedRef` protège la même chose côté macros — jamais de
-  // cooldown pour les macros (§26 du brief Phase 5B), seule la comparaison
-  // "déjà aligné" + cette ref empêchent une double écriture.
-  const autoAppliedRef = useRef(false);
-  const autoMacroAppliedRef = useRef(false);
-
-  // Cas central §21/§22 : Calories automatique ET Macros automatique se
-  // déclenchent ensemble → une SEULE RPC transactionnelle (calories +
-  // macros + les deux historiques), jamais deux appels séparés qui
-  // pourraient laisser les macros désalignées si le second échouait.
-  useEffect(() => {
-    if (calorieAutoEligible && !autoAppliedRef.current && !applyCalorieGoal.isPending) {
-      autoAppliedRef.current = true;
-      const macroAuto =
-        macroStrategyMode === "automatic" && autoMacroAdjustmentAtProposedCalories.eligible;
-      if (macroAuto) {
-        autoMacroAppliedRef.current = true;
-      }
-      applyCalorieGoal.mutate({
-        mode: "automatic",
-        appliedCalories: autoAdjustment.proposedCalories!,
-        recommendedCalories: calorieStrategy.recommendedCalories,
-        goal: strategyGoal,
-        targetRate: strategyGoal === "maintenance" ? null : strategyRate,
-        referenceTdeeKcal: calorieStrategy.referenceTdeeKcal,
-        referenceSource: calorieStrategy.referenceSource,
-        reason: `Ajustement automatique — pas maximal ${AUTO_CALORIE_ADJUSTMENT_CONFIG.MAX_AUTO_STEP_KCAL[adaptiveTdeeCalibration.state]} kcal (${adaptiveTdeeCalibration.state}).`,
-        ...(macroAuto
-          ? {
-              macroMode: "automatic" as const,
-              appliedProteins: autoMacroAdjustmentAtProposedCalories.proposedProteinsG!,
-              appliedCarbs: autoMacroAdjustmentAtProposedCalories.proposedCarbsG!,
-              appliedFats: autoMacroAdjustmentAtProposedCalories.proposedFatsG!,
-              recommendedProteins: macroStrategyAtProposedCalories.proteinsG,
-              recommendedCarbs: macroStrategyAtProposedCalories.carbsG,
-              recommendedFats: macroStrategyAtProposedCalories.fatsG,
-              proteinLocked,
-              carbsLocked,
-              fatLocked,
-              macroReason: autoLeanMassProteinTargetG != null ? "lean_mass" : undefined,
-            }
-          : {}),
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    calorieAutoEligible,
-    autoAdjustment.proposedCalories,
-    macroStrategyMode,
-    autoMacroAdjustmentAtProposedCalories.eligible,
-  ]);
-
-  // Macros automatique SEUL (calories manuelles, ou calories automatiques
-  // mais pas éligibles ce cycle-ci) — §23/§24 du brief : ce chemin ne
-  // touche JAMAIS les calories (RPC `apply_macro_goal_adjustment`).
-  useEffect(() => {
-    if (
-      !calorieAutoEligible &&
-      macroStrategyMode === "automatic" &&
-      autoMacroAdjustmentAtCurrentCalories.eligible &&
-      !autoMacroAppliedRef.current &&
-      !applyMacroGoal.isPending
-    ) {
-      autoMacroAppliedRef.current = true;
-      applyMacroGoal.mutate({
-        mode: "automatic",
-        appliedProteins: autoMacroAdjustmentAtCurrentCalories.proposedProteinsG!,
-        appliedCarbs: autoMacroAdjustmentAtCurrentCalories.proposedCarbsG!,
-        appliedFats: autoMacroAdjustmentAtCurrentCalories.proposedFatsG!,
-        recommendedProteins: macroStrategyForAutoAtCurrentCalories.proteinsG,
-        recommendedCarbs: macroStrategyForAutoAtCurrentCalories.carbsG,
-        recommendedFats: macroStrategyForAutoAtCurrentCalories.fatsG,
-        calorieTarget: calorieGoal,
-        goal: strategyGoal,
-        proteinLocked,
-        carbsLocked,
-        fatLocked,
-        reason: autoLeanMassProteinTargetG != null ? "lean_mass" : undefined,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calorieAutoEligible, macroStrategyMode, autoMacroAdjustmentAtCurrentCalories.eligible]);
-
-  const handleGoalChange = (goal: CalorieStrategyGoal) => {
-    let targetRate: FatLossRate | MuscleGainRate | null = null;
-    if (goal === "fat_loss") {
-      targetRate = strategyGoal === "fat_loss" ? strategyRate : "moderate";
-    } else if (goal === "muscle_gain") {
-      targetRate = strategyGoal === "muscle_gain" ? (strategyRate as MuscleGainRate) : "moderate";
-    }
-    updateCalorieStrategyPreference.mutate({ mode: strategyMode, goal, targetRate });
-  };
-
-  const handleRateChange = (rate: FatLossRate | MuscleGainRate) => {
-    updateCalorieStrategyPreference.mutate({ mode: strategyMode, targetRate: rate });
-  };
-
-  const handleModeSelect = (mode: "manual" | "automatic") => {
-    if (mode === "automatic" && strategyMode !== "automatic") {
-      setShowAutoModeConfirm(true);
-      return;
-    }
-    updateCalorieStrategyPreference.mutate({ mode });
-  };
-
-  const confirmAutomaticMode = () => {
-    updateCalorieStrategyPreference.mutate({ mode: "automatic" });
-    setShowAutoModeConfirm(false);
-  };
-
-  const handleManualApply = () => {
-    if (calorieStrategy.recommendedCalories == null) return;
-    applyCalorieGoal.mutate({
-      mode: "manual_apply",
-      appliedCalories: calorieStrategy.recommendedCalories,
-      recommendedCalories: calorieStrategy.recommendedCalories,
-      goal: strategyGoal,
-      targetRate: strategyGoal === "maintenance" ? null : strategyRate,
-      referenceTdeeKcal: calorieStrategy.referenceTdeeKcal,
-      referenceSource: calorieStrategy.referenceSource,
-      reason: "Application manuelle de la recommandation Cortex.",
-    });
-  };
-
-  const handleMacroModeSelect = (mode: "manual" | "automatic") => {
-    if (mode === "automatic" && macroStrategyMode !== "automatic") {
-      setShowMacroAutoModeConfirm(true);
-      return;
-    }
-    updateMacroStrategyPreference.mutate({ mode });
-  };
-
-  const confirmMacroAutomaticMode = () => {
-    updateMacroStrategyPreference.mutate({ mode: "automatic" });
-    setShowMacroAutoModeConfirm(false);
-  };
-
-  const handleMacroManualApply = () => {
-    if (
-      macroStrategy.proteinsG == null ||
-      macroStrategy.carbsG == null ||
-      macroStrategy.fatsG == null
-    ) {
-      return;
-    }
-    applyMacroGoal.mutate({
-      mode: "manual_apply",
-      appliedProteins: macroStrategy.proteinsG,
-      appliedCarbs: macroStrategy.carbsG,
-      appliedFats: macroStrategy.fatsG,
-      recommendedProteins: macroStrategy.proteinsG,
-      recommendedCarbs: macroStrategy.carbsG,
-      recommendedFats: macroStrategy.fatsG,
-      calorieTarget: calorieGoal,
-      goal: strategyGoal,
-      proteinLocked,
-      carbsLocked,
-      fatLocked,
-      reason: macroStrategy.proteinBasis === "lean_mass" ? "lean_mass" : undefined,
-    });
-  };
-
-  const handleToggleLock = (which: "protein" | "carbs" | "fat") => {
-    updateMacroStrategyPreference.mutate({
-      proteinLocked: which === "protein" ? !proteinLocked : undefined,
-      carbsLocked: which === "carbs" ? !carbsLocked : undefined,
-      fatLocked: which === "fat" ? !fatLocked : undefined,
-    });
-  };
-
-  const macrosAligned =
-    macroComparison.proteins.differenceG === 0 &&
-    macroComparison.carbs.differenceG === 0 &&
-    macroComparison.fats.differenceG === 0;
-
-  const caloriesPct = pct(totals.calories, nutritionGoals?.calories);
-  const proteinsPct = pct(totals.proteins, nutritionGoals?.proteins);
-  const carbsPct = pct(totals.carbs, nutritionGoals?.carbs);
-  const fatsPct = pct(totals.fats, nutritionGoals?.fats);
-
-  // Phase 9A — contexte déterministe pour l'analyse intelligente : assemble
-  // UNIQUEMENT des valeurs déjà calculées ci-dessus par les moteurs
-  // existants, jamais un recalcul, jamais un dump Supabase brut, jamais de
-  // donnée personnelle (§3/§8/§22 du brief).
-  const nutritionHealthContext = buildNutritionHealthAnalysisContext({
-    metabolism: {
-      bmrKcal: bmr,
-      neatKcal: dailyNEAT.kcal,
-      eatKcal: dailyEAT.kcal,
-      tefKcal: dailyTEF.totalKcal,
-      tdeeModeledKcal: dailyTDEE.totalKcal,
-      tdeeObservedKcal: adaptiveTdee.observedTdeeKcal,
-      tdeeObservedStatus: adaptiveTdee.status,
-      tdeeObservedConfidence: adaptiveTdee.confidence,
-      tdeeAdaptiveKcal: adaptiveTdeeCalibration.adaptiveTdeeKcal,
-      calibrationState: adaptiveTdeeCalibration.state,
-      divergenceSuspected: adaptiveTdeeCalibration.divergenceSuspected,
-    },
-    nutrition: {
-      caloriesConsumedTodayKcal: totals.calories,
-      calorieGoalKcal: calorieGoal,
-      calorieRecommendationKcal: calorieStrategy.recommendedCalories,
-      calorieMode: strategyMode,
-      proteinsCurrentG: currentMacros.proteins,
-      carbsCurrentG: currentMacros.carbs,
-      fatsCurrentG: currentMacros.fats,
-      proteinsRecommendedG: macroStrategy.proteinsG,
-      carbsRecommendedG: macroStrategy.carbsG,
-      fatsRecommendedG: macroStrategy.fatsG,
-      proteinBasis: macroStrategy.proteinBasis,
-      macroMode: macroStrategyMode,
-      proteinLocked,
-      carbsLocked,
-      fatLocked,
-    },
-    bodyComposition: selectedBodyComposition
-      ? {
-          weightKg: weight,
-          weightSmoothedKg: adaptiveTdee.weight.endTrendKg,
-          bodyFatPercent: selectedBodyComposition.bodyFatPercent,
-          bodyFatMinPercent: selectedBodyComposition.bodyFatMinPercent,
-          bodyFatMaxPercent: selectedBodyComposition.bodyFatMaxPercent,
-          bodyFatMethod: selectedBodyComposition.method,
-          bodyFatConfidence: selectedBodyComposition.confidence,
-          leanMassKg: selectedBodyComposition.leanMassKg,
-          fatMassKg: computeFatMass(weight ?? 0, selectedBodyComposition.bodyFatPercent),
-          measurementAgeDays: Math.round(
-            (new Date(`${today}T00:00:00Z`).getTime() -
-              new Date(`${selectedBodyComposition.date}T00:00:00Z`).getTime()) /
-              86_400_000,
-          ),
-          dataQuality:
-            selectedBodyComposition.confidence === "low"
-              ? "low_confidence"
-              : selectedBodyComposition.confidence === "medium"
-                ? "medium_confidence"
-                : "high_confidence",
-        }
-      : null,
-    physicalGoal: physicalGoal
-      ? {
-          goal: physicalGoal.goal,
-          targetRate: physicalGoal.targetRate,
-          startingWeightKg: physicalGoal.startingWeightKg,
-          currentWeightKg: goalCurrentWeightKg,
-          targetWeightKg: physicalGoal.targetWeightKg,
-          startingBodyFatPercent: physicalGoal.startingBodyFatPercent,
-          currentBodyFatPercent: selectedBodyComposition?.bodyFatPercent ?? null,
-          targetBodyFatPercent: physicalGoal.targetBodyFatPercent,
-          estimatedDurationWeeks: physicalGoalTrajectory?.estimatedDurationWeeks ?? null,
-        }
-      : null,
-    progress: physicalGoalProgress ? { state: physicalGoalProgress } : null,
-  });
-
-  const nutritionHealthInsight = useNutritionHealthInsight();
+  const facts = useSanteFacts();
+  const [sheet, setSheet] = useState<SheetName | null>(null);
+  const close = () => setSheet(null);
+  const { profile, energy, activity } = facts;
 
   return (
     <div className="relative flex flex-col pb-28">
-      {part === "sante" && (
+      {part === "objectif" ? (
+        <PhysicalGoalSection facts={facts} open={setSheet} />
+      ) : (
         <>
-          {/* Résumé compact (§28 du brief Phase 9) — ne duplique pas les cartes
-          détaillées ci-dessous, se contente d'orienter d'un coup d'œil.
-          N'apparaît que si au moins une donnée utile existe (§36 : jamais
-          un résumé vide pour un utilisateur neuf). */}
-          {(physicalGoal ||
-            calorieGoal != null ||
-            adaptiveTdeeCalibration.adaptiveTdeeKcal != null) && (
-            <div className="mb-6 grid grid-cols-2 gap-2">
-              {physicalGoal && (
-                <div className="rounded-2xl border border-white/5 bg-card/60 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Objectif
-                  </p>
-                  <p className="text-xs font-bold">
-                    {physicalGoal.goal === "fat_loss"
-                      ? "Perte de gras"
-                      : physicalGoal.goal === "muscle_gain"
-                        ? "Prise de masse"
-                        : "Maintien"}
-                  </p>
-                  {physicalGoalProgress && (
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {GOAL_PROGRESS_STATE_LABELS[physicalGoalProgress]}
-                    </p>
-                  )}
-                </div>
-              )}
-              {adaptiveTdeeCalibration.adaptiveTdeeKcal != null && (
-                <div className="rounded-2xl border border-white/5 bg-card/60 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    TDEE adaptatif
-                  </p>
-                  <p className="text-xs font-bold">
-                    {adaptiveTdeeCalibration.adaptiveTdeeKcal} kcal
-                  </p>
-                </div>
-              )}
-              {calorieGoal != null && (
-                <div className="rounded-2xl border border-white/5 bg-card/60 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Objectif actuel
-                  </p>
-                  <p className="text-xs font-bold">{calorieGoal} kcal</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Corps — remonté avant les stratégies calorie/macros (§26/§27 du
-          brief Phase 9) : le poids est la donnée foundationnelle dont ces
-          stratégies dépendent, elle doit être visible en premier. */}
-          <Section title="Corps">
-            <div className="grid grid-cols-2 gap-2">
-              {bodyLoading ? (
-                <>
-                  <Skeleton className="h-[84px] rounded-2xl" />
-                  <Skeleton className="h-[84px] rounded-2xl" />
-                </>
-              ) : (
-                <>
-                  {weight != null ? (
-                    <StatTile
-                      icon={<Scale className="h-4 w-4" />}
-                      label="Poids actuel"
-                      value={String(weight)}
-                      unit="kg"
-                      title={
-                        weightDelta != null
-                          ? `${weightDelta > 0 ? "+" : ""}${weightDelta} kg vs mesure précédente`
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    <InsufficientDataTile
-                      icon={<Scale className="h-4 w-4" />}
-                      label="Poids actuel"
-                      reason="Aucune donnée saisie"
-                    />
-                  )}
-                  {bmi != null ? (
-                    <StatTile
-                      icon={<Ruler className="h-4 w-4" />}
-                      label="IMC"
-                      value={String(bmi)}
-                      title={BMI_LABELS[bmiCategory(bmi)]}
-                    />
-                  ) : (
-                    <InsufficientDataTile
-                      icon={<Ruler className="h-4 w-4" />}
-                      label="IMC"
-                      reason="Aucune donnée saisie"
-                    />
-                  )}
-                </>
-              )}
-            </div>
-            {/* §33/§34 du brief Phase 9 : Masse grasse/maigre reprises de la
-            composition corporelle réelle (Phase 6/7) quand disponible —
-            jamais un ComingSoon générique qui ignorerait des données déjà
-            existantes. "Masse musculaire" n'est jamais affichée : Cortex ne
-            mesure QUE la masse maigre (eau+os+organes+muscle), distincte de
-            la masse musculaire (règle absolue déjà en place, bodyComposition.ts). */}
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {selectedBodyComposition ? (
-                <>
-                  <StatTile
-                    icon={<Gauge className="h-4 w-4" />}
-                    label="Masse grasse estimée"
-                    value={
-                      weight != null
-                        ? String(
-                            computeFatMass(weight, selectedBodyComposition.bodyFatPercent) ?? "—",
-                          )
-                        : "—"
-                    }
-                    unit="kg"
-                    caption="Body Fat Cortex"
-                    title={`${describeCortexBodyFatSources(selectedBodyComposition.methodsUsed)} · ${CONFIDENCE_LABELS[selectedBodyComposition.confidence]}`}
-                  />
-                  <StatTile
-                    icon={<Gauge className="h-4 w-4" />}
-                    label="Masse maigre estimée"
-                    value={String(Math.round(selectedBodyComposition.leanMassKg * 10) / 10)}
-                    unit="kg"
-                    title="Eau, os, organes et muscle — pas uniquement le muscle"
-                  />
-                </>
-              ) : (
-                <>
-                  <InsufficientDataTile
-                    icon={<Gauge className="h-4 w-4" />}
-                    label="Masse grasse estimée"
-                    reason="Aucune estimation Cortex"
-                  />
-                  <InsufficientDataTile
-                    icon={<Gauge className="h-4 w-4" />}
-                    label="Masse maigre estimée"
-                    reason="Aucune estimation Cortex"
-                  />
-                </>
-              )}
-            </div>
-            {selectedBodyComposition && selectedBodyComposition.methodsUsed.length === 1 && (
-              <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted-foreground">
-                {selectedBodyComposition.methodsUsed[0] === "measurements"
-                  ? "Ajoute une estimation par photos pour affiner la fourchette Cortex."
-                  : "Ajoute une estimation par mensurations pour renforcer l'estimation Cortex."}
-              </p>
-            )}
-            {selectedBodyComposition?.disagreement && (
-              <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted-foreground">
-                Les deux estimations diffèrent sensiblement. La fourchette Cortex est élargie.
-              </p>
-            )}
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-card">
-              <div className="min-w-0">
-                <p className="text-xs font-medium">Historique du poids et composition corporelle</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {bodyRows && bodyRows.length > 0
-                    ? `${bodyRows.length} mesure${bodyRows.length > 1 ? "s" : ""} enregistrée${bodyRows.length > 1 ? "s" : ""}`
-                    : "Aucune mesure enregistrée"}
-                </p>
-              </div>
-              <Link
-                to="/corps"
-                search={{ onglet: "mesures" }}
-                className="shrink-0 rounded-full border border-white/8 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/30"
-              >
-                Voir tout
-              </Link>
-            </div>
-            <Link
-              to="/corps"
-              search={{ onglet: "mesures" }}
-              className="mt-2 flex items-center gap-3 rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-3 transition-colors hover:border-primary/30"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-muted-foreground">
-                <Scan className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium">Estimation Body Fat par photos</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Disponible depuis l'onglet Corps — estimation indicative, jamais une mesure
-                  exacte.
-                </p>
-              </div>
-            </Link>
-          </Section>
-
-          {/* Métabolisme */}
-          <Section title="Métabolisme">
-            <div className="grid grid-cols-3 gap-2">
-              {bmr != null ? (
-                <StatTile
-                  icon={<Flame className="h-4 w-4" />}
-                  label="Métabolisme de base"
-                  value={String(bmr)}
-                  unit="kcal/j"
-                />
-              ) : (
-                <InsufficientDataTile
-                  icon={<Flame className="h-4 w-4" />}
-                  label="Métabolisme de base"
-                  reason="Profil à compléter"
-                  ctaLabel="Compléter mon profil"
-                  onAction={() => setShowMetabolicSheet(true)}
-                />
-              )}
-              {todayActivityLoading || metabolicProfileLoading || nutritionLoading ? (
-                <Skeleton className="h-[84px] rounded-2xl" />
-              ) : dailyTDEE.status === "complete" ? (
-                <StatTile
-                  icon={<Zap className="h-4 w-4" />}
-                  label="TDEE"
-                  value={String(dailyTDEE.totalKcal)}
-                  unit="kcal/j"
-                  caption="Estimation"
-                  title="Dépense quotidienne totale = BMR + NEAT + EAT + TEF"
-                />
-              ) : metabolicProfileIncomplete ? (
-                <InsufficientDataTile
-                  icon={<Zap className="h-4 w-4" />}
-                  label="TDEE"
-                  reason="Profil à compléter"
-                  ctaLabel="Compléter mon profil"
-                  onAction={() => setShowMetabolicSheet(true)}
-                />
-              ) : (
-                <InsufficientDataTile icon={<Zap className="h-4 w-4" />} label="TDEE" />
-              )}
-              {calorieGoal != null ? (
-                <StatTile
-                  icon={<TrendingUp className="h-4 w-4" />}
-                  label="Objectif calorique"
-                  value={String(calorieGoal)}
-                  unit="kcal/j"
-                />
-              ) : (
-                <InsufficientDataTile
-                  icon={<TrendingUp className="h-4 w-4" />}
-                  label="Objectif calorique"
-                  reason="Aucune donnée saisie"
-                />
-              )}
-              {bodyLoading || nutritionRangeLoading ? (
-                <Skeleton className="h-[84px] rounded-2xl" />
-              ) : adaptiveTdee.status === "insufficient_data" ? (
-                <InsufficientDataTile icon={<Gauge className="h-4 w-4" />} label="TDEE observé" />
-              ) : (
-                <StatTile
-                  icon={<Gauge className="h-4 w-4" />}
-                  label="TDEE observé"
-                  value={`${adaptiveTdee.status === "early_estimate" ? "~" : ""}${adaptiveTdee.observedTdeeKcal}`}
-                  unit="kcal/j"
-                  caption={
-                    adaptiveTdee.status === "early_estimate"
-                      ? "Estimation précoce"
-                      : "Basé sur tes données"
-                  }
-                  title={`Dépense estimée à partir de tes calories réellement consommées et de l'évolution de ton poids — ${adaptiveTdee.reason}`}
-                />
-              )}
-              {bodyLoading || nutritionRangeLoading ? (
-                <Skeleton className="h-[84px] rounded-2xl" />
-              ) : adaptiveTdeeCalibration.adaptiveTdeeKcal != null ? (
-                <StatTile
-                  icon={<Gauge className="h-4 w-4" />}
-                  label="TDEE adaptatif"
-                  value={String(adaptiveTdeeCalibration.adaptiveTdeeKcal)}
-                  unit="kcal/j"
-                  caption={
-                    adaptiveTdeeCalibration.state === "adapted"
-                      ? "Basé sur ton historique"
-                      : adaptiveTdeeCalibration.state === "calibrating"
-                        ? "Calibration en cours"
-                        : "Modèle initial"
-                  }
-                  title={`Meilleure estimation personnalisée de Cortex (modèle + observation, sans jamais remplacer l'un par l'autre) — ${adaptiveTdeeCalibration.reason}`}
-                />
-              ) : (
-                <InsufficientDataTile icon={<Gauge className="h-4 w-4" />} label="TDEE adaptatif" />
-              )}
-              {todayActivityLoading || metabolicProfileLoading ? (
-                <Skeleton className="h-[84px] rounded-2xl" />
-              ) : dailyNEAT.kcal != null ? (
-                <StatTile
-                  icon={<Footprints className="h-4 w-4" />}
-                  label="NEAT"
-                  value={String(dailyNEAT.kcal)}
-                  unit="kcal/j"
-                  caption="Estimation"
-                  title="Non-Exercise Activity Thermogenesis — activité quotidienne non sportive (marche, déplacements, tâches)"
-                />
-              ) : metabolicProfileIncomplete || activityLevelMissing ? (
-                <InsufficientDataTile
-                  icon={<Footprints className="h-4 w-4" />}
-                  label="NEAT"
-                  reason="Profil à compléter"
-                  ctaLabel="Compléter mon profil"
-                  onAction={() => setShowMetabolicSheet(true)}
-                />
-              ) : (
-                <InsufficientDataTile icon={<Footprints className="h-4 w-4" />} label="NEAT" />
-              )}
-              <StatTile
-                icon={<Timer className="h-4 w-4" />}
-                label="EAT"
-                value={String(dailyEAT.kcal)}
-                unit="kcal/j"
-                caption="Estimation"
-                title="Exercise Activity Thermogenesis — énergie dépensée pendant tes séances enregistrées aujourd'hui"
-              />
-              {nutritionLoading ? (
-                <Skeleton className="h-[84px] rounded-2xl" />
-              ) : (
-                <StatTile
-                  icon={<Flame className="h-4 w-4" />}
-                  label="TEF"
-                  value={String(dailyTEF.totalKcal)}
-                  unit="kcal/j"
-                  caption="Estimation"
-                  title="Thermic Effect of Food — énergie dépensée pour digérer les aliments réellement consommés aujourd'hui"
-                />
-              )}
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-card">
-              <div className="min-w-0">
-                <p className="text-xs font-medium">Comprendre ton TDEE adaptatif</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Modélisé, observé, adaptatif — le détail du calcul.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAnalysisSheet(true)}
-                className="shrink-0 rounded-full border border-white/8 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/30"
-              >
-                Voir l'analyse
-              </button>
-            </div>
-            {calorieGoal == null && (
-              <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted-foreground">
-                Définis tes objectifs caloriques dans{" "}
-                <Link
-                  to="/nutrition"
-                  className="font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Nutrition
-                </Link>{" "}
-                pour voir ton objectif calorique quotidien.
-              </p>
-            )}
-          </Section>
-
-          {/* Stratégie calorique */}
-          <Section title="Stratégie calorique">
-            <div className="flex rounded-xl border border-border bg-card/50 p-0.5">
-              {(
-                [
-                  { value: "fat_loss", label: "Perte de graisse" },
-                  { value: "maintenance", label: "Maintien" },
-                  { value: "muscle_gain", label: "Prise de masse" },
-                ] as const
-              ).map((g) => (
-                <button
-                  key={g.value}
-                  type="button"
-                  onClick={() => handleGoalChange(g.value)}
-                  className={
-                    "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors " +
-                    (strategyGoal === g.value
-                      ? "bg-gradient-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground")
-                  }
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
-
-            {strategyGoal !== "maintenance" && (
-              <div className="mt-2 flex gap-1.5">
-                {Object.entries(CALORIE_STRATEGY_RATES[strategyGoal]).map(([key, rate]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => handleRateChange(key as FatLossRate | MuscleGainRate)}
-                    className={
-                      "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-medium transition-colors " +
-                      (strategyRate === key
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border bg-surface text-muted-foreground")
-                    }
-                  >
-                    {rate.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Mode de gestion */}
-            <div className="mt-3">
-              <ModeSwitch
-                label="Mode de gestion"
-                value={strategyMode}
-                onChange={handleModeSelect}
-              />
-              {/* §31 du brief Phase 9 : explication permanente, pas seulement
-              après avoir basculé en automatique — le mode actif reste
-              toujours compréhensible sans action supplémentaire. */}
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                {strategyMode === "manual"
-                  ? "Cortex recommande, tu décides quand appliquer."
-                  : "Cortex peut appliquer progressivement les ajustements, dans les limites prévues."}
-              </p>
-            </div>
-
-            {showAutoModeConfirm && (
-              <div className="mt-2 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-                <p className="text-xs font-semibold text-foreground">
-                  Activer le mode automatique ?
-                </p>
-                <ul className="mt-2 space-y-1 text-[11px] leading-relaxed text-muted-foreground">
-                  <li>• Cortex pourra modifier ton objectif calorique.</li>
-                  <li>• Les ajustements sont plafonnés (jamais un grand saut d'un coup).</li>
-                  <li>• Ils sont espacés dans le temps, jamais quotidiens.</li>
-                  <li>• Tu peux revenir en manuel à tout moment.</li>
-                  <li>• Les macros ne sont jamais modifiées automatiquement.</li>
-                </ul>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={confirmAutomaticMode}
-                    className="flex-1 rounded-lg bg-gradient-primary py-1.5 text-[11px] font-semibold text-primary-foreground shadow-glow"
-                  >
-                    Activer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAutoModeConfirm(false)}
-                    className="flex-1 rounded-lg border border-border bg-card py-1.5 text-[11px] font-semibold text-foreground"
-                  >
-                    Annuler
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {calorieStrategy.recommendedCalories == null ? (
-              <div className="mt-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
-                <p className="text-xs font-medium text-muted-foreground/70">
-                  Recommandation indisponible
-                </p>
-                {calorieStrategy.limitReasons[0] && (
-                  <p className="mt-1 text-[11px] text-muted-foreground/50">
-                    {calorieStrategy.limitReasons[0]}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="mt-2 rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      TDEE de référence
-                    </p>
-                    <p className="text-sm font-bold">{calorieStrategy.referenceTdeeKcal} kcal</p>
-                    <p className="text-[10px] text-muted-foreground/60">
-                      {calorieStrategy.referenceSource === "adaptive" ? "Adaptatif" : "Modélisé"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Apport recommandé
-                    </p>
-                    <p className="text-sm font-bold text-primary">
-                      {calorieStrategy.recommendedCalories} kcal
-                    </p>
-                    {calorieStrategy.dailyDeltaKcal !== 0 && (
-                      <p className="text-[10px] text-muted-foreground/60">
-                        {calorieStrategy.dailyDeltaKcal! > 0 ? "+" : ""}
-                        {calorieStrategy.dailyDeltaKcal} kcal/j
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {calorieStrategy.estimatedWeeklyWeightChangeKg != null &&
-                  calorieStrategy.estimatedWeeklyWeightChangeKg !== 0 && (
-                    <p className="mt-2.5 text-[11px] text-muted-foreground">
-                      Rythme estimé : {calorieStrategy.estimatedWeeklyWeightChangeKg > 0 ? "+" : ""}
-                      {calorieStrategy.estimatedWeeklyWeightChangeKg} kg/semaine
-                    </p>
-                  )}
-
-                <div className="my-3 border-t border-border" />
-
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground">Objectif actuel</span>
-                  <span className="font-semibold">
-                    {calorieGoalComparison.currentCalories != null
-                      ? `${calorieGoalComparison.currentCalories} kcal`
-                      : "Non défini"}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground">Recommandation Cortex</span>
-                  <span className="font-semibold">
-                    {calorieGoalComparison.recommendedCalories} kcal
-                  </span>
-                </div>
-                {calorieGoalComparison.differenceKcal != null &&
-                  calorieGoalComparison.differenceKcal !== 0 && (
-                    <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                      <span className="text-muted-foreground">Écart</span>
-                      <span className="font-semibold">
-                        {calorieGoalComparison.differenceKcal > 0 ? "+" : ""}
-                        {calorieGoalComparison.differenceKcal} kcal
-                      </span>
-                    </div>
-                  )}
-
-                {strategyMode === "manual" ? (
-                  calorieGoalComparison.differenceKcal === 0 ? (
-                    <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                      Ton objectif est déjà aligné avec la recommandation.
-                    </p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleManualApply}
-                      disabled={applyCalorieGoal.isPending}
-                      className="mt-3 w-full rounded-xl bg-gradient-primary py-2 text-[11px] font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
-                    >
-                      {applyCalorieGoal.isPending ? "Application…" : "Appliquer"}
-                    </button>
-                  )
-                ) : (
-                  <div className="mt-3 rounded-xl bg-white/[0.03] p-3">
-                    <p className="text-[11px] font-semibold text-foreground">
-                      Mode automatique actif
-                    </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                      Cortex ajuste progressivement ton objectif calorique lorsque tes données
-                      justifient un changement.
-                    </p>
-                    {autoAdjustment.reasons.includes("cooldown_active") && (
-                      <p className="mt-1.5 text-[11px] text-muted-foreground/70">
-                        Prochain ajustement possible après la période de stabilisation.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {calorieStrategy.limited && calorieStrategy.limitReasons.length > 0 && (
-                  <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                    {calorieStrategy.limitReasons.join(" ")}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {lastCalorieAdjustment && (
-              <div className="mt-2 rounded-2xl border border-border bg-card/50 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Dernier ajustement
-                </p>
-                <p className="mt-1 text-xs font-semibold">
-                  {lastCalorieAdjustment.previous_calories != null
-                    ? `${lastCalorieAdjustment.previous_calories} → ${lastCalorieAdjustment.applied_calories} kcal`
-                    : `${lastCalorieAdjustment.applied_calories} kcal`}
-                </p>
-                <p className="text-[10px] text-muted-foreground/60">
-                  {lastCalorieAdjustment.mode === "automatic" ? "Automatique" : "Manuel"} ·{" "}
-                  {new Date(lastCalorieAdjustment.created_at).toLocaleDateString("fr-FR", {
-                    day: "numeric",
-                    month: "long",
-                  })}
-                </p>
-              </div>
-            )}
-          </Section>
-
-          {/* Répartition recommandée (macros) */}
-          <Section title="Répartition recommandée">
-            {/* Mode de gestion des macros — préférence INDÉPENDANTE du mode calorique (§2 du brief Phase 5B) */}
-            <div className="mb-3">
-              <ModeSwitch
-                label="Gestion des macros"
-                value={macroStrategyMode}
-                onChange={handleMacroModeSelect}
-              />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                {macroStrategyMode === "manual"
-                  ? "Cortex recommande, tu décides quand appliquer."
-                  : "Cortex peut ajuster tes macros progressivement, sans jamais toucher aux macros verrouillées."}
-              </p>
-            </div>
-
-            {showMacroAutoModeConfirm && (
-              <div className="mb-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-                <p className="text-xs font-semibold text-foreground">
-                  Activer les macros automatiques ?
-                </p>
-                <ul className="mt-2 space-y-1 text-[11px] leading-relaxed text-muted-foreground">
-                  <li>
-                    • Cortex pourra ajuster tes macros pour rester cohérent avec ton objectif
-                    calorique.
-                  </li>
-                  <li>• Les macros verrouillées ne sont jamais modifiées.</li>
-                  <li>
-                    • Aucun délai artificiel : un changement de calories réaligne tes macros le jour
-                    même.
-                  </li>
-                  <li>• Tu peux revenir en manuel à tout moment.</li>
-                </ul>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={confirmMacroAutomaticMode}
-                    className="flex-1 rounded-lg bg-gradient-primary py-1.5 text-[11px] font-semibold text-primary-foreground shadow-glow"
-                  >
-                    Activer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowMacroAutoModeConfirm(false)}
-                    className="flex-1 rounded-lg border border-border bg-card py-1.5 text-[11px] font-semibold text-foreground"
-                  >
-                    Annuler
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {macroStrategy.proteinsG == null ? (
-              <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
-                <p className="text-xs font-medium text-muted-foreground/70">
-                  Recommandation indisponible
-                </p>
-                {macroStrategy.limitReasons[0] && (
-                  <p className="mt-1 text-[11px] text-muted-foreground/50">
-                    {macroStrategy.limitReasons[0]}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Objectif actif
-                  </span>
-                  <span className="text-xs font-semibold">{macroStrategy.calorieTarget} kcal</span>
-                </div>
-
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  {(
-                    [
-                      {
-                        key: "protein" as const,
-                        label: "Protéines",
-                        value: macroStrategy.proteinsG,
-                        locked: proteinLocked,
-                      },
-                      {
-                        key: "carbs" as const,
-                        label: "Glucides",
-                        value: macroStrategy.carbsG,
-                        locked: carbsLocked,
-                      },
-                      {
-                        key: "fat" as const,
-                        label: "Lipides",
-                        value: macroStrategy.fatsG,
-                        locked: fatLocked,
-                      },
-                    ] as const
-                  ).map(({ key, label, value, locked }) => (
-                    <div key={key} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleLock(key)}
-                        aria-label={
-                          locked
-                            ? `Déverrouiller ${label.toLowerCase()}`
-                            : `Verrouiller ${label.toLowerCase()}`
-                        }
-                        className={
-                          "absolute -top-1 right-0 rounded-full p-1 transition-colors " +
-                          (locked
-                            ? "text-primary"
-                            : "text-muted-foreground/40 hover:text-muted-foreground")
-                        }
-                      >
-                        {locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                      </button>
-                      <p
-                        className={"text-lg font-bold " + (key === "protein" ? "text-primary" : "")}
-                      >
-                        {value} g
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">{label}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="my-3 border-t border-border" />
-
-                {(
-                  [
-                    { label: "Protéines", entry: macroComparison.proteins },
-                    { label: "Glucides", entry: macroComparison.carbs },
-                    { label: "Lipides", entry: macroComparison.fats },
-                  ] as const
-                ).map(({ label, entry }) => (
-                  <div key={label} className="mt-1 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-muted-foreground">{label}</span>
-                    <span className="font-semibold">
-                      {entry.current != null ? `${entry.current} g` : "Non défini"}
-                      {" → "}
-                      {entry.recommended != null ? `${entry.recommended} g` : "—"}
-                    </span>
-                  </div>
-                ))}
-
-                {macroStrategy.proteinBasis === "lean_mass" && selectedBodyComposition && (
-                  <div className="mt-3 rounded-xl bg-white/[0.03] p-3">
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Base de calcul des protéines
-                    </p>
-                    <p className="mt-0.5 text-xs font-semibold text-foreground">Masse maigre</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Masse maigre estimée utilisée :{" "}
-                      {selectedBodyComposition.leanMassKg.toFixed(1)} kg
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      Body Fat Cortex :{" "}
-                      {describeCortexBodyFatSources(selectedBodyComposition.methodsUsed)} ·{" "}
-                      {CONFIDENCE_LABELS[selectedBodyComposition.confidence]}
-                      {selectedBodyComposition.isRange ? " · fourchette estimée" : ""}
-                    </p>
-                  </div>
-                )}
-
-                {macroStrategyMode === "automatic" &&
-                  selectedBodyComposition &&
-                  !selectedBodyComposition.usableForAutomaticAdjustment && (
-                    <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                      {selectedBodyComposition.disagreement
-                        ? "Les estimations mensurations et photos diffèrent sensiblement — pas encore assez fiable pour ajuster tes protéines automatiquement."
-                        : selectedBodyComposition.methodsUsed.includes("photo_estimate") &&
-                            !selectedBodyComposition.methodsUsed.includes("measurements")
-                          ? "Estimation photo disponible — utilisée à titre indicatif, pas encore assez fiable pour ajuster tes protéines automatiquement."
-                          : "Estimation Cortex disponible mais pas assez fiable pour ajuster tes protéines automatiquement — reste utilisée à titre indicatif."}
-                    </p>
-                  )}
-
-                <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-                  {macroStrategy.proteinBasis === "lean_mass"
-                    ? "Cortex peut utiliser ta composition corporelle lorsqu'elle est suffisamment récente et fiable. Sinon, la recommandation reste basée sur ton poids."
-                    : "Protéines basées sur ton poids et ton objectif · Lipides = minimum nutritionnel prévu par la stratégie · Glucides = calories restantes."}
-                </p>
-
-                {macroStrategyMode === "manual" ? (
-                  macroStrategy.allMacrosLocked ? (
-                    <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                      Toutes les macros sont verrouillées — Cortex ne peut rien recalculer.
-                    </p>
-                  ) : macrosAligned ? (
-                    <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                      Tes macros sont déjà alignées.
-                    </p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleMacroManualApply}
-                      disabled={applyMacroGoal.isPending}
-                      className="mt-3 w-full rounded-xl bg-gradient-primary py-2 text-[11px] font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
-                    >
-                      {applyMacroGoal.isPending ? "Application…" : "Appliquer"}
-                    </button>
-                  )
-                ) : (
-                  <div className="mt-3 rounded-xl bg-white/[0.03] p-3">
-                    <p className="text-[11px] font-semibold text-foreground">
-                      Macros automatiques actives
-                    </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                      Cortex maintient tes macros cohérentes avec ton objectif calorique. Les macros
-                      verrouillées ne sont jamais modifiées.
-                    </p>
-                  </div>
-                )}
-
-                {macroStrategy.locksIncompatible ? (
-                  <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                    Impossible d'aligner complètement les macros. Les valeurs verrouillées
-                    représentent déjà plus de calories que ton objectif actuel.
-                  </p>
-                ) : (
-                  macroStrategy.limited &&
-                  macroStrategy.limitReasons.length > 0 && (
-                    <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                      {macroStrategy.limitReasons.join(" ")}
-                    </p>
-                  )
-                )}
-              </div>
-            )}
-
-            {lastMacroAdjustment && (
-              <div className="mt-2 rounded-2xl border border-border bg-card/50 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Dernier ajustement macros
-                </p>
-                <div className="mt-1 space-y-0.5 text-xs font-semibold">
-                  <p>
-                    P{" "}
-                    {lastMacroAdjustment.previous_proteins != null
-                      ? `${lastMacroAdjustment.previous_proteins} → `
-                      : ""}
-                    {lastMacroAdjustment.applied_proteins} g
-                  </p>
-                  <p>
-                    G{" "}
-                    {lastMacroAdjustment.previous_carbs != null
-                      ? `${lastMacroAdjustment.previous_carbs} → `
-                      : ""}
-                    {lastMacroAdjustment.applied_carbs} g
-                  </p>
-                  <p>
-                    L{" "}
-                    {lastMacroAdjustment.previous_fats != null
-                      ? `${lastMacroAdjustment.previous_fats} → `
-                      : ""}
-                    {lastMacroAdjustment.applied_fats} g
-                  </p>
-                </div>
-                <p className="mt-1 text-[10px] text-muted-foreground/60">
-                  {lastMacroAdjustment.mode === "automatic" ? "Automatique" : "Manuel"} ·{" "}
-                  {new Date(lastMacroAdjustment.created_at).toLocaleDateString("fr-FR", {
-                    day: "numeric",
-                    month: "long",
-                  })}
-                </p>
-              </div>
-            )}
-          </Section>
-
-          {showMetabolicSheet && (
-            <MetabolicProfileSheet
-              current={{
-                sex: metabolicSex,
-                age: metabolicAge,
-                activityLevel: metabolicProfile?.activity_level ?? null,
-              }}
-              onClose={() => setShowMetabolicSheet(false)}
-            />
-          )}
-
-          {showAnalysisSheet && (
-            <MetabolicAnalysisSheet
-              analysis={metabolicAnalysis}
-              onClose={() => setShowAnalysisSheet(false)}
-            />
-          )}
-        </>
-      )}
-
-      {part === "objectif" && (
-        <>
-          {/* Objectif physique — Phase 8 */}
-          <Section title="Objectif physique">
-            {!physicalGoal ? (
-              <button
-                type="button"
-                onClick={() => setShowPhysicalGoalSheet(true)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-3.5 text-left"
-              >
-                <div>
-                  <p className="text-xs font-medium">Aucun objectif physique actif</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    Définis un objectif de poids/composition corporelle et suis ta progression.
-                  </p>
-                </div>
-                <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </button>
-            ) : (
-              <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold">
-                    {physicalGoal.goal === "fat_loss"
-                      ? "Perte de gras"
-                      : physicalGoal.goal === "muscle_gain"
-                        ? "Prise de masse"
-                        : "Maintien"}
-                  </span>
-                  {physicalGoal.targetRate && (
-                    <span className="text-[11px] text-muted-foreground">
-                      {rateLabelFor(physicalGoal.goal, physicalGoal.targetRate)}
-                    </span>
-                  )}
-                </div>
-
-                <p className="mt-1 text-sm font-semibold">
-                  {physicalGoal.startingWeightKg != null
-                    ? `${physicalGoal.startingWeightKg} kg`
-                    : "—"}
-                  {physicalGoal.targetWeightKg != null && ` → ${physicalGoal.targetWeightKg} kg`}
-                </p>
-
-                {physicalGoalProgress && (
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px]">
-                    <span className="text-muted-foreground">Progression</span>
-                    <span className="font-semibold text-foreground">
-                      {GOAL_PROGRESS_STATE_LABELS[physicalGoalProgress]}
-                    </span>
-                  </div>
-                )}
-
-                {physicalGoalTrajectory?.status === "ok" &&
-                  physicalGoalTrajectory.estimatedDurationWeeks != null && (
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      ≈ {physicalGoalTrajectory.estimatedDurationWeeks} semaine
-                      {physicalGoalTrajectory.estimatedDurationWeeks > 1 ? "s" : ""} restantes
-                      (estimation)
-                    </p>
-                  )}
-                {physicalGoalTrajectory?.maintenanceZoneKg && (
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Zone de maintien ≈ {physicalGoalTrajectory.maintenanceZoneKg.minKg}–
-                    {physicalGoalTrajectory.maintenanceZoneKg.maxKg} kg
-                  </p>
-                )}
-                {physicalGoalBodyFatProjection?.status === "ok" && (
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                    Poids théorique à {physicalGoal.targetBodyFatPercent} % BF ≈{" "}
-                    {physicalGoalBodyFatProjection.projectedWeightAtTargetBFKg} kg (projection
-                    théorique, masse maigre supposée constante)
-                  </p>
-                )}
-
-                {physicalGoal.goal !== "maintenance" && (
-                  <div className="mt-3 flex gap-1.5">
-                    {Object.entries(CALORIE_STRATEGY_RATES[physicalGoal.goal]).map(
-                      ([key, rate]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() =>
-                            updatePhysicalGoalRate.mutate({
-                              id: physicalGoal.id,
-                              targetRate: key as FatLossRate | MuscleGainRate,
-                            })
-                          }
-                          disabled={updatePhysicalGoalRate.isPending}
-                          className={
-                            "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-60 " +
-                            (physicalGoal.targetRate === key
-                              ? "border-primary bg-primary/10 text-foreground"
-                              : "border-border bg-surface text-muted-foreground")
-                          }
-                        >
-                          {rate.label}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                )}
-
-                {physicalGoalLikelyReached && (
-                  <button
-                    type="button"
-                    onClick={() => completePhysicalGoal.mutate(physicalGoal.id)}
-                    disabled={completePhysicalGoal.isPending}
-                    className="mt-3 w-full rounded-xl bg-gradient-primary py-2 text-[11px] font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
-                  >
-                    Marquer comme atteint
-                  </button>
-                )}
-
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowPhysicalGoalSheet(true)}
-                    className="flex-1 rounded-xl border border-border bg-card py-2 text-[11px] font-semibold text-foreground"
-                  >
-                    Nouvel objectif
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => cancelPhysicalGoal.mutate(physicalGoal.id)}
-                    disabled={cancelPhysicalGoal.isPending}
-                    className="flex-1 rounded-xl border border-border bg-card py-2 text-[11px] font-semibold text-muted-foreground disabled:opacity-60"
-                  >
-                    Annuler
-                  </button>
-                </div>
-              </div>
-            )}
-          </Section>
-
-          {showPhysicalGoalSheet && (
-            <PhysicalGoalSheet
-              onClose={() => setShowPhysicalGoalSheet(false)}
-              currentWeightKg={goalCurrentWeightKg}
-              selectedBodyComposition={selectedBodyComposition}
-              defaultGoal={strategyGoal}
-            />
-          )}
-        </>
-      )}
-
-      {part === "sante" && (
-        <>
-          {showDailyActivitySheet && (
-            <DailyActivityEntrySheet
-              current={{
-                steps: activity?.steps?.value ?? null,
-                restingHr: activity?.restingHr?.value ?? null,
-                hrvMs: activity?.hrvMs?.value ?? null,
-              }}
-              onClose={() => setShowDailyActivitySheet(false)}
-            />
-          )}
-
-          {/* Nutrition */}
-          <Section title="Nutrition">
-            <div className="space-y-3 rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card">
-              {nutritionLoading ? (
-                <Skeleton className="h-24 w-full" />
-              ) : (
-                <>
-                  <MacroBar
-                    icon={<Flame className="h-3.5 w-3.5 text-primary" />}
-                    label="Calories"
-                    value={Math.round(totals.calories)}
-                    goal={nutritionGoals?.calories ?? null}
-                    unit="kcal"
-                    pctValue={caloriesPct}
-                    barClass="from-primary to-primary-glow"
-                  />
-                  <MacroBar
-                    icon={<Beef className="h-3.5 w-3.5 text-red-400" />}
-                    label="Protéines"
-                    value={Math.round(totals.proteins)}
-                    goal={nutritionGoals?.proteins ?? null}
-                    unit="g"
-                    pctValue={proteinsPct}
-                    barClass="from-red-500 to-orange-400"
-                  />
-                  <MacroBar
-                    icon={<Wheat className="h-3.5 w-3.5 text-amber-400" />}
-                    label="Glucides"
-                    value={Math.round(totals.carbs)}
-                    goal={nutritionGoals?.carbs ?? null}
-                    unit="g"
-                    pctValue={carbsPct}
-                    barClass="from-amber-500 to-yellow-400"
-                  />
-                  <MacroBar
-                    icon={<Flame className="h-3.5 w-3.5 text-fuchsia-400" />}
-                    label="Lipides"
-                    value={Math.round(totals.fats)}
-                    goal={nutritionGoals?.fats ?? null}
-                    unit="g"
-                    pctValue={fatsPct}
-                    barClass="from-fuchsia-500 to-pink-400"
-                  />
-                  {remaining && (
-                    <p className="pt-1 text-[11px] text-muted-foreground">
-                      {remaining.calories != null
-                        ? remaining.calories >= 0
-                          ? `${remaining.calories} kcal restantes aujourd'hui`
-                          : `${Math.abs(remaining.calories)} kcal au-delà de l'objectif`
-                        : "Définis un objectif calorique pour suivre ta progression"}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          </Section>
-
-          {/* Activité */}
-          <Section title="Activité">
-            <div className="grid grid-cols-2 gap-2">
-              {workoutsLoading ? (
-                <>
-                  <Skeleton className="h-[84px] rounded-2xl" />
-                  <Skeleton className="h-[84px] rounded-2xl" />
-                </>
-              ) : (
-                <>
-                  <StatTile
-                    icon={<HeartPulse className="h-4 w-4" />}
-                    label="Séances (7j)"
-                    value={String(weeklyActivity.sessionCount)}
-                  />
-                  <StatTile
-                    icon={<Flame className="h-4 w-4" />}
-                    label="Calories brûlées (7j)"
-                    value={String(weeklyActivity.caloriesBurned)}
-                    unit="kcal"
-                  />
-                </>
-              )}
-              {activity?.steps != null ? (
-                <StatTile
-                  icon={<Footprints className="h-4 w-4" />}
-                  label="Pas (dernier relevé)"
-                  value={String(activity.steps.value)}
-                  caption={activity.steps.source === "manual" ? "Saisie manuelle" : "Importé"}
-                  title={activity.date}
-                />
-              ) : (
-                <InsufficientDataTile
-                  icon={<Footprints className="h-4 w-4" />}
-                  label="Pas quotidiens"
-                  reason="Aucune donnée saisie"
-                  ctaLabel="Ajouter mes pas"
-                  onAction={() => setShowDailyActivitySheet(true)}
-                />
-              )}
-            </div>
-            <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted-foreground">
-              Cortex fonctionne sans montre connectée — saisis tes pas manuellement, ou connecte
-              plus tard une source d'import (Apple Health...) qui alimentera la même donnée.
-            </p>
-          </Section>
-
-          {/* Santé — Phase 10 §6/§7/§8 : FC au repos/HRV en saisie manuelle
-          Cortex-native (jamais un import obligatoire), Récupération
-          construite uniquement à partir d'un signal défendable (FC repos
-          vs baseline personnelle) — jamais un score inventé, jamais le
-          sommeil. */}
-          <Section title="Santé">
-            <div className="grid grid-cols-2 gap-2">
-              {activity?.restingHr != null ? (
-                <StatTile
-                  icon={<HeartPulse className="h-4 w-4" />}
-                  label="FC au repos"
-                  value={String(activity.restingHr.value)}
-                  unit="bpm"
-                  caption={activity.restingHr.source === "manual" ? "Saisie manuelle" : "Importé"}
-                  title={activity.date}
-                />
-              ) : (
-                <InsufficientDataTile
-                  icon={<HeartPulse className="h-4 w-4" />}
-                  label="FC au repos"
-                  reason="Aucune donnée saisie"
-                  ctaLabel="Ajouter ma FC au repos"
-                  onAction={() => setShowDailyActivitySheet(true)}
-                />
-              )}
-              {activity?.hrvMs != null ? (
-                <StatTile
-                  icon={<Sparkles className="h-4 w-4" />}
-                  label="Variabilité (HRV)"
-                  value={String(activity.hrvMs.value)}
-                  unit="ms"
-                  caption={activity.hrvMs.source === "manual" ? "Saisie manuelle" : "Importé"}
-                  title={`${activity.date} — comparer uniquement des mesures de même provenance`}
-                />
-              ) : (
-                <InsufficientDataTile
-                  icon={<Sparkles className="h-4 w-4" />}
-                  label="Variabilité (HRV)"
-                  reason="Aucune donnée saisie"
-                  ctaLabel="Ajouter ma HRV"
-                  onAction={() => setShowDailyActivitySheet(true)}
-                />
-              )}
-              {systemicRecovery.status === "insufficient_data" ? (
-                <InsufficientDataTile
-                  icon={<Battery className="h-4 w-4" />}
-                  label="Récupération"
-                  reason={systemicRecovery.reason}
-                />
-              ) : (
-                <StatTile
-                  icon={<Battery className="h-4 w-4" />}
-                  label="Récupération"
-                  value={
-                    systemicRecovery.status === "reduced"
-                      ? "Réduite"
-                      : systemicRecovery.status === "recovered"
-                        ? "Favorable"
-                        : "Normale"
-                  }
-                  caption="FC repos vs ta moyenne"
-                  title={systemicRecovery.reason}
-                />
-              )}
-            </div>
-          </Section>
-
-          {/* Analyse IA — Phase 9A. Déclenchée UNIQUEMENT à la demande (§21 du
-          brief) : jamais d'appel automatique au chargement de la page. Les
-          moteurs déterministes ci-dessus restent visibles indépendamment de
-          cette section (§19 : fonctionnement total sans IA). */}
-          <Section title="Analyse IA">
-            {nutritionHealthInsight.data ? (
-              <div className="space-y-3">
-                <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={
-                        "h-2 w-2 shrink-0 rounded-full " +
-                        (nutritionHealthInsight.data.status === "good"
-                          ? "bg-emerald-400"
-                          : nutritionHealthInsight.data.status === "attention"
-                            ? "bg-amber-400"
-                            : "bg-muted-foreground")
-                      }
-                    />
-                    <p className="text-sm font-bold">{nutritionHealthInsight.data.headline}</p>
-                  </div>
-                  <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-                    {nutritionHealthInsight.data.summary}
-                  </p>
-
-                  {nutritionHealthInsight.data.insights.length > 0 && (
-                    <div className="mt-3 space-y-2 border-t border-border pt-3">
-                      {nutritionHealthInsight.data.insights.map((insight, i) => (
-                        <div key={i} className="flex items-start gap-2">
-                          <span
-                            className={
-                              "mt-1 h-1.5 w-1.5 shrink-0 rounded-full " +
-                              (insight.severity === "attention"
-                                ? "bg-amber-400"
-                                : "bg-muted-foreground/50")
-                            }
-                          />
-                          <div className="min-w-0">
-                            <p className="text-[12px] font-semibold">{insight.title}</p>
-                            <p className="text-[11px] leading-relaxed text-muted-foreground">
-                              {insight.explanation}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {nutritionHealthInsight.data.nextSteps.length > 0 && (
-                    <div className="mt-3 border-t border-border pt-3">
-                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Pistes
-                      </p>
-                      <ul className="space-y-1">
-                        {nutritionHealthInsight.data.nextSteps.map((step, i) => (
-                          <li key={i} className="text-[11px] leading-relaxed text-muted-foreground">
-                            • {step}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => nutritionHealthInsight.mutate(nutritionHealthContext)}
-                  disabled={nutritionHealthInsight.isPending}
-                  className="w-full rounded-xl border border-border bg-card py-2.5 text-[12px] font-semibold text-foreground disabled:opacity-60"
-                >
-                  {nutritionHealthInsight.isPending ? "Analyse en cours…" : "Réanalyser"}
-                </button>
-              </div>
-            ) : nutritionHealthInsight.isError ? (
-              <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {nutritionHealthInsight.error instanceof Error
-                    ? nutritionHealthInsight.error.message
-                    : "Analyse indisponible pour le moment."}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => nutritionHealthInsight.mutate(nutritionHealthContext)}
-                  className="mt-3 text-[11px] font-semibold text-primary"
-                >
-                  Réessayer
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => nutritionHealthInsight.mutate(nutritionHealthContext)}
-                disabled={nutritionHealthInsight.isPending}
-                className="flex w-full items-center gap-3 rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 text-left shadow-card disabled:opacity-60"
-              >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-primary-foreground">
-                  <Sparkles className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold">
-                    {nutritionHealthInsight.isPending
-                      ? "Analyse en cours…"
-                      : "Analyser ma situation"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Cortex explique tes données actuelles — il ne calcule ni ne change rien.
-                  </p>
-                </div>
-              </button>
-            )}
-          </Section>
-
-          {/* Disclaimer */}
+          <Summary facts={facts} />
+          <BodySection facts={facts} />
+          <MetabolismSection facts={facts} open={setSheet} />
+          <CalorieSection facts={facts} />
+          <MacroSection facts={facts} />
+          <NutritionSection facts={facts} />
+          <ActivitySections facts={facts} open={setSheet} />
+          <InsightSection facts={facts} />
           <p className="mt-2 rounded-2xl border border-border bg-surface p-3 text-[11px] leading-relaxed text-muted-foreground">
             ⚠️ Ces indicateurs sont fournis à titre informatif et ne remplacent pas l'avis d'un
             professionnel de santé.
           </p>
         </>
       )}
+
+      {sheet === "profile" && <MetabolicProfileSheet current={profile} onClose={close} />}
+      {sheet === "analysis" && (
+        <MetabolicAnalysisSheet
+          analysis={buildMetabolicAnalysis({
+            dailyTDEE: energy.tdee,
+            adaptiveTdee: energy.observedTdee,
+            calibration: energy.calibration,
+            calorieGoalKcal: facts.calories.goal,
+          })}
+          onClose={close}
+        />
+      )}
+      {sheet === "goal" && (
+        <PhysicalGoalSheet
+          onClose={close}
+          currentWeightKg={facts.trendWeightKg}
+          selectedBodyComposition={facts.body.composition}
+          defaultGoal={facts.calories.strategyGoal}
+        />
+      )}
+      {sheet === "activity" && (
+        <DailyActivityEntrySheet
+          current={{
+            steps: activity.latest?.steps?.value ?? null,
+            restingHr: activity.latest?.restingHr?.value ?? null,
+            hrvMs: activity.latest?.hrvMs?.value ?? null,
+          }}
+          onClose={close}
+        />
+      )}
     </div>
   );
 }
 
-function pct(value: number, goal: number | null | undefined): number | null {
-  if (goal == null || goal <= 0) return null;
-  return Math.min(100, Math.max(0, Math.round((value / goal) * 100)));
+/** L'essentiel d'un coup d'œil ; absent tant qu'aucune donnée utile n'existe. */
+function Summary({ facts: { physicalGoal, calories, energy } }: { facts: SanteFacts }) {
+  const adaptiveKcal = energy.calibration.adaptiveTdeeKcal;
+  if (!physicalGoal && calories.goal == null && adaptiveKcal == null) return null;
+  return (
+    <div className="mb-6 grid grid-cols-2 gap-2">
+      {physicalGoal && (
+        <SummaryCard label="Objectif" value={GOAL_LABELS[physicalGoal.goal]}>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {GOAL_PROGRESS_LABELS[physicalGoal.progress]}
+          </p>
+        </SummaryCard>
+      )}
+      {adaptiveKcal != null && (
+        <SummaryCard label="TDEE adaptatif" value={`${adaptiveKcal} kcal`} />
+      )}
+      {calories.goal != null && (
+        <SummaryCard label="Objectif actuel" value={`${calories.goal} kcal`} />
+      )}
+    </div>
+  );
 }
 
-function ModeSwitch({
+function SummaryCard({
   label,
   value,
-  onChange,
+  children,
 }: {
   label: string;
-  value: "manual" | "automatic";
-  onChange: (mode: "manual" | "automatic") => void;
+  value: string;
+  children?: ReactNode;
 }) {
   return (
-    <>
-      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <div className="flex rounded-xl border border-border bg-card/50 p-0.5">
-        {(["manual", "automatic"] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => onChange(mode)}
-            className={
-              "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors " +
-              (value === mode
-                ? "bg-gradient-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground")
-            }
-          >
-            {mode === "manual" ? "Manuel" : "Automatique"}
-          </button>
-        ))}
+    <div className="rounded-2xl border border-white/5 bg-card/60 p-3">
+      <p className={LABEL}>{label}</p>
+      <p className="text-xs font-bold">{value}</p>
+      {children}
+    </div>
+  );
+}
+
+function BodySection({ facts: { body, loading } }: { facts: SanteFacts }) {
+  const { weight, weightDelta, bmi, composition, measurementCount: count } = body;
+  const plural = count > 1 ? "s" : "";
+  return (
+    <Section title="Corps">
+      <div className="grid grid-cols-2 gap-2">
+        <Fact
+          icon={Scale}
+          label="Poids actuel"
+          loading={loading.body}
+          value={weight}
+          unit="kg"
+          title={weightDelta != null ? `${signed(weightDelta)} kg vs mesure précédente` : undefined}
+          missing={NO_ENTRY}
+        />
+        <Fact
+          icon={Ruler}
+          label="IMC"
+          loading={loading.body}
+          value={bmi}
+          title={bmi != null ? BMI_LABELS[bmiCategory(bmi)] : undefined}
+          missing={NO_ENTRY}
+        />
       </div>
+      {/* Jamais « masse musculaire » : Cortex ne mesure que la masse maigre (eau, os, organes, muscle). */}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Fact
+          icon={Gauge}
+          label="Masse grasse estimée"
+          value={composition && (computeFatMass(weight, composition.bodyFatPercent) ?? "—")}
+          unit="kg"
+          caption="Body Fat Cortex"
+          title={composition ? compositionSource(composition) : undefined}
+          missing={{ reason: "Aucune estimation Cortex" }}
+        />
+        <Fact
+          icon={Gauge}
+          label="Masse maigre estimée"
+          value={composition && Math.round(composition.leanMassKg * 10) / 10}
+          unit="kg"
+          title="Eau, os, organes et muscle — pas uniquement le muscle"
+          missing={{ reason: "Aucune estimation Cortex" }}
+        />
+      </div>
+      {composition?.methodsUsed.length === 1 && (
+        <p className={`mt-2 px-1 ${NOTE}`}>
+          {composition.methodsUsed[0] === "measurements"
+            ? "Ajoute une estimation par photos pour affiner la fourchette Cortex."
+            : "Ajoute une estimation par mensurations pour renforcer l'estimation Cortex."}
+        </p>
+      )}
+      {composition?.disagreement && (
+        <p className={`mt-2 px-1 ${NOTE}`}>
+          Les deux estimations diffèrent sensiblement. La fourchette Cortex est élargie.
+        </p>
+      )}
+      <Pointer
+        className="mt-3"
+        title="Historique du poids et composition corporelle"
+        text={
+          count > 0 ? `${count} mesure${plural} enregistrée${plural}` : "Aucune mesure enregistrée"
+        }
+      >
+        <Link to="/corps" search={{ onglet: "mesures" }} className={PILL}>
+          Voir tout
+        </Link>
+      </Pointer>
+      <Link
+        to="/corps"
+        search={{ onglet: "mesures" }}
+        className="mt-2 flex items-center gap-3 rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-3 transition-colors hover:border-primary/30"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-muted-foreground">
+          <Scan className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium">Estimation Body Fat par photos</p>
+          <p className="text-[11px] text-muted-foreground">
+            Disponible depuis l'onglet Corps — estimation indicative, jamais une mesure exacte.
+          </p>
+        </div>
+      </Link>
+    </Section>
+  );
+}
+
+function MetabolismSection({ facts, open }: { facts: SanteFacts; open: Open }) {
+  const { loading, profile, calories } = facts;
+  const { bmr, neat, eat, tef, tdee, observedTdee, calibration } = facts.energy;
+  const completeProfile = {
+    reason: "Profil à compléter",
+    ctaLabel: "Compléter mon profil",
+    onAction: () => open("profile"),
+  };
+  const early = observedTdee.status === "early_estimate";
+  const loadingHistory = loading.body || loading.range;
+  return (
+    <Section title="Métabolisme">
+      <div className="grid grid-cols-3 gap-2">
+        <Fact
+          icon={Flame}
+          label="Métabolisme de base"
+          value={bmr}
+          unit="kcal/j"
+          missing={completeProfile}
+        />
+        <Fact
+          icon={Zap}
+          label="TDEE"
+          loading={loading.todayActivity || loading.profile || loading.nutrition}
+          value={tdee.status === "complete" ? tdee.totalKcal : null}
+          unit="kcal/j"
+          caption="Estimation"
+          title="Dépense quotidienne totale = BMR + NEAT + EAT + TEF"
+          missing={profile.incomplete ? completeProfile : undefined}
+        />
+        <Fact
+          icon={TrendingUp}
+          label="Objectif calorique"
+          value={calories.goal}
+          unit="kcal/j"
+          missing={NO_ENTRY}
+        />
+        <Fact
+          icon={Gauge}
+          label="TDEE observé"
+          loading={loadingHistory}
+          value={
+            observedTdee.status === "insufficient_data"
+              ? null
+              : `${early ? "~" : ""}${observedTdee.observedTdeeKcal}`
+          }
+          unit="kcal/j"
+          caption={early ? "Estimation précoce" : "Basé sur tes données"}
+          title={`Dépense estimée à partir de tes calories réellement consommées et de l'évolution de ton poids — ${observedTdee.reason}`}
+        />
+        <Fact
+          icon={Gauge}
+          label="TDEE adaptatif"
+          loading={loadingHistory}
+          value={calibration.adaptiveTdeeKcal}
+          unit="kcal/j"
+          caption={CALIBRATION_CAPTIONS[calibration.state]}
+          title={`Meilleure estimation personnalisée de Cortex (modèle + observation, sans jamais remplacer l'un par l'autre) — ${calibration.reason}`}
+        />
+        <Fact
+          icon={Footprints}
+          label="NEAT"
+          loading={loading.todayActivity || loading.profile}
+          value={neat.kcal}
+          unit="kcal/j"
+          caption="Estimation"
+          title="Non-Exercise Activity Thermogenesis — activité quotidienne non sportive (marche, déplacements, tâches)"
+          missing={profile.incomplete || profile.activityLevelMissing ? completeProfile : undefined}
+        />
+        <Fact
+          icon={Timer}
+          label="EAT"
+          value={eat.kcal}
+          unit="kcal/j"
+          caption="Estimation"
+          title="Exercise Activity Thermogenesis — énergie dépensée pendant tes séances enregistrées aujourd'hui"
+        />
+        <Fact
+          icon={Flame}
+          label="TEF"
+          loading={loading.nutrition}
+          value={tef.totalKcal}
+          unit="kcal/j"
+          caption="Estimation"
+          title="Thermic Effect of Food — énergie dépensée pour digérer les aliments réellement consommés aujourd'hui"
+        />
+      </div>
+      <Pointer
+        className="mt-2"
+        title="Comprendre ton TDEE adaptatif"
+        text="Modélisé, observé, adaptatif — le détail du calcul."
+      >
+        <button type="button" onClick={() => open("analysis")} className={PILL}>
+          Voir l'analyse
+        </button>
+      </Pointer>
+      {calories.goal == null && (
+        <p className={`mt-2 px-1 ${NOTE}`}>
+          Définis tes objectifs caloriques dans{" "}
+          <Link
+            to="/nutrition"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Nutrition
+          </Link>{" "}
+          pour voir ton objectif calorique quotidien.
+        </p>
+      )}
+    </Section>
+  );
+}
+
+function CalorieSection({ facts: { calories } }: { facts: SanteFacts }) {
+  const { goal: current, mode, strategyGoal, strategyRate, strategy } = calories;
+  const updatePreference = useUpdateCalorieStrategyPreference();
+  const { data: last } = useLastAdjustment("calorie_goal_adjustments");
+  const { recommendedCalories, dailyDeltaKcal, estimatedWeeklyWeightChangeKg: weekly } = strategy;
+  const gap = current != null && recommendedCalories != null ? recommendedCalories - current : null;
+
+  const chooseGoal = (goal: CalorieStrategyGoal) => {
+    const rate = goal === strategyGoal ? strategyRate : "moderate";
+    updatePreference.mutate({ mode, goal, targetRate: goal === "maintenance" ? null : rate });
+  };
+
+  return (
+    <Section title="Stratégie calorique">
+      <Segmented
+        options={{ ...GOAL_LABELS, fat_loss: "Perte de graisse" }}
+        value={strategyGoal}
+        onChange={chooseGoal}
+      />
+      <RatePicker
+        className="mt-2"
+        goal={strategyGoal}
+        value={strategyRate}
+        onChange={(targetRate) => updatePreference.mutate({ mode, targetRate })}
+      />
+      <ModePicker
+        className="mt-3"
+        label="Mode de gestion"
+        mode={mode}
+        automaticText="Cortex peut appliquer progressivement les ajustements, dans les limites prévues."
+        confirmTitle="Activer le mode automatique ?"
+        confirmPoints={[
+          "Cortex pourra modifier ton objectif calorique.",
+          "Les ajustements sont plafonnés (jamais un grand saut d'un coup).",
+          "Ils sont espacés dans le temps, jamais quotidiens.",
+          "Tu peux revenir en manuel à tout moment.",
+          "Les macros ne sont jamais modifiées automatiquement.",
+        ]}
+        onChange={(next) => updatePreference.mutate({ mode: next })}
+      />
+
+      {recommendedCalories == null ? (
+        <Unavailable className="mt-2" reason={strategy.limitReasons[0]} />
+      ) : (
+        <div className={`mt-2 ${CARD}`}>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className={LABEL}>TDEE de référence</p>
+              <p className="text-sm font-bold">{strategy.referenceTdeeKcal} kcal</p>
+              <p className="text-[10px] text-muted-foreground/60">
+                {strategy.referenceSource === "adaptive" ? "Adaptatif" : "Modélisé"}
+              </p>
+            </div>
+            <div>
+              <p className={LABEL}>Apport recommandé</p>
+              <p className="text-sm font-bold text-primary">{recommendedCalories} kcal</p>
+              {!!dailyDeltaKcal && (
+                <p className="text-[10px] text-muted-foreground/60">
+                  {signed(dailyDeltaKcal)} kcal/j
+                </p>
+              )}
+            </div>
+          </div>
+          {!!weekly && (
+            <p className="mt-2.5 text-[11px] text-muted-foreground">
+              Rythme estimé : {signed(weekly)} kg/semaine
+            </p>
+          )}
+
+          <div className="my-3 border-t border-border" />
+          <Row label="Objectif actuel">{current != null ? `${current} kcal` : "Non défini"}</Row>
+          <Row label="Recommandation Cortex">{recommendedCalories} kcal</Row>
+          {!!gap && <Row label="Écart">{signed(gap)} kcal</Row>}
+
+          {mode === "automatic" ? (
+            <AutomaticNotice
+              title="Mode automatique actif"
+              text="Cortex ajuste progressivement ton objectif calorique lorsque tes données justifient un changement."
+            >
+              {calories.cooldown && (
+                <p className="mt-1.5 text-[11px] text-muted-foreground/70">
+                  Prochain ajustement possible après la période de stabilisation.
+                </p>
+              )}
+            </AutomaticNotice>
+          ) : (
+            <ApplyOrDone
+              done={gap === 0 && "Ton objectif est déjà aligné avec la recommandation."}
+              pending={calories.applying}
+              onApply={calories.apply}
+            />
+          )}
+          <LimitReasons reasons={strategy.limitReasons} />
+        </div>
+      )}
+
+      {last && (
+        <LastAdjustment
+          title="Dernier ajustement"
+          adjustment={last}
+          changes={[`${change(last.previous_calories, last.applied_calories)} kcal`]}
+        />
+      )}
+    </Section>
+  );
+}
+
+const MACROS = [
+  { label: "Protéines", key: "proteins", grams: "proteinsG", lock: "proteinLocked" },
+  { label: "Glucides", key: "carbs", grams: "carbsG", lock: "carbsLocked" },
+  { label: "Lipides", key: "fats", grams: "fatsG", lock: "fatLocked" },
+] as const;
+
+function MacroSection({ facts: { macros, body } }: { facts: SanteFacts }) {
+  const { current, mode, locks, strategy } = macros;
+  const { composition } = body;
+  const updatePreference = useUpdateMacroStrategyPreference();
+  const { data: last } = useLastAdjustment("macro_goal_adjustments");
+  const onLeanMass = strategy.proteinBasis === "lean_mass";
+
+  return (
+    <Section title="Répartition recommandée">
+      <ModePicker
+        className="mb-3"
+        label="Gestion des macros"
+        mode={mode}
+        automaticText="Cortex peut ajuster tes macros progressivement, sans jamais toucher aux macros verrouillées."
+        confirmTitle="Activer les macros automatiques ?"
+        confirmPoints={[
+          "Cortex pourra ajuster tes macros pour rester cohérent avec ton objectif calorique.",
+          "Les macros verrouillées ne sont jamais modifiées.",
+          "Aucun délai artificiel : un changement de calories réaligne tes macros le jour même.",
+          "Tu peux revenir en manuel à tout moment.",
+        ]}
+        onChange={(next) => updatePreference.mutate({ mode: next })}
+      />
+
+      {strategy.proteinsG == null ? (
+        <Unavailable reason={strategy.limitReasons[0]} />
+      ) : (
+        <div className={CARD}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={LABEL}>Objectif actif</span>
+            <span className="text-xs font-semibold">{strategy.calorieTarget} kcal</span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {MACROS.map(({ label, key, grams, lock }) => {
+              const locked = locks[lock];
+              const LockIcon = locked ? Lock : Unlock;
+              return (
+                <div key={key} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => updatePreference.mutate({ [lock]: !locked })}
+                    aria-label={`${locked ? "Déverrouiller" : "Verrouiller"} ${label.toLowerCase()}`}
+                    className={
+                      "absolute -top-1 right-0 rounded-full p-1 transition-colors " +
+                      (locked
+                        ? "text-primary"
+                        : "text-muted-foreground/40 hover:text-muted-foreground")
+                    }
+                  >
+                    <LockIcon className="h-3 w-3" />
+                  </button>
+                  <p className={"text-lg font-bold " + (key === "proteins" ? "text-primary" : "")}>
+                    {strategy[grams]} g
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">{label}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="my-3 border-t border-border" />
+          {MACROS.map(({ label, key, grams }) => (
+            <Row key={key} label={label}>
+              {current[key] != null ? `${current[key]} g` : "Non défini"} → {strategy[grams]} g
+            </Row>
+          ))}
+
+          {onLeanMass && composition && (
+            <div className="mt-3 rounded-xl bg-white/[0.03] p-3">
+              <p className={LABEL}>Base de calcul des protéines</p>
+              <p className="mt-0.5 text-xs font-semibold text-foreground">Masse maigre</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Masse maigre estimée utilisée : {composition.leanMassKg.toFixed(1)} kg
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Body Fat Cortex : {compositionSource(composition)}
+                {composition.isRange ? " · fourchette estimée" : ""}
+              </p>
+            </div>
+          )}
+
+          {mode === "automatic" && composition && !composition.usableForAutomaticAdjustment && (
+            <p className={`mt-2 ${NOTE}`}>{notReliableEnough(composition)}</p>
+          )}
+
+          <p className={`mt-3 ${NOTE}`}>
+            {onLeanMass
+              ? "Cortex peut utiliser ta composition corporelle lorsqu'elle est suffisamment récente et fiable. Sinon, la recommandation reste basée sur ton poids."
+              : "Protéines basées sur ton poids et ton objectif · Lipides = minimum nutritionnel prévu par la stratégie · Glucides = calories restantes."}
+          </p>
+
+          {mode === "automatic" ? (
+            <AutomaticNotice
+              title="Macros automatiques actives"
+              text="Cortex maintient tes macros cohérentes avec ton objectif calorique. Les macros verrouillées ne sont jamais modifiées."
+            />
+          ) : (
+            <ApplyOrDone
+              done={
+                strategy.allMacrosLocked
+                  ? "Toutes les macros sont verrouillées — Cortex ne peut rien recalculer."
+                  : macros.aligned && "Tes macros sont déjà alignées."
+              }
+              pending={macros.applying}
+              onApply={macros.apply}
+            />
+          )}
+          <LimitReasons
+            reasons={
+              strategy.locksIncompatible
+                ? [
+                    "Impossible d'aligner complètement les macros. Les valeurs verrouillées représentent déjà plus de calories que ton objectif actuel.",
+                  ]
+                : strategy.limitReasons
+            }
+          />
+        </div>
+      )}
+
+      {last && (
+        <LastAdjustment
+          title="Dernier ajustement macros"
+          adjustment={last}
+          changes={[
+            `P ${change(last.previous_proteins, last.applied_proteins)} g`,
+            `G ${change(last.previous_carbs, last.applied_carbs)} g`,
+            `L ${change(last.previous_fats, last.applied_fats)} g`,
+          ]}
+        />
+      )}
+    </Section>
+  );
+}
+
+function PhysicalGoalSection({ facts, open }: { facts: SanteFacts; open: Open }) {
+  const cancel = useCancelPhysicalGoal();
+  const complete = useCompletePhysicalGoal();
+  const updateRate = useUpdatePhysicalGoalRate();
+  const goal = facts.physicalGoal;
+  if (!goal) {
+    return (
+      <Section title="Objectif physique">
+        <button
+          type="button"
+          onClick={() => open("goal")}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-3.5 text-left"
+        >
+          <div>
+            <p className="text-xs font-medium">Aucun objectif physique actif</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Définis un objectif de poids/composition corporelle et suis ta progression.
+            </p>
+          </div>
+          <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+      </Section>
+    );
+  }
+
+  const { trajectory, bodyFatProjection } = goal;
+  const weeks = trajectory?.status === "ok" ? trajectory.estimatedDurationWeeks : null;
+  const zone = trajectory?.maintenanceZoneKg;
+  return (
+    <Section title="Objectif physique">
+      <div className={CARD}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-bold">{GOAL_LABELS[goal.goal]}</span>
+          {goal.targetRate && (
+            <span className="text-[11px] text-muted-foreground">
+              {rateDefinition(goal.goal, goal.targetRate)?.label ?? goal.targetRate}
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-sm font-semibold">
+          {goal.startingWeightKg != null ? `${goal.startingWeightKg} kg` : "—"}
+          {goal.targetWeightKg != null && ` → ${goal.targetWeightKg} kg`}
+        </p>
+        <div className="mt-2 flex items-center gap-1.5 text-[11px]">
+          <span className="text-muted-foreground">Progression</span>
+          <span className="font-semibold text-foreground">
+            {GOAL_PROGRESS_LABELS[goal.progress]}
+          </span>
+        </div>
+        {weeks != null && (
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            ≈ {weeks} semaine{weeks > 1 ? "s" : ""} restantes (estimation)
+          </p>
+        )}
+        {zone && (
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Zone de maintien ≈ {zone.minKg}–{zone.maxKg} kg
+          </p>
+        )}
+        {bodyFatProjection.status === "ok" && (
+          <p className={`mt-1 ${NOTE}`}>
+            Poids théorique à {goal.targetBodyFatPercent} % BF ≈{" "}
+            {bodyFatProjection.projectedWeightAtTargetBFKg} kg (projection théorique, masse maigre
+            supposée constante)
+          </p>
+        )}
+
+        <RatePicker
+          className="mt-3"
+          goal={goal.goal}
+          value={goal.targetRate}
+          onChange={(targetRate) => updateRate.mutate({ id: goal.id, targetRate })}
+          disabled={updateRate.isPending}
+        />
+        {goal.likelyReached && (
+          <PrimaryButton onClick={() => complete.mutate(goal.id)} disabled={complete.isPending}>
+            Marquer comme atteint
+          </PrimaryButton>
+        )}
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={() => open("goal")}
+            className="flex-1 rounded-xl border border-border bg-card py-2 text-[11px] font-semibold text-foreground"
+          >
+            Nouvel objectif
+          </button>
+          <button
+            type="button"
+            onClick={() => cancel.mutate(goal.id)}
+            disabled={cancel.isPending}
+            className="flex-1 rounded-xl border border-border bg-card py-2 text-[11px] font-semibold text-muted-foreground disabled:opacity-60"
+          >
+            Annuler
+          </button>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+const INTAKES = [
+  {
+    key: "calories",
+    label: "Calories",
+    unit: "kcal",
+    icon: Flame,
+    color: "text-primary",
+    bar: "from-primary to-primary-glow",
+  },
+  {
+    key: "proteins",
+    label: "Protéines",
+    unit: "g",
+    icon: Beef,
+    color: "text-red-400",
+    bar: "from-red-500 to-orange-400",
+  },
+  {
+    key: "carbs",
+    label: "Glucides",
+    unit: "g",
+    icon: Wheat,
+    color: "text-amber-400",
+    bar: "from-amber-500 to-yellow-400",
+  },
+  {
+    key: "fats",
+    label: "Lipides",
+    unit: "g",
+    icon: Flame,
+    color: "text-fuchsia-400",
+    bar: "from-fuchsia-500 to-pink-400",
+  },
+] as const;
+
+function NutritionSection({ facts: { nutrition, loading } }: { facts: SanteFacts }) {
+  const { totals, remaining, goals } = nutrition;
+  return (
+    <Section title="Nutrition">
+      <div className={`space-y-3 ${CARD}`}>
+        {loading.nutrition ? (
+          <Skeleton className="h-24 w-full" />
+        ) : (
+          <>
+            {INTAKES.map(({ key, label, unit, icon: Icon, color, bar }) => {
+              const goal = goals?.[key] ?? null;
+              const pct =
+                goal != null && goal > 0
+                  ? Math.min(100, Math.max(0, Math.round((totals[key] / goal) * 100)))
+                  : 0;
+              return (
+                <div key={key}>
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-xs font-medium">
+                      <Icon className={`h-3.5 w-3.5 ${color}`} />
+                      {label}
+                    </span>
+                    <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+                      {Math.round(totals[key])}
+                      {goal != null ? ` / ${goal}` : ""} {unit}
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
+                    <motion.div
+                      className={`h-full rounded-full bg-gradient-to-r ${bar}`}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.9, ease: "easeOut" }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            {remaining && (
+              <p className="pt-1 text-[11px] text-muted-foreground">
+                {remaining.calories == null
+                  ? "Définis un objectif calorique pour suivre ta progression"
+                  : remaining.calories >= 0
+                    ? `${remaining.calories} kcal restantes aujourd'hui`
+                    : `${-remaining.calories} kcal au-delà de l'objectif`}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function ActivitySections({ facts, open }: { facts: SanteFacts; open: Open }) {
+  const { latest, week, recovery } = facts.activity;
+  const recorded = (field: "steps" | "restingHr" | "hrvMs", ctaLabel: string) => {
+    const entry = latest?.[field];
+    return {
+      value: entry?.value,
+      caption: entry?.source === "manual" ? "Saisie manuelle" : "Importé",
+      title: latest?.date,
+      missing: { ctaLabel, onAction: () => open("activity") },
+    };
+  };
+  const hrv = recorded("hrvMs", "Ajouter ma HRV");
+  return (
+    <>
+      <Section title="Activité">
+        <div className="grid grid-cols-2 gap-2">
+          <Fact
+            icon={HeartPulse}
+            label="Séances (7j)"
+            loading={facts.loading.workouts}
+            value={week.sessionCount}
+          />
+          <Fact
+            icon={Flame}
+            label="Calories brûlées (7j)"
+            loading={facts.loading.workouts}
+            value={week.caloriesBurned}
+            unit="kcal"
+          />
+          <Fact
+            icon={Footprints}
+            label={latest?.steps ? "Pas (dernier relevé)" : "Pas quotidiens"}
+            {...recorded("steps", "Ajouter mes pas")}
+          />
+        </div>
+        <p className={`mt-2 px-1 ${NOTE}`}>
+          Cortex fonctionne sans montre connectée — saisis tes pas manuellement, ou connecte plus
+          tard une source d'import (Apple Health...) qui alimentera la même donnée.
+        </p>
+      </Section>
+
+      <Section title="Santé">
+        <div className="grid grid-cols-2 gap-2">
+          <Fact
+            icon={HeartPulse}
+            label="FC au repos"
+            unit="bpm"
+            {...recorded("restingHr", "Ajouter ma FC au repos")}
+          />
+          <Fact
+            icon={Sparkles}
+            label="Variabilité (HRV)"
+            unit="ms"
+            {...hrv}
+            title={`${hrv.title} — comparer uniquement des mesures de même provenance`}
+          />
+          {/* Un seul signal défendable : la FC de repos face à la moyenne personnelle. */}
+          <Fact
+            icon={Battery}
+            label="Récupération"
+            value={
+              recovery.status === "insufficient_data" ? null : RECOVERY_LABELS[recovery.status]
+            }
+            caption="FC repos vs ta moyenne"
+            title={recovery.reason}
+            missing={{ reason: recovery.reason }}
+          />
+        </div>
+      </Section>
     </>
   );
 }
+
+/** Analyse IA, uniquement à la demande : tout le reste de la page fonctionne sans elle. */
+function InsightSection({ facts }: { facts: SanteFacts }) {
+  const { data, isError, error, isPending, mutate } = useNutritionHealthInsight();
+  const analyze = () => mutate(facts.analysisContext());
+
+  if (data) {
+    return (
+      <Section title="Analyse IA">
+        <div className="space-y-3">
+          <div className={CARD}>
+            <div className="flex items-center gap-2">
+              <span
+                className={
+                  "h-2 w-2 shrink-0 rounded-full " +
+                  {
+                    good: "bg-emerald-400",
+                    attention: "bg-amber-400",
+                    insufficient_data: "bg-muted-foreground",
+                  }[data.status]
+                }
+              />
+              <p className="text-sm font-bold">{data.headline}</p>
+            </div>
+            <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">{data.summary}</p>
+
+            {data.insights.length > 0 && (
+              <div className="mt-3 space-y-2 border-t border-border pt-3">
+                {data.insights.map((insight, i) => (
+                  <div key={i} className="flex items-start gap-2">
+                    <span
+                      className={
+                        "mt-1 h-1.5 w-1.5 shrink-0 rounded-full " +
+                        (insight.severity === "attention"
+                          ? "bg-amber-400"
+                          : "bg-muted-foreground/50")
+                      }
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-semibold">{insight.title}</p>
+                      <p className={NOTE}>{insight.explanation}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {data.nextSteps.length > 0 && (
+              <div className="mt-3 border-t border-border pt-3">
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Pistes
+                </p>
+                <ul className="space-y-1">
+                  {data.nextSteps.map((step, i) => (
+                    <li key={i} className={NOTE}>
+                      • {step}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={analyze}
+            disabled={isPending}
+            className="w-full rounded-xl border border-border bg-card py-2.5 text-[12px] font-semibold text-foreground disabled:opacity-60"
+          >
+            {isPending ? "Analyse en cours…" : "Réanalyser"}
+          </button>
+        </div>
+      </Section>
+    );
+  }
+
+  return (
+    <Section title="Analyse IA">
+      {isError ? (
+        <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
+          <p className="text-xs font-medium text-muted-foreground">
+            {error instanceof Error ? error.message : "Analyse indisponible pour le moment."}
+          </p>
+          <button
+            type="button"
+            onClick={analyze}
+            className="mt-3 text-[11px] font-semibold text-primary"
+          >
+            Réessayer
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={analyze}
+          disabled={isPending}
+          className={`flex w-full items-center gap-3 text-left disabled:opacity-60 ${CARD}`}
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-primary-foreground">
+            <Sparkles className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold">
+              {isPending ? "Analyse en cours…" : "Analyser ma situation"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Cortex explique tes données actuelles — il ne calcule ni ne change rien.
+            </p>
+          </div>
+        </button>
+      )}
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Briques communes aux sections
+// ---------------------------------------------------------------------
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -2057,43 +1032,250 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function MacroBar({
-  icon,
+/** Une mesure : squelette pendant la lecture, valeur, ou raison de son absence (jamais un faux 0). */
+function Fact({
+  icon: Icon,
   label,
   value,
-  goal,
-  unit,
-  pctValue,
-  barClass,
+  loading,
+  missing,
+  ...stat
 }: {
-  icon: ReactNode;
+  icon: LucideIcon;
   label: string;
-  value: number;
-  goal: number | null;
-  unit: string;
-  pctValue: number | null;
-  barClass: string;
+  value: string | number | null | undefined;
+  loading?: boolean;
+  missing?: { reason?: string; ctaLabel?: string; onAction?: () => void };
+  unit?: string;
+  caption?: string;
+  title?: string;
+}) {
+  if (loading) return <Skeleton className="h-[84px] rounded-2xl" />;
+  const icon = <Icon className="h-4 w-4" />;
+  return value == null ? (
+    <InsufficientDataTile icon={icon} label={label} {...missing} />
+  ) : (
+    <StatTile icon={icon} label={label} value={String(value)} {...stat} />
+  );
+}
+
+/** Renvoi vers un détail : titre, précision, et le bouton ou lien qui l'ouvre. */
+function Pointer({
+  title,
+  text,
+  className,
+  children,
+}: {
+  title: string;
+  text: string;
+  className: string;
+  children: ReactNode;
 }) {
   return (
-    <div>
-      <div className="mb-1 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-xs font-medium">
-          {icon}
-          {label}
-        </span>
-        <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
-          {value}
-          {goal != null ? ` / ${goal}` : ""} {unit}
-        </span>
+    <div
+      className={`${className} flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-card`}
+    >
+      <div className="min-w-0">
+        <p className="text-xs font-medium">{title}</p>
+        <p className="text-[11px] text-muted-foreground">{text}</p>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
-        <motion.div
-          className={`h-full rounded-full bg-gradient-to-r ${barClass}`}
-          initial={{ width: 0 }}
-          animate={{ width: `${pctValue ?? 0}%` }}
-          transition={{ duration: 0.9, ease: "easeOut" }}
-        />
-      </div>
+      {children}
     </div>
   );
+}
+
+/** Gestion manuelle ou automatique ; passer en automatique demande une confirmation. */
+function ModePicker({
+  label,
+  mode,
+  automaticText,
+  confirmTitle,
+  confirmPoints,
+  onChange,
+  className,
+}: {
+  label: string;
+  mode: CalorieStrategyMode;
+  automaticText: string;
+  confirmTitle: string;
+  confirmPoints: string[];
+  onChange: (mode: CalorieStrategyMode) => void;
+  className: string;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <div className={className}>
+        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </p>
+        <Segmented
+          options={{ manual: "Manuel", automatic: "Automatique" }}
+          value={mode}
+          onChange={(next) =>
+            next === "automatic" && mode === "manual" ? setConfirming(true) : onChange(next)
+          }
+        />
+        <p className={`mt-1.5 ${NOTE}`}>
+          {mode === "manual" ? "Cortex recommande, tu décides quand appliquer." : automaticText}
+        </p>
+      </div>
+      {confirming && (
+        <div className={`${className} rounded-2xl border border-primary/30 bg-primary/5 p-4`}>
+          <p className="text-xs font-semibold text-foreground">{confirmTitle}</p>
+          <ul className={`mt-2 space-y-1 ${NOTE}`}>
+            {confirmPoints.map((point) => (
+              <li key={point}>• {point}</li>
+            ))}
+          </ul>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onChange("automatic");
+                setConfirming(false);
+              }}
+              className="flex-1 rounded-lg bg-gradient-primary py-1.5 text-[11px] font-semibold text-primary-foreground shadow-glow"
+            >
+              Activer
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="flex-1 rounded-lg border border-border bg-card py-1.5 text-[11px] font-semibold text-foreground"
+            >
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Unavailable({ reason, className = "" }: { reason?: string; className?: string }) {
+  return (
+    <div
+      className={`${className} rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center`}
+    >
+      <p className="text-xs font-medium text-muted-foreground/70">Recommandation indisponible</p>
+      {reason && <p className="mt-1 text-[11px] text-muted-foreground/50">{reason}</p>}
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-semibold">{children}</span>
+    </div>
+  );
+}
+
+function PrimaryButton({
+  onClick,
+  disabled,
+  children,
+}: {
+  onClick: () => void;
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="mt-3 w-full rounded-xl bg-gradient-primary py-2 text-[11px] font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Bouton « Appliquer » d'une recommandation, ou la phrase disant qu'il n'y a rien à appliquer. */
+function ApplyOrDone({
+  done,
+  pending,
+  onApply,
+}: {
+  done: string | false;
+  pending: boolean;
+  onApply: () => void;
+}) {
+  if (done) return <p className="mt-3 text-center text-[11px] text-muted-foreground">{done}</p>;
+  return (
+    <PrimaryButton onClick={onApply} disabled={pending}>
+      {pending ? "Application…" : "Appliquer"}
+    </PrimaryButton>
+  );
+}
+
+function AutomaticNotice({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mt-3 rounded-xl bg-white/[0.03] p-3">
+      <p className="text-[11px] font-semibold text-foreground">{title}</p>
+      <p className={`mt-1 ${NOTE}`}>{text}</p>
+      {children}
+    </div>
+  );
+}
+
+function LimitReasons({ reasons }: { reasons: string[] }) {
+  if (reasons.length === 0) return null;
+  return <p className={`mt-2.5 ${NOTE}`}>{reasons.join(" ")}</p>;
+}
+
+const change = (previous: number | null, applied: number) =>
+  previous != null ? `${previous} → ${applied}` : String(applied);
+
+function LastAdjustment({
+  title,
+  adjustment,
+  changes,
+}: {
+  title: string;
+  adjustment: { mode: string; created_at: string };
+  changes: string[];
+}) {
+  return (
+    <div className="mt-2 rounded-2xl border border-border bg-card/50 p-3">
+      <p className={LABEL}>{title}</p>
+      <div className="mt-1 space-y-0.5 text-xs font-semibold">
+        {changes.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+      <p className="mt-1 text-[10px] text-muted-foreground/60">
+        {adjustment.mode === "automatic" ? "Automatique" : "Manuel"} ·{" "}
+        {new Date(adjustment.created_at).toLocaleDateString("fr-FR", {
+          day: "numeric",
+          month: "long",
+        })}
+      </p>
+    </div>
+  );
+}
+
+const compositionSource = ({ methodsUsed, confidence }: SelectedBodyComposition) =>
+  `${describeCortexBodyFatSources(methodsUsed)} · ${CONFIDENCE_LABELS[confidence]}`;
+
+/** Pourquoi la composition corporelle ne pilote pas les protéines automatiques. */
+function notReliableEnough({ disagreement, methodsUsed }: SelectedBodyComposition): string {
+  if (disagreement) {
+    return "Les estimations mensurations et photos diffèrent sensiblement — pas encore assez fiable pour ajuster tes protéines automatiquement.";
+  }
+  if (!methodsUsed.includes("measurements")) {
+    return "Estimation photo disponible — utilisée à titre indicatif, pas encore assez fiable pour ajuster tes protéines automatiquement.";
+  }
+  return "Estimation Cortex disponible mais pas assez fiable pour ajuster tes protéines automatiquement — reste utilisée à titre indicatif.";
 }

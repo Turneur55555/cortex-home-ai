@@ -208,7 +208,6 @@ export async function parseAppleHealthZip(
   const bodyByDate = new Map<string, ParsedBodyRow>();
   const actByDate = new Map<string, ActivityAccumulator>();
   const workouts: ParsedWorkoutRow[] = [];
-  let totalRecords = 0;
   let buffer = "";
   let lastProgressBucket = -1;
 
@@ -254,7 +253,6 @@ export async function parseAppleHealthZip(
 
         const tag = buffer.slice(start, end + 1);
         const attrs = parseAttributes(tag);
-        totalRecords += 1;
         if (kind === "record") applyRecord(attrs, bodyByDate, actByDate);
         else applyWorkout(attrs, workouts);
         buffer = buffer.slice(end + 1);

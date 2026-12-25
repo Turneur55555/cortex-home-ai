@@ -25,15 +25,12 @@ import {
   type BulkWardrobeProposal,
 } from "@/lib/wardrobe/bulkImport";
 import {
-  WARDROBE_MAX_FILE_SIZE_BYTES,
   analyzeWardrobePhoto,
   createWardrobeItemRecord,
   useWardrobeItems,
   validateWardrobePhotoFile,
 } from "@/hooks/useWardrobe";
 
-// Re-export pour les consommateurs (route d'import, tests).
-export { WARDROBE_MAX_FILE_SIZE_BYTES };
 export type { BulkImportProgress, BulkWardrobeProposal };
 
 /** Concurrence bornée — ne jamais lancer plus de N appels Vision/détourage en parallèle. */

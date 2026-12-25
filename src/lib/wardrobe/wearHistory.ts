@@ -11,6 +11,7 @@
  */
 import { localDateYMD } from "@/lib/dates";
 import { itemPairKey } from "./outfitEngine";
+import { groupBy } from "@/lib/groupBy";
 
 export interface WornOutfit {
   id: string;
@@ -100,13 +101,7 @@ interface HistoryDay {
 
 /** Journal : les tenues portées regroupées par jour, du plus récent au plus ancien. */
 export function groupHistoryByDay(history: WornOutfit[]): HistoryDay[] {
-  const byDate = new Map<string, WornOutfit[]>();
-  for (const outfit of history) {
-    const list = byDate.get(outfit.date) ?? [];
-    list.push(outfit);
-    byDate.set(outfit.date, list);
-  }
-  return [...byDate.entries()]
+  return [...groupBy(history, (outfit) => outfit.date)]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, outfits]) => ({
       date,

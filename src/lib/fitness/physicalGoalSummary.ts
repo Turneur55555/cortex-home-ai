@@ -64,7 +64,7 @@ function localDateOf(startedAt: string): string | null {
   return `${y}-${m}-${d}`;
 }
 
-export function describeSince(weeksSince: number): string {
+function describeSince(weeksSince: number): string {
   if (weeksSince <= 0) return "cette semaine";
   return `depuis ${weeksSince} semaine${weeksSince > 1 ? "s" : ""}`;
 }

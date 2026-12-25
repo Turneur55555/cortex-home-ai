@@ -11,7 +11,6 @@
 import { MUSCLE_META, type MuscleId } from "../muscleMapping";
 import type { RecoveryStatus } from "../recovery";
 import type { WorkingSet } from "../sets";
-import { topSet } from "../sets";
 import { averageTopReps, buildComparison, type SessionLike } from "./comparison";
 import { detectImbalances, type MuscleState } from "./imbalance";
 import { baseSolicitationForRole, resolveMuscleRoles, type RoleMap } from "./muscleRoles";
@@ -166,7 +165,3 @@ function lastSessionSetCount(sessions: ReadonlyArray<SessionLike>): number {
     (s: WorkingSet) => s.reps != null && s.weight != null && (s.reps as number) > 0,
   ).length;
 }
-
-// Réexport pratique pour les consommateurs (hook, UI).
-export { topSet };
-export type { SessionLike } from "./comparison";

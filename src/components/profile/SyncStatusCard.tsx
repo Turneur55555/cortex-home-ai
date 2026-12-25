@@ -25,7 +25,7 @@ import { summarizeSyncQueue, type SyncSummaryTone } from "@/lib/offline/syncQueu
 const TONE_STYLES: Record<SyncSummaryTone, { icon: React.ReactNode; className: string }> = {
   ok: {
     icon: <Check className="h-4 w-4" />,
-    className: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    className: "bg-emerald-500/15 text-emerald-600",
   },
   syncing: {
     icon: <Loader2 className="h-4 w-4 animate-spin" />,
@@ -41,7 +41,7 @@ const TONE_STYLES: Record<SyncSummaryTone, { icon: React.ReactNode; className: s
   },
   warning: {
     icon: <AlertTriangle className="h-4 w-4" />,
-    className: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    className: "bg-amber-500/15 text-amber-600",
   },
   attention: {
     icon: <AlertTriangle className="h-4 w-4" />,

@@ -265,7 +265,7 @@ export function rankRelief(theme: RankTheme, alpha: number): string {
  * composant n'a besoin de connaître le rang pour en hériter la couleur, il
  * lui suffit d'utiliser les tokens existants.
  *
- * `--surface`/`--card`/`--border`/`--gradient-surface` restent volontairement
+ * `--surface`/`--card`/`--border` restent volontairement
  * sombres (le fond de l'app ne change pas) — seule leur teinte dérive
  * (`color-mix`, intensité propre au rang via `surfaceMix`/`borderMix`) vers
  * la couleur officielle du rang, pour donner aux cartes/dialogs/sheets/
@@ -282,65 +282,35 @@ export function rankRelief(theme: RankTheme, alpha: number): string {
 export function applyRankTheme(key: RankKey): void {
   const theme = rankThemeByKey(key);
   const ambiance = RANK_AMBIANCE[key];
-  const root = document.documentElement;
-
-  // Accent / halos / boutons / focus (déjà en place).
-  root.style.setProperty("--primary", theme.primary);
-  root.style.setProperty("--primary-glow", theme.secondary);
-  root.style.setProperty("--primary-glow-soft", theme.glow);
-  root.style.setProperty("--ring", theme.primary);
-  root.style.setProperty("--gradient-primary", theme.gradient);
-  root.style.setProperty(
-    "--gradient-glow",
-    `radial-gradient(circle at 50% 0%, ${theme.glow}, transparent 60%)`,
-  );
-  root.style.setProperty("--shadow-glow", rankButtonGlowShadow(key));
-
-  // Matériaux : surfaces/cartes/bordures/séparateurs — intensité (surfaceMix/
-  // borderMix) propre au rang, pour que le matériau se voie (plus de cartes
-  // "transparentes") au lieu d'une teinte flottante identique partout.
-  //
-  // Important : la base mélangée doit être STRICTEMENT neutre (chroma 0) —
-  // toute teinte résiduelle (l'ancien violet fixe, oklch(... 280)) fausserait
-  // la couleur perçue de chaque matériau (un gris Mortel ou un rouge Colosse
-  // reviendrait légèrement violet). D'où oklch(L 0 0) ci-dessous.
-  root.style.setProperty(
-    "--surface",
-    `color-mix(in oklch, ${theme.primary} ${ambiance.surfaceMix}%, oklch(0.16 0 0))`,
-  );
-  root.style.setProperty(
-    "--surface-elevated",
-    `color-mix(in oklch, ${theme.primary} ${ambiance.surfaceMix + 2}%, oklch(0.19 0 0))`,
-  );
-  root.style.setProperty(
-    "--card",
-    `color-mix(in oklch, ${theme.primary} ${ambiance.surfaceMix}%, oklch(0.16 0 0))`,
-  );
-  root.style.setProperty(
-    "--border",
-    `color-mix(in oklch, ${theme.secondary} ${ambiance.borderMix}%, oklch(1 0 0 / 0.06))`,
-  );
-  // Dégradé à 3 tons (au lieu d'un simple fondu vertical) : suggère une
-  // surface éclairée d'un côté, comme un vrai matériau, pas un aplat.
-  root.style.setProperty(
-    "--gradient-surface",
-    `linear-gradient(165deg, ` +
-      `color-mix(in oklch, ${theme.primary} ${ambiance.surfaceMix + 8}%, oklch(0.19 0 0)) 0%, ` +
-      `color-mix(in oklch, ${theme.primary} ${ambiance.surfaceMix}%, oklch(0.16 0 0)) 55%, ` +
-      `color-mix(in oklch, ${theme.primary} ${Math.max(ambiance.surfaceMix - 8, 0)}%, oklch(0.13 0 0)) 100%)`,
-  );
-  root.style.setProperty("--material-grain", MATERIAL_GRAIN);
-  root.style.setProperty("--rank-grain-opacity", String(ambiance.grainOpacity));
-  root.style.setProperty("--rank-grain-scale", `${ambiance.grainScale}px`);
-  root.style.setProperty("--rank-halo-duration", `${ambiance.haloDuration}s`);
-  root.style.setProperty("--rank-sweep-duration", `${ambiance.sweepDuration}s`);
-
-  // Profondeur/relief : réutilisées par shadow-card/shadow-elevated (95+
-  // fichiers déjà consommateurs), donc héritées sans implémentation propre.
   const relief = rankRelief(theme, ambiance.reliefAlpha);
-  root.style.setProperty("--shadow-card", `${relief}, 0 8px 24px -8px oklch(0 0 0 / 0.5)`);
-  root.style.setProperty(
-    "--shadow-elevated",
-    `${relief}, 0 16px 40px -12px oklch(0 0 0 / 0.5), 0 0 ${ambiance.shadowBlur}px -8px ${theme.glow}`,
-  );
+  // La base mélangée est STRICTEMENT neutre (chroma 0) : toute teinte résiduelle fausserait la
+  // couleur du matériau (un gris Mortel ou un rouge Colosse tirerait vers le violet).
+  const material = (mix: number, lightness: number) =>
+    `color-mix(in oklch, ${theme.primary} ${mix}%, oklch(${lightness} 0 0))`;
+
+  const variables = {
+    "--primary": theme.primary,
+    "--primary-glow": theme.secondary,
+    "--primary-glow-soft": theme.glow,
+    "--ring": theme.primary,
+    "--gradient-primary": theme.gradient,
+    "--gradient-glow": `radial-gradient(circle at 50% 0%, ${theme.glow}, transparent 60%)`,
+    "--shadow-glow": rankButtonGlowShadow(key),
+
+    "--surface": material(ambiance.surfaceMix, 0.16),
+    "--surface-elevated": material(ambiance.surfaceMix + 2, 0.19),
+    "--card": material(ambiance.surfaceMix, 0.16),
+    "--border": `color-mix(in oklch, ${theme.secondary} ${ambiance.borderMix}%, oklch(1 0 0 / 0.06))`,
+    "--material-grain": MATERIAL_GRAIN,
+    "--rank-grain-opacity": String(ambiance.grainOpacity),
+    "--rank-grain-scale": `${ambiance.grainScale}px`,
+    "--rank-halo-duration": `${ambiance.haloDuration}s`,
+    "--rank-sweep-duration": `${ambiance.sweepDuration}s`,
+
+    "--shadow-card": `${relief}, 0 8px 24px -8px oklch(0 0 0 / 0.5)`,
+    "--shadow-elevated": `${relief}, 0 16px 40px -12px oklch(0 0 0 / 0.5), 0 0 ${ambiance.shadowBlur}px -8px ${theme.glow}`,
+  };
+  for (const [name, value] of Object.entries(variables)) {
+    document.documentElement.style.setProperty(name, value);
+  }
 }

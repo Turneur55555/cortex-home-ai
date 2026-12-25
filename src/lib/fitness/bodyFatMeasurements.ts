@@ -26,15 +26,12 @@
 // centralisé Phase 6A (`lib/fitness/bodyComposition.ts`) — jamais un
 // second système de confiance dupliqué.
 
-import { isBiologicalSex, type BiologicalSex } from "./metabolism";
+import type { BiologicalSex } from "./metabolism";
 import {
   getBodyFatConfidence,
   isValidBodyFatPercent,
   type ConfidenceLevel,
 } from "./bodyComposition";
-
-export { isBiologicalSex };
-export type { BiologicalSex };
 
 /**
  * Identifiant STABLE de la formule utilisée — distinct de `body_fat_

@@ -3,20 +3,9 @@ import { motion } from "framer-motion";
 import { Loader2, ShoppingCart } from "lucide-react";
 import { FullscreenSheet } from "@/components/shared/FormComponents";
 import { useRecipesShoppingPreview, useSaveShoppingList } from "@/hooks/useShoppingList";
-import type { ShoppingLine } from "@/lib/nutrition/shoppingList";
+import { groupByAisle } from "@/lib/nutrition/shoppingList";
 
 const PRESS = { scale: 0.97 };
-
-function groupByCategory(lines: ShoppingLine[]): Array<[string, ShoppingLine[]]> {
-  const map = new Map<string, ShoppingLine[]>();
-  for (const line of lines) {
-    const cat = line.category ?? "Divers";
-    const arr = map.get(cat) ?? [];
-    arr.push(line);
-    map.set(cat, arr);
-  }
-  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b, "fr"));
-}
 
 /**
  * Aperçu de la liste de courses fusionnée (une ou plusieurs recettes) —
@@ -35,7 +24,7 @@ export function AddToShoppingListSheet({
   const { data: lines, isLoading } = useRecipesShoppingPreview(recipeIds);
   const save = useSaveShoppingList();
 
-  const grouped = useMemo(() => groupByCategory(lines ?? []), [lines]);
+  const grouped = useMemo(() => groupByAisle(lines ?? []), [lines]);
 
   function confirm() {
     if (!lines || lines.length === 0) return;

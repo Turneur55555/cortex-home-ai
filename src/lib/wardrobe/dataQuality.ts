@@ -20,6 +20,7 @@ import {
   canonicalWardrobeSubcategory,
   findSubcategory,
 } from "./taxonomy";
+import { groupBy } from "@/lib/groupBy";
 
 export interface QualityItem {
   id: string;
@@ -265,16 +266,10 @@ export function detectWardrobeFixes(items: QualityItem[]): WardrobeFix[] {
   }
   // Noms finaux (proposés ou actuels) en double → précision qui départage.
   const finalName = (item: QualityItem) => proposed.get(item.id) ?? item.name ?? "";
-  const groups = new Map<string, QualityItem[]>();
-  for (const item of items) {
-    // Une pièce à la couleur contestée attend la réponse du joueur.
-    if (colorConflict.has(item.id)) continue;
-    const key = letters(finalName(item));
-    if (!key) continue;
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
+  // Une pièce à la couleur contestée attend la réponse du joueur.
+  const settled = items.filter((item) => !colorConflict.has(item.id));
+  for (const [key, group] of groupBy(settled, (item) => letters(finalName(item)))) {
+    if (!key || group.length < 2) continue;
     const named = disambiguate(group, finalName(group[0]));
     if (named) for (const [id, n] of named) proposed.set(id, n);
   }

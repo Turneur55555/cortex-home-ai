@@ -18,7 +18,7 @@ export function isRecipeVariantRequestType(v: unknown): v is RecipeVariantReques
   );
 }
 
-export interface RecipeVariantIngredient {
+interface RecipeVariantIngredient {
   name: string;
   quantity: number;
   unit: string;

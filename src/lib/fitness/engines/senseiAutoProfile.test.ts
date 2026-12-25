@@ -556,19 +556,6 @@ describe("inferSenseiAutoProfile — mémoire à long terme", () => {
     expect(result.abandonedExercises).not.toContain("Squat");
   });
 
-  it("identifie les exercices les plus fréquents", () => {
-    const workouts: AutoProfileWorkout[] = [];
-    for (let i = 0; i < 5; i += 1) {
-      workouts.push(
-        workout(`2026-01-${String(i * 7 + 1).padStart(2, "0")}`, [
-          { name: "Squat", exercise_sets: [set(8, 80 + i)] },
-        ]),
-      );
-    }
-    workouts.push(workout("2026-04-01", [{ name: "Curl", exercise_sets: [set(10, 15)] }]));
-    const result = inferSenseiAutoProfile(workouts);
-  });
-
   it("identifie la meilleure variante parmi des exercices ciblant les mêmes muscles", () => {
     const workouts = [
       // Développé couché barre et haltères ciblent EXACTEMENT les mêmes

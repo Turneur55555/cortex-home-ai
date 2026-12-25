@@ -18,6 +18,7 @@
 // ============================================================
 
 import { addDaysYMD, localDateYMD, localWeekStartYMD } from "@/lib/dates";
+import { groupBy } from "@/lib/groupBy";
 
 // ── Vocabulaire ─────────────────────────────────────────────────────────
 
@@ -368,18 +369,12 @@ export function buildWeekView(
   todayDate: string,
 ): WeekDayView[] {
   const dates = weekDates(todayDate);
-  const idsByDate = new Map<string, string[]>();
-  for (const workout of workouts) {
-    if (!isCountedWorkout(workout)) continue;
-    const list = idsByDate.get(workout.date);
-    if (list) list.push(workout.id);
-    else idsByDate.set(workout.date, [workout.id]);
-  }
+  const doneByDate = groupBy(workouts.filter(isCountedWorkout), (w) => w.date);
 
   return ISO_DAYS.map((dayOfWeek, index): WeekDayView => {
     const date = dates[index];
     const dayPlan = plan[dayOfWeek];
-    const workoutIds = idsByDate.get(date) ?? [];
+    const workoutIds = (doneByDate.get(date) ?? []).map((w) => w.id);
     const isTrainingPlanned = dayPlan !== null && dayPlan.kind !== "rest";
     const isToday = date === todayDate;
 

@@ -1,61 +1,24 @@
 // ============================================================
 // Profil d'entraînement Sensei (musculation) — domaine pur, zéro React.
 //
-// Remplace les questions "Quel est ton niveau ?" / "Quel est ton
-// objectif ?" du dialogue Sensei : au lieu de les demander, ce module
-// construit un véritable profil d'entraînement à partir de TOUT
-// l'historique disponible (voir useSenseiTrainingHistory.ts, pas les
-// 60 dernières séances de useWorkouts()) — charges, séries,
-// répétitions, volume par séance et par semaine PAR GROUPE MUSCULAIRE,
-// surcharge progressive et tendance PAR EXERCICE (fenêtre récente vs
-// fenêtre antérieure, pas juste premier-vs-dernier sur tout
-// l'historique), records personnels, fréquence, muscles négligés /
-// sous-entraînés / surentraînés (relatif aux propres muscles de
-// l'utilisateur), volume hebdomadaire "optimal" observé (corrélé aux
-// séances qui ont précédé un record), cycles de progression déjà
-// vécus, exercices jamais pratiqués mais pertinents pour combler un
-// manque, durée moyenne de séance et repos moyen quand ces données
-// existent. `level`/`goal` restent exposés comme résumé compact
-// (cadrage général du prompt IA), l'essentiel de la valeur est dans
-// les données structurées que StrengthWorkoutEngine transmet telles
-// quelles à l'edge `coach-workout` pour une vraie adaptation de la
-// programmation plutôt qu'un simple choix de catégorie.
+// Remplace les questions « Quel est ton niveau ? » / « Quel est ton objectif ? » : le profil est
+// déduit de TOUT l'historique (voir useSenseiTrainingHistory.ts), puis transmis tel quel à l'edge
+// `coach-workout` par StrengthWorkoutEngine.
 //
-// Aucun seuil binaire "assez/pas assez de séances" : chaque signal se
-// dégrade individuellement (ex: sessionsTracked=1 → trend "nouveau",
-// pas de tentative de deviner une tendance ; historique trop pauvre
-// pour comparer les groupes musculaires entre eux → tous "équilibre").
-// Compatible avec les séances antérieures au set-by-set (avant le
-// 13/06/2026, sans aucune ligne exercise_sets) via un repli sur les
-// colonnes résumé exercises.reps/weight/sets, même convention que
-// useExerciseSetHistory.ts ("Repli 4bis").
-//
-// NB : aucun ressenti d'effort n'entre dans le calcul — CORTEX ne
-// collecte que charge, répétitions et série validée. Le profil se déduit
-// donc exclusivement de ce qui a été réellement soulevé.
-//
-// Étape 4.6b (2026-07-13) : l'identité interne par exercice
-// (historyByExercise, et donc exerciseProgress/mémoire à long terme)
-// est désormais fondée sur `identityKey` (exercise_reference_id en
-// priorité, filet nom normalisé) au lieu de `normalize(name)` seul —
-// voir identityKey() dans recentExercises.ts, même convention que
-// computePRs/computeBroadActivity (Étape 4.6a). Toutes les valeurs de
-// SORTIE restent de VRAIS noms d'exercice (name réel, jamais une clé) :
-// aucun consommateur (StrengthWorkoutEngine, edge coach-workout,
-// buildSenseiExplanation) n'a besoin de changer, ils ne font que lire
-// ou transmettre des noms tels quels. Seule exception assumée : le
-// matching "exercices jamais pratiqués" (neverDoneExercises) reste par
-// nom normalisé, car EXERCISE_CATALOG (exerciseCatalog.ts) est une
-// liste statique frontend SANS aucun identifiant — il n'existe rien à
-// quoi rattacher un exercise_reference_id côté catalogue. C'est un
-// usage sémantique de suggestion assumé (voir cortex-phase3-gouvernance,
-// catégorie "suggestions" explicitement acceptée par Nathan), pas un
-// gap d'identité — documenté ici pour l'audit de clôture de l'Étape 4.6.
+// - Aucun seuil binaire « assez / pas assez de séances » : chaque signal se dégrade seul (une seule
+//   séance suivie → tendance « nouveau », trop peu de muscles comparables → tous « équilibre »).
+// - Séances antérieures au set-by-set (avant le 13/06/2026) : repli sur les colonnes résumé
+//   exercises.reps/weight/sets.
+// - Aucun ressenti d'effort : seulement ce qui a été réellement soulevé.
+// - Un exercice est identifié par `identityKey` (exercise_reference_id, à défaut nom normalisé) ; les
+//   sorties sont toujours de VRAIS noms. Seule exception : « jamais pratiqué » compare des noms,
+//   EXERCISE_CATALOG n'ayant aucun identifiant.
 // ============================================================
 
 import { normalize, EXERCISE_CATALOG } from "@/lib/fitness/exerciseCatalog";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
 import { identityKey } from "@/lib/fitness/recentExercises";
+import { groupBy } from "@/lib/groupBy";
 
 type AutoLevel = "débutant" | "intermédiaire" | "avancé";
 type AutoGoal = "hypertrophie" | "force" | "endurance" | "perte de poids";
@@ -294,62 +257,82 @@ function daysBetween(a: string, b: string): number {
   return Math.abs(new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
 }
 
-interface ExerciseHistoryEntry {
+/** Un exercice réellement travaillé lors d'une séance. */
+interface Performance {
+  key: string;
+  name: string;
   date: string;
-  weight: number;
-  setCount: number;
+  week: string;
+  muscles: MuscleId[];
+  sets: Array<{ reps: number; weight: number; rest: number }>;
+  tonnage: number;
+  topWeight: number;
 }
 
-interface TrendResult {
-  trend: ExerciseTrend;
-  pace?: ExercisePace;
-  stagnantWeeks?: number;
-  /** Rythme de progression en %/semaine — uniquement en progression, sert
-   *  au classement interne de bestProgressingExercises (pas exposé tel
-   *  quel dans ExerciseProgress, `pace` suffit à l'IA/l'edge). */
-  weeklyRate?: number;
+function readPerformance(date: string, ex: AutoProfileExercise): Performance {
+  const detailed = (ex.exercise_sets ?? []).filter(
+    (s) => s.completed !== false && s.reps != null && s.reps > 0,
+  );
+  const summary = { reps: ex.reps, weight: ex.weight ?? null };
+  const sets = (
+    detailed.length > 0
+      ? detailed
+      : ex.reps != null && ex.reps > 0
+        ? Array<AutoProfileSet>(Math.max(1, ex.sets ?? 1)).fill({ ...summary, reps: ex.reps })
+        : []
+  ).map((s) => ({ reps: s.reps!, weight: s.weight ?? 0, rest: s.rest_seconds ?? 0 }));
+  const loaded = sets.filter((s) => s.weight > 0);
+  return {
+    key: identityKey(ex),
+    name: ex.name.trim(),
+    date,
+    week: weekKey(date),
+    muscles: exerciseToMuscles(ex.name),
+    sets,
+    tonnage: loaded.reduce((sum, s) => sum + s.weight * s.reps, 0),
+    topWeight: Math.max(0, ...loaded.map((s) => s.weight)),
+  };
 }
+
+type TrendResult = Pick<ExerciseProgress, "trend" | "pace" | "stagnantWeeks"> & {
+  /** Rythme de progression en %/semaine — classe les progressions les plus rapides. */
+  weeklyRate?: number;
+};
 
 /** Tendance récente d'un exercice : compare une fenêtre RÉCENTE à la fenêtre
  *  qui la précède immédiatement (pas premier-vs-dernier sur tout
  *  l'historique) — plus fiable avec un historique long où une charge
  *  ancienne ne doit pas dicter le diagnostic d'aujourd'hui. */
-function computeExerciseTrend(entries: ReadonlyArray<ExerciseHistoryEntry>): TrendResult {
+function computeExerciseTrend(entries: ReadonlyArray<Performance>): TrendResult {
   if (entries.length < 2) return { trend: "nouveau" };
 
-  const windowSize = Math.max(1, Math.min(3, Math.floor(entries.length / 2)));
-  const recentWindow = entries.slice(-windowSize);
-  const priorWindow = entries.slice(-windowSize * 2, -windowSize);
-  const recentAvg = average(recentWindow.map((e) => e.weight));
-  const priorAvg =
-    priorWindow.length > 0 ? average(priorWindow.map((e) => e.weight)) : entries[0].weight;
-  const delta = priorAvg > 0 ? (recentAvg - priorAvg) / priorAvg : 0;
+  const windowSize = Math.min(3, Math.floor(entries.length / 2));
+  const recent = entries.slice(-windowSize);
+  const prior = entries.slice(-windowSize * 2, -windowSize);
+  const priorAvg = average(prior.map((e) => e.topWeight));
+  const delta = (average(recent.map((e) => e.topWeight)) - priorAvg) / priorAvg;
+  const lastDate = entries[entries.length - 1].date;
 
   if (delta > TREND_NOISE_BAND) {
-    const startDate = priorWindow.length > 0 ? priorWindow[0].date : entries[0].date;
-    const endDate = recentWindow[recentWindow.length - 1].date;
-    const weeksElapsed = Math.max(1, daysBetween(startDate, endDate) / 7);
-    const weeklyRate = delta / weeksElapsed;
+    const weeklyRate = delta / Math.max(1, daysBetween(prior[0].date, lastDate) / 7);
     return {
       trend: "progression",
       pace: weeklyRate >= FAST_PACE_WEEKLY_RATE ? "rapide" : "normale",
       weeklyRate,
     };
   }
-
-  if (delta < -TREND_NOISE_BAND) {
-    return { trend: "regression" };
-  }
+  if (delta < -TREND_NOISE_BAND) return { trend: "regression" };
 
   // Stagnation : nombre de semaines depuis la dernière vraie hausse (>2%).
-  let lastJumpDate = entries[0].date;
-  for (let i = 1; i < entries.length; i += 1) {
-    const prev = entries[i - 1].weight;
-    const curr = entries[i].weight;
-    if (prev > 0 && (curr - prev) / prev > TREND_NOISE_BAND) lastJumpDate = entries[i].date;
-  }
-  const stagnantWeeks = Math.round(daysBetween(lastJumpDate, entries[entries.length - 1].date) / 7);
-  return { trend: "stagnation", stagnantWeeks };
+  const jumps = entries.filter((e, i) => {
+    const previous = entries[i - 1]?.topWeight;
+    return previous && (e.topWeight - previous) / previous > TREND_NOISE_BAND;
+  });
+  const lastJump = jumps.at(-1) ?? entries[0];
+  return {
+    trend: "stagnation",
+    stagnantWeeks: Math.round(daysBetween(lastJump.date, lastDate) / 7),
+  };
 }
 
 /** Charge de départ concrète pour la prochaine séance : jamais une valeur
@@ -368,468 +351,306 @@ function computeSuggestedWeight(lastWeight: number, trend: TrendResult): number 
   return lastWeight;
 }
 
+interface TrackedExercise {
+  progress: ExerciseProgress;
+  weeklyRate: number;
+  lastDate: string;
+}
+
+/** Progression de chaque exercice chargé, du plus suivi au moins suivi. */
+function trackExercises(performances: readonly Performance[]): TrackedExercise[] {
+  const loaded = performances.filter((p) => p.topWeight > 0);
+  return [...groupBy(loaded, (p) => p.key).values()]
+    .map((entries) => {
+      const { weeklyRate = 0, ...trend } = computeExerciseTrend(entries);
+      const last = entries[entries.length - 1];
+      const suggestedSets = Math.round(average(entries.map((e) => e.sets.length)));
+      return {
+        progress: {
+          name: entries[0].name,
+          muscles: exerciseToMuscles(entries[0].name),
+          ...trend,
+          sessionsTracked: entries.length,
+          lastWeight: last.topWeight,
+          personalRecord: Math.max(...entries.map((e) => e.topWeight)),
+          suggestedWeight: computeSuggestedWeight(last.topWeight, trend),
+          suggestedSets: Math.max(1, Math.min(6, suggestedSets)),
+        },
+        weeklyRate,
+        lastDate: last.date,
+      };
+    })
+    .sort((a, b) => b.progress.sessionsTracked - a.progress.sessionsTracked);
+}
+
+/** Les `limit` premiers noms, classés par `score` décroissant. */
+const topNames = (
+  tracked: readonly TrackedExercise[],
+  score: (e: TrackedExercise) => number,
+  limit = MAX_MEMORY_ITEMS,
+) =>
+  [...tracked]
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, limit)
+    .map((e) => e.progress.name);
+
+const TREND_RANK: Record<ExerciseTrend, number> = {
+  progression: 3,
+  stagnation: 2,
+  nouveau: 1,
+  regression: 0,
+};
+
+/** Exercices ciblant EXACTEMENT les mêmes muscles (seul regroupement fiable sans référentiel
+ *  externe) : lequel donne le meilleur résultat actuellement. */
+function compareVariants(exercises: readonly ExerciseProgress[]): BestVariantGroup[] {
+  const targeted = exercises.filter((e) => e.muscles.length > 0);
+  return [...groupBy(targeted, (e) => [...e.muscles].sort().join(",")).values()]
+    .filter((group) => group.length >= 2)
+    .slice(0, MAX_BEST_VARIANT_GROUPS)
+    .map((group) => {
+      const [best, ...others] = [...group].sort(
+        (a, b) => TREND_RANK[b.trend] - TREND_RANK[a.trend],
+      );
+      return {
+        muscles: best.muscles,
+        bestExercise: best.name,
+        alternatives: others.map((e) => e.name),
+      };
+    });
+}
+
+/** Volume hebdomadaire moyen de chaque muscle et son statut RELATIF aux autres, du plus au moins
+ *  travaillé. */
+function rankMuscleVolumes(
+  tonnageByMuscle: ReadonlyMap<MuscleId, number>,
+  weekCount: number,
+): MuscleVolumeEntry[] {
+  const weekly = (tonnage: number) => round(tonnage / Math.max(1, weekCount));
+  const medianVolume = median([...tonnageByMuscle.values()].map(weekly));
+  const comparable = tonnageByMuscle.size >= MIN_TRAINED_MUSCLES_FOR_STATUS && medianVolume > 0;
+  const statusOf = (volume: number): MuscleTrainingStatus => {
+    if (volume === 0) return "neglige";
+    if (comparable && volume < medianVolume * UNDER_TRAINED_RATIO) return "sous-entraine";
+    if (comparable && volume > medianVolume * OVER_TRAINED_RATIO) return "surentraine";
+    return "equilibre";
+  };
+  return ALL_MUSCLES.map((muscle) => {
+    const weeklyVolume = weekly(tonnageByMuscle.get(muscle) ?? 0);
+    return { muscle, weeklyVolume, status: statusOf(weeklyVolume) };
+  }).sort((a, b) => b.weeklyVolume - a.weeklyVolume);
+}
+
+/** Muscles dont moins d'un tiers des exercices suivis (au moins deux) progressent. */
+function slowProgressMuscles(exercises: readonly ExerciseProgress[]): MuscleId[] {
+  return ALL_MUSCLES.filter((muscle) => {
+    const trends = exercises.filter((e) => e.trend !== "nouveau" && e.muscles.includes(muscle));
+    const progressing = trends.filter((e) => e.trend === "progression").length;
+    return trends.length >= 2 && progressing / trends.length < 0.34;
+  });
+}
+
+/** Volume total des semaines où un exercice a battu son record — au moins 2 pour être fiable. */
+function volumeBeforeRecords(
+  performances: readonly Performance[],
+  weeklyTonnage: ReadonlyMap<string, number>,
+): number | null {
+  const best = new Map<string, number>();
+  const recordWeeks = new Set<string>();
+  for (const { key, topWeight, week } of performances) {
+    const previous = best.get(key) ?? 0;
+    if (topWeight <= previous) continue;
+    best.set(key, topWeight);
+    if (previous > 0) recordWeeks.add(week); // pas le tout premier essai
+  }
+  return recordWeeks.size >= 2
+    ? round(median([...recordWeeks].map((week) => weeklyTonnage.get(week)!)))
+    : null;
+}
+
+/** Séries d'au moins 3 semaines entraînées de suite dont le tonnage monte à chaque fois. */
+function countProgressionCycles(tonnages: readonly number[]): number {
+  let cycles = 0;
+  let run = 1;
+  tonnages.forEach((tonnage, i) => {
+    run = i > 0 && tonnage > tonnages[i - 1] * (1 + TREND_NOISE_BAND) ? run + 1 : 1;
+    if (run === 3) cycles += 1;
+  });
+  return cycles;
+}
+
+/** Fatigue systémique : volume et fréquence récents face à l'habitude, et part d'exercices en
+ *  régression. Complète la récupération PAR MUSCLE (recovery map), sans la dupliquer. */
+function assessFatigue(input: {
+  tonnages: readonly number[];
+  sessionsLastWeek: number;
+  weeklyFrequency: number;
+  regressionRatio: number;
+}): FatigueAssessment {
+  const usual = average(input.tonnages.slice(0, -2));
+  const signals: Array<[boolean, number, string]> = [
+    [
+      usual > 0 && average(input.tonnages.slice(-2)) > usual * 1.3,
+      2,
+      "volume des 2 dernières semaines nettement supérieur à ton habitude",
+    ],
+    [
+      input.sessionsLastWeek >= 4 && input.sessionsLastWeek > input.weeklyFrequency * 1.4,
+      2,
+      "fréquence des 7 derniers jours plus élevée que ton rythme habituel",
+    ],
+    [
+      input.regressionRatio >= 0.4,
+      2,
+      "plusieurs exercices suivis montrent une charge en baisse récemment",
+    ],
+    [
+      input.regressionRatio >= 0.25 && input.regressionRatio < 0.4,
+      1,
+      "quelques exercices suivis montrent une charge en baisse récemment",
+    ],
+  ];
+  const active = signals.filter(([applies]) => applies);
+  const score = active.reduce((sum, [, points]) => sum + points, 0);
+  return {
+    level: score >= 3 ? "élevée" : score >= 1 ? "modérée" : "faible",
+    reasons: active.map(([, , reason]) => reason),
+  };
+}
+
+/** La plage de répétitions pratiquée est le signal principal ; au-delà de 12, une fréquence élevée
+ *  sans hausse de volume signale une dépense plutôt qu'une progression d'endurance. */
+function inferGoal(
+  avgReps: number,
+  weeklyFrequency: number,
+  tonnages: readonly number[],
+): AutoGoal {
+  if (avgReps <= 6) return "force";
+  if (avgReps <= 12) return "hypertrophie";
+  const mid = Math.floor(tonnages.length / 2);
+  const older = average(tonnages.slice(0, mid));
+  const rising = older > 0 && average(tonnages.slice(mid)) > older;
+  return weeklyFrequency >= 3 && !rising ? "perte de poids" : "endurance";
+}
+
 export function inferSenseiAutoProfile(
   workouts: ReadonlyArray<AutoProfileWorkout> | null | undefined,
 ): SenseiAutoProfile {
   const sessions = (workouts ?? [])
     .filter((w) => (w.discipline ?? "muscu") === "muscu")
-    .slice()
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const played = sessions
+    .map((w) => ({
+      date: w.date,
+      exercises: (w.exercises ?? [])
+        .map((ex) => readPerformance(w.date, ex))
+        .filter((p) => p.sets.length > 0),
+    }))
+    .filter((s) => s.exercises.length > 0);
+  // Aucune série exploitable (ex. séances abandonnées en cours) : aucun signal réel.
+  if (played.length === 0) return { ...EMPTY_PROFILE, sessionsConsidered: sessions.length };
 
-  if (sessions.length === 0) {
-    return { ...EMPTY_PROFILE, sessionsConsidered: 0 };
-  }
-
-  let totalSets = 0;
-  let totalReps = 0;
-  const sessionDurations: number[] = [];
-  const restSeconds: number[] = [];
+  const performances = played.flatMap((s) => s.exercises);
+  const sets = performances.flatMap((p) => p.sets);
   const weeklyTonnage = new Map<string, number>();
-  const weeklyMuscleTonnage = new Map<string, Map<MuscleId, number>>();
-  // Historique chronologique par exercice — alimente surcharge progressive,
-  // records personnels et charges/séries suggérées. Étape 4.6b : clé
-  // `identityKey` (exercise_reference_id en priorité, filet nom), pas
-  // `normalize(name)` seul — voir en-tête de fichier.
-  const historyByExercise = new Map<string, { name: string; entries: ExerciseHistoryEntry[] }>();
-  const recentSessions: RecentSession[] = [];
-  // Semaine → nouveau record atteint cette semaine-là (pour optimalWeeklyVolume).
-  const prWeeks = new Set<string>();
-  const runningMaxByExercise = new Map<string, number>();
-  // Étape 4.6b : ensemble SÉPARÉ, par nom normalisé — uniquement pour le
-  // matching "jamais pratiqué" contre EXERCISE_CATALOG (liste statique sans
-  // exercise_reference_id, voir en-tête de fichier). Ne doit jamais être
-  // confondu avec les clés `identityKey` de historyByExercise.
-  const trackedExerciseNames = new Set<string>();
-
-  for (const w of sessions) {
-    if (w.duration_minutes != null && w.duration_minutes > 0) {
-      sessionDurations.push(w.duration_minutes);
-    }
-    const wk = weekKey(w.date);
-    const muscleTonnage = weeklyMuscleTonnage.get(wk) ?? new Map<MuscleId, number>();
-    let sessionTonnage = 0;
-    const sessionExerciseNames: string[] = [];
-    const sessionReps: number[] = [];
-
-    for (const ex of w.exercises ?? []) {
-      // Repli sur les colonnes résumé pour les séances antérieures au
-      // set-by-set (aucune ligne exercise_sets) — voir en-tête de fichier.
-      const detailedSets = (ex.exercise_sets ?? []).filter(
-        (s) => s.completed !== false && s.reps != null && s.reps > 0,
-      );
-      const validSets: Array<{ reps: number; weight: number }> =
-        detailedSets.length > 0
-          ? detailedSets.map((s) => ({ reps: s.reps as number, weight: s.weight ?? 0 }))
-          : ex.reps != null && ex.reps > 0
-            ? Array.from({ length: Math.max(1, ex.sets ?? 1) }, () => ({
-                reps: ex.reps as number,
-                weight: ex.weight ?? 0,
-              }))
-            : [];
-      if (validSets.length === 0) continue;
-
-      sessionExerciseNames.push(ex.name.trim());
-      let topWeight = 0;
-      let exerciseTonnage = 0;
-      for (const s of validSets) {
-        totalSets += 1;
-        totalReps += s.reps;
-        sessionReps.push(s.reps);
-        if (s.weight > 0) {
-          exerciseTonnage += s.weight * s.reps;
-          if (s.weight > topWeight) topWeight = s.weight;
-        }
-      }
-      for (const s of detailedSets) {
-        if (s.rest_seconds != null && s.rest_seconds > 0) restSeconds.push(s.rest_seconds);
-      }
-
-      if (exerciseTonnage > 0) {
-        sessionTonnage += exerciseTonnage;
-        for (const muscle of exerciseToMuscles(ex.name)) {
-          muscleTonnage.set(muscle, (muscleTonnage.get(muscle) ?? 0) + exerciseTonnage);
-        }
-      }
-
-      if (topWeight > 0) {
-        const key = identityKey({ name: ex.name, exercise_reference_id: ex.exercise_reference_id });
-        trackedExerciseNames.add(normalize(ex.name));
-        const entry = historyByExercise.get(key) ?? { name: ex.name.trim(), entries: [] };
-        entry.entries.push({ date: w.date, weight: topWeight, setCount: validSets.length });
-        historyByExercise.set(key, entry);
-
-        const runningMax = runningMaxByExercise.get(key) ?? 0;
-        if (topWeight > runningMax) {
-          runningMaxByExercise.set(key, topWeight);
-          if (runningMax > 0) prWeeks.add(wk); // pas le tout premier essai
-        }
-      }
-    }
-
-    if (sessionTonnage > 0) {
-      weeklyTonnage.set(wk, (weeklyTonnage.get(wk) ?? 0) + sessionTonnage);
-    }
-    weeklyMuscleTonnage.set(wk, muscleTonnage);
-    if (sessionExerciseNames.length > 0) {
-      recentSessions.push({
-        date: w.date,
-        exerciseNames: sessionExerciseNames,
-        avgReps: round(average(sessionReps), 1),
-      });
+  const tonnageByMuscle = new Map<MuscleId, number>();
+  for (const { week, muscles, tonnage } of performances.filter((p) => p.tonnage > 0)) {
+    weeklyTonnage.set(week, (weeklyTonnage.get(week) ?? 0) + tonnage);
+    for (const muscle of muscles) {
+      tonnageByMuscle.set(muscle, (tonnageByMuscle.get(muscle) ?? 0) + tonnage);
     }
   }
+  const tonnages = [...weeklyTonnage.keys()].sort().map((week) => weeklyTonnage.get(week)!);
 
-  // Séances enregistrées mais sans aucune série exploitable (ex: séances
-  // abandonnées en cours) — aucun signal réel, on retombe sur un profil
-  // vide plutôt que de déduire quoi que ce soit d'un historique nul.
-  if (totalSets === 0) {
-    return { ...EMPTY_PROFILE, sessionsConsidered: sessions.length };
-  }
-
-  const avgRepsPerSet = totalReps / totalSets;
-
-  const firstDate = new Date(sessions[0].date);
-  const lastDate = new Date(sessions[sessions.length - 1].date);
-  const weeksSpan = Math.max(1, (lastDate.getTime() - firstDate.getTime()) / (7 * 86_400_000));
+  const lastSessionDate = sessions[sessions.length - 1].date;
+  const weeksSpan = Math.max(1, daysBetween(sessions[0].date, lastSessionDate) / 7);
   const weeklyFrequency = sessions.length / weeksSpan;
 
-  // ---- Progression individuelle par exercice (fenêtre récente vs antérieure,
-  // pas juste premier-vs-dernier sur tout l'historique) ----
-  // Étape 4.6b : chaque entrée porte sa clé `identityKey` en interne (champ
-  // `__key`, jamais exposé dans la sortie publique `ExerciseProgress`) —
-  // permet aux calculs de mémoire à long terme ci-dessous de retrouver
-  // weeklyRateByKey/lastSeenDateByKey sans recalculer/deviner une clé
-  // depuis le nom (fragile si deux exercices distincts partagent un nom
-  // affiché identique).
-  type InternalProgress = ExerciseProgress & { __key: string };
-  const internalProgress: InternalProgress[] = [];
-  // Mémoire à long terme : données internes non exposées telles quelles dans
-  // ExerciseProgress (weeklyRate précis, dernière date), utiles uniquement
-  // pour classer bestProgressingExercises/abandonedExercises ci-dessous.
-  const weeklyRateByKey = new Map<string, number>();
-  const lastSeenDateByKey = new Map<string, string>();
-  const mostRecentSessionDate = sessions[sessions.length - 1].date;
-
-  for (const [key, { name, entries }] of historyByExercise) {
-    const sessionsTracked = entries.length;
-    const lastWeight = entries[entries.length - 1].weight;
-    const personalRecord = Math.max(...entries.map((e) => e.weight));
-    const trendResult = computeExerciseTrend(entries);
-    const suggestedSets = Math.max(
-      1,
-      Math.min(6, Math.round(average(entries.map((e) => e.setCount)))),
-    );
-
-    lastSeenDateByKey.set(key, entries[entries.length - 1].date);
-    if (trendResult.weeklyRate != null) weeklyRateByKey.set(key, trendResult.weeklyRate);
-
-    internalProgress.push({
-      __key: key,
-      name,
-      muscles: exerciseToMuscles(name),
-      trend: trendResult.trend,
-      pace: trendResult.pace,
-      stagnantWeeks: trendResult.stagnantWeeks,
-      sessionsTracked,
-      lastWeight,
-      personalRecord,
-      suggestedWeight: computeSuggestedWeight(lastWeight, trendResult),
-      suggestedSets,
-    });
-  }
-  internalProgress.sort((a, b) => b.sessionsTracked - a.sessionsTracked);
-  // Sortie publique : jamais `__key`, uniquement les champs de ExerciseProgress.
-  const trackedExerciseProgress: ExerciseProgress[] = internalProgress
-    .slice(0, MAX_TRACKED_EXERCISES)
-    .map(({ __key, ...rest }) => rest);
-
-  const withTrend = internalProgress.filter((e) => e.trend !== "nouveau");
-  const progressingCount = withTrend.filter((e) => e.trend === "progression").length;
-  const regressingCount = withTrend.filter((e) => e.trend === "regression").length;
-  const recentPRCount = internalProgress.filter(
+  const tracked = trackExercises(performances);
+  const exercises = tracked.map((e) => e.progress);
+  const compared = exercises.filter((e) => e.trend !== "nouveau");
+  const shareOf = (trend: ExerciseTrend) =>
+    compared.length > 0 ? compared.filter((e) => e.trend === trend).length / compared.length : 0;
+  const atRecord = exercises.filter(
     (e) => e.sessionsTracked >= 2 && e.lastWeight >= e.personalRecord,
   ).length;
-  const progressionRatio = withTrend.length > 0 ? progressingCount / withTrend.length : 0;
+  const gapWeeks = (e: TrackedExercise) => daysBetween(e.lastDate, lastSessionDate) / 7;
+  const stagnation = (e: TrackedExercise) => e.progress.stagnantWeeks ?? 0;
 
-  // ---- Mémoire à long terme : apprend des habitudes en repassant sur les
-  // mêmes signaux (trend/pace/stagnantWeeks/fréquence) déjà calculés
-  // ci-dessus, pas un état séparé — voir en-tête de fichier. Étape 4.6b :
-  // classement interne par `__key` (même clé `identityKey` que
-  // historyByExercise) pour retrouver weeklyRateByKey/lastSeenDateByKey,
-  // la sortie reste `name` (vrai nom). ----
-  const bestProgressingExercises = internalProgress
-    .filter((e) => e.trend === "progression")
-    .sort((a, b) => (weeklyRateByKey.get(b.__key) ?? 0) - (weeklyRateByKey.get(a.__key) ?? 0))
-    .slice(0, MAX_MEMORY_ITEMS)
-    .map((e) => e.name);
-
-  const chronicStagnationExercises = internalProgress
-    .filter((e) => e.trend === "stagnation" && (e.stagnantWeeks ?? 0) >= CHRONIC_STAGNATION_WEEKS)
-    .sort((a, b) => (b.stagnantWeeks ?? 0) - (a.stagnantWeeks ?? 0))
-    .slice(0, MAX_MEMORY_ITEMS)
-    .map((e) => e.name);
-
-  const abandonedExercises = internalProgress
-    .filter((e) => e.sessionsTracked >= 3)
-    .map((e) => ({
-      name: e.name,
-      gapWeeks: daysBetween(lastSeenDateByKey.get(e.__key)!, mostRecentSessionDate) / 7,
-    }))
-    .filter((e) => e.gapWeeks >= ABANDONED_GAP_WEEKS)
-    .sort((a, b) => b.gapWeeks - a.gapWeeks)
-    .slice(0, MAX_MEMORY_ITEMS)
-    .map((e) => e.name);
-
-  // Variantes : exercices ciblant EXACTEMENT les mêmes muscles (le seul
-  // regroupement fiable sans référentiel externe de "familles de mouvement")
-  // — parmi elles, laquelle donne le meilleur résultat actuellement.
-  const TREND_RANK: Record<ExerciseTrend, number> = {
-    progression: 3,
-    stagnation: 2,
-    nouveau: 1,
-    regression: 0,
-  };
-  const byMuscleSignature = new Map<string, InternalProgress[]>();
-  for (const e of internalProgress) {
-    if (e.muscles.length === 0) continue;
-    const signature = [...e.muscles].sort().join(",");
-    const group = byMuscleSignature.get(signature) ?? [];
-    group.push(e);
-    byMuscleSignature.set(signature, group);
-  }
-  const bestVariants: BestVariantGroup[] = Array.from(byMuscleSignature.values())
-    .filter((group) => group.length >= 2)
-    .map((group) => {
-      const sorted = [...group].sort((a, b) => TREND_RANK[b.trend] - TREND_RANK[a.trend]);
-      return {
-        muscles: sorted[0].muscles,
-        bestExercise: sorted[0].name,
-        alternatives: sorted.slice(1).map((e) => e.name),
-      };
-    })
-    .slice(0, MAX_BEST_VARIANT_GROUPS);
-
-  // ---- Volume hebdomadaire par groupe musculaire (statut RELATIF) ----
-  const weeks = Array.from(weeklyTonnage.keys()).sort();
-  const totalPerMuscle = new Map<MuscleId, number>();
-  for (const muscleTonnage of weeklyMuscleTonnage.values()) {
-    for (const [muscle, tonnage] of muscleTonnage) {
-      totalPerMuscle.set(muscle, (totalPerMuscle.get(muscle) ?? 0) + tonnage);
-    }
-  }
-  const weeksWithData = Math.max(1, weeks.length);
-  const nonZeroVolumes = Array.from(totalPerMuscle.values()).map((total) =>
-    round(total / weeksWithData),
-  );
-  const medianVolume = median(nonZeroVolumes);
-  const enoughDataForStatus = totalPerMuscle.size >= MIN_TRAINED_MUSCLES_FOR_STATUS;
-
-  const muscleVolume: MuscleVolumeEntry[] = ALL_MUSCLES.map((muscle) => {
-    const weeklyVolume = round((totalPerMuscle.get(muscle) ?? 0) / weeksWithData);
-    let status: MuscleTrainingStatus;
-    if (weeklyVolume === 0) {
-      status = "neglige";
-    } else if (!enoughDataForStatus || medianVolume === 0) {
-      status = "equilibre";
-    } else if (weeklyVolume < medianVolume * UNDER_TRAINED_RATIO) {
-      status = "sous-entraine";
-    } else if (weeklyVolume > medianVolume * OVER_TRAINED_RATIO) {
-      status = "surentraine";
-    } else {
-      status = "equilibre";
-    }
-    return { muscle, weeklyVolume, status };
-  }).sort((a, b) => b.weeklyVolume - a.weeklyVolume);
-
-  const mostTrainedMuscles = muscleVolume
-    .filter((m) => m.weeklyVolume > 0)
-    .slice(0, 3)
-    .map((m) => m.muscle);
-  const leastTrainedMuscles = [...muscleVolume]
-    .sort((a, b) => a.weeklyVolume - b.weeklyVolume)
-    .slice(0, 3)
-    .map((m) => m.muscle);
-  const overTrainedMuscles = muscleVolume
-    .filter((m) => m.status === "surentraine")
-    .slice(0, 3)
-    .map((m) => m.muscle);
-
-  // ---- Points faibles à prioriser progressivement : volume insuffisant
-  // (statut) OU progression plus lente que la moyenne des exercices suivis
-  // sur ce muscle — union bornée, jamais un remplacement brutal du
-  // programme (juste un signal de priorité "un peu plus" pour le prompt). ----
-  const progressByMuscle = new Map<MuscleId, { progressing: number; total: number }>();
-  for (const e of internalProgress) {
-    if (e.trend === "nouveau") continue;
-    for (const muscle of e.muscles) {
-      const acc = progressByMuscle.get(muscle) ?? { progressing: 0, total: 0 };
-      acc.total += 1;
-      if (e.trend === "progression") acc.progressing += 1;
-      progressByMuscle.set(muscle, acc);
-    }
-  }
-  const slowProgressMuscles = ALL_MUSCLES.filter((muscle) => {
-    const acc = progressByMuscle.get(muscle);
-    return acc != null && acc.total >= 2 && acc.progressing / acc.total < 0.34;
-  });
-  const volumeWeakMuscles = muscleVolume
+  const muscleVolumes = rankMuscleVolumes(tonnageByMuscle, weeklyTonnage.size);
+  const underTrained = muscleVolumes
     .filter((m) => m.status === "neglige" || m.status === "sous-entraine")
     .map((m) => m.muscle);
-  const weakPoints = Array.from(new Set([...volumeWeakMuscles, ...slowProgressMuscles])).slice(
-    0,
-    MAX_WEAK_POINTS,
+  const fillsGap = (e: NeverDoneExercise) =>
+    e.muscles.some((m) => underTrained.includes(m)) ? 1 : 0;
+  const practiced = new Set(
+    performances.filter((p) => p.topWeight > 0).map((p) => normalize(p.name)),
   );
 
-  // ---- Tendance de volume hebdomadaire : moitié récente vs moitié ancienne
-  // des semaines réellement entraînées (plus robuste face à un rythme
-  // d'entraînement irrégulier qu'une comparaison séance par séance). ----
-  const mid = Math.floor(weeks.length / 2);
-  const olderAvg = average(weeks.slice(0, mid).map((w) => weeklyTonnage.get(w)!));
-  const recentAvg = average(weeks.slice(mid).map((w) => weeklyTonnage.get(w)!));
-  const tonnageTrend = olderAvg > 0 ? (recentAvg - olderAvg) / olderAvg : 0;
-
-  // ---- Fatigue systémique : volume/fréquence récents vs habituels, et part
-  // d'exercices suivis actuellement en régression (signal de surcharge plutôt
-  // que ponctuel). Complémentaire de la récupération PAR MUSCLE déjà
-  // calculée ailleurs (recovery map) — volontairement pas dupliquée ici, voir
-  // JSDoc de SenseiAutoProfile.fatigue. ----
-  let fatigueScore = 0;
-  const fatigueReasons: string[] = [];
-
-  const recentVolumeWeeks = weeks.slice(-2);
-  const baselineVolumeWeeks = weeks.slice(0, -2);
-  const recentVolumeAvg = average(recentVolumeWeeks.map((w) => weeklyTonnage.get(w)!));
-  const baselineVolumeAvg =
-    baselineVolumeWeeks.length > 0
-      ? average(baselineVolumeWeeks.map((w) => weeklyTonnage.get(w)!))
-      : 0;
-  if (baselineVolumeAvg > 0 && recentVolumeAvg > baselineVolumeAvg * 1.3) {
-    fatigueScore += 2;
-    fatigueReasons.push("volume des 2 dernières semaines nettement supérieur à ton habitude");
-  }
-
-  const sevenDaysAgoCount = sessions.filter(
-    (s) => daysBetween(s.date, mostRecentSessionDate) <= 7,
-  ).length;
-  if (sevenDaysAgoCount >= 4 && sevenDaysAgoCount > weeklyFrequency * 1.4) {
-    fatigueScore += 2;
-    fatigueReasons.push("fréquence des 7 derniers jours plus élevée que ton rythme habituel");
-  }
-
-  if (withTrend.length >= 2) {
-    const regressionRatio = regressingCount / withTrend.length;
-    if (regressionRatio >= 0.4) {
-      fatigueScore += 2;
-      fatigueReasons.push("plusieurs exercices suivis montrent une charge en baisse récemment");
-    } else if (regressionRatio >= 0.25) {
-      fatigueScore += 1;
-      fatigueReasons.push("quelques exercices suivis montrent une charge en baisse récemment");
-    }
-  }
-
-  const fatigue: FatigueAssessment = {
-    level: fatigueScore >= 3 ? "élevée" : fatigueScore >= 1 ? "modérée" : "faible",
-    reasons: fatigueReasons,
-  };
-
-  // ---- Volume hebdomadaire "optimal" : volume total des semaines qui ont
-  // précédé un nouveau record personnel chez CET utilisateur (pas une norme
-  // externe). Nécessite au moins 2 semaines qualifiantes pour être fiable.
-  const prWeekVolumes = Array.from(prWeeks)
-    .map((wk) => weeklyTonnage.get(wk))
-    .filter((v): v is number => v != null && v > 0);
-  const optimalWeeklyVolume = prWeekVolumes.length >= 2 ? round(median(prWeekVolumes)) : null;
-
-  // ---- Cycles de progression déjà vécus : runs d'au moins 3 semaines
-  // entraînées consécutives (dans la séquence des semaines avec données,
-  // pas forcément calendaires) avec un tonnage en hausse d'une semaine à
-  // l'autre. ----
-  let progressionCyclesCompleted = 0;
-  let runLength = 1;
-  for (let i = 1; i < weeks.length; i += 1) {
-    const prev = weeklyTonnage.get(weeks[i - 1])!;
-    const curr = weeklyTonnage.get(weeks[i])!;
-    if (curr > prev * (1 + TREND_NOISE_BAND)) {
-      runLength += 1;
-    } else {
-      if (runLength >= 3) progressionCyclesCompleted += 1;
-      runLength = 1;
-    }
-  }
-  if (runLength >= 3) progressionCyclesCompleted += 1;
-
-  // ---- Exercices jamais pratiqués mais pertinents : candidats du catalogue
-  // qui touchent des muscles négligés/sous-entraînés en priorité. Étape 4.6b :
-  // comparaison par NOM normalisé assumée (trackedExerciseNames), voir
-  // en-tête de fichier — EXERCISE_CATALOG n'a pas d'identité migrable. ----
-  const priorityMuscles = new Set(
-    muscleVolume
-      .filter((m) => m.status === "neglige" || m.status === "sous-entraine")
-      .map((m) => m.muscle),
-  );
-  const neverDoneExercises: NeverDoneExercise[] = EXERCISE_CATALOG.filter(
-    (c) => !trackedExerciseNames.has(normalize(c.name)),
-  )
-    .map((c) => ({ name: c.name, muscles: exerciseToMuscles(c.name) }))
-    .filter((c) => c.muscles.length > 0)
-    .sort((a, b) => {
-      const aPriority = a.muscles.some((m) => priorityMuscles.has(m)) ? 1 : 0;
-      const bPriority = b.muscles.some((m) => priorityMuscles.has(m)) ? 1 : 0;
-      return bPriority - aPriority;
-    })
-    .slice(0, MAX_NEVER_DONE);
-
-  // ---- Niveau : plus de séances, plus de fréquence, une surcharge qui
-  // tient dans la durée et un travail musculaire large font monter le score.
-  let levelScore = 0;
-  if (sessions.length >= 25) levelScore += 2;
-  else if (sessions.length >= 8) levelScore += 1;
-  if (weeklyFrequency >= 2.5) levelScore += 2;
-  else if (weeklyFrequency >= 1.2) levelScore += 1;
-  if (progressionRatio >= 0.5) levelScore += 1;
-  if (recentPRCount >= 2) levelScore += 1;
-  if (totalPerMuscle.size >= 6) levelScore += 1;
-
-  const level: AutoLevel =
-    levelScore >= 6 ? "avancé" : levelScore >= 3 ? "intermédiaire" : "débutant";
-
-  // ---- Objectif : la plage de répétitions réellement pratiquée reste le
-  // signal principal ; au-delà de 12 reps, une fréquence élevée sans
-  // surcharge de volume distingue un profil "dépense/perte de poids" d'une
-  // vraie progression d'endurance structurée.
-  let goal: AutoGoal;
-  if (avgRepsPerSet <= 6) {
-    goal = "force";
-  } else if (avgRepsPerSet <= 12) {
-    goal = "hypertrophie";
-  } else if (weeklyFrequency >= 3 && tonnageTrend <= 0) {
-    goal = "perte de poids";
-  } else {
-    goal = "endurance";
-  }
+  // Plus de séances, plus de fréquence, une surcharge qui tient dans la durée et un travail
+  // musculaire large font monter le niveau.
+  const levelScore =
+    (sessions.length >= 25 ? 2 : sessions.length >= 8 ? 1 : 0) +
+    (weeklyFrequency >= 2.5 ? 2 : weeklyFrequency >= 1.2 ? 1 : 0) +
+    (shareOf("progression") >= 0.5 ? 1 : 0) +
+    (atRecord >= 2 ? 1 : 0) +
+    (tonnageByMuscle.size >= 6 ? 1 : 0);
+  const durations = sessions.map((w) => w.duration_minutes ?? 0).filter((minutes) => minutes > 0);
+  const rests = sets.map((s) => s.rest).filter((seconds) => seconds > 0);
+  const muscles = (entries: readonly MuscleVolumeEntry[]) =>
+    entries.slice(0, 3).map((m) => m.muscle);
 
   return {
-    level,
-    goal,
+    level: levelScore >= 6 ? "avancé" : levelScore >= 3 ? "intermédiaire" : "débutant",
+    goal: inferGoal(average(sets.map((s) => s.reps)), weeklyFrequency, tonnages),
     sessionsConsidered: sessions.length,
     weeklyFrequency: round(weeklyFrequency, 1),
-    avgSessionDurationMinutes:
-      sessionDurations.length > 0 ? round(average(sessionDurations)) : null,
-    avgRestSeconds: restSeconds.length > 0 ? round(average(restSeconds)) : null,
-    optimalWeeklyVolume,
-    progressionCyclesCompleted,
-    mostTrainedMuscles,
-    leastTrainedMuscles,
-    overTrainedMuscles,
-    exerciseProgress: trackedExerciseProgress,
-    neverDoneExercises,
-    recentSessions: recentSessions.slice(-MAX_RECENT_SESSIONS).reverse(),
-    bestProgressingExercises,
-    chronicStagnationExercises,
-    abandonedExercises,
-    bestVariants,
-    fatigue,
-    weakPoints,
+    avgSessionDurationMinutes: durations.length > 0 ? round(average(durations)) : null,
+    avgRestSeconds: rests.length > 0 ? round(average(rests)) : null,
+    optimalWeeklyVolume: volumeBeforeRecords(performances, weeklyTonnage),
+    progressionCyclesCompleted: countProgressionCycles(tonnages),
+    mostTrainedMuscles: muscles(muscleVolumes.filter((m) => m.weeklyVolume > 0)),
+    leastTrainedMuscles: muscles(
+      [...muscleVolumes].sort((a, b) => a.weeklyVolume - b.weeklyVolume),
+    ),
+    overTrainedMuscles: muscles(muscleVolumes.filter((m) => m.status === "surentraine")),
+    exerciseProgress: exercises.slice(0, MAX_TRACKED_EXERCISES),
+    neverDoneExercises: EXERCISE_CATALOG.filter((c) => !practiced.has(normalize(c.name)))
+      .map((c) => ({ name: c.name, muscles: exerciseToMuscles(c.name) }))
+      .filter((c) => c.muscles.length > 0)
+      .sort((a, b) => fillsGap(b) - fillsGap(a))
+      .slice(0, MAX_NEVER_DONE),
+    recentSessions: played
+      .slice(-MAX_RECENT_SESSIONS)
+      .reverse()
+      .map((s) => ({
+        date: s.date,
+        exerciseNames: s.exercises.map((p) => p.name),
+        avgReps: round(average(s.exercises.flatMap((p) => p.sets.map((set) => set.reps))), 1),
+      })),
+    bestProgressingExercises: topNames(
+      tracked.filter((e) => e.progress.trend === "progression"),
+      (e) => e.weeklyRate,
+    ),
+    chronicStagnationExercises: topNames(
+      tracked.filter((e) => stagnation(e) >= CHRONIC_STAGNATION_WEEKS),
+      stagnation,
+    ),
+    abandonedExercises: topNames(
+      tracked.filter((e) => e.progress.sessionsTracked >= 3 && gapWeeks(e) >= ABANDONED_GAP_WEEKS),
+      gapWeeks,
+    ),
+    bestVariants: compareVariants(exercises),
+    fatigue: assessFatigue({
+      tonnages,
+      sessionsLastWeek: sessions.filter((s) => daysBetween(s.date, lastSessionDate) <= 7).length,
+      weeklyFrequency,
+      regressionRatio: compared.length >= 2 ? shareOf("regression") : 0,
+    }),
+    weakPoints: [...new Set([...underTrained, ...slowProgressMuscles(exercises)])].slice(
+      0,
+      MAX_WEAK_POINTS,
+    ),
   };
 }
 

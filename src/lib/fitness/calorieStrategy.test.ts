@@ -3,7 +3,6 @@ import {
   AUTO_CALORIE_ADJUSTMENT_CONFIG,
   CALORIE_STRATEGY_GUARDRAILS,
   CALORIE_STRATEGY_RATES,
-  compareCalorieGoal,
   computeCalorieStrategy,
   evaluateAutoCalorieAdjustment,
   type AutoCalorieAdjustmentInput,
@@ -214,29 +213,6 @@ describe("computeCalorieStrategy — source du TDEE de référence", () => {
     expect(result.recommendedCalories).toBeNull();
     expect(result.limited).toBe(true);
     expect(result.limitReasons.length).toBeGreaterThan(0);
-  });
-});
-
-describe("compareCalorieGoal — objectif actuel vs recommandation", () => {
-  it("current < recommended → écart positif", () => {
-    const result = compareCalorieGoal(2000, 2150);
-    expect(result.differenceKcal).toBe(150);
-  });
-
-  it("current > recommended → écart négatif", () => {
-    const result = compareCalorieGoal(2200, 2000);
-    expect(result.differenceKcal).toBe(-200);
-  });
-
-  it("current = recommended → écart nul", () => {
-    const result = compareCalorieGoal(2100, 2100);
-    expect(result.differenceKcal).toBe(0);
-  });
-
-  it("objectif actuel absent → écart null, mais recommendedCalories toujours exposé", () => {
-    const result = compareCalorieGoal(null, 2100);
-    expect(result.differenceKcal).toBeNull();
-    expect(result.recommendedCalories).toBe(2100);
   });
 });
 

@@ -12,7 +12,7 @@
 
 import type { AdaptiveTdeeCalibrationState } from "./adaptiveTdeeCalibration";
 import type { AdaptiveTdeeConfidence, AdaptiveTdeeStatus } from "./adaptiveTdee";
-import type { CalorieStrategyGoal, FatLossRate, MuscleGainRate } from "./calorieStrategy";
+import type { CalorieStrategyGoal, TargetRate } from "./calorieStrategy";
 import type { ProteinBasis } from "./macroStrategy";
 import type { BodyFatMethod, ConfidenceLevel } from "./bodyComposition";
 import type { GoalProgressState } from "./goalProgress";
@@ -68,7 +68,7 @@ interface BodyCompositionFacts {
 
 interface PhysicalGoalFacts {
   goal: CalorieStrategyGoal;
-  targetRate: FatLossRate | MuscleGainRate | null;
+  targetRate: TargetRate | null;
   startingWeightKg: number | null;
   currentWeightKg: number | null;
   targetWeightKg: number | null;

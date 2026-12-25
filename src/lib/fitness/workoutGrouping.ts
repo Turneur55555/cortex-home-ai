@@ -11,6 +11,7 @@
 
 import { identityKey } from "./recentExercises";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "./muscleMapping";
+import { groupBy } from "@/lib/groupBy";
 
 type SerieView = {
   index: number;
@@ -82,17 +83,9 @@ function expandToSeries(rows: ExerciseLike[]): SerieView[] {
 }
 
 export function buildGroups(rows: ExerciseLike[]): ExerciseGroup[] {
-  const byKey = new Map<string, ExerciseLike[]>();
-  for (const r of rows) {
-    if (!r.name.trim()) continue;
-    // Identité par exercise_reference_id en priorité (même fonction que le
-    // reste de la base), filet par nom normalisé sinon.
-    const key = identityKey({ name: r.name, exercise_reference_id: r.exercise_reference_id });
-    if (!byKey.has(key)) byKey.set(key, []);
-    byKey.get(key)!.push(r);
-  }
   const groups: ExerciseGroup[] = [];
-  for (const [key, list] of byKey) {
+  const named = rows.filter((r) => r.name.trim());
+  for (const [key, list] of groupBy(named, identityKey)) {
     const series = expandToSeries(list);
     let totalReps = 0;
     let volume = 0;

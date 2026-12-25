@@ -107,7 +107,7 @@ export function SyncQueueSheet({ onClose, sync }: { onClose: () => void; sync: O
                   : `${totalQueued} action${totalQueued > 1 ? "s" : ""} en attente`}
               </p>
               {sync.failedCount > 0 && (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
+                <p className="text-xs text-amber-600">
                   {sync.failedCount} en échec temporaire — nouvelle tentative prévue
                 </p>
               )}
@@ -418,7 +418,7 @@ function OperationCard({
               isBlocked
                 ? "mt-0.5 flex items-center gap-1.5 text-xs font-medium text-destructive"
                 : isFailed
-                  ? "mt-0.5 flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400"
+                  ? "mt-0.5 flex items-center gap-1.5 text-xs font-medium text-amber-600"
                   : "mt-0.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
             }
           >

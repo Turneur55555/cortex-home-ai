@@ -1,5 +1,11 @@
-import { describe,expect,it } from "vitest";
-import { scoreCandidate,scoreExercisePair,tokenSetSimilarity,type ExistingExerciseForMatch,type DatasetRecordForMatch } from "./exerciseDatasetMatching.ts";
+import { describe, expect, it } from "vitest";
+import {
+  scoreCandidate,
+  scoreExercisePair,
+  tokenSetSimilarity,
+  type ExistingExerciseForMatch,
+  type DatasetRecordForMatch,
+} from "./exerciseDatasetMatching.ts";
 
 function existing(overrides: Partial<ExistingExerciseForMatch> = {}): ExistingExerciseForMatch {
   return {
@@ -58,10 +64,6 @@ describe("scoreCandidate", () => {
     expect(result.score).toBeGreaterThan(0.3);
   });
 
-  
-
-  
-
   it("recherche aussi dans les aliases existants", () => {
     const result = scoreCandidate(
       existing({ name: "Tirage vertical poitrine", aliases: ["Lat Pulldown"] }),
@@ -117,8 +119,6 @@ describe("scoreCandidate", () => {
     expect(viaHeuristic.score).toBeGreaterThan(0);
     expect(viaConfig.score).toBeGreaterThan(0);
   });
-
-  
 });
 
 describe("scoreExercisePair (bibliothèque d'exercices, §14)", () => {
@@ -140,8 +140,6 @@ describe("scoreExercisePair (bibliothèque d'exercices, §14)", () => {
     const result = scoreExercisePair(a, b);
     expect(result.score).toBe(1);
   });
-
-  
 
   it("n'est jamais un déclencheur de fusion en lui-même — seulement un score pour suggestion manuelle", () => {
     // scoreExercisePair ne fait qu'appeler scoreCandidate ; classifyMatch reste

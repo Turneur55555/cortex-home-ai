@@ -4,13 +4,12 @@
 // Répond à : « Combien cette personne devrait-elle manger selon son
 // objectif ? ». Produit une RECOMMANDATION déterministe et explicable —
 // NE MODIFIE JAMAIS `nutrition_goals.calories` (l'objectif actif de
-// l'utilisateur reste une donnée distincte, voir `compareCalorieGoal`
-// ci-dessous). Aucun recalcul automatique des macros dans cette phase.
+// l'utilisateur reste une donnée distincte).
 //
 // Architecture manual/automatic (règle produit permanente) :
 //  - MANUEL : Cortex calcule une recommandation, l'affiche à côté de
 //    l'objectif actif, et attend une validation explicite (bouton
-//    "Appliquer") avant toute écriture — voir `compareCalorieGoal`.
+//    "Appliquer") avant toute écriture.
 //  - AUTOMATIQUE (Phase 4B) : Cortex peut appliquer une recommandation
 //    SANS confirmation à chaque fois, mais uniquement lorsque
 //    `evaluateAutoCalorieAdjustment` (ci-dessous) la juge éligible — jamais
@@ -34,11 +33,19 @@ import type {
 // ---------------------------------------------------------------------
 
 export type CalorieStrategyGoal = "fat_loss" | "maintenance" | "muscle_gain";
-export type FatLossRate = "slow" | "moderate" | "fast";
-export type MuscleGainRate = "slow" | "moderate";
+type FatLossRate = "slow" | "moderate" | "fast";
+type MuscleGainRate = "slow" | "moderate";
+export type TargetRate = FatLossRate | MuscleGainRate;
 
-/** Mode futur (Phase 4B) — voir en-tête de fichier. Non consommé en Phase 4A. */
 export type CalorieStrategyMode = "manual" | "automatic";
+
+export function isCalorieStrategyGoal(value: unknown): value is CalorieStrategyGoal {
+  return value === "fat_loss" || value === "maintenance" || value === "muscle_gain";
+}
+
+export function isTargetRate(value: unknown): value is TargetRate {
+  return value === "slow" || value === "moderate" || value === "fast";
+}
 
 interface RateDefinition {
   label: string;
@@ -73,6 +80,17 @@ export const CALORIE_STRATEGY_RATES: {
     moderate: { label: "Modéré", weeklyBodyWeightPercent: 0.25 },
   },
 };
+
+/** Rythme d'un objectif ; `null` pour le maintien, un rythme absent ou étranger à cet objectif. */
+export function rateDefinition(
+  goal: CalorieStrategyGoal,
+  rate: TargetRate | null | undefined,
+): RateDefinition | null {
+  if (goal === "maintenance" || rate == null) return null;
+  return (
+    (CALORIE_STRATEGY_RATES[goal] as Partial<Record<TargetRate, RateDefinition>>)[rate] ?? null
+  );
+}
 
 export const CALORIE_STRATEGY_GUARDRAILS = {
   /** Déficit quotidien maximal autorisé, kcal — même si poids×rythme impliquerait davantage. */
@@ -123,7 +141,7 @@ interface CalorieStrategyResult {
 export interface CalorieStrategyInput {
   goal: CalorieStrategyGoal;
   /** Requis pour `fat_loss`/`muscle_gain`, ignoré pour `maintenance`. */
-  rate?: FatLossRate | MuscleGainRate;
+  rate?: TargetRate;
   /** kg — requis pour `fat_loss`/`muscle_gain`, ignoré pour `maintenance`. */
   weightKg: number | null;
   /** Résultat Phase 3B (`computeAdaptiveTdeeCalibration`) — fournit modélisé + adaptatif + état. */
@@ -184,9 +202,8 @@ function emptyResult(
 // ---------------------------------------------------------------------
 
 /**
- * Recommandation calorique déterministe selon l'objectif. Ne modifie
- * jamais `nutrition_goals.calories` — voir `compareCalorieGoal` pour la
- * comparaison informative avec l'objectif actif.
+ * Recommandation calorique déterministe selon l'objectif. Ne modifie jamais
+ * `nutrition_goals.calories`.
  */
 export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStrategyResult {
   const { kcal: referenceTdeeKcal, source: referenceSource } = pickReferenceTdee(input.calibration);
@@ -213,7 +230,7 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
     };
   }
 
-  if (input.goal !== "fat_loss" && input.goal !== "muscle_gain") {
+  if (!isCalorieStrategyGoal(input.goal)) {
     return emptyResult(referenceTdeeKcal, referenceSource, ["Objectif inconnu."]);
   }
 
@@ -224,15 +241,12 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
   }
   const weightKg = input.weightKg;
 
-  const rateTable = CALORIE_STRATEGY_RATES[input.goal];
-  const rateKey = input.rate;
-  if (rateKey == null || !(rateKey in rateTable)) {
+  const rate = rateDefinition(input.goal, input.rate);
+  if (!rate) {
     return emptyResult(referenceTdeeKcal, referenceSource, [
       "Rythme cible manquant ou non reconnu pour cet objectif.",
     ]);
   }
-  const rate = rateTable[rateKey as keyof typeof rateTable];
-
   const limitReasons: string[] = [];
   const magnitudeKcalPerDay =
     (weightKg * (rate.weeklyBodyWeightPercent / 100) * KCAL_PER_KG_BODY_MASS) / 7;
@@ -277,34 +291,6 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
     estimatedWeeklyWeightChangeKg,
     limited: limitReasons.length > 0,
     limitReasons,
-  };
-}
-
-// ---------------------------------------------------------------------
-// Comparaison avec l'objectif actif — jamais utilisée pour écrire
-// automatiquement `nutrition_goals.calories` en Phase 4A. Consommée par le
-// futur bouton "Appliquer" (manuel, Phase 4A UI) et par le futur mode
-// automatique (Phase 4B).
-// ---------------------------------------------------------------------
-
-interface CalorieGoalComparison {
-  currentCalories: number | null;
-  recommendedCalories: number | null;
-  /** `recommended - current`. `null` si l'un des deux manque. */
-  differenceKcal: number | null;
-}
-
-export function compareCalorieGoal(
-  currentCalories: number | null,
-  recommendedCalories: number | null,
-): CalorieGoalComparison {
-  return {
-    currentCalories,
-    recommendedCalories,
-    differenceKcal:
-      currentCalories != null && recommendedCalories != null
-        ? recommendedCalories - currentCalories
-        : null,
   };
 }
 

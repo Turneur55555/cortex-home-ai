@@ -24,16 +24,13 @@
 // catégorie seule ne puisse jamais déclencher une fusion automatique sans un
 // minimum de correspondance de nom (garde-fou vérifié par test).
 import {
-exactTranslateExerciseName,
-translateExerciseNameToFrench,
-translateMuscleToFrench,
-translateEquipmentToFrench,
-extractEquipmentFromFrenchLabel,
+  exactTranslateExerciseName,
+  translateExerciseNameToFrench,
+  translateMuscleToFrench,
+  translateEquipmentToFrench,
+  extractEquipmentFromFrenchLabel,
 } from "./exerciseTranslations.ts";
 import { normalizeForMatch as normalize } from "./textNormalize.ts";
-
-/** Réexporté pour compatibilité — voir `textNormalize.ts` pour l'implémentation. */
-export { normalizeForMatch } from "./textNormalize.ts";
 
 interface ExistingExerciseConfigForMatch {
   muscle_group?: string | null;
@@ -341,4 +338,3 @@ export function scoreExercisePair(
 ): MatchResult {
   return scoreCandidate(a, toComparableRecord(b));
 }
-

@@ -25,10 +25,6 @@ describe("normalizePhotoEstimateResponse — fourchette obligatoire (§17 du bri
     expect(result.referencePercent).toBe((result.minPercent! + result.maxPercent!) / 2);
   });
 
-  it("jamais method/engineVersion incorrects", () => {
-    const result = normalizePhotoEstimateResponse(raw({}));
-  });
-
   it("min = max (fourchette nulle) → élargie automatiquement à la largeur minimale (§18)", () => {
     const result = normalizePhotoEstimateResponse(raw({ minPercent: 15, maxPercent: 15 }));
     expect(result.status).toBe("success");

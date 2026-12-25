@@ -8,19 +8,9 @@ import {
   useClearBoughtItems,
   type ShoppingListItem,
 } from "@/hooks/useShoppingList";
+import { groupByAisle } from "@/lib/nutrition/shoppingList";
 
 const PRESS = { scale: 0.97 };
-
-function groupByCategory(items: ShoppingListItem[]): Array<[string, ShoppingListItem[]]> {
-  const map = new Map<string, ShoppingListItem[]>();
-  for (const item of items) {
-    const cat = item.category ?? "Divers";
-    const arr = map.get(cat) ?? [];
-    arr.push(item);
-    map.set(cat, arr);
-  }
-  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b, "fr"));
-}
 
 /**
  * Liste de courses persistée — regroupée par rayon, cases à cocher pour
@@ -33,7 +23,7 @@ export function ShoppingListSheet({ onClose }: { onClose: () => void }) {
 
   const pending = useMemo(() => (items ?? []).filter((i) => !i.done), [items]);
   const bought = useMemo(() => (items ?? []).filter((i) => i.done), [items]);
-  const groupedPending = useMemo(() => groupByCategory(pending), [pending]);
+  const groupedPending = useMemo(() => groupByAisle(pending), [pending]);
 
   return (
     <FullscreenSheet

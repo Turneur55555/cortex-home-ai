@@ -3,11 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import type {
-  CalorieStrategyGoal,
-  CalorieStrategyMode,
-  FatLossRate,
-  MuscleGainRate,
+import {
+  isCalorieStrategyGoal,
+  isTargetRate,
+  type CalorieStrategyGoal,
+  type CalorieStrategyMode,
+  type TargetRate,
 } from "@/lib/fitness/calorieStrategy";
 
 export type NutritionGoals = {
@@ -20,14 +21,6 @@ export type NutritionGoals = {
 const rounded = (value: number | null | undefined) =>
   value != null ? Math.round(value) : undefined;
 
-function isCalorieStrategyGoal(value: unknown): value is CalorieStrategyGoal {
-  return value === "fat_loss" || value === "maintenance" || value === "muscle_gain";
-}
-
-function isTargetRate(value: unknown): value is FatLossRate | MuscleGainRate {
-  return value === "slow" || value === "moderate" || value === "fast";
-}
-
 /**
  * Objectifs nutritionnels actifs + préférence de stratégie calorique
  * (Phase 4B — `nutrition_goals.goal/target_rate/calorie_strategy_mode/
@@ -37,7 +30,7 @@ function isTargetRate(value: unknown): value is FatLossRate | MuscleGainRate {
  */
 interface NutritionGoalsWithStrategy extends NutritionGoals {
   goal: CalorieStrategyGoal | null;
-  targetRate: FatLossRate | MuscleGainRate | null;
+  targetRate: TargetRate | null;
   /** `manual` par défaut — jamais activé automatiquement hors action explicite de l'utilisateur. */
   calorieStrategyMode: CalorieStrategyMode;
   /** Horodatage du dernier ajustement AUTOMATIQUE uniquement (jamais un `manual_apply`) — base du cooldown. */
@@ -116,7 +109,7 @@ export function useUpdateCalorieStrategyPreference() {
       input: {
         mode: CalorieStrategyMode;
         goal?: CalorieStrategyGoal | null;
-        targetRate?: FatLossRate | MuscleGainRate | null;
+        targetRate?: TargetRate | null;
       },
     ) => {
       const { error } = await supabase.from("nutrition_goals").upsert(
@@ -160,7 +153,7 @@ export function useApplyCalorieGoal() {
         appliedCalories: number;
         recommendedCalories?: number | null;
         goal?: CalorieStrategyGoal | null;
-        targetRate?: (FatLossRate | MuscleGainRate) | null;
+        targetRate?: TargetRate | null;
         referenceTdeeKcal?: number | null;
         referenceSource?: "adaptive" | "modeled" | null;
         reason?: string | null;

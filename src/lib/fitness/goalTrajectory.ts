@@ -13,13 +13,8 @@
 // recalcule le déficit/surplus contre le poids courant à chaque appel —
 // jamais une ligne droite persistée.
 
-import {
-  CALORIE_STRATEGY_RATES,
-  type CalorieStrategyGoal,
-  type FatLossRate,
-  type MuscleGainRate,
-} from "./calorieStrategy";
-import { computeLeanMass, isValidBodyFatPercent, type ConfidenceLevel } from "./bodyComposition";
+import { rateDefinition, type CalorieStrategyGoal, type TargetRate } from "./calorieStrategy";
+import { computeLeanMass, isValidBodyFatPercent } from "./bodyComposition";
 
 /**
  * Zone de maintien (§12 du brief) : demi-largeur en % du poids de
@@ -60,26 +55,12 @@ function isValidPositive(value: number | null): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
-function rateDefinitionFor(
-  goal: CalorieStrategyGoal,
-  rate: FatLossRate | MuscleGainRate | null,
-): { weeklyBodyWeightPercent: number } | null {
-  if (rate == null) return null;
-  if (goal === "fat_loss" && rate in CALORIE_STRATEGY_RATES.fat_loss) {
-    return CALORIE_STRATEGY_RATES.fat_loss[rate as FatLossRate];
-  }
-  if (goal === "muscle_gain" && rate in CALORIE_STRATEGY_RATES.muscle_gain) {
-    return CALORIE_STRATEGY_RATES.muscle_gain[rate as MuscleGainRate];
-  }
-  return null;
-}
-
-function unavailable(maintenanceZoneKg: MaintenanceZone | null = null): GoalTrajectoryResult {
+function unavailable(): GoalTrajectoryResult {
   return {
     status: "unavailable",
     weeklyTargetChangeKg: null,
     estimatedDurationWeeks: null,
-    maintenanceZoneKg,
+    maintenanceZoneKg: null,
   };
 }
 
@@ -91,10 +72,9 @@ function unavailable(maintenanceZoneKg: MaintenanceZone | null = null): GoalTraj
  */
 export function computeGoalTrajectory(input: {
   goal: CalorieStrategyGoal;
-  targetRate: FatLossRate | MuscleGainRate | null;
+  targetRate: TargetRate | null;
   currentWeightKg: number | null;
   targetWeightKg: number | null;
-  todayIso: string;
 }): GoalTrajectoryResult {
   if (input.goal === "maintenance") {
     if (!isValidPositive(input.currentWeightKg)) return unavailable();
@@ -111,11 +91,10 @@ export function computeGoalTrajectory(input: {
   }
 
   if (!isValidPositive(input.currentWeightKg)) return unavailable();
-  const rateDef = rateDefinitionFor(input.goal, input.targetRate);
-  if (rateDef == null) return unavailable();
+  const rate = rateDefinition(input.goal, input.targetRate);
+  if (!rate) return unavailable();
 
-  const signedPercent =
-    (input.goal === "fat_loss" ? -1 : 1) * (rateDef.weeklyBodyWeightPercent / 100);
+  const signedPercent = (input.goal === "fat_loss" ? -1 : 1) * (rate.weeklyBodyWeightPercent / 100);
   const weeklyTargetChangeKg = Math.round(input.currentWeightKg * signedPercent * 100) / 100;
 
   if (input.targetWeightKg == null) {
@@ -148,9 +127,6 @@ export function computeGoalTrajectory(input: {
   if (!Number.isFinite(weeks) || weeks <= 0) return unavailable();
 
   const estimatedDurationWeeks = Math.round(weeks);
-  const estimatedDate = new Date(`${input.todayIso}T00:00:00Z`);
-  estimatedDate.setUTCDate(estimatedDate.getUTCDate() + estimatedDurationWeeks * 7);
-
   return {
     status: "ok",
     weeklyTargetChangeKg,
@@ -190,7 +166,6 @@ export function computeBodyFatTargetProjection(input: {
   currentWeightKg: number | null;
   currentBodyFatPercent: number | null;
   targetBodyFatPercent: number | null;
-  confidence: ConfidenceLevel | null;
 }): BodyFatTargetProjection {
   if (input.targetBodyFatPercent == null) return unavailableBodyFatProjection();
   if (!isValidBodyFatPercent(input.targetBodyFatPercent)) {

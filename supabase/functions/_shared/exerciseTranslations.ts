@@ -421,9 +421,7 @@ const EQUIPMENT_TRANSLATIONS_EN_TO_FR: Record<string, string> = {
  */
 export function translateExerciseNameToFrench(nameEn: string): string {
   let working = ` ${normalizeForMatch(nameEn)} `;
-  const sortedPhrases = [...PHRASE_TRANSLATIONS_EN_TO_FR].sort(
-    (a, b) => b[0].length - a[0].length,
-  );
+  const sortedPhrases = [...PHRASE_TRANSLATIONS_EN_TO_FR].sort((a, b) => b[0].length - a[0].length);
   for (const [en, fr] of sortedPhrases) {
     const pattern = new RegExp(`\\b${en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g");
     working = working.replace(pattern, ` ${fr} `);
@@ -436,7 +434,10 @@ export function exactTranslateExerciseName(nameEn: string): string | null {
   return EXACT_NAME_TRANSLATIONS_EN_TO_FR[normalizeForMatch(nameEn)] ?? null;
 }
 
-function translateWithDictionary(term: string | null, dictionary: Record<string, string>): string | null {
+function translateWithDictionary(
+  term: string | null,
+  dictionary: Record<string, string>,
+): string | null {
   if (!term) return null;
   const key = normalizeForMatch(term);
   if (dictionary[key]) return dictionary[key];

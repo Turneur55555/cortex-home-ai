@@ -39,6 +39,7 @@
 
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 import type { Trend } from "@/lib/fitness/analysis";
+import { groupBy } from "@/lib/groupBy";
 
 export interface SegmentInstance {
   workoutId: string;
@@ -277,20 +278,11 @@ export interface LabelGroup<T> {
  *  jamais une par répétition (cf. en-tête de fichier, correction
  *  2026-07-11). */
 export function groupByExerciseLabel<T extends { label: string }>(items: T[]): LabelGroup<T>[] {
-  const order: string[] = [];
-  const byKey = new Map<string, T[]>();
-  for (const item of items) {
-    const key = segmentTypeKey(item.label);
-    if (!byKey.has(key)) {
-      byKey.set(key, []);
-      order.push(key);
-    }
-    byKey.get(key)!.push(item);
-  }
-  return order.map((key) => {
-    const instances = byKey.get(key)!;
-    return { key, displayLabel: segmentBaseLabel(instances[0].label), instances };
-  });
+  return [...groupBy(items, (item) => segmentTypeKey(item.label))].map(([key, instances]) => ({
+    key,
+    displayLabel: segmentBaseLabel(instances[0].label),
+    instances,
+  }));
 }
 
 /** Répétitions de la séance la plus récente. */
@@ -440,11 +432,7 @@ export function computeSegmentStats(instances: SegmentInstance[]): SegmentStats 
   // 1) Regroupe les répétitions réalisées par séance (workout_id) : une
   // séance = une réalisation de l'exercice, quel que soit son nombre de
   // répétitions internes.
-  const byWorkout = new Map<string, SegmentInstance[]>();
-  for (const inst of realized) {
-    if (!byWorkout.has(inst.workoutId)) byWorkout.set(inst.workoutId, []);
-    byWorkout.get(inst.workoutId)!.push(inst);
-  }
+  const byWorkout = groupBy(realized, (instance) => instance.workoutId);
 
   const sessions: SegmentSessionSummary[] = [];
   const durationPoints: Array<{ date: string; value: number }> = [];
@@ -481,14 +469,6 @@ export function computeSegmentStats(instances: SegmentInstance[]): SegmentStats 
 
   // 2) Un point de progression par séance (pas par répétition) : le
   // meilleur/dernier/tendance reflètent l'exercice au fil des séances.
-  const byMetric = new Map<string, Array<{ date: string; value: number }>>();
-  for (const session of sessions) {
-    for (const [key, value] of Object.entries(session.metrics)) {
-      if (!byMetric.has(key)) byMetric.set(key, []);
-      byMetric.get(key)!.push({ date: session.date, value });
-    }
-  }
-
   const metrics: MetricStat[] = [];
   for (const [key, config] of Object.entries(SEGMENT_METRIC_CONFIG)) {
     const stat = buildStat(
@@ -496,7 +476,9 @@ export function computeSegmentStats(instances: SegmentInstance[]): SegmentStats 
       config.label,
       config.direction,
       config.format,
-      byMetric.get(key) ?? [],
+      sessions.flatMap(({ date, metrics }) =>
+        key in metrics ? [{ date, value: metrics[key] }] : [],
+      ),
     );
     if (stat) metrics.push(stat);
   }

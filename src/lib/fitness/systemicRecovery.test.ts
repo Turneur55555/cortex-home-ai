@@ -57,9 +57,9 @@ describe("evaluateSystemicRecovery (Phase 10 §8)", () => {
   });
 
   it("ne dépasse jamais la fenêtre de baseline (14 j) même avec un historique plus long", () => {
-    const values = Array.from({ length: 20 }, () => 60);
-    values.push(65);
-    const r = evaluateSystemicRecovery(series(values));
+    // Moyenne des 14 derniers jours : 60. Avec les 6 jours plus anciens à 70, elle monterait à 63.
+    const values = [...Array(6).fill(70), ...Array(14).fill(60), 64];
+    expect(evaluateSystemicRecovery(series(values)).status).toBe("reduced");
   });
 
   it("valeurs invalides (0, négatives) ignorées sans planter le moteur", () => {

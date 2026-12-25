@@ -15,13 +15,13 @@ import {
   completeWorkout,
   createExerciseWithSets,
   createWorkoutSegments,
-  groupByField,
   refreshAfterCompletion,
   startActiveWorkout,
 } from "@/hooks/use-fitness";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 import { logActivity } from "@/lib/activity";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+import { groupBy } from "@/lib/groupBy";
 
 // ============================================================
 // Modèles de séance ("Utiliser une séance sauvegardée") — module Nouvelle
@@ -169,8 +169,8 @@ export function useWorkoutTemplates() {
         templateExercisesRepo.list(userId),
         templateSegmentsRepo.list(userId),
       ]);
-      const exercisesByTemplate = groupByField(exercises, "template_id");
-      const segmentsByTemplate = groupByField(segments, "template_id");
+      const exercisesByTemplate = groupBy(exercises, (row) => row.template_id);
+      const segmentsByTemplate = groupBy(segments, (row) => row.template_id);
       return [...templates]
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
         .map((t) => ({

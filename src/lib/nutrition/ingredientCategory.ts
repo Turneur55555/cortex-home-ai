@@ -7,7 +7,7 @@
  * importées avant l'ajout du champ, recettes créées/éditées manuellement) —
  * un classement par mot-clé, volontairement simple.
  */
-import { INGREDIENT_CATEGORIES, type IngredientCategory } from "./recipeImport/types";
+import type { IngredientCategory } from "./recipeImport/types";
 
 const KEYWORD_RULES: Array<{ category: IngredientCategory; keywords: string[] }> = [
   {
@@ -173,5 +173,3 @@ export function resolveIngredientCategory(
 ): IngredientCategory {
   return category ?? guessIngredientCategory(name);
 }
-
-export { INGREDIENT_CATEGORIES };

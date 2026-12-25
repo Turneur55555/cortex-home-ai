@@ -14,7 +14,7 @@ import type { MuscleContribution, MuscleRole } from "@/lib/fitness/analysis";
 
 // ─── Shared type (re-exported so CorpsTab doesn't define its own) ─────────────
 
-export type MeasurementField =
+type MeasurementField =
   | "weight"
   | "muscle_mass"
   | "body_fat"

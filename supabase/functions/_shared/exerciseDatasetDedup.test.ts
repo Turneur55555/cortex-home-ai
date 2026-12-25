@@ -1,8 +1,8 @@
-import { describe,expect,it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-stripDemoQualifiers,
-deduplicateDatasetRecords,
-type DedupInput,
+  stripDemoQualifiers,
+  deduplicateDatasetRecords,
+  type DedupInput,
 } from "./exerciseDatasetDedup.ts";
 
 describe("stripDemoQualifiers", () => {

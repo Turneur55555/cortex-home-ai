@@ -135,6 +135,8 @@ describe("analyzeExercise", () => {
       m.id === "pectoraux" ? muscle("pectoraux", "fatigued", 10) : m,
     );
     const a = analyzeExercise(base({ recovery: rec }));
+    expect(a.recommendations[0].text).toContain("plus de récupération");
+    expect(a.imbalances.some((i) => i.text.includes("encore en récupération"))).toBe(true);
   });
 
   it("ne renvoie jamais une analyse vide même sans historique", () => {

@@ -82,6 +82,7 @@ import { useCreateSavedMeal } from "@/hooks/use-saved-meals";
 import { getWeightBadge } from "@/lib/nutrition/utils";
 import { MEAL_LABELS, MEAL_SLUGS, isMealSlug } from "@/lib/nutrition/meals";
 import type { NutritionEntry } from "@/lib/nutrition/utils";
+import { groupBy } from "@/lib/groupBy";
 
 // ─── Config visuelle par repas ─────────────────────────────────────────────
 const MEAL_VISUALS: Record<
@@ -131,6 +132,7 @@ const PRESS_SMALL = { scale: 0.94, transition: PRESS_SPRING };
 const CARD = "rounded-3xl border border-border bg-card shadow-sm";
 
 type JournalEntry = NonNullable<ReturnType<typeof useNutrition>["data"]>[number];
+type MealGroup = { key: string; label: string; items: JournalEntry[] };
 
 /** Valeurs et quantité d'une ligne du journal, complétées quand elle date d'avant les colonnes /100 g. */
 const portionOf = (m: JournalEntry) => ({
@@ -229,46 +231,23 @@ export function NutritionTab() {
 
   const { totals, remaining } = useNutritionTotals(data, goals);
 
-  const grouped = useMemo(() => {
-    type Meal = JournalEntry;
-    const order = MEAL_SLUGS;
-    const labels: Record<string, string> = MEAL_LABELS;
-    const map = new Map<string, Meal[]>();
-    (data ?? []).forEach((m) => {
-      const k = m.meal ?? "autre";
-      if (!map.has(k)) map.set(k, []);
-      map.get(k)!.push(m);
-    });
-    const result: Array<{ key: string; label: string; items: Meal[] }> = [];
-    for (const k of order) {
-      const items = map.get(k);
-      if (items) result.push({ key: k, label: labels[k], items });
-    }
-    for (const [k, v] of map) {
-      if (!order.includes(k as (typeof order)[number])) {
-        result.push({ key: k, label: labels[k] ?? "Autre", items: v });
-      }
-    }
-    return result;
-  }, [data]);
-
   // Les 5 créneaux sont TOUJOURS affichés, remplis ou non : un dîner vide doit
   // se voir (mesure du 01/11/2026 : dîner saisi 7 jours sur 27). Les repas hors
   // créneaux standards suivent, tels quels.
   const slots = useMemo(() => {
-    const byKey = new Map(grouped.map((g) => [g.key, g]));
-    const standard = MEAL_SLUGS.map((slug) => ({
-      key: slug as string,
-      slug: slug as MealSlug | null,
-      group: byKey.get(slug) ?? null,
-    }));
-    const extra = grouped
-      .filter((g) => !isMealSlug(g.key))
-      .map((g) => ({ key: g.key, slug: null as MealSlug | null, group: g }));
-    return [...standard, ...extra];
-  }, [grouped]);
+    const byMeal = groupBy(data ?? [], (m) => m.meal ?? "autre");
+    const slotOf = (key: string, slug: MealSlug | null) => {
+      const items = byMeal.get(key);
+      const label = slug ? MEAL_LABELS[slug] : "Autre";
+      return { key, slug, group: items ? { key, label, items } : null };
+    };
+    return [
+      ...MEAL_SLUGS.map((slug) => slotOf(slug, slug)),
+      ...[...byMeal.keys()].filter((key) => !isMealSlug(key)).map((key) => slotOf(key, null)),
+    ];
+  }, [data]);
 
-  const saveGroupAsMeal = (g: (typeof grouped)[number]) => {
+  const saveGroupAsMeal = (g: MealGroup) => {
     const mealSlug = isMealSlug(g.key) ? g.key : null;
     createSavedMeal.mutate(
       {
@@ -343,7 +322,7 @@ export function NutritionTab() {
 
   const dateLabel = format(parseISO(date), "d MMMM yyyy", { locale: fr });
 
-  const renderMealCard = (g: (typeof grouped)[number], idx: number) => {
+  const renderMealCard = (g: MealGroup, idx: number) => {
     const gTotals = g.items.reduce(
       (acc, m) => ({
         calories: acc.calories + (m.calories ?? 0),

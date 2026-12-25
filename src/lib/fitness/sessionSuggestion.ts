@@ -32,6 +32,7 @@ import {
   type TodayWorkout,
 } from "@/lib/fitness/todayCard";
 import { addDaysYMD } from "@/lib/dates";
+import { groupBy } from "@/lib/groupBy";
 
 /** Fenêtre de l'historique qui définit « habituelle » : huit semaines. */
 export const WINDOW_DAYS = 56;
@@ -66,20 +67,13 @@ export function suggestSessionToRepeat(
 ): SessionSuggestion | null {
   const windowStart = addDaysYMD(todayDate, -WINDOW_DAYS);
 
-  const byName = new Map<string, TodayWorkout[]>();
-  for (const workout of workouts) {
-    if (!isCountedWorkout(workout)) continue;
-    if (workout.date < windowStart || workout.date >= todayDate) continue;
-    const key = nameKey(workout.name ?? "");
-    if (key === "") continue;
-    const list = byName.get(key);
-    if (list) list.push(workout);
-    else byName.set(key, [workout]);
-  }
+  const recent = workouts.filter(
+    (w) => isCountedWorkout(w) && w.date >= windowStart && w.date < todayDate,
+  );
 
   let best: SessionSuggestion | null = null;
-  for (const sessions of byName.values()) {
-    if (sessions.length < MIN_OCCURRENCES) continue;
+  for (const [key, sessions] of groupBy(recent, (w) => nameKey(w.name ?? ""))) {
+    if (key === "" || sessions.length < MIN_OCCURRENCES) continue;
     const latest = sessions.reduce((a, b) => (b.date > a.date ? b : a));
     const daysSince = daysBetweenYMD(latest.date, todayDate);
     if (daysSince < MIN_DAYS_SINCE) continue;

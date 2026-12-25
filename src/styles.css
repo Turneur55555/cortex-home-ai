@@ -6,8 +6,6 @@
 @import "@fontsource/barlow-condensed/latin-900.css";
 @import "@fontsource/anton/latin-400.css";
 
-@custom-variant dark (&:is(.dark *));
-
 /*
  * ICORTEX — Dark Premium Design System
  * Mobile-first, contained 430px max width.
@@ -24,25 +22,6 @@
   --radius-xl: 1.25rem;
   --radius-2xl: 1.5rem;
   --radius-3xl: 2rem;
-
-  /* Spacing scale — exposed as CSS variables so non-Tailwind code (inline
-     styles, motion configs) can reference the same scale as utilities. */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-10: 2.5rem;
-  --space-12: 3rem;
-
-  /* Motion tokens — animation timings/easings should reference these. */
-  --motion-fast: 120ms;
-  --motion-base: 180ms;
-  --motion-slow: 280ms;
-  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --motion-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -62,7 +41,6 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-border: var(--border);
@@ -70,30 +48,13 @@
   --color-ring: var(--ring);
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
-
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
 }
 
 :root {
-  --radius: 1rem;
-
   /* Backgrounds */
   --background: oklch(0.12 0.015 280);
   --foreground: oklch(0.98 0.005 280);
-  /* Surface/card/border/gradient-surface : repli neutre avant que le rang ne
+  /* Surface/card/border : repli neutre avant que le rang ne
      soit connu — recolorés (color-mix) au premier rendu par applyRankTheme,
      voir src/components/rpg/rankTheme.ts. Le fond de l'app (--background)
      n'est jamais modifié par le rang. */
@@ -134,7 +95,6 @@
   --destructive: oklch(0.65 0.22 25);
   --destructive-foreground: oklch(0.99 0.005 280);
   --warning: oklch(0.75 0.18 65);
-  --warning-foreground: oklch(0.15 0.02 280);
   --success: oklch(0.7 0.18 155);
   --success-foreground: oklch(0.15 0.02 280);
 
@@ -144,7 +104,6 @@
 
   /* Gradients */
   --gradient-primary: linear-gradient(135deg, oklch(0.62 0.22 285), oklch(0.72 0.2 220));
-  --gradient-surface: linear-gradient(180deg, oklch(0.18 0.022 280), oklch(0.14 0.018 280));
   --gradient-glow: radial-gradient(circle at 50% 0%, oklch(0.62 0.22 285 / 0.25), transparent 60%);
 
   /* Shadows — repli avant que le rang ne soit connu ; recolorées et
@@ -152,29 +111,6 @@
   --shadow-card: 0 8px 24px -8px oklch(0 0 0 / 0.5);
   --shadow-elevated: 0 16px 40px -12px oklch(0 0 0 / 0.6);
   --shadow-glow: 0 0 32px -4px oklch(0.62 0.22 285 / 0.4);
-
-  /* Charts */
-  --chart-1: oklch(0.62 0.22 285);
-  --chart-2: oklch(0.75 0.15 200);
-  --chart-3: oklch(0.7 0.18 155);
-  --chart-4: oklch(0.75 0.18 65);
-  --chart-5: oklch(0.65 0.22 25);
-
-  /* Sidebar */
-  --sidebar: oklch(0.14 0.018 280);
-  --sidebar-foreground: oklch(0.95 0.005 280);
-  --sidebar-primary: oklch(0.62 0.22 285);
-  --sidebar-primary-foreground: oklch(0.99 0.005 280);
-  --sidebar-accent: oklch(0.2 0.02 280);
-  --sidebar-accent-foreground: oklch(0.95 0.005 280);
-  --sidebar-border: oklch(1 0 0 / 0.06);
-  --sidebar-ring: oklch(0.62 0.22 285);
-}
-
-.dark {
-  /* Same dark theme — app is dark-only */
-  --background: oklch(0.12 0.015 280);
-  --foreground: oklch(0.98 0.005 280);
 }
 
 @layer base {
@@ -245,9 +181,6 @@
   .bg-gradient-primary {
     background-image: var(--gradient-primary);
   }
-  .bg-gradient-surface {
-    background-image: var(--gradient-surface);
-  }
   .bg-gradient-glow {
     background-image: var(--gradient-glow);
   }
@@ -259,9 +192,6 @@
   }
   .shadow-glow {
     box-shadow: var(--shadow-glow);
-  }
-  .text-balance {
-    text-wrap: balance;
   }
   /* Grain de matériau du rang courant — bruit procédural partagé (voir
      MATERIAL_GRAIN, rankTheme.ts), teinté par ce qui se trouve dessous via
@@ -351,22 +281,6 @@
   .rank-glint-layer {
     animation: none;
     opacity: 0;
-  }
-}
-
-@layer utilities {
-  @keyframes wiggle {
-    0%,
-    100% {
-      transform: rotate(-0.8deg);
-    }
-    50% {
-      transform: rotate(0.8deg);
-    }
-  }
-  .animate-wiggle {
-    animation: wiggle 0.22s ease-in-out infinite;
-    transform-origin: center;
   }
 }
 

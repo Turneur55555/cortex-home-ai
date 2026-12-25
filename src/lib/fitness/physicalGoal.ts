@@ -6,38 +6,27 @@
 // adaptiveTdee.ts, bodyComposition.ts) — elle ne recrée ni un moteur TDEE,
 // ni un moteur calorique, ni un moteur macros. `goal`/`target_rate`
 // reprennent EXACTEMENT la taxonomie stable Phase 4 (`CalorieStrategyGoal`,
-// `FatLossRate`/`MuscleGainRate`) — aucune deuxième taxonomie.
+// `TargetRate`) — aucune deuxième taxonomie.
 //
 // Ce fichier couvre : validation d'un objectif (poids/BF cible facultatifs,
-// détection de contradiction manifeste) et le type du snapshot de départ,
-// figé à la création et jamais recalculé (§17 du brief).
+// détection de contradiction manifeste).
 
-import type { CalorieStrategyGoal, FatLossRate, MuscleGainRate } from "./calorieStrategy";
-import { isValidBodyFatPercent, type BodyFatMethod } from "./bodyComposition";
-
-type TargetRate = FatLossRate | MuscleGainRate;
+import {
+  isCalorieStrategyGoal,
+  rateDefinition,
+  type CalorieStrategyGoal,
+  type TargetRate,
+} from "./calorieStrategy";
+import { isValidBodyFatPercent } from "./bodyComposition";
 
 /** Bornes plausibles pour un poids corporel — mêmes bornes que `body_tracking.weight` (une seule définition dans le projet). */
 const PHYSICAL_GOAL_WEIGHT_RANGE = { MIN: 20, MAX: 500 } as const;
 
-interface PhysicalGoalStartingSnapshot {
-  startedAt: string;
-  startingWeightKg: number | null;
-  startingBodyFatPercent: number | null;
-  startingBodyFatMethod: BodyFatMethod | null;
-  startingLeanMassKg: number | null;
-}
-
-interface PhysicalGoalTargets {
-  targetWeightKg: number | null;
-  targetBodyFatPercent: number | null;
-}
-
 export interface PhysicalGoalInput {
   goal: CalorieStrategyGoal;
   targetRate: TargetRate | null;
-  targets: PhysicalGoalTargets;
-  starting: Pick<PhysicalGoalStartingSnapshot, "startingWeightKg" | "startingBodyFatPercent">;
+  targets: { targetWeightKg: number | null; targetBodyFatPercent: number | null };
+  starting: { startingWeightKg: number | null; startingBodyFatPercent: number | null };
 }
 
 type PhysicalGoalValidationResult = { status: "valid" } | { status: "invalid"; reasons: string[] };
@@ -51,10 +40,6 @@ function isValidWeight(value: number | null): value is number {
   );
 }
 
-function isKnownGoal(value: string): value is CalorieStrategyGoal {
-  return value === "fat_loss" || value === "maintenance" || value === "muscle_gain";
-}
-
 /**
  * Valide un objectif physique AVANT toute persistance (§7 du brief).
  * Refuse proprement les données invalides et les contradictions
@@ -64,26 +49,20 @@ function isKnownGoal(value: string): value is CalorieStrategyGoal {
  * `"valid"`.
  */
 export function validatePhysicalGoalInput(input: PhysicalGoalInput): PhysicalGoalValidationResult {
-  const reasons: string[] = [];
-
-  if (!isKnownGoal(input.goal)) {
+  if (!isCalorieStrategyGoal(input.goal)) {
     return { status: "invalid", reasons: ["Objectif inconnu."] };
   }
+  const reasons: string[] = [];
 
-  // §9 : maintenance sans rythme ; fat_loss/muscle_gain avec le rythme
-  // approprié à l'objectif — même contrainte que `nutrition_goals` (Phase 4).
-  if (input.goal === "maintenance" && input.targetRate != null) {
-    reasons.push("Le maintien ne prend pas de rythme.");
-  }
-  if (input.goal === "fat_loss" && input.targetRate != null) {
-    if (!(["slow", "moderate", "fast"] as const).includes(input.targetRate as FatLossRate)) {
-      reasons.push("Rythme invalide pour une perte de gras.");
-    }
-  }
-  if (input.goal === "muscle_gain" && input.targetRate != null) {
-    if (!(["slow", "moderate"] as const).includes(input.targetRate as MuscleGainRate)) {
-      reasons.push("Rythme invalide pour une prise de muscle.");
-    }
+  // §9 : le rythme doit exister pour l'objectif choisi, et le maintien n'en a pas.
+  if (input.targetRate != null && !rateDefinition(input.goal, input.targetRate)) {
+    reasons.push(
+      {
+        fat_loss: "Rythme invalide pour une perte de gras.",
+        maintenance: "Le maintien ne prend pas de rythme.",
+        muscle_gain: "Rythme invalide pour une prise de muscle.",
+      }[input.goal],
+    );
   }
 
   const { targetWeightKg, targetBodyFatPercent } = input.targets;

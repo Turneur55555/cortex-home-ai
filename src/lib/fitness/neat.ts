@@ -175,7 +175,7 @@ export function estimateStepsCalories(
 // Moteur NEAT — priorité stricte, une seule méthode retenue.
 // ---------------------------------------------------------------------
 
-export type NeatMethod =
+type NeatMethod =
   | "cortex_native"
   | "wearable_active_calories"
   | "steps_estimate"

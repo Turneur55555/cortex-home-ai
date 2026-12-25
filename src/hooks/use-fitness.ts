@@ -34,6 +34,7 @@ import type { ClosureDecision } from "@/lib/fitness/closureReview";
 import { summarizeExerciseSetsForHistory } from "@/lib/fitness/sets";
 import { workoutsServerRefreshGate } from "@/lib/offline/workoutsRefreshWindow";
 import { requestSyncFlush } from "@/lib/offline/syncFlush";
+import { groupBy } from "@/lib/groupBy";
 
 /**
  * Offline-first (cf. src/lib/offline/, CLAUDE.md) — Cœur Fitness (vague
@@ -305,18 +306,6 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
   );
 }
 
-/** Regroupe une liste de lignes par une clé de champ — utilitaire local aux
- *  jointures client (exercises par workout_id, sets par exercise_id). */
-export function groupByField<T, K extends keyof T>(rows: T[], key: K): Map<T[K], T[]> {
-  const map = new Map<T[K], T[]>();
-  for (const row of rows) {
-    const list = map.get(row[key]) ?? [];
-    list.push(row);
-    map.set(row[key], list);
-  }
-  return map;
-}
-
 /** Contrainte "une seule séance active" (migration
  *  20260714150000_workouts_one_active_per_user.sql) respectée EN LOCAL
  *  avant toute création — même stratégie que `usePhysicalGoal.ts` pour "au
@@ -531,8 +520,8 @@ export function useWorkouts() {
         exercisesRepo.list(userId),
         exerciseSetsRepo.list(userId),
       ]);
-      const setsByExercise = groupByField(sets, "exercise_id");
-      const exercisesByWorkout = groupByField(exercises, "workout_id");
+      const setsByExercise = groupBy(sets, (row) => row.exercise_id);
+      const exercisesByWorkout = groupBy(exercises, (row) => row.workout_id);
       return [...workouts]
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, 60)
@@ -761,36 +750,6 @@ const patchExercises = (
   update: (exercises: CachedExercise[], workoutId: string) => CachedExercise[],
 ): WorkoutsCache => workouts.map((w) => ({ ...w, exercises: update(w.exercises ?? [], w.id) }));
 
-export function useUpdateExercise() {
-  return useUserMutation(
-    async (
-      userId,
-      {
-        id,
-        ...fields
-      }: {
-        id: string;
-        name?: string;
-        image_path?: string | null;
-        sets?: number | null;
-        reps?: number | null;
-        weight?: number | null;
-      },
-    ) => {
-      await exercisesRepo.update(id, userId, fields);
-    },
-    {
-      optimistic: {
-        queryKey: WORKOUTS_KEY,
-        update: (workouts: WorkoutsCache, { id, ...fields }) =>
-          patchExercises(workouts, (exercises) =>
-            exercises.map((ex) => (ex.id === id ? { ...ex, ...fields } : ex)),
-          ),
-      },
-    },
-  );
-}
-
 // Suppression batchée : cascade locale des séries + suppressions offline-first.
 export function useDeleteExercises() {
   return useUserMutation(
@@ -958,7 +917,7 @@ export function useActiveWorkout() {
         (e) => e.workout_id === active.id,
       );
       const allSets = await exerciseSetsRepo.list(userId);
-      const setsByExercise = groupByField(allSets, "exercise_id");
+      const setsByExercise = groupBy(allSets, (row) => row.exercise_id);
 
       return {
         id: active.id,
@@ -1182,7 +1141,7 @@ export function useFinishWorkout() {
         // clôture les ferait entrer dans sa barrière et RETARDERAIT le
         // versement de l'XP, alors que le trigger serveur ne lit que
         // `exercise_sets` (vérifié sur `award_xp_on_workout_complete`).
-        const setsByExercise = groupByField(localSets, "exercise_id");
+        const setsByExercise = groupBy(localSets, (row) => row.exercise_id);
         for (const ex of localExercises.filter((e) => e.workout_id === workout.id)) {
           const summary = summarizeExerciseSetsForHistory(setsByExercise.get(ex.id) ?? []);
           // Rien à corriger : on n'enfile pas d'opération de synchronisation

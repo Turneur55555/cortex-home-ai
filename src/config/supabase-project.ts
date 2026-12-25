@@ -9,7 +9,7 @@
  * Ce ne sont pas des secrets : URL publique et clé anon publiable (la sécurité repose sur le RLS).
  */
 
-export const SUPABASE_PROJECT_REF = "bcwfvpwxzlmkxobvbtzp";
+const SUPABASE_PROJECT_REF = "bcwfvpwxzlmkxobvbtzp";
 
 export const SUPABASE_URL = `https://${SUPABASE_PROJECT_REF}.supabase.co`;
 

@@ -35,6 +35,7 @@ import {
   groupFromName,
   type StrengthGroup,
 } from "@/lib/fitness/rpg/strengthGroups";
+import { groupBy } from "@/lib/groupBy";
 
 // ── Groupes ─────────────────────────────────────────────────────────────
 
@@ -267,12 +268,7 @@ function prepare(input: PlayerCardInput, extraIds: ReadonlySet<string> = new Set
     if (w.status !== "completed" && !extraIds.has(w.id)) continue;
     byWorkout.set(w.id, w);
   }
-  const setsByExercise = new Map<string, PlayerSet[]>();
-  for (const s of input.sets) {
-    const list = setsByExercise.get(s.exercise_id);
-    if (list) list.push(s);
-    else setsByExercise.set(s.exercise_id, [s]);
-  }
+  const setsByExercise = groupBy(input.sets, (s) => s.exercise_id);
   const exByWorkout = new Map<string, SessionExercise[]>();
   for (const ex of input.exercises) {
     const w = byWorkout.get(ex.workout_id);

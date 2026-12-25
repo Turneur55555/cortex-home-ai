@@ -4,12 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
-import type {
-  CalorieStrategyGoal,
-  FatLossRate,
-  MuscleGainRate,
+import {
+  isCalorieStrategyGoal,
+  isTargetRate,
+  type CalorieStrategyGoal,
+  type TargetRate,
 } from "@/lib/fitness/calorieStrategy";
-import { type BodyFatMethod } from "@/lib/fitness/bodyComposition";
+import type { BodyFatMethod } from "@/lib/fitness/bodyComposition";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
@@ -29,21 +30,13 @@ const physicalGoalsRepo = createOfflineRepository("physical_goals");
 interface PhysicalGoal {
   id: string;
   goal: CalorieStrategyGoal;
-  targetRate: FatLossRate | MuscleGainRate | null;
+  targetRate: TargetRate | null;
   startedAt: string;
   startingWeightKg: number | null;
   startingBodyFatPercent: number | null;
   targetWeightKg: number | null;
   targetBodyFatPercent: number | null;
   status: "active" | "completed" | "cancelled";
-}
-
-function isCalorieStrategyGoal(value: unknown): value is CalorieStrategyGoal {
-  return value === "fat_loss" || value === "maintenance" || value === "muscle_gain";
-}
-
-function isTargetRate(value: unknown): value is FatLossRate | MuscleGainRate {
-  return value === "slow" || value === "moderate" || value === "fast";
 }
 
 function isPhysicalGoalStatus(value: unknown): value is PhysicalGoal["status"] {
@@ -90,7 +83,7 @@ export function usePhysicalGoal() {
 
 interface CreatePhysicalGoalInput {
   goal: CalorieStrategyGoal;
-  targetRate: FatLossRate | MuscleGainRate | null;
+  targetRate: TargetRate | null;
   startedAt: string;
   startingWeightKg: number | null;
   startingBodyFatPercent: number | null;
@@ -140,7 +133,7 @@ export function useCreatePhysicalGoal() {
 /** Change uniquement le rythme de l'objectif actif — la trajectoire future est recalculée à la lecture (jamais persistée), l'historique n'est jamais réécrit (§45 du brief). */
 export function useUpdatePhysicalGoalRate() {
   return useUserMutation(
-    async (userId, input: { id: string; targetRate: FatLossRate | MuscleGainRate | null }) => {
+    async (userId, input: { id: string; targetRate: TargetRate | null }) => {
       await physicalGoalsRepo.update(input.id, userId, { target_rate: input.targetRate });
     },
     { success: "Rythme mis à jour", invalidates: [["physical_goals"]] },

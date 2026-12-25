@@ -17,6 +17,7 @@
 
 import { MEAL_SLUGS, type MealSlug } from "./meals";
 import { calculateNutritionFromGrams, resolveConsumedGrams } from "./weight";
+import { groupBy } from "@/lib/groupBy";
 
 /** Une ligne du journal `nutrition`, réduite aux colonnes utiles ici. */
 export interface NutritionHistoryRow {
@@ -191,17 +192,9 @@ function typicalGramsOf(rowsRecentFirst: NutritionHistoryRow[]): number | null {
  * Clé : `foodKey(nom)`.
  */
 export function computeTypicalGrams(rows: ReadonlyArray<NutritionHistoryRow>): Map<string, number> {
-  const byFood = new Map<string, NutritionHistoryRow[]>();
-  for (const row of [...rows].sort(byRecency)) {
-    const key = foodKey(row.name);
-    if (!key) continue;
-    const list = byFood.get(key);
-    if (list) list.push(row);
-    else byFood.set(key, [row]);
-  }
   const out = new Map<string, number>();
-  for (const [key, list] of byFood) {
-    const g = typicalGramsOf(list);
+  for (const [key, list] of groupBy([...rows].sort(byRecency), (row) => foodKey(row.name))) {
+    const g = key ? typicalGramsOf(list) : null;
     if (g != null) out.set(key, g);
   }
   return out;
@@ -303,17 +296,8 @@ export function computeHabitualMeals(
     };
 
     // Par identité : ses journées, et ses prises (récentes d'abord).
-    const days = new Map<string, Set<string>>();
-    const takes = new Map<string, NutritionHistoryRow[]>();
-    for (const r of windowRows) {
-      const id = idOf(r);
-      const foodDays = days.get(id) ?? new Set<string>();
-      foodDays.add(r.date);
-      days.set(id, foodDays);
-      const foodTakes = takes.get(id) ?? [];
-      foodTakes.push(r);
-      takes.set(id, foodTakes);
-    }
+    const takes = groupBy(windowRows, idOf);
+    const days = new Map([...takes].map(([id, rows]) => [id, new Set(rows.map((r) => r.date))]));
     // Rang de la dernière apparition (0 = le repas le plus récent) : départage
     // deux aliments aussi fréquents l'un que l'autre.
     const lastSeen = (d: ReadonlySet<string>) => recentDates.findIndex((date) => d.has(date));
@@ -340,12 +324,10 @@ export function computeHabitualMeals(
       const together = pivotDates.filter((date) => d.has(date)).length;
       if (together < HABIT_RULES.minItemDays) continue;
       if (together < pivotDates.length * HABIT_RULES.minShare) continue;
-      const list = takes.get(id);
-      if (!list || list.length === 0) continue;
       // Le libellé le plus récent, et le poids habituel de CE libellé — sur tout
       // l'historique de ce repas, pas seulement les journées regardées (deux
       // prises à 50 g et 25 g ne font pas une habitude à 37,5 g).
-      const latest = list[0];
+      const latest = takes.get(id)![0];
       const sameVariant = mealRows.filter((r) => foodKey(r.name) === foodKey(latest.name));
       const grams = hasPer100(latest) ? typicalGramsOf(sameVariant) : null;
       items.push({ key: id, grams, entry: buildEntry(latest, grams) });
