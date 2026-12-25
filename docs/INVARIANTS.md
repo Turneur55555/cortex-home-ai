@@ -342,6 +342,13 @@ pages peuvent doublonner une ligne et en omettre une autre.
 La base fait foi. Migration → merge → `npm run gen:types` → commit. **Jamais d'édition à la main.**
 → `docs/architecture/supabase-types-source-of-truth.md`
 
+### 4.3 L'export est complet, ou il échoue
+
+Toute table portant un `user_id` est exportée ou écartée exprès (`NOT_EXPORTED`), et lue jusqu'au
+total annoncé par la base. Une table illisible fait échouer l'export : jamais de fichier incomplet
+présenté comme « toutes vos données ».
+→ `src/lib/health/exportData.ts` → vérifié par `exportData.test.ts` (confronté à `types.ts`)
+
 ---
 
 ## 5. Conventions de code non négociables

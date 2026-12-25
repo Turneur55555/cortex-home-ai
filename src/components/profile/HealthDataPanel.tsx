@@ -146,7 +146,7 @@ export function HealthDataPanel() {
           <span className="flex-1">
             <span className="block text-sm font-medium">Exporter en JSON</span>
             <span className="block text-xs text-muted-foreground">
-              Toutes vos données dans un fichier
+              Toutes vos données, sans les photos ni les PDF
             </span>
           </span>
           <Download className="h-4 w-4 text-muted-foreground" />

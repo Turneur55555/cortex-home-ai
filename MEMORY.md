@@ -19,6 +19,14 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-25 — Export complet et montées de grade
+- **Export** (`lib/health/exportData.ts`, INVARIANTS §4.3) : il s'arrêtait à 1 000 lignes par table, sans le
+  dire, et oubliait dressing, livres, compléments, planning, modèles et XP. Il lit maintenant tout, ou échoue
+  avec un message. Les photos et les PDF restent à part (seulement leurs informations).
+- **Grades** (migration `20261226090000`) : la fonction et le trigger qui écrivent `rank_promotions` avaient
+  disparu de la base, hors dépôt, après le 06/08. Recréés ; Éternel rattrapé à sa vraie date, relue dans
+  `xp_events` : 13 novembre 2026, 73 299 XP.
+
 ## 2026-12-25 — Affichage immédiat, À noter, trois dîners, Corps et Progrès en une page
 Suite de l'analyse complète de l'app : Nathan a choisi quatre écrans sur maquette et l'accélération.
 - **Affichage immédiat** (INVARIANTS §1.12) : Séances et l'Accueil montrent le store local tout de
