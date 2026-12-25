@@ -40,19 +40,16 @@ export interface ImportStage {
   durationMs: number;
 }
 
-/** Rayons de courses — liste fermée, miroir de INGREDIENT_CATEGORIES (supabase/functions/_shared/recipe-import.ts). */
-export const INGREDIENT_CATEGORIES = [
-  "Fruits et légumes",
-  "Viandes",
-  "Poissons",
-  "Produits laitiers",
-  "Épicerie",
-  "Surgelés",
-  "Boissons",
-  "Divers",
-] as const;
-
-export type IngredientCategory = (typeof INGREDIENT_CATEGORIES)[number];
+/** Rayons de courses — miroir de INGREDIENT_CATEGORIES (supabase/functions/_shared/recipe-import.ts). */
+export type IngredientCategory =
+  | "Fruits et légumes"
+  | "Viandes"
+  | "Poissons"
+  | "Produits laitiers"
+  | "Épicerie"
+  | "Surgelés"
+  | "Boissons"
+  | "Divers";
 
 interface ImportedIngredient {
   name: string;
