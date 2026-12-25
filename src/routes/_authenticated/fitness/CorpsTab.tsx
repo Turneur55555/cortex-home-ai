@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   History,
   Loader2,
@@ -10,6 +10,10 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { BodyHistorySheet } from "@/components/fitness/BodyHistorySheet";
+import {
+  BodyFatMethodPicker,
+  BodyMeasurementSheet,
+} from "@/components/fitness/BodyMeasurementSheet";
 import { EstimateBodyFatSheet } from "@/components/fitness/EstimateBodyFatSheet";
 import { EstimatePhotoBodyFatSheet } from "@/components/fitness/EstimatePhotoBodyFatSheet";
 import {
@@ -25,8 +29,7 @@ import {
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useAddBodyMeasurement, useBodyMeasurements } from "@/hooks/use-fitness";
-import { FabAdd, Field, FormGroup, Sheet, SubmitButton } from "@/components/shared/FormComponents";
-import type { MeasurementField } from "@/components/fitness/BodyMap";
+import { FabAdd, Field, Sheet, SubmitButton } from "@/components/shared/FormComponents";
 import {
   computeFormScore,
   detectPlateau,
@@ -37,7 +40,6 @@ import {
   type BodyField,
 } from "@/lib/fitness/body";
 import {
-  BODY_FAT_DIRECT_ENTRY_METHODS,
   BODY_FAT_METHOD_LABELS,
   BODY_FAT_PROVENANCE_LABELS,
   CONFIDENCE_LABELS,
@@ -58,9 +60,6 @@ import {
 } from "@/lib/fitness/cortexBodyFat";
 import { localDateYMD } from "@/lib/dates";
 
-// Re-export so existing code referencing this path still compiles
-export type { MeasurementField };
-
 type BodyRow = {
   chest: number | null;
   waist: number | null;
@@ -76,7 +75,6 @@ type AllBodyField = keyof BodyRow | "weight" | "muscle_mass" | "body_fat";
 export function CorpsTab() {
   const { data, isLoading } = useBodyMeasurements();
   const [open, setOpen] = useState(false);
-  const [focusField, setFocusField] = useState<MeasurementField | null>(null);
   const [quickField, setQuickField] = useState<{
     key: AllBodyField;
     label: string;
@@ -86,11 +84,6 @@ export function CorpsTab() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [estimateSheetOpen, setEstimateSheetOpen] = useState(false);
   const [estimatePhotoSheetOpen, setEstimatePhotoSheetOpen] = useState(false);
-
-  const openWithFocus = (f: MeasurementField | null) => {
-    setFocusField(f);
-    setOpen(true);
-  };
 
   const periodDays = period === "semaine" ? 7 : period === "mois" ? 30 : 90;
 
@@ -361,16 +354,8 @@ export function CorpsTab() {
         onChipClick={(key, label) => setQuickField({ key, label, unit: "cm" })}
       />
 
-      <FabAdd onClick={() => openWithFocus(null)} label="Ajouter mesure" />
-      {open && (
-        <BodyMeasurementSheet
-          focusField={focusField}
-          onClose={() => {
-            setOpen(false);
-            setFocusField(null);
-          }}
-        />
-      )}
+      <FabAdd onClick={() => setOpen(true)} label="Ajouter mesure" />
+      {open && <BodyMeasurementSheet onClose={() => setOpen(false)} />}
       {quickField && (
         <QuickMeasurementSheet
           field={quickField.key}
@@ -486,211 +471,6 @@ function Stat({
       </p>
       {onClick && <p className="mt-0.5 text-[9px] text-primary/70">Tap pour modifier</p>}
     </button>
-  );
-}
-
-function BodyMeasurementSheet({
-  onClose,
-  focusField,
-}: {
-  onClose: () => void;
-  focusField?: MeasurementField | null;
-}) {
-  const add = useAddBodyMeasurement();
-  const [form, setForm] = useState({
-    date: format(new Date(), "yyyy-MM-dd"),
-    weight: "",
-    muscle_mass: "",
-    body_fat: "",
-    chest: "",
-    waist: "",
-    hips: "",
-    left_arm: "",
-    right_arm: "",
-    left_thigh: "",
-    right_thigh: "",
-    notes: "",
-  });
-  const [bodyFatMethod, setBodyFatMethod] = useState<BodyFatMethod | null>(null);
-
-  useEffect(() => {
-    if (!focusField) return;
-    const t = setTimeout(() => {
-      const el = document.getElementById(`field-${focusField}`) as HTMLInputElement | null;
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.focus({ preventScroll: true });
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [focusField]);
-
-  const num = (v: string) => (v.trim() === "" ? null : Number(v));
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await add.mutateAsync({
-      date: form.date,
-      weight: num(form.weight),
-      muscle_mass: num(form.muscle_mass),
-      body_fat: num(form.body_fat),
-      body_fat_method: resolveBodyFatMethod(bodyFatMethod, form.body_fat.trim() !== ""),
-      chest: num(form.chest),
-      waist: num(form.waist),
-      hips: num(form.hips),
-      left_arm: num(form.left_arm),
-      right_arm: num(form.right_arm),
-      left_thigh: num(form.left_thigh),
-      right_thigh: num(form.right_thigh),
-      notes: form.notes.trim() || null,
-    });
-    onClose();
-  };
-
-  return (
-    <Sheet title="Nouvelle mesure" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-5">
-        <Field
-          label="Date"
-          type="date"
-          value={form.date}
-          onChange={(v) => setForm({ ...form, date: v })}
-          required
-        />
-
-        <FormGroup title="Composition corporelle" subtitle="Données globales">
-          <div className="grid grid-cols-3 gap-3">
-            <Field
-              id="field-weight"
-              label="Poids (kg)"
-              type="number"
-              step="0.1"
-              value={form.weight}
-              onChange={(v) => setForm({ ...form, weight: v })}
-            />
-            <Field
-              id="field-muscle_mass"
-              label="MM (kg)"
-              type="number"
-              step="0.1"
-              value={form.muscle_mass}
-              onChange={(v) => setForm({ ...form, muscle_mass: v })}
-            />
-            <Field
-              id="field-body_fat"
-              label="MG (%)"
-              type="number"
-              step="0.1"
-              value={form.body_fat}
-              onChange={(v) => setForm({ ...form, body_fat: v })}
-            />
-          </div>
-          {form.body_fat.trim() !== "" && (
-            <div className="mt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Méthode de mesure du Body Fat
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {BODY_FAT_DIRECT_ENTRY_METHODS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setBodyFatMethod(bodyFatMethod === m ? null : m)}
-                    className={
-                      "rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors " +
-                      (bodyFatMethod === m
-                        ? "bg-gradient-primary text-primary-foreground"
-                        : "border border-border bg-card/50 text-muted-foreground hover:text-foreground")
-                    }
-                  >
-                    {BODY_FAT_METHOD_LABELS[m]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </FormGroup>
-
-        <FormGroup title="Tronc" subtitle="Tour en cm">
-          <div className="grid grid-cols-3 gap-3">
-            <Field
-              id="field-chest"
-              label="Poitrine"
-              type="number"
-              step="0.1"
-              value={form.chest}
-              onChange={(v) => setForm({ ...form, chest: v })}
-            />
-            <Field
-              id="field-waist"
-              label="Taille"
-              type="number"
-              step="0.1"
-              value={form.waist}
-              onChange={(v) => setForm({ ...form, waist: v })}
-            />
-            <Field
-              id="field-hips"
-              label="Hanches"
-              type="number"
-              step="0.1"
-              value={form.hips}
-              onChange={(v) => setForm({ ...form, hips: v })}
-            />
-          </div>
-        </FormGroup>
-
-        <FormGroup title="Bras" subtitle="Tour contracté en cm">
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              id="field-left_arm"
-              label="Bras gauche"
-              type="number"
-              step="0.1"
-              value={form.left_arm}
-              onChange={(v) => setForm({ ...form, left_arm: v })}
-            />
-            <Field
-              id="field-right_arm"
-              label="Bras droit"
-              type="number"
-              step="0.1"
-              value={form.right_arm}
-              onChange={(v) => setForm({ ...form, right_arm: v })}
-            />
-          </div>
-        </FormGroup>
-
-        <FormGroup title="Jambes" subtitle="Tour de cuisse en cm">
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              id="field-left_thigh"
-              label="Cuisse gauche"
-              type="number"
-              step="0.1"
-              value={form.left_thigh}
-              onChange={(v) => setForm({ ...form, left_thigh: v })}
-            />
-            <Field
-              id="field-right_thigh"
-              label="Cuisse droite"
-              type="number"
-              step="0.1"
-              value={form.right_thigh}
-              onChange={(v) => setForm({ ...form, right_thigh: v })}
-            />
-          </div>
-        </FormGroup>
-
-        <Field
-          label="Notes"
-          textarea
-          value={form.notes}
-          onChange={(v) => setForm({ ...form, notes: v })}
-        />
-        <SubmitButton pending={add.isPending}>Enregistrer</SubmitButton>
-      </form>
-    </Sheet>
   );
 }
 
@@ -908,28 +688,7 @@ function QuickMeasurementSheet({
         />
         {isBodyFat && (
           <>
-            <div>
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Méthode
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {BODY_FAT_DIRECT_ENTRY_METHODS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMethod(method === m ? null : m)}
-                    className={
-                      "rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors " +
-                      (method === m
-                        ? "bg-gradient-primary text-primary-foreground"
-                        : "border border-border bg-card/50 text-muted-foreground hover:text-foreground")
-                    }
-                  >
-                    {BODY_FAT_METHOD_LABELS[m]}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <BodyFatMethodPicker label="Méthode" value={method} onChange={setMethod} />
             <Field
               label="Poids au moment de la mesure (kg)"
               type="number"

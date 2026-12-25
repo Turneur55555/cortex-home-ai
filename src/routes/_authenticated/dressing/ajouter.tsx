@@ -1,40 +1,21 @@
 import { useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-  Camera,
-  ChevronDown,
-  ChevronLeft,
-  ImagePlus,
-  Loader2,
-  Sparkles,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { Camera, ChevronLeft, ImagePlus, Loader2, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  WARDROBE_ADD_CATEGORIES,
   buildWardrobePrefill,
   useAnalyzeWardrobePhoto,
   useCreateWardrobeItem,
   validateWardrobePhotoFile,
-  type WardrobeAddCategoryKey,
   type WardrobeAnalysisResult,
 } from "@/hooks/useWardrobe";
+import { WardrobeItemForm } from "@/components/wardrobe/WardrobeItemForm";
 import {
-  WARDROBE_FIT_OPTIONS,
-  WARDROBE_PATTERN_OPTIONS,
-  WARDROBE_SLEEVE_LENGTH_OPTIONS,
-  WARDROBE_USAGE_OPTIONS,
-  findSubcategory,
-  getCharacteristicsConfig,
-  getSizeConfig,
-  getSubcategoriesForCategory,
-  hasAnyCharacteristic,
-  type WardrobeFit,
-  type WardrobePattern,
-  type WardrobeSleeveLength,
-  type WardrobeUsage,
-} from "@/lib/wardrobe/taxonomy";
+  EMPTY_WARDROBE_DRAFT,
+  draftToItemFields,
+  type WardrobeItemDraft,
+} from "@/lib/wardrobe/itemDraft";
+import { findSubcategory } from "@/lib/wardrobe/taxonomy";
 import { fileToBase64Compressed } from "@/lib/nutrition/utils";
 import { processWardrobePhoto } from "@/lib/wardrobe/backgroundRemoval";
 import type { Json } from "@/integrations/supabase/types";
@@ -61,17 +42,6 @@ export const Route = createFileRoute("/_authenticated/dressing/ajouter")({
 
 type AnalysisStatus = "idle" | "loading" | "done" | "error";
 type CutoutStatus = "idle" | "processing" | "done" | "error";
-type SuggestedKey =
-  | "name"
-  | "color"
-  | "subcategory"
-  | "sleeveLength"
-  | "fit"
-  | "material"
-  | "pattern"
-  | "usage";
-
-const CUSTOM_SIZE_VALUE = "__custom__";
 
 function AddWardrobeItemPage() {
   const navigate = useNavigate();
@@ -84,29 +54,15 @@ function AddWardrobeItemPage() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  // Toujours visibles
-  const [category, setCategory] = useState<WardrobeAddCategoryKey | null>(null);
-  const [subcategory, setSubcategory] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [brand, setBrand] = useState("");
-  const [size, setSize] = useState("");
-  const [isCustomSize, setIsCustomSize] = useState(false);
-  const [color, setColor] = useState("");
-
-  // Caractéristiques (dépliant, dépend de la catégorie)
-  const [charOpen, setCharOpen] = useState(false);
-  const [sleeveLength, setSleeveLength] = useState<WardrobeSleeveLength | null>(null);
-  const [fit, setFit] = useState<WardrobeFit | null>(null);
-  const [material, setMaterial] = useState("");
-  const [pattern, setPattern] = useState<WardrobePattern | null>(null);
-  const [usage, setUsage] = useState<WardrobeUsage[]>([]);
+  const [draft, setDraft] = useState(EMPTY_WARDROBE_DRAFT);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   // Champs conservés en arrière-plan pour le futur Outfit Engine, jamais affichés.
   const [analysisResult, setAnalysisResult] = useState<WardrobeAnalysisResult | null>(null);
 
   const [analysisStatus, setAnalysisStatus] = useState<AnalysisStatus>("idle");
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [suggested, setSuggested] = useState<Partial<Record<SuggestedKey, boolean>>>({});
+  const [suggested, setSuggested] = useState<Partial<Record<keyof WardrobeItemDraft, boolean>>>({});
 
   // Détourage / normalisation (Phase 5) — jamais bloquant, jamais obligatoire.
   const [cutoutStatus, setCutoutStatus] = useState<CutoutStatus>("idle");
@@ -114,15 +70,18 @@ function AddWardrobeItemPage() {
   const [cutoutPreviewUrl, setCutoutPreviewUrl] = useState<string | null>(null);
   const [useProcessedPhoto, setUseProcessedPhoto] = useState(true);
 
-  const canSubmit = !!file && !!category && !createItem.isPending;
-  const characteristicsConfig = category ? getCharacteristicsConfig(category) : null;
-  const showCharacteristics =
-    !!characteristicsConfig && hasAnyCharacteristic(characteristicsConfig);
-  const sizeConfig = category ? getSizeConfig(category) : null;
-  const subcategoryOptions = category ? getSubcategoriesForCategory(category) : [];
-
-  function clearSuggested(key: SuggestedKey) {
-    setSuggested((prev) => ({ ...prev, [key]: false }));
+  /** Saisie de l'utilisateur : ce qu'il modifie n'est plus « proposé par Cortex ». */
+  function edit(patch: Partial<WardrobeItemDraft>) {
+    const defaultUsage = findSubcategory(patch.subcategory ?? null)?.defaultUsage;
+    setDraft((prev) => ({
+      ...prev,
+      ...patch,
+      ...(defaultUsage && prev.usage.length === 0 && { usage: defaultUsage }),
+    }));
+    setSuggested((prev) => ({
+      ...prev,
+      ...Object.fromEntries(Object.keys(patch).map((key) => [key, false])),
+    }));
   }
 
   function resetAnalysisState() {
@@ -140,27 +99,6 @@ function AddWardrobeItemPage() {
     setUseProcessedPhoto(true);
   }
 
-  function handleCategoryChange(next: WardrobeAddCategoryKey) {
-    setCategory(next);
-    // Le type précis, la taille et les manches sont spécifiques à la catégorie.
-    setSubcategory(null);
-    setSize("");
-    setIsCustomSize(false);
-    setSleeveLength(null);
-    clearSuggested("subcategory");
-    clearSuggested("sleeveLength");
-  }
-
-  function handleSubcategoryChange(value: string) {
-    const next = value || null;
-    setSubcategory(next);
-    clearSuggested("subcategory");
-    const def = findSubcategory(next);
-    if (def?.defaultUsage?.length && usage.length === 0) {
-      setUsage(def.defaultUsage);
-    }
-  }
-
   async function runAnalysis(selected: File) {
     setAnalysisStatus("loading");
     setAnalysisError(null);
@@ -168,60 +106,20 @@ function AddWardrobeItemPage() {
       const { b64, mime } = await fileToBase64Compressed(selected);
       const analysis = await analyzePhoto.mutateAsync({ base64: b64, mime });
       const prefill = buildWardrobePrefill(analysis);
-      const nextSuggested: Partial<Record<SuggestedKey, boolean>> = {};
+      const found = Object.entries(prefill).filter(([, field]) => field.value);
+      // Pas d'usage détecté par Cortex : celui du type précis, s'il en a un (maillot de bain…).
+      const usage = prefill.usage.value ?? findSubcategory(prefill.subcategory.value)?.defaultUsage;
+      const values: Partial<WardrobeItemDraft> = {
+        ...Object.fromEntries(found.map(([key, field]) => [key, field.value])),
+        ...(usage && { usage }),
+      };
 
-      if (prefill.category.value) setCategory(prefill.category.value);
-      if (prefill.subcategory.value) {
-        setSubcategory(prefill.subcategory.value);
-        nextSuggested.subcategory = prefill.subcategory.suggested;
-      }
-      if (prefill.name.value) {
-        setName(prefill.name.value);
-        nextSuggested.name = prefill.name.suggested;
-      }
-      if (prefill.primaryColor.value) {
-        setColor(prefill.primaryColor.value);
-        nextSuggested.color = prefill.primaryColor.suggested;
-      }
-      if (prefill.sleeveLength.value) {
-        setSleeveLength(prefill.sleeveLength.value);
-        nextSuggested.sleeveLength = prefill.sleeveLength.suggested;
-      }
-      if (prefill.fit.value) {
-        setFit(prefill.fit.value);
-        nextSuggested.fit = prefill.fit.suggested;
-      }
-      if (prefill.material.value) {
-        setMaterial(prefill.material.value);
-        nextSuggested.material = prefill.material.suggested;
-      }
-      if (prefill.pattern.value) {
-        setPattern(prefill.pattern.value);
-        nextSuggested.pattern = prefill.pattern.suggested;
-      }
-
-      let usageValue = prefill.usage.value;
-      if (usageValue) {
-        nextSuggested.usage = prefill.usage.suggested;
-      } else {
-        // Pas d'usage détecté par Cortex : on retombe sur la suggestion de
-        // la taxonomie si le type précis identifié est un maillot de bain.
-        const def = findSubcategory(prefill.subcategory.value);
-        if (def?.defaultUsage?.length) usageValue = def.defaultUsage;
-      }
-      if (usageValue) setUsage(usageValue);
-
-      setSuggested(nextSuggested);
+      setDraft((prev) => ({ ...prev, ...values }));
+      setSuggested(Object.fromEntries(found.map(([key, field]) => [key, field.suggested])));
       setAnalysisResult(analysis);
       setAnalysisStatus("done");
-      if (
-        prefill.sleeveLength.value ||
-        prefill.fit.value ||
-        prefill.material.value ||
-        prefill.pattern.value ||
-        usageValue
-      ) {
-        setCharOpen(true);
+      if (values.sleeveLength || values.fit || values.material || values.pattern || values.usage) {
+        setDetailsOpen(true);
       }
     } catch (err) {
       setAnalysisStatus("error");
@@ -268,29 +166,13 @@ function AddWardrobeItemPage() {
     resetCutoutState();
   }
 
-  function toggleUsage(value: WardrobeUsage) {
-    clearSuggested("usage");
-    setUsage((prev) => (prev.includes(value) ? prev.filter((u) => u !== value) : [...prev, value]));
-  }
-
   function handleSubmit() {
-    if (!file || !category) return;
-    const config = getCharacteristicsConfig(category);
+    if (!file || !draft.category) return;
     createItem.mutate(
       {
         file,
-        category,
-        name,
-        brand,
-        primaryColor: color,
-        subcategory,
-        size: size.trim() || undefined,
+        ...draftToItemFields(draft, draft.category),
         secondaryColors: analysisResult?.secondary_colors ?? [],
-        sleeveLength: config.sleeveLength ? sleeveLength : null,
-        fit: config.fit ? fit : null,
-        material: config.material ? material.trim() || null : null,
-        pattern: config.pattern ? pattern : null,
-        usage: config.usage ? usage : [],
         // Champs conservés en arrière-plan pour le futur Outfit Engine —
         // jamais exposés dans ce formulaire.
         formality: analysisResult?.formality ?? null,
@@ -459,324 +341,19 @@ function AddWardrobeItemPage() {
           )}
         </div>
 
-        {/* Catégorie */}
-        <div>
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Catégorie
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {WARDROBE_ADD_CATEGORIES.map((c) => {
-              const active = category === c.key;
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  onClick={() => handleCategoryChange(c.key)}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-primary/40 bg-primary/15 text-primary"
-                      : "border-border bg-card text-muted-foreground"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Type précis */}
-        {category && (
-          <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Type précis
-              {suggested.subcategory && (
-                <span className="normal-case text-primary/80">· proposé par Cortex</span>
-              )}
-            </label>
-            <select
-              value={subcategory ?? ""}
-              onChange={(e) => handleSubcategoryChange(e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none focus:border-primary"
-            >
-              <option value="">Choisir…</option>
-              {subcategoryOptions.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Nom */}
-        <div>
-          <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Nom
-            {suggested.name && (
-              <span className="normal-case text-primary/80">· proposé par Cortex</span>
-            )}
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              clearSuggested("name");
-            }}
-            placeholder="T-shirt noir"
-            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground/50 focus:border-primary"
-          />
-        </div>
-
-        {/* Marque */}
-        <div>
-          <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Marque
-          </label>
-          <input
-            type="text"
-            value={brand}
-            onChange={(e) => setBrand(e.target.value)}
-            placeholder="Facultatif"
-            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground/50 focus:border-primary"
-          />
-        </div>
-
-        {/* Taille — adaptative selon la catégorie */}
-        {category && sizeConfig && (
-          <div>
-            <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Taille
-            </label>
-            <select
-              value={isCustomSize ? CUSTOM_SIZE_VALUE : size}
-              onChange={(e) => {
-                if (e.target.value === CUSTOM_SIZE_VALUE) {
-                  setIsCustomSize(true);
-                  setSize("");
-                } else {
-                  setIsCustomSize(false);
-                  setSize(e.target.value);
-                }
-              }}
-              className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none focus:border-primary"
-            >
-              <option value="">Facultatif</option>
-              {sizeConfig.options.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-              <option value={CUSTOM_SIZE_VALUE}>Personnalisée…</option>
-            </select>
-            {isCustomSize && (
-              <input
-                type="text"
-                value={size}
-                onChange={(e) => setSize(e.target.value)}
-                placeholder="Ex: 44 long"
-                className="mt-2 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground/50 focus:border-primary"
-              />
-            )}
-          </div>
-        )}
-
-        {/* Couleur principale */}
-        <div>
-          <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Couleur
-            {suggested.color && (
-              <span className="normal-case text-primary/80">· proposé par Cortex</span>
-            )}
-          </label>
-          <input
-            type="text"
-            value={color}
-            onChange={(e) => {
-              setColor(e.target.value);
-              clearSuggested("color");
-            }}
-            placeholder="Facultatif"
-            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground/50 focus:border-primary"
-          />
-        </div>
-
-        {/* Caractéristiques — dépliant, champs pilotés par la taxonomie */}
-        {showCharacteristics && characteristicsConfig && (
-          <div className="rounded-2xl border border-border bg-card/40">
-            <button
-              type="button"
-              onClick={() => setCharOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3.5 text-sm font-semibold"
-            >
-              Caractéristiques
-              <ChevronDown
-                className={`h-4 w-4 text-muted-foreground transition-transform ${charOpen ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            {charOpen && (
-              <div className="space-y-4 border-t border-border px-4 py-4">
-                {characteristicsConfig.sleeveLength && (
-                  <div>
-                    <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Manches
-                      {suggested.sleeveLength && (
-                        <span className="normal-case text-primary/80">· proposé par Cortex</span>
-                      )}
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {WARDROBE_SLEEVE_LENGTH_OPTIONS.map((o) => {
-                        const active = sleeveLength === o.value;
-                        return (
-                          <button
-                            key={o.value}
-                            type="button"
-                            onClick={() => {
-                              setSleeveLength(o.value);
-                              clearSuggested("sleeveLength");
-                            }}
-                            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                              active
-                                ? "border-primary/40 bg-primary/15 text-primary"
-                                : "border-border bg-card text-muted-foreground"
-                            }`}
-                          >
-                            {o.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {characteristicsConfig.fit && (
-                  <div>
-                    <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Coupe
-                      {suggested.fit && (
-                        <span className="normal-case text-primary/80">· proposé par Cortex</span>
-                      )}
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {WARDROBE_FIT_OPTIONS.map((o) => {
-                        const active = fit === o.value;
-                        return (
-                          <button
-                            key={o.value}
-                            type="button"
-                            onClick={() => {
-                              setFit(o.value);
-                              clearSuggested("fit");
-                            }}
-                            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                              active
-                                ? "border-primary/40 bg-primary/15 text-primary"
-                                : "border-border bg-card text-muted-foreground"
-                            }`}
-                          >
-                            {o.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {characteristicsConfig.material && (
-                  <div>
-                    <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Matière
-                      {suggested.material && (
-                        <span className="normal-case text-primary/80">· estimation Cortex</span>
-                      )}
-                    </label>
-                    <input
-                      type="text"
-                      value={material}
-                      onChange={(e) => {
-                        setMaterial(e.target.value);
-                        clearSuggested("material");
-                      }}
-                      placeholder="Coton, laine, denim…"
-                      className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground/50 focus:border-primary"
-                    />
-                  </div>
-                )}
-
-                {characteristicsConfig.pattern && (
-                  <div>
-                    <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Motif
-                      {suggested.pattern && (
-                        <span className="normal-case text-primary/80">· proposé par Cortex</span>
-                      )}
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {WARDROBE_PATTERN_OPTIONS.map((o) => {
-                        const active = pattern === o.value;
-                        return (
-                          <button
-                            key={o.value}
-                            type="button"
-                            onClick={() => {
-                              setPattern(o.value);
-                              clearSuggested("pattern");
-                            }}
-                            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                              active
-                                ? "border-primary/40 bg-primary/15 text-primary"
-                                : "border-border bg-card text-muted-foreground"
-                            }`}
-                          >
-                            {o.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {characteristicsConfig.usage && (
-                  <div>
-                    <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Usage
-                      {suggested.usage && (
-                        <span className="normal-case text-primary/80">· proposé par Cortex</span>
-                      )}
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {WARDROBE_USAGE_OPTIONS.map((o) => {
-                        const active = usage.includes(o.value);
-                        return (
-                          <button
-                            key={o.value}
-                            type="button"
-                            onClick={() => toggleUsage(o.value)}
-                            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                              active
-                                ? "border-primary/40 bg-primary/15 text-primary"
-                                : "border-border bg-card text-muted-foreground"
-                            }`}
-                          >
-                            {o.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+        <WardrobeItemForm
+          draft={draft}
+          onChange={edit}
+          suggested={suggested}
+          detailsOpen={detailsOpen}
+          onDetailsOpenChange={setDetailsOpen}
+        />
       </section>
 
       <button
         type="button"
         onClick={handleSubmit}
-        disabled={!canSubmit}
+        disabled={!file || !draft.category || createItem.isPending}
         className="mt-6 flex items-center justify-center rounded-2xl bg-primary px-4 py-3.5 text-sm font-semibold text-primary-foreground shadow-card transition-opacity active:opacity-80 disabled:opacity-50"
       >
         {createItem.isPending ? "Enregistrement…" : "Ajouter au dressing"}

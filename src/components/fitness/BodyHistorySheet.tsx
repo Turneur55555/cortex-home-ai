@@ -2,20 +2,10 @@ import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Pencil, Trash2, X } from "lucide-react";
-import {
-  useBodyMeasurements,
-  useDeleteBodyMeasurement,
-  useUpdateBodyMeasurement,
-} from "@/hooks/use-fitness";
-import { Field, FormGroup, Sheet, SubmitButton } from "@/components/shared/FormComponents";
+import { useBodyMeasurements, useDeleteBodyMeasurement } from "@/hooks/use-fitness";
+import { BodyMeasurementSheet } from "@/components/fitness/BodyMeasurementSheet";
 import { Portal } from "@/components/Portal";
-import {
-  BODY_FAT_DIRECT_ENTRY_METHODS,
-  BODY_FAT_METHOD_LABELS,
-  isKnownBodyFatMethod,
-  resolveBodyFatMethod,
-  type BodyFatMethod,
-} from "@/lib/fitness/bodyComposition";
+import { BODY_FAT_METHOD_LABELS, isKnownBodyFatMethod } from "@/lib/fitness/bodyComposition";
 import { useBodyPhotoAnalyses, useDeleteBodyPhotoAnalysis } from "@/hooks/useBodyPhotoEstimate";
 
 type Row = NonNullable<ReturnType<typeof useBodyMeasurements>["data"]>[number];
@@ -166,7 +156,7 @@ export function BodyHistorySheet({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {editing && <EditMeasurementSheet row={editing} onClose={() => setEditing(null)} />}
+        {editing && <BodyMeasurementSheet row={editing} onClose={() => setEditing(null)} />}
 
         {confirmId && (
           <div
@@ -218,190 +208,5 @@ export function BodyHistorySheet({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </Portal>
-  );
-}
-
-function EditMeasurementSheet({ row, onClose }: { row: Row; onClose: () => void }) {
-  const update = useUpdateBodyMeasurement();
-  const toStr = (v: number | null | undefined) =>
-    v == null || !Number.isFinite(v) ? "" : String(v);
-  const [form, setForm] = useState({
-    date: row.date,
-    weight: toStr(row.weight),
-    muscle_mass: toStr(row.muscle_mass),
-    body_fat: toStr(row.body_fat),
-    chest: toStr(row.chest),
-    waist: toStr(row.waist),
-    hips: toStr(row.hips),
-    left_arm: toStr(row.left_arm),
-    right_arm: toStr(row.right_arm),
-    left_thigh: toStr(row.left_thigh),
-    right_thigh: toStr(row.right_thigh),
-    notes: row.notes ?? "",
-  });
-  const [bodyFatMethod, setBodyFatMethod] = useState<BodyFatMethod | null>(
-    isKnownBodyFatMethod(row.body_fat_method) ? row.body_fat_method : null,
-  );
-
-  const num = (v: string) => (v.trim() === "" ? null : Number(v));
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await update.mutateAsync({
-      id: row.id,
-      patch: {
-        date: form.date,
-        weight: num(form.weight),
-        muscle_mass: num(form.muscle_mass),
-        body_fat: num(form.body_fat),
-        body_fat_method: resolveBodyFatMethod(bodyFatMethod, form.body_fat.trim() !== ""),
-        chest: num(form.chest),
-        waist: num(form.waist),
-        hips: num(form.hips),
-        left_arm: num(form.left_arm),
-        right_arm: num(form.right_arm),
-        left_thigh: num(form.left_thigh),
-        right_thigh: num(form.right_thigh),
-        notes: form.notes.trim() || null,
-      },
-    });
-    onClose();
-  };
-
-  return (
-    <Sheet title="Modifier la mesure" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-5">
-        <Field
-          label="Date"
-          type="date"
-          value={form.date}
-          onChange={(v) => setForm({ ...form, date: v })}
-          required
-        />
-
-        <FormGroup title="Composition corporelle" subtitle="Données globales">
-          <div className="grid grid-cols-3 gap-3">
-            <Field
-              label="Poids (kg)"
-              type="number"
-              step="0.1"
-              value={form.weight}
-              onChange={(v) => setForm({ ...form, weight: v })}
-            />
-            <Field
-              label="MM (kg)"
-              type="number"
-              step="0.1"
-              value={form.muscle_mass}
-              onChange={(v) => setForm({ ...form, muscle_mass: v })}
-            />
-            <Field
-              label="MG (%)"
-              type="number"
-              step="0.1"
-              value={form.body_fat}
-              onChange={(v) => setForm({ ...form, body_fat: v })}
-            />
-          </div>
-          {form.body_fat.trim() !== "" && (
-            <div className="mt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Méthode de mesure du Body Fat
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {BODY_FAT_DIRECT_ENTRY_METHODS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setBodyFatMethod(bodyFatMethod === m ? null : m)}
-                    className={
-                      "rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors " +
-                      (bodyFatMethod === m
-                        ? "bg-gradient-primary text-primary-foreground"
-                        : "border border-border bg-card/50 text-muted-foreground hover:text-foreground")
-                    }
-                  >
-                    {BODY_FAT_METHOD_LABELS[m]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </FormGroup>
-
-        <FormGroup title="Tronc" subtitle="Tour en cm">
-          <div className="grid grid-cols-3 gap-3">
-            <Field
-              label="Poitrine"
-              type="number"
-              step="0.1"
-              value={form.chest}
-              onChange={(v) => setForm({ ...form, chest: v })}
-            />
-            <Field
-              label="Taille"
-              type="number"
-              step="0.1"
-              value={form.waist}
-              onChange={(v) => setForm({ ...form, waist: v })}
-            />
-            <Field
-              label="Hanches"
-              type="number"
-              step="0.1"
-              value={form.hips}
-              onChange={(v) => setForm({ ...form, hips: v })}
-            />
-          </div>
-        </FormGroup>
-
-        <FormGroup title="Bras" subtitle="Tour contracté en cm">
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              label="Bras gauche"
-              type="number"
-              step="0.1"
-              value={form.left_arm}
-              onChange={(v) => setForm({ ...form, left_arm: v })}
-            />
-            <Field
-              label="Bras droit"
-              type="number"
-              step="0.1"
-              value={form.right_arm}
-              onChange={(v) => setForm({ ...form, right_arm: v })}
-            />
-          </div>
-        </FormGroup>
-
-        <FormGroup title="Jambes" subtitle="Tour de cuisse en cm">
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              label="Cuisse gauche"
-              type="number"
-              step="0.1"
-              value={form.left_thigh}
-              onChange={(v) => setForm({ ...form, left_thigh: v })}
-            />
-            <Field
-              label="Cuisse droite"
-              type="number"
-              step="0.1"
-              value={form.right_thigh}
-              onChange={(v) => setForm({ ...form, right_thigh: v })}
-            />
-          </div>
-        </FormGroup>
-
-        <Field
-          label="Notes"
-          textarea
-          value={form.notes}
-          onChange={(v) => setForm({ ...form, notes: v })}
-        />
-
-        <SubmitButton pending={update.isPending}>Enregistrer</SubmitButton>
-      </form>
-    </Sheet>
   );
 }
