@@ -33,7 +33,6 @@
     "src/hooks/useRankPromotions.ts::rank_promotions": 1,
     "src/hooks/useRecipes.ts::recipes": 1,
     "src/hooks/useSessionReward.ts::xp_events": 1,
-    "src/hooks/useShoppingList.ts::recipe_ingredients": 1,
     "src/hooks/useShoppingList.ts::shopping_list": 1,
     "src/hooks/useUserExercisePhotos.ts::user_exercise_illustrations": 1,
     "src/hooks/useWorkoutAnalyses.ts::workout_analyses": 1,

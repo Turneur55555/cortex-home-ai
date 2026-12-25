@@ -19,6 +19,13 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-25 — Recettes : ingrédients visibles sur tous les appareils
+- Cause : la fiche ne lisait que IndexedDB, jamais `recipe_ingredients` côté serveur ; à l'enregistrement
+  d'un import, les lignes créées par le serveur n'étaient pas connues, donc pas remplacées → doublons.
+- `useRecipes.ts` : `listRecipeIngredients` (lecture complète + réconciliation, un ingrédient par position),
+  partagée avec la liste de courses ; `removeIngredients` rapatrie avant de remplacer. Tests : `useRecipes.test.ts`.
+- Les 7 fonctions serveur sans appelant sont supprimées de Supabase (leur code reste dans l'historique, `e77fe15`).
+
 ## Dernière mise à jour
 2026-12-25
 

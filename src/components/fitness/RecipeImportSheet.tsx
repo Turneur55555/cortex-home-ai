@@ -127,6 +127,7 @@ export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
           quantity: i.quantity,
           unit: i.unit,
           grams: i.grams,
+          category: i.category,
         })),
       },
       { onSuccess: onClose },

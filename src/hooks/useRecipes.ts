@@ -13,6 +13,7 @@ import { entityKey, getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+import { fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
 
 /**
  * CRUD des recettes Nutrition V2 (react-query) — offline-first (cf.
@@ -66,18 +67,58 @@ export function useRecipes() {
   });
 }
 
-async function ingredientsForRecipe(userId: string, recipeId: string): Promise<RecipeIngredient[]> {
-  const all = await ingredientsRepo.list(userId);
-  return all
-    .filter((ing) => ing.recipe_id === recipeId)
-    .sort((a, b) => a.sort_order - b.sort_order);
+/** Rapatrie les ingrédients de ces recettes. Best effort : en cas d'échec, le store local fait foi.
+ *  La lecture étant complète, un ingrédient supprimé sur un autre appareil l'est aussi ici. */
+async function refreshIngredients(userId: string, recipeIds: string[]): Promise<void> {
+  if (!getIsOnline()) return;
+  try {
+    const rows = await fetchAllRowsForIds<RecipeIngredient>(
+      recipeIds,
+      (ids) =>
+        supabase
+          .from("recipe_ingredients")
+          .select("*", { count: "exact" })
+          .in("recipe_id", ids)
+          .order("id"),
+      { label: "recipe_ingredients" },
+    );
+    await hydrateEntitiesFromServer("recipe_ingredients", userId, rows, {
+      reconcileWithin: (row) => recipeIds.includes(row.recipe_id),
+    });
+  } catch (error) {
+    console.error("[recipes] ingrédients non rafraîchis :", error);
+  }
 }
 
-/** Recette et ingrédients du store local. Les macros par portion sont figées à l'import. */
-async function readRecipe(id: string, userId: string): Promise<RecipeWithMacros> {
+/** Toutes les lignes du store local, doublons compris. */
+async function localIngredients(userId: string, recipeIds: string[]): Promise<RecipeIngredient[]> {
+  return (await ingredientsRepo.list(userId)).filter((i) => recipeIds.includes(i.recipe_id));
+}
+
+/**
+ * Ingrédients de ces recettes, à jour, dans l'ordre. Une position n'a qu'un ingrédient, le plus
+ * récent : d'anciens imports ont enregistré chaque ingrédient deux fois.
+ */
+export async function listRecipeIngredients(
+  userId: string,
+  recipeIds: string[],
+): Promise<RecipeIngredient[]> {
+  await refreshIngredients(userId, recipeIds);
+  const byPosition = new Map<string, RecipeIngredient>();
+  for (const row of await localIngredients(userId, recipeIds)) {
+    const position = `${row.recipe_id}:${row.sort_order}`;
+    const kept = byPosition.get(position);
+    if (!kept || row.created_at > kept.created_at) byPosition.set(position, row);
+  }
+  return [...byPosition.values()].sort((a, b) => a.sort_order - b.sort_order);
+}
+
+/** Recette et ingrédients. Les macros par portion sont figées à l'import. */
+export async function readRecipe(id: string, userId: string): Promise<RecipeWithMacros> {
+  await ensureRecipeHydrated(id, userId);
   const recipe = await recipesRepo.get(id);
   if (!recipe) throw new Error("Recette introuvable (hors connexion et jamais synchronisée)");
-  const ingredients = await ingredientsForRecipe(userId, id);
+  const ingredients = await listRecipeIngredients(userId, [id]);
   return {
     ...recipe,
     ingredients,
@@ -150,6 +191,17 @@ export async function ensureRecipeHydrated(id: string, userId: string): Promise<
   await hydrateEntitiesFromServer("recipes", userId, [data as Recipe]);
 }
 
+/** Retire tous les ingrédients d'une recette. Après un import, ils n'existent encore que sur le
+ *  serveur : sans les rapatrier d'abord, les remplacer les doublerait. */
+export async function removeIngredients(recipeId: string, userId: string): Promise<void> {
+  let existing = await localIngredients(userId, [recipeId]);
+  if (existing.length === 0) {
+    await refreshIngredients(userId, [recipeId]);
+    existing = await localIngredients(userId, [recipeId]);
+  }
+  for (const ing of existing) await ingredientsRepo.remove(ing.id, userId);
+}
+
 /** Modifie une recette (titre/portions/macros/ingrédients) — pour la fiche recette (module Recettes). */
 export function useUpdateRecipe() {
   return useUserMutation(
@@ -159,10 +211,7 @@ export function useUpdateRecipe() {
         await recipesRepo.update(id, userId, patch as Partial<Recipe>);
       }
       if (ingredients) {
-        const existing = await ingredientsForRecipe(userId, id);
-        for (const ing of existing) {
-          await ingredientsRepo.remove(ing.id, userId);
-        }
+        await removeIngredients(id, userId);
         for (let idx = 0; idx < ingredients.length; idx += 1) {
           const ing = ingredients[idx];
           await ingredientsRepo.create(userId, {
@@ -203,7 +252,7 @@ export function useDeleteRecipe() {
       // ON DELETE CASCADE, ici on nettoie juste le store local pour ne pas
       // laisser des entités orphelines (pas d'opération de sync séparée
       // nécessaire pour elles).
-      const existing = await ingredientsForRecipe(userId, id);
+      const existing = await localIngredients(userId, [id]);
       const idbDb = await getOfflineDb();
       for (const ing of existing) {
         await idbDb.delete("entities", entityKey("recipe_ingredients", ing.id));

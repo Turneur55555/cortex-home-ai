@@ -6,6 +6,7 @@ import { resolveIngredientCategory } from "@/lib/nutrition/ingredientCategory";
 import type { IngredientCategory } from "@/lib/nutrition/recipeImport/types";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { listMealPlans } from "@/hooks/useMealPlan";
+import { listRecipeIngredients } from "@/hooks/useRecipes";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
@@ -21,14 +22,6 @@ const shoppingListKey = ["shopping_list"] as const;
 export type ShoppingListItem = Tables<"shopping_list">;
 
 const shoppingListRepo = createOfflineRepository("shopping_list");
-const recipeIngredientsRepo = createOfflineRepository("recipe_ingredients");
-
-async function listIngredients(userId: string, recipeIds: string[]) {
-  await recipeIngredientsRepo.refresh(userId, () =>
-    supabase.from("recipe_ingredients").select("*").in("recipe_id", recipeIds),
-  );
-  return (await recipeIngredientsRepo.list(userId)).filter((i) => recipeIds.includes(i.recipe_id));
-}
 
 /** Ingrédients de plusieurs recettes, fusionnés et rangés par rayon. Leurs quantités valent pour la
  *  recette entière, pas par portion. */
@@ -41,7 +34,7 @@ export function useRecipesShoppingPreview(recipeIds: string[]) {
     enabled: recipeIds.length > 0 && !!userId,
     queryFn: async (): Promise<ShoppingLine[]> => {
       if (!userId) return [];
-      const ingredients = await listIngredients(userId, recipeIds);
+      const ingredients = await listRecipeIngredients(userId, recipeIds);
       return buildShoppingList(
         ingredients.map(({ name, unit, quantity, category }) => ({
           name,
@@ -69,7 +62,7 @@ export function useMealPlanShoppingPreview(range: { start: string; end: string }
       const plans = await listMealPlans(userId, range.start, range.end);
       const recipeIds = [...new Set(plans.flatMap((p) => p.recipe_id ?? []))];
       if (recipeIds.length === 0) return [];
-      const ingredients = await listIngredients(userId, recipeIds);
+      const ingredients = await listRecipeIngredients(userId, recipeIds);
       return buildShoppingList(
         plans.flatMap(({ recipe_id, servings }) =>
           ingredients

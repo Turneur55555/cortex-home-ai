@@ -36,6 +36,7 @@ function createFakeSupabase(server: Map<string, Map<string, Row>>, opts: FakeSup
       if (!server.has(table)) server.set(table, new Map());
       const store = server.get(table) as Map<string, Row>;
       let idFilter: string | null = null;
+      let recipeIds: string[] = [];
 
       const exec = async (): Promise<{ data: unknown; error: Error | null }> => {
         if (opts.failNext) {
@@ -53,6 +54,18 @@ function createFakeSupabase(server: Map<string, Map<string, Row>>, opts: FakeSup
         eq(col: string, val: string) {
           if (col === "id") idFilter = val;
           return builder;
+        },
+        in(_col: string, ids: string[]) {
+          recipeIds = ids;
+          return builder;
+        },
+        order() {
+          return builder;
+        },
+        range: async () => {
+          if (opts.failNext) return exec();
+          const rows = [...store.values()].filter((r) => recipeIds.includes(String(r.recipe_id)));
+          return { data: rows, error: null, count: rows.length };
         },
         maybeSingle: () => exec(),
         single: () => exec(),
@@ -84,7 +97,13 @@ vi.mock("@/lib/offline/networkStatus", async (importOriginal) => {
 import { resetOfflineDbForTests } from "@/lib/offline/db";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { listAllOperations } from "@/lib/offline/syncQueue";
-import { ensureRecipeHydrated, type Recipe } from "./useRecipes";
+import {
+  ensureRecipeHydrated,
+  listRecipeIngredients,
+  readRecipe,
+  removeIngredients,
+  type Recipe,
+} from "./useRecipes";
 
 const USER_A = "user-a";
 
@@ -206,5 +225,52 @@ describe("ensureRecipeHydrated — bug 'Offline update' sur une recette importé
     await expect(ensureRecipeHydrated(id, USER_A)).resolves.toBeUndefined();
     const repo = createOfflineRepository<Recipe>("recipes");
     await expect(repo.update(id, USER_A, { name: "x" })).rejects.toThrow(/entité introuvable/);
+  });
+});
+
+describe("ingrédients d'une recette importée, vue depuis un autre appareil", () => {
+  const ID = "recette-importee";
+  const ingredient = (id: string, name: string, sort_order: number, created_at = "2026-08-01") => ({
+    id,
+    recipe_id: ID,
+    user_id: USER_A,
+    name,
+    sort_order,
+    created_at,
+    updated_at: created_at,
+  });
+  const serve = (...rows: ReturnType<typeof ingredient>[]) => {
+    serverStore.set("recipes", new Map([[ID, makeServerRecipe(ID) as unknown as Row]]));
+    serverStore.set("recipe_ingredients", new Map(rows.map((r) => [r.id, r as unknown as Row])));
+  };
+  const names = async () => (await readRecipe(ID, USER_A)).ingredients.map((i) => i.name);
+
+  it("les rapatrie du serveur, puis les garde hors connexion", async () => {
+    serve(ingredient("b", "Thon", 1), ingredient("a", "Riz", 0));
+    expect(await names()).toEqual(["Riz", "Thon"]);
+    networkState.online = false;
+    expect(await names()).toEqual(["Riz", "Thon"]);
+  });
+
+  it("retire ceux supprimés sur un autre appareil, mais rien si la lecture échoue", async () => {
+    serve(ingredient("a", "Riz", 0), ingredient("b", "Thon", 1));
+    await names();
+    serve(ingredient("c", "Quinoa", 0));
+    fakeSupabaseOpts.failNext = true;
+    expect(await names()).toEqual(["Riz", "Thon"]);
+    expect(await names()).toEqual(["Quinoa"]);
+  });
+
+  it("n'affiche qu'une fois un ingrédient enregistré en double", async () => {
+    serve(ingredient("a", "Riz", 0), ingredient("a2", "Riz", 0, "2026-08-02"));
+    const shown = await listRecipeIngredients(USER_A, [ID]);
+    expect(shown.map((i) => i.id)).toEqual(["a2"]);
+  });
+
+  it("remplacer juste après l'import supprime les lignes du serveur, doublons compris", async () => {
+    serve(ingredient("a", "Riz", 0), ingredient("a2", "Riz", 0, "2026-08-02"));
+    await removeIngredients(ID, USER_A);
+    const deleted = (await listAllOperations(USER_A)).filter((op) => op.opType === "delete");
+    expect(deleted.map((op) => op.recordLocalId).sort()).toEqual(["a", "a2"]);
   });
 });
