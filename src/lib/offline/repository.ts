@@ -1,14 +1,14 @@
 import type { Database } from "@/integrations/supabase/types";
-import { entityKey, getOfflineDb } from "./db";
+import { entityKey,getOfflineDb } from "./db";
 import { getIsOnline } from "./networkStatus";
 import {
-  enqueueOperation,
-  findPendingCreateForRecord,
-  listAllOperations,
-  removeOperation,
-  updateOperationPayload,
+enqueueOperation,
+findPendingCreateForRecord,
+listAllOperations,
+removeOperation,
+updateOperationPayload,
 } from "./syncQueue";
-import type { OfflineEntity, SyncDependencyRef } from "./types";
+import type { OfflineEntity,SyncDependencyRef } from "./types";
 
 /**
  * Repository layer générique offline-first. `createOfflineRepository<T>`
@@ -165,10 +165,12 @@ interface OfflineUpdateOptions {
   dependsOnRecords?: SyncDependencyRef[];
 }
 
-interface OfflineRepository<T extends BaseRow> {
+type ContractColumn = (typeof OFFLINE_CONTRACT_COLUMNS)[number];
+
+interface OfflineRepository<T extends BaseRow, NewRow = Omit<T, ContractColumn>> {
   list(userId: string): Promise<T[]>;
   get(id: string): Promise<T | undefined>;
-  create(userId: string, data: Omit<T, "id" | "user_id" | "created_at" | "updated_at">): Promise<T>;
+  create(userId: string, data: NewRow): Promise<T>;
   update(id: string, userId: string, patch: Partial<T>, options?: OfflineUpdateOptions): Promise<T>;
   remove(id: string, userId: string): Promise<void>;
   /** Rafraîchit le store local depuis le serveur. Best effort : hors connexion ou en cas d'échec,
@@ -179,6 +181,13 @@ interface OfflineRepository<T extends BaseRow> {
   ): Promise<void>;
 }
 
+/** Types déduits du nom de la table ; le type de ligne peut être imposé (tests). */
+export function createOfflineRepository<N extends OfflineCompatibleTableName>(
+  table: N,
+): OfflineRepository<PublicTables[N]["Row"], Omit<PublicTables[N]["Insert"], ContractColumn>>;
+export function createOfflineRepository<T extends BaseRow>(
+  table: OfflineCompatibleTableName,
+): OfflineRepository<T>;
 export function createOfflineRepository<T extends BaseRow>(
   table: OfflineCompatibleTableName,
 ): OfflineRepository<T> {

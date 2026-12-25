@@ -67,7 +67,8 @@ function createCountingSupabase() {
     from(table: string) {
       const run = () => {
         reads[table] = (reads[table] ?? 0) + 1;
-        return Promise.resolve({ data: SERVER_ROWS[table] ?? [], error: null });
+        const data = SERVER_ROWS[table] ?? [];
+        return Promise.resolve({ data, error: null, count: data.length });
       };
       const builder = {
         select: () => builder,
@@ -76,7 +77,7 @@ function createCountingSupabase() {
         order: () => builder,
         limit: () => builder,
         // Lecture paginée des enfants (MAJ-08) : une seule page suffit ici,
-        // le jeu de test étant très en dessous de `CHILD_PAGE_SIZE`.
+        // le jeu de test étant très en dessous de `PAGE_SIZE`.
         range: () => run(),
         then(resolve: (v: unknown) => void, reject: (e: unknown) => void) {
           run().then(resolve, reject);

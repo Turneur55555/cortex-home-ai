@@ -1,16 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import {
-  IDBCursor,
-  IDBCursorWithValue,
-  IDBDatabase,
-  IDBFactory,
-  IDBIndex,
-  IDBKeyRange,
-  IDBObjectStore,
-  IDBOpenDBRequest,
-  IDBRequest,
-  IDBTransaction,
-  IDBVersionChangeEvent,
+IDBCursor,
+IDBCursorWithValue,
+IDBDatabase,
+IDBFactory,
+IDBIndex,
+IDBKeyRange,
+IDBObjectStore,
+IDBOpenDBRequest,
+IDBRequest,
+IDBTransaction,
+IDBVersionChangeEvent,
 } from "fake-indexeddb";
 
 /**
@@ -62,12 +62,7 @@ function createFakeSupabase(server: Map<string, Map<string, Row>>, opts: FakeSup
   };
 }
 
-// `useRecipes.ts` accède à `supabase` dès son évaluation (`const supabase =
-// supabaseTyped as any`) — comme les imports sont évalués avant le corps de
-// CE fichier de test (sémantique ESM standard), un simple `const serverStore
-// = new Map()` plus bas serait encore en zone morte temporelle au moment où
-// le getter mocké se déclenche. `vi.hoisted` garantit une initialisation
-// avant tout import, mock compris.
+// `vi.hoisted` : initialisé avant tout import, mock compris.
 const { serverStore, fakeSupabaseOpts, networkState } = vi.hoisted(() => ({
   serverStore: new Map<string, Map<string, Row>>(),
   fakeSupabaseOpts: { failNext: false } as FakeSupabaseOptions,
@@ -89,7 +84,7 @@ vi.mock("@/lib/offline/networkStatus", async (importOriginal) => {
 import { resetOfflineDbForTests } from "@/lib/offline/db";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { listAllOperations } from "@/lib/offline/syncQueue";
-import { ensureRecipeHydrated, type Recipe } from "./useRecipes";
+import { ensureRecipeHydrated,type Recipe } from "./useRecipes";
 
 const USER_A = "user-a";
 
@@ -122,7 +117,7 @@ function makeServerRecipe(id: string): Recipe {
     per_serving_carbs: 40,
     per_serving_fats: 15,
     per_serving_fiber: 5,
-  };
+  } as Recipe;
 }
 
 beforeEach(() => {

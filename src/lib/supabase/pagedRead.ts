@@ -26,7 +26,7 @@
  * d'être pris pour une fin de jeu de données.
  *
  * Ce module reprend, en le rendant réutilisable et testable isolément, le
- * motif déjà éprouvé par `fetchChildRowsForParents` (use-fitness.ts,
+ * motif déjà éprouvé par `fetchChildRows` (use-fitness.ts,
  * MAJ-08). Différence de contrat assumée : ici on LÈVE l'erreur au lieu de
  * renvoyer `complete: false`, parce que les appelants sont des `queryFn`
  * React Query — pour eux, « je n'ai pas pu tout lire » doit devenir un état

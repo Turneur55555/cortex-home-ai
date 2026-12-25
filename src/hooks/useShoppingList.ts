@@ -1,76 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  buildShoppingList,
-  type PlannedIngredient,
-  type ShoppingLine,
-} from "@/lib/nutrition/shoppingList";
+import { buildShoppingList,type ShoppingLine } from "@/lib/nutrition/shoppingList";
 import { resolveIngredientCategory } from "@/lib/nutrition/ingredientCategory";
 import type { IngredientCategory } from "@/lib/nutrition/recipeImport/types";
 import { createOfflineRepository } from "@/lib/offline/repository";
+import { listMealPlans } from "@/hooks/useMealPlan";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
- * Liste de courses depuis des recettes sélectionnées (module "Recettes" —
- * distinct du planning hebdo `useMealPlan.ts`, mais réutilise le même
- * domaine pur `buildShoppingList`/table `shopping_list`).
- *
- * Les quantités de `recipe_ingredients` représentent déjà la recette telle
- * qu'écrite (pas "par portion") — `servings: 1` ici, contrairement au
- * planning qui multiplie par les portions planifiées.
- *
- * Offline-first (cf. src/lib/offline/), même pattern que
- * `useNutritionData.ts`/`useRecipes.ts` : lecture/écriture de `shopping_list`
- * toujours locales (IndexedDB) d'abord, synchronisation vers Supabase en
- * arrière-plan via la sync queue.
- *
- * CRIT-05 (chantier 3, 31/08/2026) : l'identité vient de `useAuth()` — donc
- * de la session déjà en mémoire — et NON de `supabase.auth.getUser()`.
- * `getUser()` fait TOUJOURS un GET /auth/v1/user réseau (cf. auth-js
- * `_getUser`) : hors connexion il renvoyait `user: null`, ce qui vidait la
- * liste de courses (`return []`) et faisait échouer toutes les écritures
- * (« Non authentifié ») ALORS QUE les données étaient dans IndexedDB et que
- * le repository n'a jamais besoin du réseau. C'est aussi la convention de
- * tous les autres hooks offline-first du projet.
+ * Liste de courses, depuis des recettes choisies ou depuis le planning de la semaine. Offline-first
+ * (cf. src/lib/offline/). L'identité vient de `useAuth()`, jamais de `supabase.auth.getUser()` : cet
+ * appel est toujours réseau et viderait la liste hors connexion.
  */
 
 const shoppingListKey = ["shopping_list"] as const;
 
-export interface ShoppingListItem {
-  id: string;
-  user_id: string;
-  name: string;
-  quantity: number | null;
-  unit: string | null;
-  category: string | null;
-  done: boolean;
-  added_at: string;
+export type ShoppingListItem = Tables<"shopping_list">;
+
+const shoppingListRepo = createOfflineRepository("shopping_list");
+const recipeIngredientsRepo = createOfflineRepository("recipe_ingredients");
+
+async function listIngredients(userId: string, recipeIds: string[]) {
+  await recipeIngredientsRepo.refresh(userId, () =>
+    supabase.from("recipe_ingredients").select("*").in("recipe_id", recipeIds),
+  );
+  return (await recipeIngredientsRepo.list(userId)).filter((i) => recipeIds.includes(i.recipe_id));
 }
 
-const shoppingListRepo = createOfflineRepository<ShoppingListItem>("shopping_list");
-
-/** Ligne locale d'ingrédient de recette (même table que `useRecipes.ts`, instance dédiée à ce fichier). */
-interface RecipeIngredientRow {
-  id: string;
-  recipe_id: string;
-  user_id: string;
-  name: string;
-  quantity: number | null;
-  unit: string | null;
-  category: string | null;
-}
-
-const recipeIngredientsRepo = createOfflineRepository<RecipeIngredientRow>("recipe_ingredients");
-
-/**
- * Fusionne les ingrédients de plusieurs recettes (dédoublonnage + somme des
- * quantités), groupés par rayon. Lecture locale d'abord (IndexedDB, table
- * `recipe_ingredients` déjà offline via `useRecipes.ts`) avec rafraîchissement
- * serveur si en ligne — cohérent avec le fait que les recettes elles-mêmes
- * peuvent être consultées/éditées hors connexion.
- */
+/** Ingrédients de plusieurs recettes, fusionnés et rangés par rayon. Leurs quantités valent pour la
+ *  recette entière, pas par portion. */
 export function useRecipesShoppingPreview(recipeIds: string[]) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -79,46 +40,61 @@ export function useRecipesShoppingPreview(recipeIds: string[]) {
     queryKey: ["shopping_list_recipes_preview", [...recipeIds].sort().join(","), userId],
     enabled: recipeIds.length > 0 && !!userId,
     queryFn: async (): Promise<ShoppingLine[]> => {
-      if (recipeIds.length === 0 || !userId) return [];
-
-      await recipeIngredientsRepo.refresh(userId, () =>
-        supabase.from("recipe_ingredients").select("*").in("recipe_id", recipeIds),
+      if (!userId) return [];
+      const ingredients = await listIngredients(userId, recipeIds);
+      return buildShoppingList(
+        ingredients.map(({ name, unit, quantity, category }) => ({
+          name,
+          unit,
+          quantity,
+          servings: 1,
+          category: resolveIngredientCategory(name, category as IngredientCategory | null),
+        })),
       );
-
-      const local = await recipeIngredientsRepo.list(userId);
-      const idSet = new Set(recipeIds);
-      const rows = local.filter((ing) => idSet.has(ing.recipe_id));
-      const planned: PlannedIngredient[] = rows.map((ing) => ({
-        name: ing.name,
-        unit: ing.unit,
-        quantity: ing.quantity,
-        servings: 1,
-        category: resolveIngredientCategory(ing.name, ing.category as IngredientCategory | null),
-      }));
-      return buildShoppingList(planned, [], { includeSatisfied: true });
     },
   });
 }
 
-/** Enregistre la liste fusionnée dans `shopping_list` (table existante, catégorie incluse). */
-export function useSaveRecipesShoppingList() {
+/** Ingrédients des recettes planifiées entre deux dates, multipliés par leurs portions. `null` : rien
+ *  n'est calculé. */
+export function useMealPlanShoppingPreview(range: { start: string; end: string } | null) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  return useQuery({
+    ...OFFLINE_FIRST_QUERY_OPTIONS,
+    queryKey: ["shopping_list_preview", range?.start, range?.end, userId],
+    enabled: !!range && !!userId,
+    queryFn: async (): Promise<ShoppingLine[]> => {
+      if (!range || !userId) return [];
+      const plans = await listMealPlans(userId, range.start, range.end);
+      const recipeIds = [...new Set(plans.flatMap((p) => p.recipe_id ?? []))];
+      if (recipeIds.length === 0) return [];
+      const ingredients = await listIngredients(userId, recipeIds);
+      return buildShoppingList(
+        plans.flatMap(({ recipe_id, servings }) =>
+          ingredients
+            .filter((i) => i.recipe_id === recipe_id)
+            .map(({ name, unit, quantity }) => ({ name, unit, quantity, servings })),
+        ),
+      );
+    },
+  });
+}
+
+/** Ajoute des lignes à la liste de courses. */
+export function useSaveShoppingList() {
   return useUserMutation(
     async (userId, lines: ShoppingLine[]) => {
-      const rows = lines.filter((l) => l.needed > 0);
-      for (const l of rows) {
+      for (const line of lines) {
         await shoppingListRepo.create(userId, {
-          name: l.name,
-          quantity: l.needed,
-          unit: l.unit,
-          category: l.category ?? null,
+          ...line,
           done: false,
           added_at: new Date().toISOString(),
-        } as unknown as Omit<ShoppingListItem, "id" | "user_id" | "created_at" | "updated_at">);
+        });
       }
-      return { inserted: rows.length };
     },
     {
-      success: ({ inserted }) => `${inserted} article(s) ajouté(s) à la liste de courses`,
+      success: (_result, lines) => `${lines.length} article(s) ajouté(s) à la liste de courses`,
       invalidates: [shoppingListKey],
     },
   );

@@ -63,7 +63,7 @@ import {
  * était tronquée, mais de façon imprévisible. Rétablir un historique plus
  * profond demanderait une lecture serveur dédiée et bornée (séances
  * terminées les plus récentes → leurs exercices → leurs séries, par paquets,
- * comme `fetchChildRowsForParents`) : c'est un vrai ajout, pas un correctif,
+ * comme `fetchChildRows`) : c'est un vrai ajout, pas un correctif,
  * et il n'est pas entrepris ici.
  * ────────────────────────────────────────────────────────────────────────
  */

@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import type { Json } from "@/integrations/supabase/types";
+import type { Tables,Json } from "@/integrations/supabase/types";
 import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository,hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 // Repas enregistrés — modèles multi-aliments réutilisables en 1 tap.
@@ -55,17 +55,9 @@ export type SavedMeal = {
 };
 
 /** Ligne locale brute (sans jointure). */
-interface SavedMealRow {
-  id: string;
-  user_id: string;
-  name: string;
-  meal: string | null;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-}
+type SavedMealRow = Tables<"saved_meals">;
 
-const savedMealsRepo = createOfflineRepository<SavedMealRow>("saved_meals");
+const savedMealsRepo = createOfflineRepository("saved_meals");
 
 type NewSavedMealItem = {
   food_id?: string | null;

@@ -2,25 +2,11 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { logActivity } from "@/lib/activity";
-import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
+import type { Tables,TablesInsert,TablesUpdate } from "@/integrations/supabase/types";
 
-/**
- * Colonnes de `body_tracking` présentes en base mais pas encore dans les types
- * générés (voir src/integrations/supabase/db.ts).
- */
-type BodyMeasurementDriftColumns = {
-  body_fat_method: string | null;
-  body_fat_formula: string | null;
-  body_fat_min_percent: number | null;
-  body_fat_max_percent: number | null;
-  body_fat_height_cm: number | null;
-  body_fat_sex: string | null;
-  neck: number | null;
-};
-
-type BodyMeasurementRow = Tables<"body_tracking"> & BodyMeasurementDriftColumns;
-type BodyMeasurementInsert = TablesInsert<"body_tracking"> & Partial<BodyMeasurementDriftColumns>;
-type BodyMeasurementUpdate = TablesUpdate<"body_tracking"> & Partial<BodyMeasurementDriftColumns>;
+type BodyMeasurementRow = Tables<"body_tracking">;
+type BodyMeasurementInsert = TablesInsert<"body_tracking">;
+type BodyMeasurementUpdate = TablesUpdate<"body_tracking">;
 
 export function useBodyMeasurements() {
   return useQuery({
@@ -35,7 +21,7 @@ export function useBodyMeasurements() {
         .order("date", { ascending: false })
         .limit(180);
       if (error) throw error;
-      return (data ?? []) as BodyMeasurementRow[];
+      return data;
     },
   });
 }
@@ -63,7 +49,11 @@ export function useAddBodyMeasurement() {
 export function useDeleteBodyMeasurement() {
   return useUserMutation(
     async (userId, id: string) => {
-      const { error } = await supabase.from("body_tracking").delete().eq("id", id).eq("user_id", userId);
+      const { error } = await supabase
+        .from("body_tracking")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", userId);
       if (error) throw error;
     },
     { success: "Supprimée", invalidates: [["body_tracking"]] },

@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createExclusiveRunner } from "@/lib/exclusiveByKey";
 import {
-  normalizePlanInput,
-  planDayWrite,
-  type IsoDay,
-  type PlanDayInput,
-  type PlanWriteOp,
+normalizePlanInput,
+planDayWrite,
+type IsoDay,
+type PlanDayInput,
+type PlanWriteOp,
 } from "@/lib/fitness/weeklyPlan";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { createOfflineRepository } from "@/lib/offline/repository";
@@ -33,19 +34,9 @@ import { createOfflineRepository } from "@/lib/offline/repository";
 // (`resolveWeeklyPlan`), et l'écriture ci-dessous les nettoie au passage.
 // ============================================================
 
-interface WeeklyPlanDayRow {
-  id: string;
-  user_id: string;
-  /** Jour ISO : 1 = lundi … 7 = dimanche. */
-  day_of_week: number;
-  kind: string;
-  muscle_groups: string[];
-  template_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+type WeeklyPlanDayRow = Tables<"weekly_plan_days">;
 
-export const weeklyPlanDaysRepo = createOfflineRepository<WeeklyPlanDayRow>("weekly_plan_days");
+export const weeklyPlanDaysRepo = createOfflineRepository("weekly_plan_days");
 
 const WEEKLY_PLAN_KEY = ["weekly_plan_days"] as const;
 

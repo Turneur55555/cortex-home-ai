@@ -53,11 +53,6 @@ describe("extractReads — ce qui compte comme lecture", () => {
     expect(reads[0].table).toBe("exercise_media");
   });
 
-  it("voit à travers l'enveloppe locale `pagedFrom(...)`", () => {
-    const reads = extractReads(file(`await pagedFrom(table).select("*").eq("user_id", u);`));
-    expect(reads).toHaveLength(1);
-  });
-
   it("conserve un nom de table calculé au lieu de l'ignorer", () => {
     // Une lecture dont la table est dynamique reste une lecture : la passer
     // sous silence rouvrirait exactement le trou que ce contrôle ferme.

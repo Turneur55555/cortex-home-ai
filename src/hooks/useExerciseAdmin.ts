@@ -1,25 +1,13 @@
 // Bibliothèque d'exercices — hooks d'administration (recherche, similarité,
 // fusion manuelle, annulation, archivage, restauration, suppression).
 // Voir docs/architecture/exercises-dataset-integration.md §14.
-//
-// Note types.ts : ce fichier interroge des tables/colonnes ajoutées par la
-// migration 20260731120000_exercise_library_admin.sql, qui n'a volontairement
-// PAS encore été appliquée à la production (voir doc §14 — décision de
-// Nathan de ne jamais toucher la prod tant que l'import réel n'est pas
-// validé). `types.ts` ne les connaît donc pas encore : les requêtes vers ces
-// tables passent par un client non typé (`admin`) le temps que la migration
-// soit appliquée et `npm run gen:types` régénéré — à ne PAS garder après coup
-// (voir docs/architecture/supabase-types-source-of-truth.md).
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  scoreExercisePair,
-  type ExistingExerciseForMatch,
+scoreExercisePair,
+type ExistingExerciseForMatch,
 } from "../../supabase/functions/_shared/exerciseDatasetMatching.ts";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const admin = supabase as any;
 
 interface ExerciseMediaRow {
   id: string;
@@ -149,7 +137,7 @@ export function useLibraryStats() {
     queryKey: ["admin", "library-stats"],
     queryFn: async (): Promise<LibraryStats> => {
       const base = () =>
-        admin
+        supabase
           .from("exercise_reference")
           .select("id", { count: "exact", head: true })
           .eq("discipline_id", DISCIPLINE);
@@ -227,7 +215,7 @@ export function useExerciseSearch(query: string, filter: LibraryFilter = "all") 
   return useQuery({
     queryKey: ["admin", "exercises", "search", query, filter],
     queryFn: async (): Promise<ExerciseRow[]> => {
-      let q = admin
+      let q = supabase
         .from("exercise_reference")
         .select(
           "id, name, category, aliases, description, config, is_active, archived_at, merged_into_id, merged_at, dataset_source, family_id, created_at",
@@ -271,7 +259,8 @@ export function useExerciseMedia(exerciseId: string | null) {
     queryKey: ["admin", "exercise-media", exerciseId],
     enabled: !!exerciseId,
     queryFn: async (): Promise<ExerciseMediaRow[]> => {
-      const { data, error } = await admin
+      if (!exerciseId) return [];
+      const { data, error } = await supabase
         .from("exercise_media")
         .select("*")
         .eq("exercise_reference_id", exerciseId)
@@ -313,7 +302,7 @@ export function useExerciseMediaSummary(ids: string[]) {
     queryKey: ["admin", "exercise-media-summary", sortedIds],
     enabled: sortedIds.length > 0,
     queryFn: async (): Promise<Record<string, ExerciseMediaSummary>> => {
-      const { data, error } = await admin
+      const { data, error } = await supabase
         .from("exercise_media")
         .select("exercise_reference_id, media_type")
         .in("exercise_reference_id", sortedIds);

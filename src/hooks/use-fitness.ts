@@ -1,32 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { chunkIds,fetchAllRows,type RangeableQuery } from "@/lib/supabase/pagedRead";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository,hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { createPendingIdResolver } from "@/lib/offline/pendingOptimisticId";
 import { logActivity } from "@/lib/activity";
 import { localDateYMD } from "@/lib/dates";
-import type { DisciplineId, SessionSegment } from "@/lib/fitness/engines/types";
+import type { DisciplineId,SessionSegment } from "@/lib/fitness/engines/types";
 import { formatLiveSegments } from "@/lib/fitness/engines/registry";
-import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
+import { resolveExerciseIds,tryResolveExerciseId } from "@/services/exerciseResolution";
 import { identityKey } from "@/lib/fitness/recentExercises";
 import { verifyExerciseRanksForSession } from "@/hooks/useVerifyExerciseRanksForSession";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import { HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
-import { allocateSetNumber, nextSetNumber } from "@/lib/fitness/setNumberAllocation";
+import { allocateSetNumber,nextSetNumber } from "@/lib/fitness/setNumberAllocation";
 import {
-  ACTIVE_WORKOUT_CONFLICT_MESSAGE,
-  startActiveWorkoutExclusively,
+ACTIVE_WORKOUT_CONFLICT_MESSAGE,
+startActiveWorkoutExclusively,
 } from "@/lib/fitness/activeWorkoutStart";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 import {
-  FINISH_DURATION_CAP_MINUTES,
-  sessionDurationOnFinish,
-  validatedSetTimesForWorkout,
+FINISH_DURATION_CAP_MINUTES,
+sessionDurationOnFinish,
+validatedSetTimesForWorkout,
 } from "@/lib/fitness/sessionDuration";
 import type { ClosureDecision } from "@/lib/fitness/closureReview";
 import { summarizeExerciseSetsForHistory } from "@/lib/fitness/sets";
@@ -67,80 +69,24 @@ export {
 
 // ---------- Offline repositories (workouts / exercises / exercise_sets) ----------
 
-interface WorkoutRow {
-  id: string;
-  user_id: string;
-  name: string;
-  date: string;
-  gym_location: string;
-  status: string;
-  discipline: string;
-  duration_minutes: number | null;
-  notes: string | null;
-  metadata: Record<string, unknown>;
-  level_before: number | null;
-  level_after: number | null;
-  xp_before: number | null;
-  xp_after: number | null;
-  created_at: string;
-  updated_at: string;
-}
+type WorkoutRow = Omit<Tables<"workouts">, "metadata"> & { metadata: Record<string, unknown> };
 
-interface ExerciseRow {
-  id: string;
-  user_id: string;
-  workout_id: string;
-  name: string;
-  sets: number | null;
-  reps: number | null;
-  weight: number | null;
-  image_path: string | null;
-  exercise_reference_id: string | null;
-  position: number;
-  notes: string | null;
-  superset_group: number | null;
-  muscle_groups: string[] | null;
-  created_at: string;
-  updated_at: string;
-}
+type ExerciseRow = Tables<"exercises">;
 
-interface ExerciseSetRow {
-  id: string;
-  user_id: string;
-  exercise_id: string;
-  set_number: number;
-  reps: number | null;
-  weight: number | null;
-  completed: boolean;
-  rest_seconds: number | null;
-  notes: string | null;
-  tempo: string | null;
-  created_at: string;
-  updated_at: string;
-}
+type ExerciseSetRow = Tables<"exercise_sets">;
 
 /** Segment générique (Course/Hyrox/hybride + blocs métriques d'une séance
  *  hôte muscu) — voir `useGenericActiveSession.ts`. Même table que le
  *  pilote online-only historique (`workout_segments`), désormais offline-
  *  first via `createOfflineRepository`, exactement comme workouts/
  *  exercises/exercise_sets ci-dessus. */
-export interface WorkoutSegmentRow {
-  id: string;
-  user_id: string;
-  workout_id: string;
-  position: number;
-  label: string;
+export type WorkoutSegmentRow = Omit<Tables<"workout_segments">, "metrics" | "metric_key"> & {
   metrics: Record<string, number | string>;
-  completed: boolean;
-  discipline: string | null;
-  exercise_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 export const workoutsRepo = createOfflineRepository<WorkoutRow>("workouts");
-export const exercisesRepo = createOfflineRepository<ExerciseRow>("exercises");
-export const exerciseSetsRepo = createOfflineRepository<ExerciseSetRow>("exercise_sets");
+export const exercisesRepo = createOfflineRepository("exercises");
+export const exerciseSetsRepo = createOfflineRepository("exercise_sets");
 export const workoutSegmentsRepo = createOfflineRepository<WorkoutSegmentRow>("workout_segments");
 
 /** Hydrate le store local depuis le serveur (workouts + exercises +
@@ -226,101 +172,23 @@ export async function refreshWorkoutsFromServer(
 const WORKOUTS_HYDRATION_LIMIT = 200;
 
 /**
- * Taille d'un paquet d'ids parents dans un filtre `in(...)`. Borne la
- * longueur de l'URL PostgREST (100 uuids ≈ 4 ko de query string, très en
- * dessous des limites usuelles des proxys HTTP).
+ * Lit tous les enfants de parents donnés, par paquets d'ids. `complete: true` est une PREUVE
+ * (`fetchAllRows` exige le total exact annoncé par la base) : elle seule autorise une suppression
+ * locale (MAJ-03). Au moindre échec, l'hydratation reste additive.
  */
-const PARENT_ID_CHUNK_SIZE = 100;
-
-/**
- * Taille de page d'une lecture d'enfants. Volontairement SOUS le plafond
- * `max-rows` de PostgREST (1 000 par défaut) : une page ne peut donc jamais
- * être tronquée en silence, et « page incomplète » signifie sans ambiguïté
- * « fin du jeu de données ».
- */
-const CHILD_PAGE_SIZE = 500;
-
-/** Découpe une liste d'ids en paquets de `PARENT_ID_CHUNK_SIZE`. */
-function chunkIds(ids: string[]): string[][] {
-  const chunks: string[][] = [];
-  for (let i = 0; i < ids.length; i += PARENT_ID_CHUNK_SIZE) {
-    chunks.push(ids.slice(i, i + PARENT_ID_CHUNK_SIZE));
-  }
-  return chunks;
-}
-
-/**
- * Vue minimale du client Supabase utilisée par la lecture paginée
- * générique ci-dessous. Évite un `any` (le nom de table est dynamique, donc
- * hors du typage généré) tout en gardant un contrat explicite.
- */
-interface PagedRowsQuery {
-  select: (columns: string, options: { count: "exact" }) => PagedRowsQuery;
-  eq: (column: string, value: string) => PagedRowsQuery;
-  in: (column: string, values: string[]) => PagedRowsQuery;
-  order: (column: string, options: { ascending: boolean }) => PagedRowsQuery;
-  range: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{ data: unknown[] | null; error: unknown; count: number | null }>;
-}
-
-function pagedFrom(table: string): PagedRowsQuery {
-  return (supabase as unknown as { from: (t: string) => PagedRowsQuery }).from(table);
-}
-
-/**
- * Lit TOUS les enfants des parents donnés, par paquets d'ids et par pages,
- * jusqu'à épuisement.
- *
- * `complete: true` est une PREUVE, pas une supposition : il n'est renvoyé que
- * si chaque paquet a été lu sans erreur ET si le nombre de lignes réellement
- * accumulées ATTEINT le total exact annoncé par PostgREST
- * (`count: "exact"`, en-tête `Content-Range`).
- *
- * POURQUOI COMPTER PLUTÔT QUE DE SE FIER À « dernière page incomplète » :
- * `max-rows` est une configuration SERVEUR. `CHILD_PAGE_SIZE` est choisi sous
- * sa valeur par défaut (1 000), mais si ce plafond était un jour abaissé sous
- * la taille de page, chaque page reviendrait tronquée — donc « incomplète » —
- * et on conclurait à tort à la fin du jeu de données. Comme cette conclusion
- * AUTORISE des suppressions locales (MAJ-03), elle ne doit dépendre d'aucun
- * réglage serveur : le total exact, lui, est renvoyé par la base elle-même.
- *
- * À la moindre erreur réseau, ou si le total n'est pas disponible, on renvoie
- * ce qui a été lu avec `complete: false` : l'hydratation reste additive et
- * rien n'est supprimé.
- */
-async function fetchChildRowsForParents<T>(
-  table: string,
-  parentColumn: string,
-  userId: string,
-  parentIds: string[],
+async function fetchChildRows<T>(
+  parentIds: Iterable<string>,
+  buildQuery: (idChunk: string[]) => RangeableQuery,
 ): Promise<{ rows: T[]; complete: boolean }> {
   const rows: T[] = [];
-  for (const chunk of chunkIds(parentIds)) {
-    let fetched = 0;
-    for (;;) {
-      const { data, error, count } = await pagedFrom(table)
-        .select("*", { count: "exact" })
-        .eq("user_id", userId)
-        .in(parentColumn, chunk)
-        // Ordre stable : sans lui, deux pages successives peuvent renvoyer
-        // deux fois la même ligne et en omettre une autre.
-        .order("id", { ascending: true })
-        .range(fetched, fetched + CHILD_PAGE_SIZE - 1);
-      if (error || !data) return { rows, complete: false };
-      rows.push(...(data as T[]));
-      fetched += data.length;
-      // Sans total exact, aucune preuve de complétude possible.
-      if (count == null) return { rows, complete: false };
-      if (fetched >= count) break;
-      // Une page vide alors qu'il resterait des lignes à lire : la lecture
-      // n'avance plus (plafond serveur, filtre inattendu). On refuse de
-      // conclure plutôt que de supprimer à tort.
-      if (data.length === 0) return { rows, complete: false };
+  try {
+    for (const idChunk of chunkIds([...parentIds])) {
+      rows.push(...(await fetchAllRows<T>(() => buildQuery(idChunk))));
     }
+    return { rows, complete: true };
+  } catch {
+    return { rows, complete: false };
   }
-  return { rows, complete: true };
 }
 
 /** Les lectures serveur réelles — appelées uniquement par la fenêtre de
@@ -376,13 +244,14 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
     ...workoutRows.map((workout) => workout.id),
     ...removedWorkoutIds,
   ]);
-  const parentWorkoutIdList = [...parentWorkoutIds];
 
-  const exercises = await fetchChildRowsForParents<ExerciseRow>(
-    "exercises",
-    "workout_id",
-    userId,
-    parentWorkoutIdList,
+  const exercises = await fetchChildRows<ExerciseRow>(parentWorkoutIds, (ids) =>
+    supabase
+      .from("exercises")
+      .select("*", { count: "exact" })
+      .eq("user_id", userId)
+      .in("workout_id", ids)
+      .order("id"),
   );
   const { removedLocalIds: removedExerciseIds } = await hydrateEntitiesFromServer<ExerciseRow>(
     "exercises",
@@ -401,11 +270,13 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
     ...exercises.rows.map((exercise) => exercise.id),
     ...removedExerciseIds,
   ]);
-  const sets = await fetchChildRowsForParents<ExerciseSetRow>(
-    "exercise_sets",
-    "exercise_id",
-    userId,
-    [...parentExerciseIds],
+  const sets = await fetchChildRows<ExerciseSetRow>(parentExerciseIds, (ids) =>
+    supabase
+      .from("exercise_sets")
+      .select("*", { count: "exact" })
+      .eq("user_id", userId)
+      .in("exercise_id", ids)
+      .order("id"),
   );
   await hydrateEntitiesFromServer<ExerciseSetRow>(
     "exercise_sets",
@@ -419,11 +290,13 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
       : undefined,
   );
 
-  const segments = await fetchChildRowsForParents<WorkoutSegmentRow>(
-    "workout_segments",
-    "workout_id",
-    userId,
-    parentWorkoutIdList,
+  const segments = await fetchChildRows<WorkoutSegmentRow>(parentWorkoutIds, (ids) =>
+    supabase
+      .from("workout_segments")
+      .select("*", { count: "exact" })
+      .eq("user_id", userId)
+      .in("workout_id", ids)
+      .order("id"),
   );
   await hydrateEntitiesFromServer<WorkoutSegmentRow>(
     "workout_segments",

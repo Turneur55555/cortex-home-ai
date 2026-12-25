@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { Loader2, ShoppingCart } from "lucide-react";
+import { Loader2,ShoppingCart } from "lucide-react";
 import { FullscreenSheet } from "@/components/shared/FormComponents";
-import { useRecipesShoppingPreview, useSaveRecipesShoppingList } from "@/hooks/useShoppingList";
+import { useRecipesShoppingPreview,useSaveShoppingList } from "@/hooks/useShoppingList";
 import type { ShoppingLine } from "@/lib/nutrition/shoppingList";
 
 const PRESS = { scale: 0.97 };
@@ -33,7 +33,7 @@ export function AddToShoppingListSheet({
   onDone: () => void;
 }) {
   const { data: lines, isLoading } = useRecipesShoppingPreview(recipeIds);
-  const save = useSaveRecipesShoppingList();
+  const save = useSaveShoppingList();
 
   const grouped = useMemo(() => groupByCategory(lines ?? []), [lines]);
 
@@ -75,7 +75,7 @@ export function AddToShoppingListSheet({
                 >
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>
                   <span className="shrink-0 font-medium tabular-nums text-primary">
-                    {l.needed}
+                    {l.quantity}
                     {l.unit ? ` ${l.unit}` : ""}
                   </span>
                 </li>

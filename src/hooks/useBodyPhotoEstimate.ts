@@ -2,10 +2,10 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  normalizePhotoEstimateResponse,
-  PHOTO_BODY_FAT_ENGINE_VERSION,
-  type PhotoBodyFatEstimate,
-  type RawPhotoEstimateResponse,
+normalizePhotoEstimateResponse,
+PHOTO_BODY_FAT_ENGINE_VERSION,
+type PhotoBodyFatEstimate,
+type RawPhotoEstimateResponse,
 } from "@/lib/fitness/bodyFatPhotoEstimate";
 
 export interface PhotoPayload {
@@ -109,7 +109,11 @@ export function useSaveBodyPhotoAnalysis() {
         throw trackingError ?? new Error("Échec de l'enregistrement.");
 
       const rollbackTracking = async () => {
-        await supabase.from("body_tracking").delete().eq("id", trackingRow.id).eq("user_id", userId);
+        await supabase
+          .from("body_tracking")
+          .delete()
+          .eq("id", trackingRow.id)
+          .eq("user_id", userId);
       };
 
       const analysisId = crypto.randomUUID();

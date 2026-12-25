@@ -1,21 +1,21 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation,useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import type { Json } from "@/integrations/supabase/types";
 import {
-  WARDROBE_DB_CATEGORY_BY_UI,
-  WARDROBE_FIT_OPTIONS,
-  WARDROBE_PATTERN_OPTIONS,
-  WARDROBE_UI_CATEGORY_BY_DB,
-  WARDROBE_USAGE_OPTIONS,
-  canonicalWardrobeColor,
-  canonicalWardrobeSubcategory,
-  findSubcategory,
-  type WardrobeFit,
-  type WardrobePattern,
-  type WardrobeSleeveLength,
-  type WardrobeUsage,
+WARDROBE_DB_CATEGORY_BY_UI,
+WARDROBE_FIT_OPTIONS,
+WARDROBE_PATTERN_OPTIONS,
+WARDROBE_UI_CATEGORY_BY_DB,
+WARDROBE_USAGE_OPTIONS,
+canonicalWardrobeColor,
+canonicalWardrobeSubcategory,
+findSubcategory,
+type WardrobeFit,
+type WardrobePattern,
+type WardrobeSleeveLength,
+type WardrobeUsage,
 } from "@/lib/wardrobe/taxonomy";
 import { pickDisplayStoragePath } from "@/lib/wardrobe/imageProcessing";
 import { suggestWardrobeName } from "@/lib/wardrobe/naming";
@@ -574,8 +574,6 @@ export function useWardrobeItems() {
     enabled: !!user,
     staleTime: 60_000,
     queryFn: async (): Promise<WardrobeItemView[]> => {
-      // `db` : `wardrobe_items` existe en base (bcwfvpwxzlmkxobvbtzp) mais pas
-      // encore dans types.ts (généré, jamais édité à la main).
       // Lecture bornée et complète (INVARIANTS §4.1) : ordre total terminé par l'id.
       const items = await fetchAllRows<WardrobeItemDetail>(
         () =>

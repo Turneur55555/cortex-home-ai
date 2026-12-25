@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
@@ -19,18 +20,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * aujourd'hui" nécessite une connexion.
  */
 
-export type Supplement = {
-  id: string;
-  user_id: string;
-  name: string;
-  dosage: string | null;
-  unit: string | null;
-  notes: string | null;
-  sort_order: number;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-};
+export type Supplement = Tables<"supplements">;
 
 type SupplementLog = {
   id: string;
@@ -43,7 +33,7 @@ type SupplementLog = {
 
 type SupplementWithLog = Supplement & { taken: boolean };
 
-const supplementsRepo = createOfflineRepository<Supplement>("supplements");
+const supplementsRepo = createOfflineRepository("supplements");
 
 async function listSupplements(userId: string): Promise<Supplement[]> {
   await supplementsRepo.refresh(userId, () =>

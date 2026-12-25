@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach,describe,expect,it,vi } from "vitest";
 
 /**
  * CHANTIER A — LECTURES DE RÉFÉRENTIEL BORNÉES (AUD-01 / AUD-02 / AUD-03).
@@ -165,16 +165,11 @@ vi.mock("@/integrations/supabase/client", () => ({
     return createFakeSupabase();
   },
 }));
-vi.mock("@/integrations/supabase/db", () => ({
-  get db() {
-    return createFakeSupabase();
-  },
-}));
 
 // Imports APRÈS les mocks (vi.mock est hoisté).
 import { fetchFullExerciseCatalog } from "@/hooks/useExerciseCatalog";
-import { fetchCatalogMediaMap, fetchMediaMapForExercises } from "@/hooks/useExerciseCatalogEntry";
-import { fetchExerciseSessions, fetchUserExerciseInstances } from "@/hooks/useExerciseSetHistory";
+import { fetchCatalogMediaMap,fetchMediaMapForExercises } from "@/hooks/useExerciseCatalogEntry";
+import { fetchExerciseSessions,fetchUserExerciseInstances } from "@/hooks/useExerciseSetHistory";
 import { fetchCourseSegmentInstances } from "@/hooks/useSegmentHistory";
 
 const USER = "11111111-1111-4111-8111-111111111111";

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
@@ -18,14 +19,9 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 const WORKOUT_ANALYSES_QUERY_ROOT = ["fitness", "workout_analyses"] as const;
 
-interface WorkoutAnalysisRow {
-  id: string;
-  user_id: string;
-  workout_id: string;
+type WorkoutAnalysisRow = Omit<Tables<"workout_analyses">, "summary"> & {
   summary: WorkoutAnalysis;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 const workoutAnalysesRepo = createOfflineRepository<WorkoutAnalysisRow>("workout_analyses");
 

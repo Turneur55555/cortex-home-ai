@@ -90,7 +90,7 @@ const WRITE_METHODS = new Set(["insert", "update", "upsert", "delete"]);
  * l'intérieur de l'un d'eux est borné PAR LUI (c'est le helper qui applique
  * `range()` et prouve la complétude par `count: "exact"`).
  */
-const PAGINATION_HELPERS = new Set(["fetchAllRows", "fetchAllRowsForIds"]);
+const PAGINATION_HELPERS = new Set(["fetchAllRows", "fetchAllRowsForIds", "fetchChildRows"]);
 
 /** Fichiers ignorés : tests (cardinalité maîtrisée par les fixtures). */
 function isIgnored(relPath) {
@@ -272,16 +272,14 @@ function calleeNameBefore(source, open) {
 /**
  * Toutes les lectures PostgREST d'un ensemble de fichiers.
  *
- * Ancres : `.from(` (le client Supabase) et `pagedFrom(` (l'enveloppe locale
- * de `use-fitness.ts`, qui masquerait sinon une lecture au contrôle).
- * `Array.from(...)` est écarté naturellement : sa chaîne ne porte pas de
+ * Ancre : `.from(` (le client Supabase). `Array.from(...)` est écarté naturellement : sa chaîne ne porte pas de
  * `select()`.
  */
 export function extractReads(files) {
   const reads = [];
   for (const file of files) {
     const code = blankCommentsAndStrings(file.content);
-    for (const anchor of code.matchAll(/(?:\.\s*from|\bpagedFrom)\s*\(/g)) {
+    for (const anchor of code.matchAll(/\.\s*from\s*\(/g)) {
       const open = anchor.index + anchor[0].length - 1;
       const close = matchingParen(code, open);
       if (close < 0) continue;

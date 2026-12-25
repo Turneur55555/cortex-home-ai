@@ -1,13 +1,14 @@
 import { useMemo } from "react";
+import type { Tables } from "@/integrations/supabase/types";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { addDaysYMD, localDateYMD } from "@/lib/dates";
+import { addDaysYMD,localDateYMD } from "@/lib/dates";
 import { createExclusiveRunner } from "@/lib/exclusiveByKey";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository,hydrateEntitiesFromServer } from "@/lib/offline/repository";
 
 // ============================================================
 // Nutrition — la « journée bouclée », offline-first.
@@ -23,15 +24,9 @@ import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offlin
 // ligne existe déjà localement.
 // ============================================================
 
-export interface NutritionDayClosureRow {
-  id: string;
-  user_id: string;
-  date: string;
-  created_at: string;
-  updated_at: string;
-}
+export type NutritionDayClosureRow = Tables<"nutrition_day_closures">;
 
-const closuresRepo = createOfflineRepository<NutritionDayClosureRow>("nutrition_day_closures");
+const closuresRepo = createOfflineRepository("nutrition_day_closures");
 
 const NUTRITION_DAY_CLOSURES_KEY = ["nutrition_day_closures"] as const;
 

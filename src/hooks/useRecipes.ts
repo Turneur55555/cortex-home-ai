@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import type { MacroTotals } from "@/lib/nutrition/recipes";
-import type { ImportedRecipe, RecipeSourceKind } from "@/lib/nutrition/recipeImport";
-import { entityKey, getOfflineDb } from "@/lib/offline/db";
+import type { ImportedRecipe,RecipeSourceKind } from "@/lib/nutrition/recipeImport";
+import { entityKey,getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository,hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
@@ -19,54 +20,9 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * un message clair si utilisées hors connexion.
  */
 
-export interface Recipe {
-  id: string;
-  user_id: string | null;
-  name: string;
-  servings: number;
-  prep_minutes: number | null;
-  instructions: string | null;
-  image_path: string | null;
-  tags: string[] | null;
-  created_at: string;
-  updated_at: string;
-  /** Recette importée par IA (recipeImport V2) — non-null seulement pour ces recettes. */
-  source_kind: string | null;
-  source_url: string | null;
-  source_image_url: string | null;
-  /** Légende/description ORIGINALE du post source — distincte de `notes` (hypothèses de l'IA). */
-  source_description: string | null;
-  /** Résumé structuré généré par l'IA (principe, ingrédients clés, cuisson, points importants). */
-  ai_summary: string | null;
-  /** @handle Instagram de l'auteur — best-effort, peut être `null`. */
-  source_author: string | null;
-  cook_minutes: number | null;
-  last_reanalyzed_at: string | null;
-  reanalysis_count: number;
-  confidence: number | null;
-  notes: string | null;
-  is_favorite: boolean;
-  per_serving_calories: number | null;
-  per_serving_proteins: number | null;
-  per_serving_carbs: number | null;
-  per_serving_fats: number | null;
-  per_serving_fiber: number | null;
-}
+export type Recipe = Tables<"recipes">;
 
-interface RecipeIngredient {
-  id: string;
-  recipe_id: string;
-  user_id: string;
-  item_id: string | null;
-  name: string;
-  quantity: number | null;
-  unit: string | null;
-  grams: number | null;
-  category: string | null;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-}
+type RecipeIngredient = Tables<"recipe_ingredients">;
 
 export interface RecipeWithMacros extends Recipe {
   ingredients: RecipeIngredient[];
@@ -78,8 +34,8 @@ export interface RecipeWithMacros extends Recipe {
 export const RECIPES_KEY = ["recipes"] as const;
 const recipeKey = (id: string) => ["recipe", id] as const;
 
-const recipesRepo = createOfflineRepository<Recipe>("recipes");
-const ingredientsRepo = createOfflineRepository<RecipeIngredient>("recipe_ingredients");
+const recipesRepo = createOfflineRepository("recipes");
+const ingredientsRepo = createOfflineRepository("recipe_ingredients");
 
 export function useRecipes() {
   const { user } = useAuth();
@@ -108,10 +64,7 @@ export function useRecipes() {
   });
 }
 
-async function ingredientsForRecipe(
-  userId: string,
-  recipeId: string,
-): Promise<RecipeIngredient[]> {
+async function ingredientsForRecipe(userId: string, recipeId: string): Promise<RecipeIngredient[]> {
   const all = await ingredientsRepo.list(userId);
   return all
     .filter((ing) => ing.recipe_id === recipeId)

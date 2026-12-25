@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 
 /**
  * `createWardrobeItemRecord` — cœur du pipeline de création d'une pièce
@@ -18,6 +18,9 @@ const insertMock = vi.fn();
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    from: () => ({
+      insert: (...args: unknown[]) => insertMock(...args),
+    }),
     storage: {
       from: () => ({
         upload: (...args: unknown[]) => uploadMock(...args),
@@ -27,14 +30,6 @@ vi.mock("@/integrations/supabase/client", () => ({
     auth: {
       getUser: vi.fn(async () => ({ data: { user: { id: "user-1" } } })),
     },
-  },
-}));
-
-vi.mock("@/integrations/supabase/db", () => ({
-  db: {
-    from: () => ({
-      insert: (...args: unknown[]) => insertMock(...args),
-    }),
   },
 }));
 

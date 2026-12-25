@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
@@ -49,19 +50,12 @@ const DEFAULT_COLLECTION_NAMES = [
 /** Collection virtuelle "Favoris" — jamais persistée, dérivée de recipes.is_favorite. */
 export const FAVORITES_COLLECTION_ID = "__favorites__";
 
-export interface RecipeCollection {
-  id: string;
-  user_id: string;
-  name: string;
-  is_default: boolean;
-  created_at: string;
-  updated_at: string;
-}
+export type RecipeCollection = Tables<"recipe_collections">;
 
 const COLLECTIONS_KEY = ["recipe_collections"] as const;
 const membershipKey = (recipeId: string) => ["recipe_collection_recipes", recipeId] as const;
 
-const collectionsRepo = createOfflineRepository<RecipeCollection>("recipe_collections");
+const collectionsRepo = createOfflineRepository("recipe_collections");
 
 /** Sème les collections par défaut si l'utilisateur n'en a encore aucune EN LOCAL — idempotent hors connexion. */
 async function seedDefaultCollectionsIfEmpty(userId: string): Promise<void> {

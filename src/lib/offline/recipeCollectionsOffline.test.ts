@@ -1,16 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import {
-  IDBCursor,
-  IDBCursorWithValue,
-  IDBDatabase,
-  IDBFactory,
-  IDBIndex,
-  IDBKeyRange,
-  IDBObjectStore,
-  IDBOpenDBRequest,
-  IDBRequest,
-  IDBTransaction,
-  IDBVersionChangeEvent,
+IDBCursor,
+IDBCursorWithValue,
+IDBDatabase,
+IDBFactory,
+IDBIndex,
+IDBKeyRange,
+IDBObjectStore,
+IDBOpenDBRequest,
+IDBRequest,
+IDBTransaction,
+IDBVersionChangeEvent,
 } from "fake-indexeddb";
 
 /**
@@ -124,10 +124,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 // Imports après le mock (obligatoire avec vi.mock hoisté).
-import { getOfflineDb, purgeUserOfflineData, resetOfflineDbForTests } from "./db";
+import { getOfflineDb,purgeUserOfflineData,resetOfflineDbForTests } from "./db";
 import { createOfflineRepository } from "./repository";
 import { listAllOperations } from "./syncQueue";
-import { processSyncQueue, resolveConflict, listConflicts } from "./syncEngine";
+import { processSyncQueue,resolveConflict,listConflicts } from "./syncEngine";
 
 const USER_A = "user-a";
 const USER_B = "user-b";
@@ -172,9 +172,11 @@ const collectionRow = (overrides: Partial<CollectionRow> = {}) => ({
   ...overrides,
 });
 
+const collectionsRepository = () => createOfflineRepository<CollectionRow>("recipe_collections");
+
 /** Réplique la logique de seed idempotente de `useCollections.ts` (vérifie le LOCAL avant de semer). */
 async function seedDefaultCollectionsIfEmpty(
-  repo: ReturnType<typeof createOfflineRepository<CollectionRow>>,
+  repo: ReturnType<typeof collectionsRepository>,
   userId: string,
 ): Promise<void> {
   const local = await repo.list(userId);

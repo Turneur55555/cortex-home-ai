@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
@@ -27,12 +27,6 @@ export type DbCatalogRow = {
   owned?: boolean;
 };
 
-/**
- * Le catalogue personnel n'est pas encore présent dans `types.ts` (régénéré
- * depuis la base, cf. docs/architecture/supabase-types-source-of-truth.md).
- * On passe donc par l'échappatoire `db` prévue par le projet — même client,
- * même session, même RLS — plutôt que d'éditer `types.ts` à la main.
- */
 const USER_CATALOG_TABLE = "user_exercise_reference";
 
 const CACHE_KEY = ["fitness", "exercise-catalog"] as const;

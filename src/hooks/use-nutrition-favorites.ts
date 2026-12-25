@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
@@ -9,25 +10,14 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 // Offline-first (cf. src/lib/offline/) : premier module migré vers le
 // repository générique — lecture/écriture toujours locales (IndexedDB)
 // d'abord, synchronisation vers Supabase en arrière-plan via la sync queue.
-export type NutritionFavorite = {
-  id: string;
-  user_id: string;
-  name: string;
-  meal: string | null;
-  calories: number | null;
-  proteins: number | null;
-  carbs: number | null;
-  fats: number | null;
-  created_at: string;
-  updated_at: string;
-};
+export type NutritionFavorite = Tables<"nutrition_favorites">;
 
 type NewFavorite = Pick<
   NutritionFavorite,
   "name" | "meal" | "calories" | "proteins" | "carbs" | "fats"
 >;
 
-const favoritesRepo = createOfflineRepository<NutritionFavorite>("nutrition_favorites");
+const favoritesRepo = createOfflineRepository("nutrition_favorites");
 
 const FAVORITES_KEY = ["nutrition_favorites"] as const;
 

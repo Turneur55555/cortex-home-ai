@@ -1,17 +1,12 @@
-import { useMemo, useState } from "react";
-import { addDays, format, startOfWeek } from "date-fns";
+import { useMemo,useState } from "react";
+import { addDays,format,startOfWeek } from "date-fns";
 import { fr } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, Loader2, ShoppingCart, Trash2 } from "lucide-react";
-import { FullscreenSheet as Sheet, SubmitButton } from "@/components/shared/FormComponents";
+import { ChevronLeft,ChevronRight,Loader2,ShoppingCart,Trash2 } from "lucide-react";
+import { FullscreenSheet as Sheet,SubmitButton } from "@/components/shared/FormComponents";
 import { useRecipes } from "@/hooks/useRecipes";
-import {
-  useMealPlan,
-  useAddMealPlanEntry,
-  useDeleteMealPlanEntry,
-  useGenerateShoppingList,
-  useSaveShoppingList,
-} from "@/hooks/useMealPlan";
-import { MEAL_LABELS, type MealSlug } from "@/lib/nutrition/meals";
+import { useMealPlan,useAddMealPlanEntry,useDeleteMealPlanEntry } from "@/hooks/useMealPlan";
+import { useMealPlanShoppingPreview,useSaveShoppingList } from "@/hooks/useShoppingList";
+import { MEAL_LABELS,type MealSlug } from "@/lib/nutrition/meals";
 import { MealSelect } from "@/components/fitness/MealSelect";
 
 /**
@@ -40,9 +35,8 @@ export function MealPlanSheet({ onClose }: { onClose: () => void }) {
   const deleteEntry = useDeleteMealPlanEntry();
 
   const [showShopping, setShowShopping] = useState(false);
-  const shopping = useGenerateShoppingList(
-    showShopping ? startStr : null,
-    showShopping ? endStr : null,
+  const shopping = useMealPlanShoppingPreview(
+    showShopping ? { start: startStr, end: endStr } : null,
   );
   const saveShopping = useSaveShoppingList();
 
@@ -192,7 +186,7 @@ export function MealPlanSheet({ onClose }: { onClose: () => void }) {
                         {(MEAL_LABELS as Record<string, string>)[e.meal] ?? e.meal}
                       </span>
                       <span className="flex-1 truncate">
-                        {e.recipes?.name ?? e.custom_name ?? "Repas"}
+                        {e.recipe?.name ?? e.custom_name ?? "Repas"}
                         {e.servings > 1 ? ` ×${e.servings}` : ""}
                       </span>
                       <button
@@ -240,12 +234,12 @@ export function MealPlanSheet({ onClose }: { onClose: () => void }) {
                 <div className="space-y-1.5">
                   {(shopping.data ?? []).map((l) => (
                     <div
-                      key={(l.itemId ?? l.name) + l.unit}
+                      key={l.name + l.unit}
                       className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-1.5 text-sm"
                     >
                       <span>{l.name}</span>
                       <span className="text-xs font-semibold text-primary">
-                        {l.toBuy}
+                        {l.quantity}
                         {l.unit ? ` ${l.unit}` : ""}
                       </span>
                     </div>

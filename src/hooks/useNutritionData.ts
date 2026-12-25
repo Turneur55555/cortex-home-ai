@@ -1,13 +1,12 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
-import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
+import type { Tables,TablesInsert,TablesUpdate } from "@/integrations/supabase/types";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-
 
 /**
  * CRUD du Journal Nutrition (react-query) — offline-first (cf.
@@ -20,21 +19,10 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * localement, la FK réelle se vérifie côté serveur à la synchronisation.
  */
 
-/**
- * Colonnes présentes en base (projet bcwfvpwxzlmkxobvbtzp) mais absentes du
- * `types.ts` généré (dérive documentée, cf. src/integrations/supabase/db.ts).
- */
-type NutritionRow = Tables<"nutrition"> & {
-  updated_at?: string;
-  recipe_id?: string | null;
-};
+type NutritionRow = Tables<"nutrition">;
+type NutritionInsert = Omit<TablesInsert<"nutrition">, "user_id">;
 
-/** Insert journal nutrition — `recipe_id` inclus (voir NutritionRow). */
-type NutritionInsert = Omit<TablesInsert<"nutrition">, "user_id"> & {
-  recipe_id?: string | null;
-};
-
-const nutritionRepo = createOfflineRepository<NutritionRow>("nutrition");
+const nutritionRepo = createOfflineRepository("nutrition");
 
 export function useNutrition(date: string) {
   const { user } = useAuth();
@@ -95,10 +83,7 @@ export function useNutritionRange(startDate: string, endDate: string) {
 export function useAddNutrition() {
   return useUserMutation(
     async (userId, input: NutritionInsert) => {
-      return nutritionRepo.create(
-        userId,
-        input as unknown as Omit<NutritionRow, "id" | "user_id" | "created_at" | "updated_at">,
-      );
+      return nutritionRepo.create(userId, input);
     },
     {
       onSuccess: (_result, vars) => {
@@ -123,19 +108,11 @@ export function useAddNutritionBatch(options: { silent?: boolean } = {}) {
   const qc = useQueryClient();
   const silent = options.silent ?? false;
   return useUserMutation(
-    async (
-      userId,
-      inputs: Array<Omit<TablesInsert<"nutrition">, "user_id">>,
-    ): Promise<NutritionRow[]> => {
+    async (userId, inputs: NutritionInsert[]): Promise<NutritionRow[]> => {
       if (inputs.length === 0) return [];
       const created: NutritionRow[] = [];
       for (const input of inputs) {
-        created.push(
-          await nutritionRepo.create(
-            userId,
-            input as unknown as Omit<NutritionRow, "id" | "user_id" | "created_at" | "updated_at">,
-          ),
-        );
+        created.push(await nutritionRepo.create(userId, input));
       }
       return created;
     },
@@ -201,10 +178,7 @@ export function useCopyNutritionDay() {
       if (rows.length === 0) throw new Error("Aucun repas à copier ce jour-là");
       for (const r of rows) {
         const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" } as Omit<
-          NutritionRow,
-          "id" | "user_id" | "created_at" | "updated_at"
-        >);
+        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" });
       }
       return rows.length;
     },
@@ -242,10 +216,7 @@ export function useCopyNutritionMeal() {
       if (rows.length === 0) throw new Error("Aucun aliment à copier pour ce repas");
       for (const r of rows) {
         const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" } as Omit<
-          NutritionRow,
-          "id" | "user_id" | "created_at" | "updated_at"
-        >);
+        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" });
       }
       return rows.length;
     },

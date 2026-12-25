@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import type { FoodSuggestion } from "@/services/foodSuggestion";
@@ -11,22 +12,9 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * lecture locale (IndexedDB) d'abord, rafraîchie depuis Supabase si en ligne.
  */
 
-interface CustomFoodRow {
-  id: string;
-  user_id: string;
-  food_id: string | null;
-  name: string;
-  brand: string | null;
-  calories: number | null;
-  proteins: number | null;
-  carbs: number | null;
-  fats: number | null;
-  default_serving_grams: number | null;
-  created_at: string;
-  updated_at: string;
-}
+type CustomFoodRow = Tables<"food_custom_foods">;
 
-export const customFoodsRepo = createOfflineRepository<CustomFoodRow>("food_custom_foods");
+export const customFoodsRepo = createOfflineRepository("food_custom_foods");
 
 export function useCustomFoods() {
   const { user } = useAuth();

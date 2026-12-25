@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import type {
-  CalorieStrategyGoal,
-  FatLossRate,
-  MuscleGainRate,
+CalorieStrategyGoal,
+FatLossRate,
+MuscleGainRate,
 } from "@/lib/fitness/calorieStrategy";
-import { isKnownBodyFatMethod, type BodyFatMethod } from "@/lib/fitness/bodyComposition";
+import { isKnownBodyFatMethod,type BodyFatMethod } from "@/lib/fitness/bodyComposition";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
@@ -21,25 +22,9 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * trouvé dans le store local avant de créer le nouveau, sans appel réseau.
  */
 
-interface PhysicalGoalRow {
-  id: string;
-  user_id: string;
-  goal: string;
-  target_rate: string | null;
-  started_at: string;
-  starting_weight_kg: number | null;
-  starting_body_fat_percent: number | null;
-  starting_body_fat_method: string | null;
-  starting_lean_mass_kg: number | null;
-  target_weight_kg: number | null;
-  target_body_fat_percent: number | null;
-  status: string;
-  created_at: string;
-  updated_at: string;
-  completed_at: string | null;
-}
+type PhysicalGoalRow = Tables<"physical_goals">;
 
-const physicalGoalsRepo = createOfflineRepository<PhysicalGoalRow>("physical_goals");
+const physicalGoalsRepo = createOfflineRepository("physical_goals");
 
 interface PhysicalGoal {
   id: string;

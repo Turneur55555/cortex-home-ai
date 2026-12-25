@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows, fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
+import { fetchAllRows,fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 
 // ============================================================
@@ -121,11 +121,7 @@ export async function fetchCatalogMediaMap(): Promise<Map<string, CatalogMediaEn
   // `order("id")` : ordre TOTAL, sans lequel deux pages successives peuvent
   // doublonner une ligne et en omettre une autre.
   const rows = await fetchAllRows<MediaSelectRow>(
-    () =>
-      supabase
-        .from("exercise_media")
-        .select(MEDIA_COLUMNS, { count: "exact" })
-        .order("id"),
+    () => supabase.from("exercise_media").select(MEDIA_COLUMNS, { count: "exact" }).order("id"),
     { label: "exercise_media" },
   );
   return toMediaMap(rows);

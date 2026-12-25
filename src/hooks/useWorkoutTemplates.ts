@@ -1,4 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
+import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
@@ -6,17 +7,17 @@ import { createOfflineRepository } from "@/lib/offline/repository";
 
 import { resolveExerciseIds } from "@/services/exerciseResolution";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
-import { GENERIC_ACTIVE_KEY, HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
-import { courseOfTemplate, templateSessionShape } from "@/lib/fitness/courses";
+import { GENERIC_ACTIVE_KEY,HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
+import { courseOfTemplate,templateSessionShape } from "@/lib/fitness/courses";
 import { orderedTemplateItems as orderedTemplateItemsPure } from "@/lib/fitness/workoutTemplates";
 import {
-  ACTIVE_KEY,
-  completeWorkout,
-  createExerciseWithSets,
-  createWorkoutSegments,
-  groupByField,
-  refreshAfterCompletion,
-  startActiveWorkout,
+ACTIVE_KEY,
+completeWorkout,
+createExerciseWithSets,
+createWorkoutSegments,
+groupByField,
+refreshAfterCompletion,
+startActiveWorkout,
 } from "@/hooks/use-fitness";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 import { logActivity } from "@/lib/activity";
@@ -43,24 +44,7 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 const TEMPLATES_KEY = ["fitness", "workout_templates"];
 
-interface WorkoutTemplateExerciseRow {
-  id: string;
-  user_id: string;
-  template_id: string;
-  name: string;
-  position: number;
-  superset_group: number | null;
-  default_sets: number | null;
-  default_reps: number | null;
-  default_weight: number | null;
-  notes: string | null;
-  /** Musculation hybride (2026-08-19) — identité Exercise-Central, absente
-   *  jusqu'ici de cette table (résolution par nom seul). Nullable/additif :
-   *  `null` pour tout exercice de modèle créé avant cette migration. */
-  exercise_reference_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+type WorkoutTemplateExerciseRow = Tables<"workout_template_exercises">;
 
 /** Musculation hybride (2026-08-19) — bloc métrique (course/HYROX/cardio)
  *  d'un modèle, pendant de `WorkoutTemplateExerciseRow` pour les blocs.
@@ -69,18 +53,13 @@ interface WorkoutTemplateExerciseRow {
  *  — c'est ce qui permet de reconstruire l'ordre RÉEL (force + blocs
  *  entremêlés) en fusionnant les deux listes, voir `orderedTemplateItems`
  *  (lib/fitness/workoutTemplates.ts). */
-interface WorkoutTemplateSegmentRow {
-  id: string;
-  user_id: string;
-  template_id: string;
-  position: number;
-  label: string;
-  discipline: DisciplineId | null;
+type WorkoutTemplateSegmentRow = Omit<
+  Tables<"workout_template_segments">,
+  "metrics" | "discipline" | "metric_key"
+> & {
   metrics: Record<string, number | string>;
-  exercise_reference_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+  discipline: DisciplineId | null;
+};
 
 export interface WorkoutTemplateRow {
   id: string;
@@ -98,18 +77,7 @@ export interface WorkoutTemplateRow {
   segments: WorkoutTemplateSegmentRow[];
 }
 
-interface TemplateRow {
-  id: string;
-  user_id: string;
-  name: string;
-  icon: string;
-  color: string;
-  source_document_id: string | null;
-  /** Additif (2026-11-04) — absent des lignes locales hydratées avant la migration. */
-  course_key?: string | null;
-  created_at: string;
-  updated_at: string;
-}
+type TemplateRow = Tables<"workout_templates">;
 
 /** Entrée éditable d'un exercice de modèle — utilisée pour créer/mettre à
  *  jour un modèle depuis l'éditeur (position dérivée de l'ordre du tableau). */
@@ -170,10 +138,8 @@ export function orderedTemplateItems(template: WorkoutTemplateRow): TemplateItem
   );
 }
 
-const templatesRepo = createOfflineRepository<TemplateRow>("workout_templates");
-const templateExercisesRepo = createOfflineRepository<WorkoutTemplateExerciseRow>(
-  "workout_template_exercises",
-);
+const templatesRepo = createOfflineRepository("workout_templates");
+const templateExercisesRepo = createOfflineRepository("workout_template_exercises");
 const templateSegmentsRepo = createOfflineRepository<WorkoutTemplateSegmentRow>(
   "workout_template_segments",
 );
