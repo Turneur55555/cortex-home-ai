@@ -65,15 +65,14 @@ export function useNutritionHabitsHistory() {
  */
 export function useNutritionHabits(date: string): {
   habitualMeals: HabitualMeals;
-  typicalGrams: ReadonlyMap<string, number>;
 } {
   const { data } = useNutritionHabitsHistory();
   const habitualMeals = useMemo(
     () => computeHabitualMeals(data ?? [], { excludeDate: date }),
     [data, date],
   );
-  const typicalGrams = useMemo(() => computeTypicalGrams(data ?? []), [data]);
-  return { habitualMeals, typicalGrams };
+
+  return { habitualMeals };
 }
 
 /** Quantités habituelles seules (bibliothèque d'aliments, saisie manuelle). */

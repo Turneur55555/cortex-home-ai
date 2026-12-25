@@ -52,7 +52,7 @@ import { formatTonnage, workoutTonnage } from "@/lib/fitness/strength";
 import { deriveIntensity, formatEstimatedKcal } from "@/lib/fitness/calories";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
 import { estimateSessionCalories } from "@/lib/fitness/eat";
-import { MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
+import { type MuscleId } from "@/lib/fitness/muscleMapping";
 import type { MuscleRecovery } from "@/lib/fitness/recovery";
 import { useLatestBodyWeight } from "@/hooks/useLatestBodyWeight";
 import { useStoredWorkoutAnalysis } from "@/hooks/useWorkoutAnalyses";
@@ -108,9 +108,7 @@ function activationToRecoveryMap(
       id: a.id,
       label: a.label,
       status,
-      lastTrained: null,
       hoursSinceLast: null,
-      recoveryWindowHours: MUSCLE_META[a.id].recoveryHours,
       hoursRemaining: null,
     });
   }

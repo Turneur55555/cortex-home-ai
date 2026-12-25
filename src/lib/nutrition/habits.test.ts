@@ -167,7 +167,6 @@ describe("computeHabitualMeals — l'habitude RÉCENTE prime", () => {
       );
     }
     const habits = computeHabitualMeals(rows);
-    expect(habits.dejeuner?.mealDays).toBe(HABIT_RULES.recentMealDays);
     expect(habits.dejeuner?.items.map((it) => it.entry.name)).toEqual(["Patates douces"]);
   });
 
@@ -178,7 +177,6 @@ describe("computeHabitualMeals — l'habitude RÉCENTE prime", () => {
     const kiwi = computeHabitualMeals(rows).gouter?.items[0];
     expect(kiwi?.key).toBe("kiwi");
     expect(kiwi?.entry.name).toBe("Kiwi");
-    expect(kiwi?.days).toBe(4);
   });
 });
 
@@ -261,7 +259,6 @@ describe("computeHabitualMeals — tes vrais repas du 01 au 05/11/2026 (signalem
 
   it(`ne regarde que les ${HABIT_RULES.recentMealDays} derniers repas`, () => {
     expect(HABIT_RULES.recentMealDays).toBe(5);
-    expect(habits.dejeuner?.mealDays).toBe(5);
   });
 
   it("déjeuner : poulet + riz + HARISSA (« Harissa » et « Harissa (…), préemballée » ne font qu'un)", () => {

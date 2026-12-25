@@ -73,12 +73,10 @@ export const CardioWorkoutEngine: DisciplineEngine = {
   toSessionView(record) {
     const activity = record.metadata?.activity;
     return {
-      title: record.name,
       summaryStats: baseSummaryStats(record, [
         { label: "Activité", value: typeof activity === "string" ? activity : "Cardio" },
       ]),
       segments: segmentsFromMetadata(record),
-      notes: record.notes,
     };
   },
 

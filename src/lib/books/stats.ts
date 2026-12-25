@@ -2,17 +2,13 @@ import type { Book } from "./types";
 
 type ReadingStats = {
   readCount: number;
-  readingCount: number;
-  toReadCount: number;
-  averageRating: number | null;
   totalPages: number;
   byYear: { year: number; count: number }[];
-  topGenres: { genre: string; count: number }[];
 };
 
 export function computeReadingStats(books: readonly Book[]): ReadingStats {
   const read = books.filter((b) => b.status === "read");
-  const rated = read.filter((b) => b.rating != null);
+
   const years = new Map<number, number>();
   const genres = new Map<string, number>();
   for (const b of read) {
@@ -22,17 +18,8 @@ export function computeReadingStats(books: readonly Book[]): ReadingStats {
   }
   return {
     readCount: read.length,
-    readingCount: books.filter((b) => b.status === "reading").length,
-    toReadCount: books.filter((b) => b.status === "to_read").length,
-    averageRating: rated.length
-      ? Math.round((rated.reduce((s, b) => s + (b.rating ?? 0), 0) / rated.length) * 10) / 10
-      : null,
     totalPages: read.reduce((s, b) => s + (b.pages ?? 0), 0),
     byYear: [...years].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year),
-    topGenres: [...genres]
-      .map(([genre, count]) => ({ genre, count }))
-      .sort((a, b) => b.count - a.count || a.genre.localeCompare(b.genre))
-      .slice(0, 3),
   };
 }
 

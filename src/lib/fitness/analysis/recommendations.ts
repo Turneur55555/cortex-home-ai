@@ -6,12 +6,7 @@
 // ============================================================
 
 import type { RecoveryStatus } from "../recovery";
-import type {
-  ComparisonReport,
-  Recommendation,
-  RecommendationType,
-  TrainingObjective,
-} from "./types";
+import type { ComparisonReport, Recommendation, TrainingObjective } from "./types";
 
 interface RecommendationInput {
   comparison: ComparisonReport;
@@ -44,13 +39,8 @@ function targetRepRange(objective: TrainingObjective): [number, number] {
   }
 }
 
-function mk(
-  type: RecommendationType,
-  priority: 1 | 2 | 3,
-  text: string,
-  rationale: string,
-): Recommendation {
-  return { type, priority, text, rationale };
+function mk(priority: 1 | 2 | 3, text: string, rationale: string): Recommendation {
+  return { priority, text, rationale };
 }
 
 /**
@@ -70,7 +60,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
   if (anyFatigued) {
     recs.push(
       mk(
-        "recuperer",
         1,
         "Laisse plus de récupération avant de recharger cet exercice.",
         "Un ou plusieurs muscles moteurs sont encore fatigués (<48 h). Reprogrammer trop tôt limite la surcharge et augmente le risque de régression.",
@@ -82,7 +71,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
   if (comparison.state === "regression") {
     recs.push(
       mk(
-        "ameliorer_technique",
         1,
         "Reviens à une charge maîtrisée et soigne l'exécution avant de repousser.",
         "La dernière séance est en recul : consolider la technique et le tempo sécurise la reprise de progression plutôt que de forcer la charge.",
@@ -95,7 +83,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     if (avgReps != null && avgReps >= maxReps) {
       recs.push(
         mk(
-          "augmenter_charge",
           1,
           `Augmente la charge (+2,5 kg) et vise à nouveau ${minReps}-${maxReps} reps.`,
           `Tu tournes autour de ${Math.round(avgReps)} reps, au-dessus de ta plage cible (${minReps}-${maxReps}) : la charge est devenue le facteur limitant.`,
@@ -104,7 +91,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     } else if (avgReps != null && avgReps < minReps) {
       recs.push(
         mk(
-          "augmenter_reps",
           1,
           `Ajoute 1-2 répétitions pour revenir dans la plage ${minReps}-${maxReps}.`,
           `Tu es sous ta plage cible (${Math.round(avgReps)} < ${minReps} reps) pour un objectif « ${objective} » : gagner des reps avant d'ajouter de la charge.`,
@@ -113,7 +99,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     } else {
       recs.push(
         mk(
-          "ralentir_excentrique",
           2,
           "Ralentis la phase excentrique (3-4 s) pour créer une nouvelle contrainte.",
           "Charge et volume stables : augmenter le temps sous tension relance le stimulus sans changer la charge.",
@@ -121,7 +106,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
       );
       recs.push(
         mk(
-          "modifier_amplitude",
           2,
           "Travaille en amplitude complète (ou ajoute une pause en bas).",
           "Une amplitude plus grande ou une pause augmente la difficulté à charge égale et rompt la stagnation.",
@@ -134,7 +118,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
   if (lastSetCount > 0 && lastSetCount < 3 && !anyFatigued) {
     recs.push(
       mk(
-        "ajouter_serie",
         2,
         "Ajoute une série de travail (viser 3-4 séries).",
         `Seulement ${lastSetCount} série(s) sur la dernière séance : monter le volume est le levier le plus simple pour progresser.`,
@@ -147,7 +130,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     if (avgReps != null && avgReps >= maxReps) {
       recs.push(
         mk(
-          "augmenter_charge",
           2,
           "Continue la surcharge : +2,5 kg à la prochaine séance.",
           "Tu progresses en haut de ta plage de reps : passer à la charge supérieure entretient l'adaptation.",
@@ -156,7 +138,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     } else {
       recs.push(
         mk(
-          "augmenter_reps",
           2,
           "Ajoute une répétition par série tant que la barre monte.",
           "La progression est en cours : capitaliser en ajoutant des répétitions avant de monter la charge.",
@@ -169,7 +150,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
   if (sessionCount >= 2 && sessionCount < 6 && !anyFatigued && comparison.state !== "regression") {
     recs.push(
       mk(
-        "augmenter_frequence",
         3,
         "Tu peux travailler cet exercice un peu plus souvent.",
         "Historique encore court et muscles moteurs récupérés : une fréquence légèrement plus élevée accélère l'apprentissage moteur et la progression.",
@@ -181,7 +161,6 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
   if (recs.length === 0) {
     recs.push(
       mk(
-        "augmenter_charge",
         2,
         "Applique la surcharge progressive : vise une répétition ou 2,5 kg de plus la prochaine fois.",
         "Le principe de surcharge progressive reste le moteur de toute progression durable.",

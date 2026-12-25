@@ -56,7 +56,6 @@ import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import { useAuth } from "@/hooks/use-auth";
 import { toRankState } from "@/hooks/useExerciseProgression";
 import { localDateYMD } from "@/lib/dates";
-import { DEFAULT_RANK_ENGINE_CONFIG } from "@/lib/fitness/rank/config";
 import {
   describeNextRank,
   detectSessionHighlight,
@@ -66,7 +65,10 @@ import {
   type ExerciseLiveSnapshot,
   type LiveRank,
 } from "@/lib/fitness/rank/liveRank";
-import type { SessionInput, SessionSetInput } from "@/lib/fitness/rank/types";
+import type {
+  SessionInput,
+  SessionSetInput,
+} from "../../../supabase/functions/_shared/rankEngine.ts";
 import type { RankState } from "@/lib/fitness/exerciseRanks";
 import { loadSeenRankTier, saveSeenRankTier } from "@/lib/fitness/rpg/rankUpSeen";
 import { RankUpOverlay } from "./RankUpOverlay";
@@ -274,7 +276,6 @@ export function ActiveWorkoutView({
         continue;
       }
       const value = evaluateLiveRank({
-        config: DEFAULT_RANK_ENGINE_CONFIG,
         exerciseName: name,
         history,
         currentSets: sets,

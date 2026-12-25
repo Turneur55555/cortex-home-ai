@@ -2,23 +2,7 @@
  * Force / volume primitives (domaine pur, zéro React).
  */
 
-/**
- * 1RM estimé via la formule d'Epley:
- *   1RM = weight * (1 + reps / 30)
- * Retourne null si les entrées sont invalides.
- * Pour reps = 1, retourne weight tel quel.
- */
-export function estimate1RM(
-  weight: number | null | undefined,
-  reps: number | null | undefined,
-): number | null {
-  if (weight == null || reps == null) return null;
-  if (!Number.isFinite(weight) || !Number.isFinite(reps)) return null;
-  if (weight <= 0 || reps <= 0) return null;
-  if (reps === 1) return Math.round(weight * 10) / 10;
-  const oneRm = weight * (1 + reps / 30);
-  return Math.round(oneRm * 10) / 10;
-}
+export { estimate1RM } from "../../../supabase/functions/_shared/rankEngine.ts";
 
 /**
  * Tonnage d'un set: sets * reps * weight (kg).

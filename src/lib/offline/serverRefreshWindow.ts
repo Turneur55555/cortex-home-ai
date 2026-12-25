@@ -34,7 +34,7 @@ interface ServerRefreshGate {
    * concurrents partagent le MÊME aller-retour (déduplication en vol) : les 4
    * queries montées pendant une séance ne déclenchent qu'un seul refresh.
    */
-  run(key: string, task: () => Promise<void>, options?: { force?: boolean }): Promise<void>;
+  run(key: string, task: () => Promise<void>): Promise<void>;
   /** Rouvre la fenêtre — la prochaine exécution ira réellement au serveur. */
   markStale(key?: string): void;
   /** Remise à zéro complète (tests). */
@@ -50,14 +50,12 @@ export function createServerRefreshGate(options: {
   const inFlight = new Map<string, Promise<void>>();
 
   return {
-    async run(key, task, runOptions) {
+    async run(key, task) {
       const pending = inFlight.get(key);
       if (pending) return pending;
 
-      if (!runOptions?.force) {
-        const last = lastSuccessAt.get(key);
-        if (last != null && now() - last < options.windowMs) return;
-      }
+      const last = lastSuccessAt.get(key);
+      if (last != null && now() - last < options.windowMs) return;
 
       const promise = (async () => {
         try {

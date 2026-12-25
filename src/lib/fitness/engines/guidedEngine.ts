@@ -30,10 +30,8 @@ export const GuidedActivityEngine: DisciplineEngine = {
       extra.push({ label: "Récupération conseillée", value: `~${recoveryHoursEstimate} h` });
     }
     return {
-      title: record.name,
       summaryStats: baseSummaryStats(record, extra),
       segments: segmentsFromMetadata(record),
-      notes: record.notes,
     };
   },
 

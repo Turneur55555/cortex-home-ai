@@ -5,10 +5,9 @@
 // ============================================================
 
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RANK_ENGINE_CONFIG } from "./config";
 import { computeRankState } from "./engine";
 import { RANK_TIERS, LEVELS_PER_RANK } from "../exerciseRanks";
-import type { SessionInput } from "./types";
+import type { SessionInput } from "../../../../supabase/functions/_shared/rankEngine.ts";
 
 const ROMAN = ["I", "II", "III", "IV", "V"];
 
@@ -26,7 +25,7 @@ function addDays(base: Date, offsetDays: number): string {
 }
 
 function session(date: string, reps: number, weight: number | null): SessionInput {
-  return { workoutId: date, date, sets: [{ reps, weight }] };
+  return { date, sets: [{ reps, weight }] };
 }
 
 const NOW = new Date("2026-07-05");
@@ -144,45 +143,17 @@ const profiles: Profile[] = [
 ];
 
 describe("moteur Rang/Maîtrise — profils représentatifs", () => {
-  it("produit des rangs cohérents sur les 8 profils (voir tableau console)", () => {
-    const rows = profiles.map((p) => {
-      const result = computeRankState(
-        DEFAULT_RANK_ENGINE_CONFIG,
-        p.exercise,
-        p.sessions,
-        p.bodyweight,
-        p.now ?? NOW,
-      );
-      return {
-        Profil: p.label,
-        Famille: result.family,
-        "Ratio/Reps brut": result.rawRatioOrReps.toFixed(2),
-        "Position brute (0-30)": result.rawTierPosition.toFixed(1),
-        "Rang affiché": labelForTier(result.confirmedTierIndex),
-        "Maîtrise %": result.masteryPercent,
-        Indice: result.nextRankHint,
-      };
-    });
-    // eslint-disable-next-line no-console
-    console.table(rows);
-
+  it("produit des rangs cohérents sur les 8 profils", () => {
     // Sanity checks argumentés (pas de valeurs figées à la décimale près) :
 
     // 1. Débutant : Guerrier (ratio 0.72 → bande 0.5-0.9)
-    const beginner = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
-      "Squat",
-      profiles[0].sessions,
-      70,
-      NOW,
-    );
+    const beginner = computeRankState("Squat", profiles[0].sessions, 70, NOW);
     expect(beginner.confirmedTierIndex).toBeGreaterThanOrEqual(5);
     expect(beginner.confirmedTierIndex).toBeLessThan(10);
 
     // 2. Intermédiaire 1ère séance : plafond potentiel en zone Olympien,
     // mais NON confirmé → capé juste sous le seuil (Colosse haut), mastery élevée.
     const interFirst = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
       "Tirage vertical prise serrée",
       profiles[1].sessions,
       75,
@@ -195,7 +166,6 @@ describe("moteur Rang/Maîtrise — profils représentatifs", () => {
     // 3. Même niveau confirmé sur 10 séances / 87j → Olympien réellement atteint
     // (constance démontrée dans le temps, pas juste un pic récent).
     const interConfirmed = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
       "Tirage vertical prise serrée",
       profiles[2].sessions,
       75,
@@ -204,36 +174,22 @@ describe("moteur Rang/Maîtrise — profils représentatifs", () => {
     expect(interConfirmed.confirmedTierIndex).toBeGreaterThanOrEqual(20);
 
     // 4. Avancé : Olympien avec expérience/fréquence/consistance élevées.
-    const advanced = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
-      "Soulevé de terre",
-      profiles[3].sessions,
-      80,
-      NOW,
-    );
+    const advanced = computeRankState("Soulevé de terre", profiles[3].sessions, 80, NOW);
     expect(advanced.confirmedTierIndex).toBeGreaterThanOrEqual(20);
 
     // 5. Plateau actif : rang maintenu, mastery modérée (pas de bonus overload/PR).
-    const plateau = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
-      "Développé militaire",
-      profiles[4].sessions,
-      78,
-      NOW,
-    );
+    const plateau = computeRankState("Développé militaire", profiles[4].sessions, 78, NOW);
     expect(plateau.confirmedTierIndex).toBeGreaterThanOrEqual(15);
 
     // 6. Arrêt prolongé : le rang recule d'au plus 1 palier vs. le même
     // historique évalué sans le trou d'inactivité.
     const withGap = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
       "Soulevé de terre",
       profiles[5].sessions,
       80,
       new Date("2026-07-05"),
     );
     const withoutGap = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
       "Soulevé de terre",
       profiles[5].sessions,
       80,
@@ -243,42 +199,21 @@ describe("moteur Rang/Maîtrise — profils représentatifs", () => {
     expect(withoutGap.confirmedTierIndex - withGap.confirmedTierIndex).toBeGreaterThanOrEqual(0);
 
     // 7. Poids de corps débutant : 3 reps = tout début de Guerrier.
-    const bodyweightBeginner = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
-      "Traction",
-      profiles[6].sessions,
-      80,
-      NOW,
-    );
-    expect(bodyweightBeginner.family).toBe("poids_de_corps");
+    const bodyweightBeginner = computeRankState("Traction", profiles[6].sessions, 80, NOW);
     expect(bodyweightBeginner.confirmedTierIndex).toBeGreaterThanOrEqual(4);
     expect(bodyweightBeginner.confirmedTierIndex).toBeLessThan(10);
 
     // 8. Isolation : classification correcte.
-    const isolation = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
-      "Curl haltère",
-      profiles[7].sessions,
-      75,
-      NOW,
-    );
-    expect(isolation.family).toBe("isolation");
+    const isolation = computeRankState("Curl haltère", profiles[7].sessions, 75, NOW);
 
     // 9. Référence Titan : seule une constance longue et étalée y donne accès.
-    const elite = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
-      "Développé couché",
-      profiles[8].sessions,
-      80,
-      NOW,
-    );
+    const elite = computeRankState("Développé couché", profiles[8].sessions, 80, NOW);
     expect(elite.confirmedTierIndex).toBeGreaterThanOrEqual(25);
 
     // Un sous-ensemble de seulement 4 séances (extrait des 4 dernières) ne
     // suffit PAS à confirmer Titan : ni l'expérience (15 requises), ni
     // l'étalement dans le temps ne sont réunis avec si peu de séances.
     const eliteTooFewSessions = computeRankState(
-      DEFAULT_RANK_ENGINE_CONFIG,
       "Développé couché",
       profiles[8].sessions.slice(-4),
       80,

@@ -537,7 +537,6 @@ async function applyOperation(
           entity,
           baseUpdatedAt: op.baseUpdatedAt,
           serverUpdatedAt: serverRow.updated_at ?? "",
-          serverData: serverRow,
         });
         if (conflict) {
           await markConflict({ op, entity, serverRow, reason: "updated_at_mismatch" });
@@ -569,7 +568,6 @@ async function applyOperation(
           entity,
           baseUpdatedAt: op.baseUpdatedAt,
           serverUpdatedAt: serverRow.updated_at ?? "",
-          serverData: serverRow,
         });
         if (conflict) {
           await markConflict({ op, entity, serverRow, reason: "updated_at_mismatch" });

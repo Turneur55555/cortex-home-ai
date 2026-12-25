@@ -52,7 +52,6 @@ function orderedContributions(
         role,
         solicitation: baseSolicitationForRole(role),
         recovery: rec?.status ?? "unknown",
-        hoursRemaining: rec?.hoursRemaining ?? null,
       });
     }
   };
@@ -123,7 +122,6 @@ export function analyzeExercise(input: AnalyzeInput): ExerciseAnalysis {
   });
   const relevance = computeRelevance({
     exerciseName,
-    roles,
     objective: profileCtx.objective,
     isGenericModel: isGeneric,
     neglectedPrimary,

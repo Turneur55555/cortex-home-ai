@@ -5,7 +5,7 @@
  *
  * Le Rang est la star de CORTEX, mais il ne bougeait qu'APRÈS la séance : pendant l'effort, la
  * carte d'exercice montrait un fanion figé. Ce module fait tourner le VRAI moteur de rang
- * (`computeRankState`, même règle que le serveur — cf. `rankEngine.sql-parity.test.ts`) sur
+ * (`computeRankState`, même moteur que le serveur) sur
  * l'historique PLUS les séries validées du jour, pour dire deux choses :
  *
  * 1. **où tu en es maintenant** : le grade avec les séries déjà cochées, et s'il vient de
@@ -20,9 +20,13 @@
  * restent arbitrées côté serveur à la clôture (`verifyExerciseRanksForSession`).
  */
 
+import {
+  RANK_CONFIG,
+  classifyExerciseFamily,
+  type SessionInput,
+  type SessionSetInput,
+} from "../../../../supabase/functions/_shared/rankEngine.ts";
 import { computeRankState } from "./engine";
-import { classifyExerciseFamily } from "./familyClassification";
-import type { RankEngineConfig, SessionInput, SessionSetInput } from "./types";
 import { GRADE_NAMES } from "@/lib/fitness/rpg/grade";
 import {
   LEVELS_PER_RANK,
@@ -42,7 +46,7 @@ const NEXT_RANK_MAX_EXTRA_REPS = 40;
 /**
  * Le grade suivant, tel que le moteur le rend atteignable :
  * - `set` : une seule série aujourd'hui suffit (« Glorieux Héros à 85 kg × 10 ») ;
- * - `gate` : Olympien et Titan se CONFIRMENT dans le temps (`config.confirmation.gates`) — on dit
+ * - `gate` : Olympien et Titan se CONFIRMENT dans le temps (`RANK_CONFIG.gates`) — on dit
  *   alors ce qui manque, en faits : expérience, séances au niveau, ou étalement.
  */
 type NextRankTarget =
@@ -78,7 +82,6 @@ export interface LiveRank {
 }
 
 export interface LiveRankInput {
-  config: RankEngineConfig;
   exerciseName: string;
   /** Séances PASSÉES de cet exercice (jamais la séance en cours). */
   history: ReadonlyArray<SessionInput>;
@@ -89,8 +92,6 @@ export interface LiveRankInput {
   today: string;
   now?: Date;
 }
-
-const LIVE_WORKOUT_ID = "__live__";
 
 function usableSets(sets: ReadonlyArray<SessionSetInput>): SessionSetInput[] {
   return sets.filter((s) => typeof s.reps === "number" && Number.isFinite(s.reps) && s.reps > 0);
@@ -114,15 +115,9 @@ function tierWith(
   const sessions: SessionInput[] = [...input.history];
   const usable = usableSets(sets);
   if (usable.length > 0) {
-    sessions.push({ workoutId: LIVE_WORKOUT_ID, date: input.today, sets: usable });
+    sessions.push({ date: input.today, sets: usable });
   }
-  const result = computeRankState(
-    input.config,
-    input.exerciseName,
-    sessions,
-    input.bodyweightKg,
-    input.now,
-  );
+  const result = computeRankState(input.exerciseName, sessions, input.bodyweightKg, input.now);
   return { tierIndex: result.confirmedTierIndex, masteryPercent: result.masteryPercent };
 }
 
@@ -131,9 +126,8 @@ function sessionPosition(input: LiveRankInput, sets: ReadonlyArray<SessionSetInp
   const usable = usableSets(sets);
   if (usable.length === 0) return 0;
   return computeRankState(
-    input.config,
     input.exerciseName,
-    [{ workoutId: LIVE_WORKOUT_ID, date: input.today, sets: usable }],
+    [{ date: input.today, sets: usable }],
     input.bodyweightKg,
     input.now,
   ).rawTierPosition;
@@ -154,7 +148,7 @@ function searchSpace(input: LiveRankInput): SearchSpace | null {
     heaviestSet(lastSession?.sets ?? [])?.weight ?? 0,
   );
   const family = classifyExerciseFamily(input.exerciseName);
-  const repsBased = input.config.familyStandards[family].unit === "reps";
+  const repsBased = RANK_CONFIG.familyStandards[family].unit === "reps";
   return { reps: reference.reps, knownTop, repsBased };
 }
 
@@ -208,14 +202,14 @@ function findNextTarget(input: LiveRankInput, currentTier: number): NextRankTarg
   }
 
   // 2. Sinon, le grade suivant est-il retenu par une confirmation (Olympien, Titan) ?
-  const gate = [...input.config.confirmation.gates]
+  const gate = [...RANK_CONFIG.gates]
     .sort((a, b) => b.fromTierIndex - a.fromTierIndex)
     .find((g) => g.fromTierIndex <= nextTier);
   if (!gate) return null;
 
   const sessions: SessionInput[] = [...input.history];
   if (current.length > 0) {
-    sessions.push({ workoutId: LIVE_WORKOUT_ID, date: input.today, sets: current });
+    sessions.push({ date: input.today, sets: current });
   }
   const sorted = sessions
     .filter((s) => usableSets(s.sets).length > 0)
@@ -312,7 +306,7 @@ export function rankHistoryByExercise(
       if (sets.length === 0) continue;
       const key = identityKey({ name: ex.name, exercise_reference_id: ex.exercise_reference_id });
       const list = byKey.get(key) ?? [];
-      list.push({ workoutId: w.id, date: w.date, sets });
+      list.push({ date: w.date, sets });
       byKey.set(key, list);
     }
   }

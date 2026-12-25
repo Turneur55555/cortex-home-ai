@@ -6,18 +6,14 @@ import { supabase } from "@/integrations/supabase/client";
 export interface FoodResult {
   id: string;
   source: "icortex" | "usda" | "custom";
-  source_id?: string;
   name: string;
   brand?: string;
-  category?: string;
   image_url?: string;
   /** /100g */
   calories: number | null;
   proteins: number | null;
   carbs: number | null;
   fats: number | null;
-  fiber?: number | null;
-  barcode?: string;
   /** Compat OFF (BarcodeScannerSheet, computeMacros) */
   nutriments?: {
     "energy-kcal_100g"?: number;
@@ -27,7 +23,6 @@ export interface FoodResult {
     fiber_100g?: number;
   };
   quality_score?: number;
-  confidence_score?: number;
   default_serving?: { label: string; unit: string; quantity: number; grams: number } | null;
 }
 

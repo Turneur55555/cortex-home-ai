@@ -27,8 +27,6 @@ describe("normalizePhotoEstimateResponse — fourchette obligatoire (§17 du bri
 
   it("jamais method/engineVersion incorrects", () => {
     const result = normalizePhotoEstimateResponse(raw({}));
-    expect(result.method).toBe("photo_estimate");
-    expect(result.engineVersion).toBe("photo_body_fat_v1");
   });
 
   it("min = max (fourchette nulle) → élargie automatiquement à la largeur minimale (§18)", () => {

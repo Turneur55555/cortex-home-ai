@@ -139,10 +139,8 @@ export function computeFormScore(
     body_fat: number | null;
     muscle_mass: number | null;
   }>,
-): { score: number; consistency: number; bodyFat: number; muscle: number } {
-  if (!rows || rows.length === 0) {
-    return { score: 0, consistency: 0, bodyFat: 0, muscle: 0 };
-  }
+): number {
+  if (rows.length === 0) return 0;
 
   // 1) Consistency: nombre de semaines (sur 4) avec au moins une mesure (40 pts max)
   const now = new Date();
@@ -184,10 +182,5 @@ export function computeFormScore(
     muscle = mmRecent > mmOld ? 30 : mmRecent === mmOld ? 15 : 5;
   }
 
-  return {
-    score: Math.round(consistency + bodyFat + muscle),
-    consistency,
-    bodyFat,
-    muscle,
-  };
+  return Math.round(consistency + bodyFat + muscle);
 }

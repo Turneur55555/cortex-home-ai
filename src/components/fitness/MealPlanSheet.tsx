@@ -1,12 +1,12 @@
-import { useMemo,useState } from "react";
-import { addDays,format,startOfWeek } from "date-fns";
+import { useMemo, useState } from "react";
+import { addDays, format, startOfWeek } from "date-fns";
 import { fr } from "date-fns/locale";
-import { ChevronLeft,ChevronRight,Loader2,ShoppingCart,Trash2 } from "lucide-react";
-import { FullscreenSheet as Sheet,SubmitButton } from "@/components/shared/FormComponents";
+import { ChevronLeft, ChevronRight, Loader2, ShoppingCart, Trash2 } from "lucide-react";
+import { FullscreenSheet as Sheet, SubmitButton } from "@/components/shared/FormComponents";
 import { useRecipes } from "@/hooks/useRecipes";
-import { useMealPlan,useAddMealPlanEntry,useDeleteMealPlanEntry } from "@/hooks/useMealPlan";
-import { useMealPlanShoppingPreview,useSaveShoppingList } from "@/hooks/useShoppingList";
-import { MEAL_LABELS,type MealSlug } from "@/lib/nutrition/meals";
+import { useMealPlan, useAddMealPlanEntry, useDeleteMealPlanEntry } from "@/hooks/useMealPlan";
+import { useMealPlanShoppingPreview, useSaveShoppingList } from "@/hooks/useShoppingList";
+import { MEAL_LABELS, type MealSlug } from "@/lib/nutrition/meals";
 import { MealSelect } from "@/components/fitness/MealSelect";
 
 /**

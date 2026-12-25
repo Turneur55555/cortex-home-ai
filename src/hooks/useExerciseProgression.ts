@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { useExerciseSetHistory } from "@/hooks/useExerciseSetHistory";
 import { useBodyMeasurements } from "@/hooks/useBodyTracking";
-import { computeRankState, computeSessionMetrics } from "@/lib/fitness/rank/engine";
-import { DEFAULT_RANK_ENGINE_CONFIG } from "@/lib/fitness/rank/config";
+import { computeRankState } from "@/lib/fitness/rank/engine";
+import { computeSessionMetrics } from "../../supabase/functions/_shared/rankEngine.ts";
 import {
   RANK_TIERS,
   LEVELS_PER_RANK,
@@ -10,7 +10,6 @@ import {
   type RankState,
 } from "@/lib/fitness/exerciseRanks";
 
-const ROMAN = ["I", "II", "III", "IV", "V"];
 /** Poids de corps utilisé tant que l'utilisateur n'en a renseigné aucun. */
 const DEFAULT_BODYWEIGHT_KG = 75;
 
@@ -22,12 +21,7 @@ export function toRankState(confirmedTierIndex: number, masteryPercent: number):
     tierIndex: idx,
     rank,
     levelInRank,
-    romanLevel: ROMAN[levelInRank - 1],
-    fullName: `${rank.label} ${ROMAN[levelInRank - 1]}`,
     xp: masteryPercent,
-    currentTierXp: masteryPercent,
-    nextTierXp: 100,
-    xpToNext: Math.max(0, 100 - masteryPercent),
     progress: masteryPercent / 100,
     isMax: idx >= TOTAL_TIERS - 1,
   };
@@ -90,9 +84,7 @@ export function useExerciseProgression(
     // sur le tier 0 ("Mortel") comme s'il n'y avait vraiment aucune séance.
     // On ne calcule donc le rang qu'une fois le chargement terminé.
     const result =
-      !loading && exerciseName
-        ? computeRankState(DEFAULT_RANK_ENGINE_CONFIG, exerciseName, sessions, bodyweightKg)
-        : null;
+      !loading && exerciseName ? computeRankState(exerciseName, sessions, bodyweightKg) : null;
 
     return {
       isLoading: loading,

@@ -75,8 +75,6 @@ export interface MuscleContribution {
   solicitation: number;
   /** État de récupération courant (issu du module Corps / recovery map). */
   recovery: RecoveryStatus;
-  /** Heures restantes avant récupération complète (null si inconnu). */
-  hoursRemaining: number | null;
 }
 
 // ── Impact physique ─────────────────────────────────────────────────────────
@@ -122,7 +120,6 @@ export type RecommendationType =
   | "recuperer";
 
 export interface Recommendation {
-  type: RecommendationType;
   /** Priorité 1 (haute) → 3 (basse), pour le tri. */
   priority: 1 | 2 | 3;
   text: string;
@@ -132,18 +129,9 @@ export interface Recommendation {
 
 // ── Déséquilibres ───────────────────────────────────────────────────────────
 
-type ImbalanceType =
-  | "muscle_neglige"
-  | "chaine_sous_volume"
-  | "progression_insuffisante"
-  | "recuperation_incomplete"
-  | "push_pull"
-  | "haut_bas";
-
 type Severity = "info" | "warning" | "alert";
 
 export interface Imbalance {
-  type: ImbalanceType;
   severity: Severity;
   text: string;
   recommendation: string;
@@ -164,7 +152,6 @@ export interface RelevanceScore {
   /** Entier 1..5 (nombre d'étoiles pleines). */
   stars: number;
   label: RelevanceLabel;
-  reasons: string[];
 }
 
 // ── Fiche d'analyse complète ────────────────────────────────────────────────

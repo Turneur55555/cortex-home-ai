@@ -92,8 +92,6 @@ export interface AdaptiveTdeeCalibrationResult {
   appliedCorrectionKcal: number;
   /** `true` si |rawDeltaKcal|/modeledTdeeKcal dépasse DIVERGENCE_SUSPECT_PERCENT. */
   divergenceSuspected: boolean;
-  /** Confiance de l'observation utilisée (pass-through de la Phase 3A) — `null` si non applicable. */
-  confidence: AdaptiveTdeeConfidence | null;
   /** Explication courte, humaine, de l'état et de la correction retenue. */
   reason: string;
 }
@@ -143,7 +141,6 @@ export function computeAdaptiveTdeeCalibration(
       rawDeltaKcal: null,
       appliedCorrectionKcal: 0,
       divergenceSuspected: false,
-      confidence: null,
       reason:
         "TDEE modélisé indisponible — impossible de produire un TDEE adaptatif sans cette ancre.",
     };
@@ -166,7 +163,6 @@ export function computeAdaptiveTdeeCalibration(
       rawDeltaKcal: null,
       appliedCorrectionKcal: 0,
       divergenceSuspected: false,
-      confidence: null,
       reason:
         "Pas encore assez de données observées — le TDEE adaptatif reste égal au TDEE modélisé (modèle initial).",
     };
@@ -207,7 +203,6 @@ export function computeAdaptiveTdeeCalibration(
     rawDeltaKcal,
     appliedCorrectionKcal,
     divergenceSuspected,
-    confidence: input.observedConfidence,
     reason,
   };
 }

@@ -166,11 +166,6 @@ describe("buildWardrobePrefill — seuils de confiance (Phase 4)", () => {
     const prefill = buildWardrobePrefill(makeAnalysis({ category_confidence: 0.1 }));
     expect(prefill.category.value).toBeNull();
   });
-
-  it("expose toujours la description comme simple proposition, jamais comme vérité imposée", () => {
-    const prefill = buildWardrobePrefill(makeAnalysis());
-    expect(prefill.description).toBe("T-shirt noir uni.");
-  });
 });
 
 describe("parseWardrobeAnalysisResponse — fallback manuel sur réponse invalide", () => {

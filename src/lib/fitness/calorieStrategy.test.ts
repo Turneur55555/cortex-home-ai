@@ -20,7 +20,6 @@ const MODEL_ONLY: AdaptiveTdeeCalibrationResult = {
   rawDeltaKcal: null,
   appliedCorrectionKcal: 0,
   divergenceSuspected: false,
-  confidence: null,
   reason: "model_only",
 };
 
@@ -33,7 +32,6 @@ const ADAPTED: AdaptiveTdeeCalibrationResult = {
   rawDeltaKcal: -90,
   appliedCorrectionKcal: -50,
   divergenceSuspected: false,
-  confidence: "high",
   reason: "adapted",
 };
 
@@ -46,7 +44,6 @@ const NO_TDEE: AdaptiveTdeeCalibrationResult = {
   rawDeltaKcal: null,
   appliedCorrectionKcal: 0,
   divergenceSuspected: false,
-  confidence: null,
   reason: "no tdee",
 };
 
@@ -124,7 +121,6 @@ describe("computeCalorieStrategy — maintien", () => {
     expect(result.referenceSource).toBe("modeled");
     expect(result.recommendedCalories).toBe(2500);
     expect(result.dailyDeltaKcal).toBe(0);
-    expect(result.targetRate).toBeNull();
   });
 
   it("utilise le TDEE adaptatif quand une calibration réelle existe — delta = 0", () => {

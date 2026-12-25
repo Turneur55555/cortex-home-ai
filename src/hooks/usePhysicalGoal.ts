@@ -5,11 +5,11 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import type {
-CalorieStrategyGoal,
-FatLossRate,
-MuscleGainRate,
+  CalorieStrategyGoal,
+  FatLossRate,
+  MuscleGainRate,
 } from "@/lib/fitness/calorieStrategy";
-import { isKnownBodyFatMethod,type BodyFatMethod } from "@/lib/fitness/bodyComposition";
+import { type BodyFatMethod } from "@/lib/fitness/bodyComposition";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
@@ -33,13 +33,9 @@ interface PhysicalGoal {
   startedAt: string;
   startingWeightKg: number | null;
   startingBodyFatPercent: number | null;
-  startingBodyFatMethod: BodyFatMethod | null;
-  startingLeanMassKg: number | null;
   targetWeightKg: number | null;
   targetBodyFatPercent: number | null;
   status: "active" | "completed" | "cancelled";
-  createdAt: string;
-  completedAt: string | null;
 }
 
 function isCalorieStrategyGoal(value: unknown): value is CalorieStrategyGoal {
@@ -62,15 +58,9 @@ function mapRow(data: PhysicalGoalRow): PhysicalGoal {
     startedAt: data.started_at,
     startingWeightKg: data.starting_weight_kg,
     startingBodyFatPercent: data.starting_body_fat_percent,
-    startingBodyFatMethod: isKnownBodyFatMethod(data.starting_body_fat_method)
-      ? data.starting_body_fat_method
-      : null,
-    startingLeanMassKg: data.starting_lean_mass_kg,
     targetWeightKg: data.target_weight_kg,
     targetBodyFatPercent: data.target_body_fat_percent,
     status: isPhysicalGoalStatus(data.status) ? data.status : "active",
-    createdAt: data.created_at,
-    completedAt: data.completed_at,
   };
 }
 

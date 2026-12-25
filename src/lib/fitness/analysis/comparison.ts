@@ -14,7 +14,6 @@ export interface SessionLike {
 }
 
 interface SessionSummary {
-  date: string;
   topWeight: number | null;
   topReps: number | null;
   volume: number;
@@ -26,7 +25,6 @@ function summarize(s: SessionLike): SessionSummary {
   const ts = topSet(s.sets);
   const valid = s.sets.filter((x) => x.reps != null && x.weight != null && (x.reps as number) > 0);
   return {
-    date: s.date,
     topWeight: ts?.weight ?? null,
     topReps: ts?.reps ?? null,
     volume: Math.round(setsTonnage(s.sets)),

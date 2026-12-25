@@ -7,7 +7,6 @@
 // n'est décidée ici (le serveur est l'autorité) — on ne fait que présenter.
 // ============================================================
 
-import { characterLevelProgress } from "./characterLevel";
 import { titleProgressForXp, type TitleProgress } from "./titleProgress";
 
 /** Une ligne d'XP versée pour la séance (miroir de la table `xp_events`). */
@@ -73,42 +72,12 @@ export function buildXpBreakdown(events: SessionXpEvent[]): XpBreakdownLine[] {
 export interface LevelTransition {
   xpBefore: number;
   xpAfter: number;
-  levelBefore: number;
-  levelAfter: number;
-  leveledUp: boolean;
-  /** Nombre de niveaux gagnés (≥ 0). */
-  levelsGained: number;
-  /** Progression dans le niveau AVANT la séance, 0..1. */
-  progressBefore: number;
-  /** Progression dans le niveau APRÈS la séance, 0..1. */
-  progressAfter: number;
 }
 
-/**
- * Transition de niveau à partir des compteurs AUTORITATIFS versés côté
- * serveur (`workouts.xp_before/xp_after/level_before/level_after`, migration
- * `20260718120000`). Chemin nominal de l'écran de récompense : aucune
- * reconstruction côté client, seulement une dérivation de la progression
- * d'affichage (barre XP) à partir des valeurs serveur.
- */
-export function buildLevelTransitionFromServer(
-  xpBefore: number,
-  xpAfter: number,
-  levelBefore: number,
-  levelAfter: number,
-): LevelTransition {
+/** XP avant/après, à partir des compteurs AUTORITATIFS du serveur (`workouts.xp_before/xp_after`). */
+export function buildLevelTransitionFromServer(xpBefore: number, xpAfter: number): LevelTransition {
   const before = Math.max(0, Math.floor(xpBefore));
-  const after = Math.max(before, Math.floor(xpAfter));
-  return {
-    xpBefore: before,
-    xpAfter: after,
-    levelBefore,
-    levelAfter,
-    leveledUp: levelAfter > levelBefore,
-    levelsGained: Math.max(0, levelAfter - levelBefore),
-    progressBefore: characterLevelProgress(before).progress,
-    progressAfter: characterLevelProgress(after).progress,
-  };
+  return { xpBefore: before, xpAfter: Math.max(before, Math.floor(xpAfter)) };
 }
 
 interface TitleTransition {

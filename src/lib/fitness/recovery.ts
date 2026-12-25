@@ -6,9 +6,7 @@ export type MuscleRecovery = {
   id: MuscleId;
   label: string;
   status: RecoveryStatus;
-  lastTrained: Date | null;
   hoursSinceLast: number | null;
-  recoveryWindowHours: number;
   hoursRemaining: number | null;
 };
 
@@ -62,9 +60,7 @@ export function computeRecovery(
         id,
         label: meta.label,
         status: "unknown",
-        lastTrained: null,
         hoursSinceLast: null,
-        recoveryWindowHours: meta.recoveryHours,
         hoursRemaining: null,
       });
       continue;
@@ -86,9 +82,7 @@ export function computeRecovery(
       id,
       label: meta.label,
       status,
-      lastTrained,
       hoursSinceLast: Math.round(hoursSince),
-      recoveryWindowHours: meta.recoveryHours,
       hoursRemaining: Math.round(hoursRemaining),
     });
   }

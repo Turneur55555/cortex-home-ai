@@ -8,7 +8,6 @@ import { normalize } from "@/lib/fitness/exerciseCatalog";
 import { analyzeExercise, type ExerciseAnalysis } from "@/lib/fitness/analysis";
 
 interface ExerciseAnalysisResult {
-  isLoading: boolean;
   analysis: ExerciseAnalysis | null;
   sessionCount: number;
 }
@@ -23,8 +22,8 @@ interface ExerciseAnalysisResult {
 export function useExerciseAnalysis(
   exerciseName: string | null | undefined,
 ): ExerciseAnalysisResult {
-  const { data: history, isLoading: histLoading } = useExerciseSetHistory(exerciseName);
-  const { data: workouts, isLoading: wkLoading } = useWorkouts();
+  const { data: history } = useExerciseSetHistory(exerciseName);
+  const { data: workouts } = useWorkouts();
   const recoveryMap = useRecoveryMap(workouts as any);
   const { data: body } = useBodyMeasurements();
   const { objective: explicitObjective } = useTrainingObjective();
@@ -102,7 +101,6 @@ export function useExerciseAnalysis(
   }, [exerciseName, history, aiMuscleGroups, recoveryArray, explicitObjective, body]);
 
   return {
-    isLoading: histLoading || wkLoading,
     analysis,
     sessionCount: history?.length ?? 0,
   };

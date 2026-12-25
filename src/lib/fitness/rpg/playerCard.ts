@@ -320,15 +320,12 @@ export interface PlayerStat {
   need: number;
   /** Jauge pleine, en attente d'une marque battue. */
   locked: boolean;
-  /** Date (yyyy-MM-dd) à laquelle le palier a été atteint. */
-  lockedSince: string | null;
 }
 
 interface SimStat {
   value: number;
   gauge: number;
   locked: boolean;
-  lockedSince: string | null;
 }
 
 interface SimResult {
@@ -342,7 +339,6 @@ interface SimResult {
       best: BestSet;
       name: string;
       group: PlayerGroup | null;
-      date: string;
       count: number;
       lastDate: string;
     }
@@ -352,7 +348,7 @@ interface SimResult {
 
 function emptyStats(): Record<PlayerGroup, SimStat> {
   return Object.fromEntries(
-    PLAYER_GROUPS.map((g) => [g, { value: BASE_STAT, gauge: 0, locked: false, lockedSince: null }]),
+    PLAYER_GROUPS.map((g) => [g, { value: BASE_STAT, gauge: 0, locked: false }]),
   ) as Record<PlayerGroup, SimStat>;
 }
 
@@ -361,7 +357,7 @@ function overallOf(values: readonly number[]): number {
   return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 }
 
-function feed(stat: SimStat, points: number, date: string) {
+function feed(stat: SimStat, points: number) {
   if (stat.locked || stat.value >= MAX_STAT) {
     stat.gauge = gaugeNeed(stat.value);
     return;
@@ -372,7 +368,6 @@ function feed(stat: SimStat, points: number, date: string) {
     stat.value += 1;
     if (isPalier(stat.value)) {
       stat.locked = true;
-      stat.lockedSince = date;
       stat.gauge = gaugeNeed(stat.value);
     }
   }
@@ -398,28 +393,18 @@ function simulate(sessions: readonly Session[], stopBeforeId?: string): SimResul
         fedPoints.set(ex.group, (fedPoints.get(ex.group) ?? 0) + ex.sets);
         if (!ex.best) continue;
         const prev = bestByKey.get(ex.key);
-        if (prev && ex.best.points > prev.best.points) {
+        const beaten = prev !== undefined && ex.best.points > prev.best.points;
+        if (beaten) {
           recordGroups.add(ex.group);
           recordDates.push({ date, group: ex.group, exercise: ex.name });
         }
-        if (!prev) {
-          bestByKey.set(ex.key, {
-            best: ex.best,
-            name: ex.name,
-            group: ex.group,
-            date,
-            count: 1,
-            lastDate: date,
-          });
-        } else {
-          prev.count += 1;
-          prev.lastDate = date;
-          prev.name = ex.name;
-          if (ex.best.points > prev.best.points) {
-            prev.best = ex.best;
-            prev.date = date;
-          }
-        }
+        bestByKey.set(ex.key, {
+          best: prev && !beaten ? prev.best : ex.best,
+          name: ex.name,
+          group: prev ? prev.group : ex.group,
+          count: (prev?.count ?? 0) + 1,
+          lastDate: date,
+        });
       }
     } else {
       for (const g of s.courseGroups)
@@ -433,12 +418,11 @@ function simulate(sessions: readonly Session[], stopBeforeId?: string): SimResul
       const st = stats[g];
       if (st.locked) {
         st.locked = false;
-        st.lockedSince = null;
         st.value += 1;
         st.gauge = 0;
       }
     }
-    for (const [g, pts] of fedPoints) feed(stats[g], pts, date);
+    for (const [g, pts] of fedPoints) feed(stats[g], pts);
     history.push({
       date,
       overall:
@@ -457,17 +441,14 @@ type FightResult = "V" | "N" | "D";
 
 interface FightRound {
   name: string;
-  group: PlayerGroup | null;
-  me: BestSet & { sets: number };
-  ghost: BestSet & { sets: number };
+  me: BestSet;
+  ghost: BestSet;
   result: RoundResult;
 }
 
 export interface Fight {
   workoutId: string;
-  date: string;
   name: string;
-  ghostWorkoutId: string;
   ghostDate: string;
   rounds: FightRound[];
   wins: number;
@@ -486,22 +467,14 @@ function fightOf(session: Session, ghost: Session): Omit<Fight, "drawStreak"> | 
     if (!g || !ex.best || !g.best) continue;
     const result: RoundResult =
       ex.best.points > g.best.points ? "win" : ex.best.points < g.best.points ? "loss" : "draw";
-    rounds.push({
-      name: ex.name,
-      group: ex.group,
-      me: { ...ex.best, sets: ex.sets },
-      ghost: { ...g.best, sets: g.sets },
-      result,
-    });
+    rounds.push({ name: ex.name, me: ex.best, ghost: g.best, result });
   }
   if (rounds.length === 0) return null;
   const wins = rounds.filter((r) => r.result === "win").length;
   const losses = rounds.filter((r) => r.result === "loss").length;
   return {
     workoutId: session.workout.id,
-    date: session.workout.date,
     name: (session.workout.name ?? "").trim(),
-    ghostWorkoutId: ghost.workout.id,
     ghostDate: ghost.workout.date,
     rounds,
     wins,
@@ -585,7 +558,6 @@ export interface NextUp {
   kind: "beat" | "farm" | "unmeasured";
   exerciseName?: string;
   target?: BestSet;
-  record?: BestSet;
   setsLeft?: number;
 }
 
@@ -611,13 +583,6 @@ export interface PlayerCardModel {
   nextUps: NextUp[];
   attributes: Attribute[];
   report: ReportLine[];
-  palmares: {
-    wins: number;
-    draws: number;
-    losses: number;
-    recent: FightResult[];
-    lastWinDate: string | null;
-  };
   strongest: PlayerGroup | null;
   weakest: PlayerGroup | null;
   /** Séances retenues depuis le départ de la carte (musculation et cours). */
@@ -660,7 +625,6 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
           gauge: s.gauge,
           need: gaugeNeed(s.value),
           locked: s.locked,
-          lockedSince: s.lockedSince,
         } satisfies PlayerStat,
       ];
     }),
@@ -691,7 +655,6 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
       group: g,
       kind: "beat",
       exerciseName: pick.name,
-      record: pick.best,
       target: nextTarget(pick.best),
     };
   });
@@ -736,17 +699,6 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
       detail: `${Math.round(courseMin28 / 4)} min de cours par semaine sur 4 semaines`,
     },
   ];
-
-  // Palmarès.
-  const fights = allFights(sessions);
-  const lastWin = [...fights].reverse().find((f) => f.result === "V") ?? null;
-  const palmares = {
-    wins: fights.filter((f) => f.result === "V").length,
-    draws: fights.filter((f) => f.result === "N").length,
-    losses: fights.filter((f) => f.result === "D").length,
-    recent: fights.slice(-32).map((f) => f.result),
-    lastWinDate: lastWin ? lastWin.date : null,
-  };
 
   // Points fort et faible.
   const ordered = [...PLAYER_GROUPS].sort((a, b) => stats[b].value - stats[a].value);
@@ -828,7 +780,6 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
     nextUps,
     attributes,
     report,
-    palmares,
     strongest,
     weakest,
   };

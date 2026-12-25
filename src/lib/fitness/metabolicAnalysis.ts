@@ -101,7 +101,6 @@ interface CalibrationProgress {
 type ObservedAnalysis =
   | {
       available: false;
-      reason: string;
       progress: CalibrationProgress;
     }
   | {
@@ -116,7 +115,6 @@ type ObservedAnalysis =
     };
 
 interface CalibrationAnalysis {
-  state: AdaptiveTdeeCalibrationState;
   stateLabel: string;
   adaptiveTdeeKcal: number | null;
   modeledTdeeKcal: number | null;
@@ -202,7 +200,6 @@ function buildObservedAnalysis(adaptiveTdee: AdaptiveTdeeResult): ObservedAnalys
   ) {
     return {
       available: false,
-      reason: adaptiveTdee.reason,
       progress: buildCalibrationProgress(adaptiveTdee),
     };
   }
@@ -221,7 +218,6 @@ function buildObservedAnalysis(adaptiveTdee: AdaptiveTdeeResult): ObservedAnalys
 
 function buildCalibrationAnalysis(calibration: AdaptiveTdeeCalibrationResult): CalibrationAnalysis {
   return {
-    state: calibration.state,
     stateLabel: CALIBRATION_STATE_COPY[calibration.state],
     adaptiveTdeeKcal: calibration.adaptiveTdeeKcal,
     modeledTdeeKcal: calibration.modeledTdeeKcal,

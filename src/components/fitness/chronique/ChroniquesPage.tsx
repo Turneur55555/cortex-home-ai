@@ -74,7 +74,7 @@ export function ChroniquesPage({
   prByGym,
   histByGym,
   nameByKey,
-  topExercises,
+
   imageUrls,
   latestDate,
   onRepeatLive,
@@ -183,8 +183,6 @@ export function ChroniquesPage({
                   volByName={volByName}
                   prByGym={prByGym}
                   histByGym={histByGym}
-                  nameByKey={nameByKey}
-                  topExercises={topExercises}
                   imageUrls={imageUrls}
                   latestDate={latestDate}
                   onRepeatLive={onRepeatLive}

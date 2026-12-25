@@ -98,7 +98,7 @@ export interface GeneratedOutfit {
 
 export type GenerateOutfitsResult =
   | { ok: true; outfits: GeneratedOutfit[] }
-  | { ok: false; reason: string; missingCategories: string[] };
+  | { ok: false; reason: string };
 
 interface ContextRule {
   label: string;
@@ -646,7 +646,7 @@ function generateStandardOutfits(
   if (tops.length === 0) missing.push(MISSING_LABELS.top);
   if (bottoms.length === 0) missing.push(MISSING_LABELS.bottom);
   if (missing.length > 0) {
-    return { ok: false, reason: buildMissingReason(missing), missingCategories: missing };
+    return { ok: false, reason: buildMissingReason(missing) };
   }
   const comboMissing = shoes.length === 0 ? [MISSING_LABELS.shoes] : [];
   const shoeOptions: Array<OutfitScoringItem | null> = shoes.length > 0 ? shoes : [null];
@@ -713,7 +713,6 @@ function generateBaignadeOutfits(
     return {
       ok: false,
       reason: buildMissingReason(missing.length > 0 ? missing : ["tenue de bain"]),
-      missingCategories: missing.length > 0 ? missing : ["baignade"],
     };
   }
 
@@ -778,7 +777,6 @@ export function generateOutfits(
       return {
         ok: false,
         reason: "Cette pièce n'est pas disponible pour ce contexte.",
-        missingCategories: [],
       };
     }
   }

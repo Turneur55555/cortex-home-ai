@@ -101,130 +101,35 @@ export function computeRecordsBySession(
   return bySession;
 }
 
-// ─── 3. Hall of Fame ──────────────────────────────────────────────────────────
+// ─── 3. Totaux carrière ───────────────────────────────────────────────────────
 
-type HallOfFame = {
-  /** Plus gros tonnage sur une séance (kg). */
-  bestTonnage: { value: number; date: string; workoutName: string } | null;
-  /** Plus grosse dépense estimée sur une séance (kcal). */
-  bestCalories: { value: number; date: string; workoutName: string } | null;
-  /** Plus haute intensité (kg soulevés / minute). */
-  bestIntensity: { value: number; date: string; workoutName: string } | null;
-  /** Série la plus lourde jamais enregistrée. */
-  heaviestSet: { exercise: string; weight: number; date: string } | null;
-  /** Série la plus longue (reps) — uniquement les séries avec reps > 0. */
-  longestSet: { exercise: string; reps: number; date: string } | null;
-  /** Plus longue séance (minutes) — toutes disciplines. */
-  longestSession: { minutes: number; date: string; workoutName: string } | null;
-  /** Totaux carrière — pour les compteurs animés du header. */
-  career: { sessions: number; tonnage: number; series: number; prCount: number };
-};
-
-export function computeHallOfFame(
-  workouts: WorkoutLike[],
-  bodyWeightKg: number | null,
-): HallOfFame {
+/** Compteurs animés du récap carrière : séances, tonnage, séries, records battus. */
+export function computeCareer(workouts: WorkoutLike[]): {
+  sessions: number;
+  tonnage: number;
+  series: number;
+  prCount: number;
+} {
   const muscu = workouts.filter(isMuscu);
-  const recordsBySession = computeRecordsBySession(muscu);
-
-  let bestTonnage: HallOfFame["bestTonnage"] = null;
-  let bestCalories: HallOfFame["bestCalories"] = null;
-  let bestIntensity: HallOfFame["bestIntensity"] = null;
-  let heaviestSet: HallOfFame["heaviestSet"] = null;
-  let longestSet: HallOfFame["longestSet"] = null;
-  let longestSession: HallOfFame["longestSession"] = null;
-  let careerTonnage = 0;
-  let careerSeries = 0;
-  let careerPrs = 0;
-
-  for (const records of recordsBySession.values()) {
-    careerPrs += records.filter((r) => !r.isNew).length;
-  }
-
-  for (const w of workouts) {
-    // Une durée implausible (plafond de clôture d'une séance restée ouverte) n'est pas un record.
-    const minutes = plausibleDurationMinutes(w.duration_minutes) ?? 0;
-    if (minutes > 0 && (longestSession == null || minutes > longestSession.minutes)) {
-      longestSession = { minutes, date: w.date, workoutName: w.name || "Séance" };
-    }
-  }
-
-  for (const w of muscu) {
-    const groups = buildGroups(w.exercises ?? []);
-    let volume = 0;
-    for (const g of groups) {
-      volume += g.volume;
-      careerSeries += g.totalSeries;
-      for (const s of g.series) {
-        if (s.weight != null && (heaviestSet == null || s.weight > heaviestSet.weight)) {
-          heaviestSet = { exercise: g.name, weight: s.weight, date: w.date };
-        }
-        if (s.reps != null && s.reps > 0 && (longestSet == null || s.reps > longestSet.reps)) {
-          longestSet = { exercise: g.name, reps: s.reps, date: w.date };
-        }
-      }
-    }
-    careerTonnage += volume;
-    const name = w.name || "Séance";
-    if (volume > 0 && (bestTonnage == null || volume > bestTonnage.value)) {
-      bestTonnage = { value: Math.round(volume), date: w.date, workoutName: name };
-    }
-    const minutes = plausibleDurationMinutes(w.duration_minutes) ?? 0;
-    const estimate = estimateSessionCalories(
-      { ...w, duration_minutes: w.duration_minutes ?? null },
-      bodyWeightKg,
-    );
-    if (estimate != null && (bestCalories == null || estimate.kcal > bestCalories.value)) {
-      bestCalories = { value: estimate.kcal, date: w.date, workoutName: name };
-    }
-    if (minutes > 0 && volume > 0) {
-      const kgPerMin = volume / minutes;
-      if (bestIntensity == null || kgPerMin > bestIntensity.value) {
-        bestIntensity = { value: Math.round(kgPerMin), date: w.date, workoutName: name };
-      }
-    }
-  }
-
+  const groups = muscu.flatMap((w) => buildGroups(w.exercises ?? []));
   return {
-    bestTonnage,
-    bestCalories,
-    bestIntensity,
-    heaviestSet,
-    longestSet,
-    longestSession,
-    career: {
-      sessions: workouts.length,
-      tonnage: Math.round(careerTonnage),
-      series: careerSeries,
-      prCount: careerPrs,
-    },
+    sessions: workouts.length,
+    tonnage: Math.round(groups.reduce((sum, g) => sum + g.volume, 0)),
+    series: groups.reduce((sum, g) => sum + g.totalSeries, 0),
+    prCount: [...computeRecordsBySession(muscu).values()].flat().filter((r) => !r.isNew).length,
   };
 }
 
 // ─── 4. Les Légendes ──────────────────────────────────────────────────────────
 
-type LegendLevel = "Légendaire" | "Maîtrisé" | "Confirmé" | "En apprentissage";
-
 type LegendCard = {
   key: string;
   name: string;
-  imagePath: string | null;
   pr: number;
   /** % de progression entre la charge max de la 1re séance et le PR (null si baseline nulle). */
   progressionPct: number | null;
   sessions: number;
-  lastUsed: string;
-  level: LegendLevel;
 };
-
-// Niveau = ancienneté d'usage × progression réelle. Seuils volontairement
-// simples et documentés — aucune "IA", uniquement les données.
-function legendLevel(sessions: number, progressionPct: number | null): LegendLevel {
-  if (sessions >= 8 && (progressionPct ?? 0) >= 25) return "Légendaire";
-  if (sessions >= 5) return "Maîtrisé";
-  if (sessions >= 3) return "Confirmé";
-  return "En apprentissage";
-}
 
 export function computeLegends(workouts: WorkoutLike[], limit = 6): LegendCard[] {
   const muscu = sortAsc(workouts.filter(isMuscu));
@@ -272,12 +177,9 @@ export function computeLegends(workouts: WorkoutLike[], limit = 6): LegendCard[]
     cards.push({
       key,
       name: e.name,
-      imagePath: e.imagePath,
       pr: e.pr,
       progressionPct,
       sessions: e.sessions,
-      lastUsed: e.lastUsed,
-      level: legendLevel(e.sessions, progressionPct),
     });
   }
 
@@ -297,8 +199,6 @@ type ForgottenExercise = {
   key: string;
   name: string;
   daysSince: number;
-  lastUsed: string;
-  sessions: number;
   /** Muscles qui perdent leur stimulation (libellés lisibles). */
   impact: string[];
 };
@@ -338,8 +238,6 @@ export function computeForgotten(
       key,
       name: e.name,
       daysSince,
-      lastUsed: e.lastUsed,
-      sessions: e.sessions,
       impact,
     });
   }
@@ -427,8 +325,6 @@ export function computePlateaus(
 export type Specialization = {
   id: string;
   title: string;
-  /** 1 à 5 étoiles — part relative du volume total travaillé. */
-  stars: number;
   volume: number;
   sets: number;
 };
@@ -454,8 +350,8 @@ export const SPECIALIZATION_GROUPS: Array<{ id: string; title: string; muscles: 
 //
 // Variante de computeSpecializations() qui ne filtre JAMAIS une famille : les
 // 6 familles anatomiques sont une constante du domaine (pas une donnée
-// inventée), donc toujours affichées — seule leur progression (volume/sets/
-// stars, à 0 si jamais entraînée) reflète les vraies séances. C'est la carte
+// inventée), donc toujours affichées — seule leur progression (volume/sets,
+// à 0 si jamais entraînée) reflète les vraies séances. C'est la carte
 // mère du module « Les Légendes » (un rang par groupe musculaire, toujours
 // dérivé du même moteur de projection que le Profil — specRankFromVolume).
 
@@ -480,13 +376,8 @@ export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[]
         sets += t.sets;
       }
     }
-    return { id: grp.id, title: grp.title, volume: Math.round(volume), sets, stars: 0 };
+    return { id: grp.id, title: grp.title, volume: Math.round(volume), sets };
   });
-
-  const maxVolume = Math.max(...cards.map((c) => c.volume), 1);
-  for (const c of cards) {
-    c.stars = c.volume > 0 ? Math.max(1, Math.round((c.volume / maxVolume) * 5)) : 0;
-  }
   return cards.sort((a, b) => b.volume - a.volume);
 }
 

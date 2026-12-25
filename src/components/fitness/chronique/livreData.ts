@@ -22,7 +22,6 @@ type SpecRank = {
   nextName: string | null;
   gradient: string;
   glow: string;
-  text: string;
 };
 
 /** Projette le volume d'une spécialisation sur l'échelle RPG existante et
@@ -39,6 +38,5 @@ export function specRankFromVolume(volumeKg: number): SpecRank {
     nextName: next,
     gradient: rank.rank.colors.gradient,
     glow: rank.rank.colors.glow,
-    text: rank.rank.colors.text,
   };
 }

@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useExerciseProgression, toRankState } from "@/hooks/useExerciseProgression";
+import { useExerciseProgression } from "@/hooks/useExerciseProgression";
 import type { RankState } from "@/lib/fitness/exerciseRanks";
-import type { ExerciseBest } from "@/hooks/useExerciseProgression";
 
 interface ProbeResult {
   name: string;
   rank: RankState;
   sessionCount: number;
-  nextRankHint: string | null;
-  best: ExerciseBest;
 }
 
 /**
@@ -20,7 +17,7 @@ interface ProbeResult {
 function RankProbe({ name, onReport }: { name: string; onReport: (r: ProbeResult) => void }) {
   const { rank, sessionCount, isLoading, nextRankHint, best } = useExerciseProgression(name);
   useEffect(() => {
-    if (!isLoading && rank) onReport({ name, rank, sessionCount, nextRankHint, best });
+    if (!isLoading && rank) onReport({ name, rank, sessionCount });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, rank, sessionCount, isLoading, nextRankHint, best.oneRM]);
   return null;
@@ -29,12 +26,8 @@ function RankProbe({ name, onReport }: { name: string; onReport: (r: ProbeResult
 export type { ProbeResult };
 
 export interface RankAggregate {
-  isLoading: boolean;
   /** Meilleur rang obtenu, tous exercices sondés confondus. */
   best: ProbeResult | null;
-  /** Rang moyen (index de palier moyen, converti en état affichable). */
-  average: RankState | null;
-  probedCount: number;
   /**
    * Détail par exercice sondé (avec au moins 1 séance) — ajouté pour le
    * système de succès (Progression RPG / Salle des trophées), qui a besoin
@@ -76,25 +69,17 @@ export function RankAggregator({
   const aggregate = useMemo((): RankAggregate => {
     const values = exerciseNames.map((n) => reports[n]).filter(Boolean) as ProbeResult[];
     const withSessions = values.filter((v) => v.sessionCount > 0);
-    const isLoading = values.length < exerciseNames.length;
 
     if (withSessions.length === 0) {
       return {
-        isLoading,
         best: null,
-        average: null,
-        probedCount: withSessions.length,
         reports: [],
       };
     }
 
     const best = withSessions.reduce((a, b) => (b.rank.tierIndex > a.rank.tierIndex ? b : a));
-    const avgTier = Math.round(
-      withSessions.reduce((sum, v) => sum + v.rank.tierIndex, 0) / withSessions.length,
-    );
-    const average = toRankState(avgTier, 0);
 
-    return { isLoading, best, average, probedCount: withSessions.length, reports: withSessions };
+    return { best, reports: withSessions };
   }, [reports, exerciseNames]);
 
   return (

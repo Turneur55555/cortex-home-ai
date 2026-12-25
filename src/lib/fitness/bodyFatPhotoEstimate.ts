@@ -26,7 +26,6 @@ import {
 } from "./bodyComposition";
 
 export const PHOTO_BODY_FAT_ENGINE_VERSION = "photo_body_fat_v1" as const;
-type PhotoBodyFatEngineVersion = typeof PHOTO_BODY_FAT_ENGINE_VERSION;
 
 type PhotoEstimateStatus = "success" | "insufficient_quality" | "failed";
 
@@ -67,8 +66,6 @@ export interface PhotoBodyFatEstimate {
   maxPercent: number | null;
   /** Point médian, dérivé de manière déterministe — jamais une valeur fournie séparément par le moteur. */
   referencePercent: number | null;
-  method: "photo_estimate";
-  engineVersion: PhotoBodyFatEngineVersion;
   /** `getBodyFatConfidence("photo_estimate")` — `null` si `status !== "success"`. */
   confidence: ConfidenceLevel | null;
   warnings: string[];
@@ -89,8 +86,6 @@ export function normalizePhotoEstimateResponse(
     minPercent: null,
     maxPercent: null,
     referencePercent: null,
-    method: "photo_estimate",
-    engineVersion: PHOTO_BODY_FAT_ENGINE_VERSION,
     confidence: null,
     warnings,
   });
@@ -129,8 +124,6 @@ export function normalizePhotoEstimateResponse(
     minPercent: min,
     maxPercent: max,
     referencePercent,
-    method: "photo_estimate",
-    engineVersion: PHOTO_BODY_FAT_ENGINE_VERSION,
     confidence: getBodyFatConfidence("photo_estimate"),
     warnings: raw.warnings,
   };

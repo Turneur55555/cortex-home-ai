@@ -95,10 +95,8 @@ export const CourseWorkoutEngine: DisciplineEngine = {
       });
     }
     return {
-      title: record.name,
       summaryStats: baseSummaryStats(record, extra),
       segments: segmentsFromMetadata(record),
-      notes: record.notes,
     };
   },
 };

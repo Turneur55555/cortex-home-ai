@@ -52,8 +52,6 @@ interface GoalTrajectoryResult {
    * sans cible précise) ou non calculable.
    */
   estimatedDurationWeeks: number | null;
-  /** Date ISO estimée — TOUJOURS à présenter comme une estimation, jamais une promesse (§39 du brief). `null` si `estimatedDurationWeeks` est `null`. */
-  estimatedTargetDate: string | null;
   /** Uniquement pour `maintenance` (§12/§44). */
   maintenanceZoneKg: MaintenanceZone | null;
 }
@@ -81,7 +79,6 @@ function unavailable(maintenanceZoneKg: MaintenanceZone | null = null): GoalTraj
     status: "unavailable",
     weeklyTargetChangeKg: null,
     estimatedDurationWeeks: null,
-    estimatedTargetDate: null,
     maintenanceZoneKg,
   };
 }
@@ -106,7 +103,6 @@ export function computeGoalTrajectory(input: {
       status: "ok",
       weeklyTargetChangeKg: null,
       estimatedDurationWeeks: null,
-      estimatedTargetDate: null,
       maintenanceZoneKg: {
         minKg: Math.round((input.currentWeightKg - halfWidthKg) * 10) / 10,
         maxKg: Math.round((input.currentWeightKg + halfWidthKg) * 10) / 10,
@@ -127,7 +123,6 @@ export function computeGoalTrajectory(input: {
       status: "ok",
       weeklyTargetChangeKg,
       estimatedDurationWeeks: null,
-      estimatedTargetDate: null,
       maintenanceZoneKg: null,
     };
   }
@@ -139,7 +134,6 @@ export function computeGoalTrajectory(input: {
       status: "already_at_target",
       weeklyTargetChangeKg,
       estimatedDurationWeeks: 0,
-      estimatedTargetDate: input.todayIso,
       maintenanceZoneKg: null,
     };
   }
@@ -161,7 +155,6 @@ export function computeGoalTrajectory(input: {
     status: "ok",
     weeklyTargetChangeKg,
     estimatedDurationWeeks,
-    estimatedTargetDate: estimatedDate.toISOString().slice(0, 10),
     maintenanceZoneKg: null,
   };
 }
@@ -176,12 +169,6 @@ interface BodyFatTargetProjection {
   status: BodyFatProjectionStatus;
   /** Poids théorique si la masse maigre actuelle était parfaitement conservée — `leanMassKg / (1 - targetBF/100)`. JAMAIS le poids futur exact (§14/§15). */
   projectedWeightAtTargetBFKg: number | null;
-  currentFatMassKg: number | null;
-  currentLeanMassKg: number | null;
-  /** Confiance de la composition corporelle actuelle utilisée — reprend `ConfidenceLevel` existant (Phase 6A), jamais un pourcentage inventé (§16). */
-  confidence: ConfidenceLevel | null;
-  /** Toujours `true` — sert de garde-fou UI pour ne jamais présenter la valeur comme une certitude. */
-  isTheoretical: true;
 }
 
 function unavailableBodyFatProjection(
@@ -190,10 +177,6 @@ function unavailableBodyFatProjection(
   return {
     status,
     projectedWeightAtTargetBFKg: null,
-    currentFatMassKg: null,
-    currentLeanMassKg: null,
-    confidence: null,
-    isTheoretical: true,
   };
 }
 
@@ -221,10 +204,7 @@ export function computeBodyFatTargetProjection(input: {
   }
 
   const currentLeanMassKg = computeLeanMass(input.currentWeightKg, input.currentBodyFatPercent);
-  const currentFatMassKg =
-    currentLeanMassKg != null
-      ? Math.round((input.currentWeightKg - currentLeanMassKg) * 10) / 10
-      : null;
+
   if (currentLeanMassKg == null) return unavailableBodyFatProjection();
 
   const divisor = 1 - input.targetBodyFatPercent / 100;
@@ -238,9 +218,5 @@ export function computeBodyFatTargetProjection(input: {
   return {
     status: "ok",
     projectedWeightAtTargetBFKg: Math.round(projectedWeightAtTargetBFKg * 10) / 10,
-    currentFatMassKg,
-    currentLeanMassKg: Math.round(currentLeanMassKg * 10) / 10,
-    confidence: input.confidence,
-    isTheoretical: true,
   };
 }

@@ -84,7 +84,7 @@ export function NutritionHistorySheet({ onClose }: Props) {
   const { data: goals } = useNutritionGoals();
   const [metric, setMetric] = useState<Metric>("kcal");
 
-  const { closedDates } = useClosedNutritionDates();
+  const closedDates = useClosedNutritionDates();
   // Seules les journées complètes (bouclées, ou dîner saisi) comptent dans les
   // moyennes : une journée sans dîner n'est pas un déficit, c'est un repas non noté.
   const completeDays = useMemo(

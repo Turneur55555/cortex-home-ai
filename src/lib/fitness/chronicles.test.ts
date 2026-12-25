@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   computeRecordsBySession,
-  computeHallOfFame,
+  computeCareer,
   computeLegends,
   computeForgotten,
   computePlateaus,
@@ -39,33 +39,18 @@ describe("computeRecordsBySession", () => {
   });
 });
 
-describe("computeHallOfFame", () => {
-  it("trouve les records absolus réels et les totaux carrière", () => {
-    const hof = computeHallOfFame(HISTORY, 75);
-    expect(hof.bestTonnage!.value).toBe(80 * 10 + 100 * 5); // w1 = 1300
-    // Le Squat touche 100 kg dès w1 — premier arrivé, record conservé
-    // (comparaison stricte, le DC à 100 en w3 n'égale que le record).
-    expect(hof.heaviestSet).toMatchObject({ exercise: "Squat", weight: 100 });
-    expect(hof.longestSet).toMatchObject({ exercise: "Développé couché", reps: 10 });
-    expect(hof.longestSession!.minutes).toBe(60);
-    expect(hof.career.sessions).toBe(3);
-    expect(hof.career.series).toBe(6);
-    expect(hof.career.prCount).toBe(2); // DC 90 puis 100
+describe("computeCareer", () => {
+  it("additionne séances, tonnage, séries et records battus", () => {
+    expect(computeCareer(HISTORY)).toEqual({
+      sessions: 3,
+      tonnage: 800 + 720 + 600 + 3 * 500,
+      series: 6,
+      prCount: 2, // DC 90 puis 100
+    });
   });
 
-  it("la plus longue séance ignore une durée implausible (plafond d'une séance restée ouverte)", () => {
-    const capped = HISTORY.map((w, i) => (i === 0 ? { ...w, duration_minutes: 600 } : w));
-    const hof = computeHallOfFame(capped, 75);
-    expect(hof.longestSession!.minutes).not.toBe(600);
-    expect(hof.longestSession!.minutes).toBeLessThanOrEqual(240);
-  });
-
-  it("masque (null) ce qui n'existe pas", () => {
-    const hof = computeHallOfFame([], null);
-    expect(hof.bestTonnage).toBeNull();
-    expect(hof.heaviestSet).toBeNull();
-    expect(hof.longestSession).toBeNull();
-    expect(hof.career.sessions).toBe(0);
+  it("aucune séance : tout à zéro", () => {
+    expect(computeCareer([])).toEqual({ sessions: 0, tonnage: 0, series: 0, prCount: 0 });
   });
 });
 
@@ -76,8 +61,6 @@ describe("computeLegends", () => {
     expect(dc.pr).toBe(100);
     expect(dc.progressionPct).toBe(25); // 80 → 100
     expect(dc.sessions).toBe(3);
-    expect(dc.lastUsed).toBe("2026-05-15");
-    expect(dc.level).toBe("Confirmé");
     // Un exercice vu une seule fois n'est pas une légende.
     const single = computeLegends([HISTORY[0]]);
     expect(single).toHaveLength(0);

@@ -2,11 +2,6 @@ import type { ReactNode } from "react";
 
 interface AppShellProps {
   children: ReactNode;
-  /**
-   * Kept for backward compatibility with existing call sites; no longer
-   * renders a notifications bell since the reminders module was removed.
-   */
-  showBell?: boolean;
 }
 
 /**

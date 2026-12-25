@@ -6,11 +6,6 @@ import { RankAggregator, type RankAggregate } from "@/components/fitness/RankAgg
 
 interface ProfileRPGDataValue {
   rankAggregate: RankAggregate;
-  topExercises: string[];
-  nameByKey: Map<string, string>;
-  histByName: Map<string, Array<{ date: string; weight: number }>>;
-  volByName: Map<string, Array<{ date: string; volume: number }>>;
-  prByName: Map<string, number>;
   workouts: Array<{
     date: string;
     exercises: Array<{
@@ -22,7 +17,6 @@ interface ProfileRPGDataValue {
       exercise_reference_id: string | null;
     }>;
   }>;
-  bestPR: { name: string; weight: number } | null;
 }
 
 /**
@@ -38,10 +32,7 @@ export function ProfileRPGData({
   children: (value: ProfileRPGDataValue) => React.ReactNode;
 }) {
   const { data: workouts } = useWorkouts();
-  const { prByName, histByName, volByName, nameByKey, topExercises } = useMemo(
-    () => computePRs(workouts ?? []),
-    [workouts],
-  );
+  const { nameByKey, topExercises } = useMemo(() => computePRs(workouts ?? []), [workouts]);
 
   const workoutsSample = useMemo(
     () =>
@@ -82,31 +73,12 @@ export function ProfileRPGData({
     return names;
   }, [broadActivityProbe, topExercises, nameByKey]);
 
-  const bestPR = useMemo(() => {
-    let bestKey: string | null = null;
-    let bestWeight = 0;
-    for (const [key, weight] of prByName) {
-      if (weight > bestWeight) {
-        bestWeight = weight;
-        bestKey = key;
-      }
-    }
-    if (!bestKey) return null;
-    return { name: nameByKey.get(bestKey) ?? bestKey, weight: bestWeight };
-  }, [prByName, nameByKey]);
-
   return (
     <RankAggregator exerciseNames={probeExerciseNames}>
       {(rankAggregate) =>
         children({
           rankAggregate,
-          topExercises,
-          nameByKey,
-          histByName,
-          volByName,
-          prByName,
           workouts: workoutsSample,
-          bestPR,
         })
       }
     </RankAggregator>

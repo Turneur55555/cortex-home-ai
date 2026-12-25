@@ -29,26 +29,6 @@ export interface ProfileInput {
 
 interface UserProfileContext {
   objective: TrainingObjective;
-  /** true si l'objectif a été choisi explicitement (vs inféré). */
-  explicit: boolean;
-  hasBodyData: boolean;
-  latestWeight: number | null;
-  latestBodyFat: number | null;
-  latestMuscleMass: number | null;
-  /** Tendance de la masse grasse : <0 = en baisse (bon signe pour une sèche). */
-  bodyFatTrend: number | null;
-  muscleMassTrend: number | null;
-}
-
-function firstNonNull<T extends keyof BodyRow>(
-  rows: ReadonlyArray<BodyRow>,
-  field: T,
-): number | null {
-  for (const r of rows) {
-    const v = r[field];
-    if (typeof v === "number" && Number.isFinite(v)) return v;
-  }
-  return null;
 }
 
 /** Différence entre la valeur la plus récente et la plus ancienne disponible. */
@@ -93,17 +73,8 @@ export function inferObjective(input: ProfileInput): TrainingObjective {
 }
 
 export function buildProfileContext(input: ProfileInput): UserProfileContext {
-  const body = input.body ?? [];
-  const hasBodyData = body.length > 0;
   const objective = inferObjective(input);
   return {
     objective,
-    explicit: !!input.explicitObjective,
-    hasBodyData,
-    latestWeight: hasBodyData ? firstNonNull(body, "weight") : null,
-    latestBodyFat: hasBodyData ? firstNonNull(body, "body_fat") : null,
-    latestMuscleMass: hasBodyData ? firstNonNull(body, "muscle_mass") : null,
-    bodyFatTrend: hasBodyData ? trend(body, "body_fat") : null,
-    muscleMassTrend: hasBodyData ? trend(body, "muscle_mass") : null,
   };
 }

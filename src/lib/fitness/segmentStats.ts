@@ -413,7 +413,6 @@ interface SegmentSessionSummary {
 }
 
 interface SegmentStats {
-  displayLabel: string;
   /** Nombre de séances où cet exercice a été réalisé (pas le nombre de
    *  répétitions — une séance de fractionné à 8 répétitions compte pour 1). */
   sessionCount: number;
@@ -434,10 +433,7 @@ interface SegmentStats {
 /** Calcule les statistiques d'un type de segment (= exercice de course) à
  *  partir de toutes ses occurrences réelles, regroupées par séance
  *  (toutes séances Course terminées confondues). */
-export function computeSegmentStats(
-  displayLabel: string,
-  instances: SegmentInstance[],
-): SegmentStats {
+export function computeSegmentStats(instances: SegmentInstance[]): SegmentStats {
   const realized = instances.filter((i) => i.completed);
 
   // 1) Regroupe les répétitions réalisées par séance (workout_id) : une
@@ -515,7 +511,6 @@ export function computeSegmentStats(
   const totalReps = sessions.reduce((acc, s) => acc + s.repCount, 0);
 
   return {
-    displayLabel,
     sessionCount: sessions.length,
     totalReps,
     firstDate: sessions[0]?.date ?? null,

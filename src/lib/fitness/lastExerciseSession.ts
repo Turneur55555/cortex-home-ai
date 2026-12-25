@@ -26,7 +26,6 @@ export interface LastSessionSet {
 }
 
 export interface LastSession {
-  workoutId: string;
   date: string;
   sets: LastSessionSet[];
 }
@@ -111,12 +110,12 @@ export function selectLastExerciseSessions(params: {
         sets,
       }))
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    for (const { workoutId, date, sets } of ordered) {
+    for (const { date, sets } of ordered) {
       const filled = sets
         .filter((s) => s.reps != null || s.weight != null)
         .sort((a, b) => a.set_number - b.set_number);
       if (filled.length === 0) continue;
-      result.set(key, { workoutId, date, sets: filled });
+      result.set(key, { date, sets: filled });
       break;
     }
   }

@@ -36,26 +36,8 @@ export type WorkoutForEAT = {
 
 const STRENGTH_DISCIPLINE = "muscu";
 
-/**
- * Origine de l'estimation — prépare l'architecture pour de futures sources
- * externes (Apple Health, Apple Watch, Garmin, Whoop, Fitbit…) sans encore
- * les implémenter. Seul "computed" existe aujourd'hui.
- */
-type CalorieEstimateSource = "computed" | "device";
-
-/** Méthode ayant produit l'estimation — utile pour l'audit/debug, jamais affiché tel quel à l'utilisateur. */
-type CalorieEstimateMethod = "reps_active_time" | "met_duration";
-
 interface CalorieEstimate {
   kcal: number;
-  source: CalorieEstimateSource;
-  method: CalorieEstimateMethod;
-  /**
-   * Niveau de confiance — volontairement un type à une seule valeur en V1
-   * (pas de scoring). Prépare l'emplacement pour une échelle future
-   * ("estimate" | "measured" | ...) sans construire ce système maintenant.
-   */
-  confidence: "estimate";
 }
 
 function readMetadataCalories(metadata: unknown): number | null {
@@ -124,9 +106,6 @@ export function estimateSessionCalories(
   if (fromMetadata != null) {
     return {
       kcal: fromMetadata,
-      source: "computed",
-      method: "met_duration",
-      confidence: "estimate",
     };
   }
 
@@ -159,7 +138,7 @@ export function estimateSessionCalories(
         : null;
     const kcal = (strengthKcal ?? 0) + (segmentKcal ?? 0);
     if (kcal <= 0) return null;
-    return { kcal, source: "computed", method: "reps_active_time", confidence: "estimate" };
+    return { kcal };
   }
 
   const kcal = estimateWorkoutCalories({
@@ -169,15 +148,12 @@ export function estimateSessionCalories(
     intensity: "moderate",
   });
   if (kcal == null) return null;
-  return { kcal, source: "computed", method: "met_duration", confidence: "estimate" };
+  return { kcal };
 }
 
 interface DailyEAT {
   /** Somme des estimations valides du jour, kcal. 0 si aucune séance. */
   kcal: number;
-  /** Nombre de séances enregistrées ce jour-là (données valides ou non). */
-  sessionCount: number;
-  confidence: "estimate";
 }
 
 /**
@@ -198,5 +174,5 @@ export function computeDailyEAT(
     const estimate = estimateSessionCalories(w, bodyWeightKg);
     if (estimate != null) kcal += estimate.kcal;
   }
-  return { kcal: Math.round(kcal), sessionCount: sessions.length, confidence: "estimate" };
+  return { kcal: Math.round(kcal) };
 }

@@ -34,13 +34,11 @@ describe("mergeDailyActivityRows (Phase 10 §5/§6/§7)", () => {
     expect(merged?.restingHr).toEqual({ value: 55, source: "manual" });
     // ...mais steps/avg_hr manquent côté manuel → repli sur apple_health, provenance conservée.
     expect(merged?.steps).toEqual({ value: 10234, source: "apple_health" });
-    expect(merged?.avgHr).toEqual({ value: 72, source: "apple_health" });
   });
 
   it("aucune source ne renseigne un champ → null pour ce champ, jamais 0", () => {
     const merged = mergeDailyActivityRows([row({ source: "manual", steps: 5000 })]);
     expect(merged?.hrvMs).toBeNull();
-    expect(merged?.avgHr).toBeNull();
   });
 
   it("HRV toujours associée à sa source — jamais fusionnée entre méthodes/appareils différents", () => {

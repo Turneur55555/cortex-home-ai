@@ -63,7 +63,6 @@ describe("getSizeConfig", () => {
     for (const category of ["tops", "bottoms", "outerwear", "shoes", "accessories"] as const) {
       const config = getSizeConfig(category);
       expect(config.options.length).toBeGreaterThan(0);
-      expect(config.allowCustom).toBe(true);
     }
   });
 

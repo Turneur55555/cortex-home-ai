@@ -41,8 +41,6 @@ export interface GoalSummaryInput {
 
 interface GoalSummary {
   label: string;
-  /** Semaines COMPLÈTES depuis le début (0 la première semaine). */
-  weeksSince: number;
   /** « depuis 7 semaines », « cette semaine » — jamais « 0 semaine ». */
   sinceLabel: string;
   /** Poids actuel − poids de départ, en kg à une décimale (négatif = perdu) ; `null` sans départ ou sans pesée. */
@@ -93,7 +91,6 @@ export function summarizeGoal(input: GoalSummaryInput): GoalSummary {
 
   return {
     label: GOAL_LABELS[input.goal],
-    weeksSince,
     sinceLabel: describeSince(weeksSince),
     changeKg,
     targetChangeKg,

@@ -151,7 +151,7 @@ export function NutritionTab() {
   const { habitualMeals } = useNutritionHabits(date);
   // Tout aliment saisi au moins deux fois rejoint « Mes aliments ».
   useAutoSaveFrequentFoods();
-  const { closedDates } = useClosedNutritionDates();
+  const closedDates = useClosedNutritionDates();
   const setDayClosed = useSetNutritionDayClosed();
 
   const isFuture = date > today;

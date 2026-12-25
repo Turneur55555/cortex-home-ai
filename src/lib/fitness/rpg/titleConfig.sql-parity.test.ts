@@ -1,7 +1,5 @@
 // ============================================================
-// Garde-fou anti-divergence SQL ↔ client (même pattern que
-// characterLevel.sql-parity.test.ts — voir ce fichier pour l'historique
-// des divergences non-attrapées qui ont motivé ce type de test).
+// Garde-fou anti-divergence SQL ↔ client.
 //
 // `public.compute_tier_index_from_xp` (migration
 // 20260725130000_rpg_promotion_history.sql) est une copie SQL en LECTURE

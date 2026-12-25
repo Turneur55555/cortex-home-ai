@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { addDaysYMD,localDateYMD } from "@/lib/dates";
+import { addDaysYMD, localDateYMD } from "@/lib/dates";
 import { createExclusiveRunner } from "@/lib/exclusiveByKey";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-import { createOfflineRepository,hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 
 // ============================================================
 // Nutrition — la « journée bouclée », offline-first.
@@ -82,13 +82,9 @@ function useNutritionDayClosures() {
 }
 
 /** Les dates bouclées, en ensemble — pour `completeDates`/`dayCompletion`. */
-export function useClosedNutritionDates(): {
-  closedDates: ReadonlySet<string>;
-  isLoading: boolean;
-} {
-  const { data, isLoading } = useNutritionDayClosures();
-  const closedDates = useMemo(() => new Set(data ?? []), [data]);
-  return { closedDates, isLoading };
+export function useClosedNutritionDates(): ReadonlySet<string> {
+  const { data } = useNutritionDayClosures();
+  return useMemo(() => new Set(data ?? []), [data]);
 }
 
 /**

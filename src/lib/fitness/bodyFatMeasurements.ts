@@ -73,7 +73,6 @@ interface BodyFatEstimationResult {
   formula: BodyFatFormula;
   /** Confiance du mapping centralisé Phase 6A (`BODY_FAT_METHOD_CONFIDENCE.measurements`) — jamais un second système. */
   confidence: ConfidenceLevel | null;
-  inputs: NavyMeasurementsInput;
   /** Explications lisibles (donnée manquante, géométrie invalide, hors plage plausible) — jamais un simple NaN silencieux. */
   warnings: string[];
 }
@@ -81,7 +80,6 @@ interface BodyFatEstimationResult {
 function result(
   status: BodyFatEstimationStatus,
   bodyFatPercent: number | null,
-  inputs: NavyMeasurementsInput,
   warnings: string[],
 ): BodyFatEstimationResult {
   return {
@@ -90,7 +88,6 @@ function result(
     method: "measurements",
     formula: "navy_v1",
     confidence: status === "ok" ? getBodyFatConfidence("measurements") : null,
-    inputs,
     warnings,
   };
 }
@@ -105,7 +102,7 @@ export function estimateBodyFatFromMeasurements(
   const warnings: string[] = [];
 
   if (input.sex == null) {
-    return result("missing_data", null, input, ["Sexe biologique manquant."]);
+    return result("missing_data", null, ["Sexe biologique manquant."]);
   }
   const sex = input.sex;
 
@@ -115,7 +112,7 @@ export function estimateBodyFatFromMeasurements(
   if (!isValidPositiveFinite(input.neckCm)) missing.push("Tour de cou");
   if (sex === "femme" && !isValidPositiveFinite(input.hipCm)) missing.push("Tour de hanches");
   if (missing.length > 0) {
-    return result("missing_data", null, input, [`Données manquantes : ${missing.join(", ")}.`]);
+    return result("missing_data", null, [`Données manquantes : ${missing.join(", ")}.`]);
   }
 
   const heightCm = input.heightCm as number;
@@ -129,12 +126,12 @@ export function estimateBodyFatFromMeasurements(
   const geometryHomme = waistCm - neckCm;
   const geometryFemme = sex === "femme" ? waistCm + (hipCm as number) - neckCm : null;
   if (sex === "homme" && geometryHomme <= 0) {
-    return result("invalid_measurements", null, input, [
+    return result("invalid_measurements", null, [
       "Le tour de taille doit être strictement supérieur au tour de cou pour cette formule.",
     ]);
   }
   if (sex === "femme" && geometryFemme != null && geometryFemme <= 0) {
-    return result("invalid_measurements", null, input, [
+    return result("invalid_measurements", null, [
       "La somme tour de taille + tour de hanches doit être strictement supérieure au tour de cou pour cette formule.",
     ]);
   }
@@ -158,7 +155,7 @@ export function estimateBodyFatFromMeasurements(
   }
 
   if (!Number.isFinite(bodyFatPercent)) {
-    return result("invalid_measurements", null, input, [
+    return result("invalid_measurements", null, [
       "Calcul impossible avec ces mensurations — vérifie les valeurs saisies.",
     ]);
   }
@@ -167,10 +164,10 @@ export function estimateBodyFatFromMeasurements(
   const rounded = Math.round(bodyFatPercent * 10) / 10;
 
   if (!isValidBodyFatPercent(rounded)) {
-    return result("invalid_measurements", null, input, [
+    return result("invalid_measurements", null, [
       `Résultat hors de la plage plausible (${rounded} %) — vérifie tes mensurations.`,
     ]);
   }
 
-  return result("ok", rounded, input, warnings);
+  return result("ok", rounded, warnings);
 }

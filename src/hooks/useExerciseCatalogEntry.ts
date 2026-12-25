@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows,fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
+import { fetchAllRows, fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 
 // ============================================================
@@ -33,28 +33,14 @@ export interface ExerciseVariantRef {
   name: string;
 }
 
-type ExerciseCatalogOrigin = "cortex" | "dataset" | "merged";
-
 interface ExerciseCatalogEntry {
-  id: string;
-  name: string;
   category: string | null;
   aliases: string[];
   description: string | null;
-  secondaryMuscles: string[];
   equipment: string | null;
   instructionSteps: string[];
-  origin: ExerciseCatalogOrigin;
   media: ExerciseMediaItem[];
   variants: ExerciseVariantRef[];
-}
-
-function deriveOrigin(row: {
-  merged_at: string | null;
-  dataset_source: string | null;
-}): ExerciseCatalogOrigin {
-  if (row.merged_at) return "merged";
-  return row.dataset_source ? "dataset" : "cortex";
 }
 
 function escapeForIlike(value: string): string {
@@ -207,9 +193,7 @@ export function useExerciseCatalogEntry(exerciseName: string | null | undefined)
       };
 
       const config = (row.config ?? {}) as Record<string, unknown>;
-      const secondaryMuscles = Array.isArray(config.secondary_muscles)
-        ? (config.secondary_muscles as unknown[]).filter((v): v is string => typeof v === "string")
-        : [];
+
       const equipment = typeof config.equipment === "string" ? config.equipment : null;
       const instructionSteps = Array.isArray(config.instruction_steps_fr)
         ? (config.instruction_steps_fr as unknown[]).filter(
@@ -267,15 +251,11 @@ export function useExerciseCatalogEntry(exerciseName: string | null | undefined)
         }));
 
       return {
-        id: row.id,
-        name: row.name,
         category: row.category,
         aliases: row.aliases ?? [],
         description: row.description,
-        secondaryMuscles,
         equipment,
         instructionSteps,
-        origin: deriveOrigin(row),
         media,
         variants: variantRows.map((v) => ({ id: v.id, name: v.name })),
       };

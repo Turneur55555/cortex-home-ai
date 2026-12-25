@@ -57,19 +57,6 @@ interface RestingHrSample {
 
 interface SystemicRecoveryResult {
   status: SystemicRecoveryStatus;
-  latestRestingHr: number | null;
-  latestDate: string | null;
-  baselineRestingHr: number | null;
-  baselineSampleCount: number;
-  /**
-   * Nombre de mesures de FC repos ENCORE nécessaires avant de pouvoir
-   * établir une baseline personnelle — `0` dès que le statut n'est plus
-   * `insufficient_data`. Calculé dynamiquement (jamais un texte statique
-   * codé en dur côté UI, Phase 10 — correctif de clôture §4) : `1` mesure
-   * "la plus récente" + `MIN_BASELINE_SAMPLES` mesures antérieures.
-   */
-  remainingBaselineSamples: number;
-  deltaBpm: number | null;
   reason: string;
 }
 
@@ -94,12 +81,6 @@ export function evaluateSystemicRecovery(
   if (sorted.length === 0) {
     return {
       status: "insufficient_data",
-      latestRestingHr: null,
-      latestDate: null,
-      baselineRestingHr: null,
-      baselineSampleCount: 0,
-      remainingBaselineSamples: remaining,
-      deltaBpm: null,
       reason: `Encore ${remaining} mesure${remaining > 1 ? "s" : ""} de FC au repos nécessaire${remaining > 1 ? "s" : ""} pour établir ta référence personnelle.`,
     };
   }
@@ -110,12 +91,6 @@ export function evaluateSystemicRecovery(
   if (baselinePool.length < SYSTEMIC_RECOVERY_THRESHOLDS.MIN_BASELINE_SAMPLES) {
     return {
       status: "insufficient_data",
-      latestRestingHr: latest.restingHr,
-      latestDate: latest.date,
-      baselineRestingHr: null,
-      baselineSampleCount: baselinePool.length,
-      remainingBaselineSamples: remaining,
-      deltaBpm: null,
       reason: `Encore ${remaining} mesure${remaining > 1 ? "s" : ""} de FC au repos nécessaire${remaining > 1 ? "s" : ""} pour établir ta référence personnelle.`,
     };
   }
@@ -139,12 +114,6 @@ export function evaluateSystemicRecovery(
 
   return {
     status,
-    latestRestingHr: latest.restingHr,
-    latestDate: latest.date,
-    baselineRestingHr,
-    baselineSampleCount: baselinePool.length,
-    remainingBaselineSamples: 0,
-    deltaBpm,
     reason,
   };
 }

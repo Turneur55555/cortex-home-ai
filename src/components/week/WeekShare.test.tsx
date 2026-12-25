@@ -19,13 +19,11 @@ import { WeekShare } from "./WeekShare";
 
 const REPORT: WeeklyReport = {
   weekStart: "2026-09-21",
-  weekEnd: "2026-09-27",
   weekNumber: 39,
   label: "Semaine 39 · 21 → 27 septembre",
   headline: "Ta meilleure semaine",
   sessions: 5,
   plannedSessions: null,
-  plannedDone: null,
   sets: 68,
   volumeKg: 18420,
   minutes: null,

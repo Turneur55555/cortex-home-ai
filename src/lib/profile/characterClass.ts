@@ -8,8 +8,8 @@
 // de classe pour l'écran Profil.
 // ============================================================
 
-import { classifyExerciseFamily } from "@/lib/fitness/rank/familyClassification";
-import type { ExerciseFamily } from "@/lib/fitness/rank/types";
+import { classifyExerciseFamily } from "../../../supabase/functions/_shared/rankEngine.ts";
+import type { ExerciseFamily } from "../../../supabase/functions/_shared/rankEngine.ts";
 import type { RankState } from "@/lib/fitness/exerciseRanks";
 
 /**
@@ -42,10 +42,8 @@ interface CharacterClassFamilyShare {
 }
 
 export interface CharacterClassResult {
-  family: ExerciseFamily;
   className: string;
   dominantShare: number;
-  totalVolume: number;
   /** Triée par volume décroissant — la première entrée est la classe principale. */
   breakdown: CharacterClassFamilyShare[];
   bestRankInFamily: RankState | null;
@@ -135,10 +133,8 @@ export function computeCharacterClass(
 
   const dominant = breakdown[0];
   return {
-    family: dominant.family,
     className: dominant.className,
     dominantShare: dominant.share,
-    totalVolume,
     breakdown,
     bestRankInFamily: dominant.bestRank,
   };

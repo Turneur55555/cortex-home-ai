@@ -18,7 +18,6 @@ export interface RankTierColors {
 export interface RankTier {
   key: RankKey;
   label: string; // "Titan"
-  motif: string; // motif visuel : laurel / column / lightning / flame / wings / shield / helm / spear / obsidian
   colors: RankTierColors;
 }
 
@@ -26,7 +25,6 @@ export const RANK_TIERS: RankTier[] = [
   {
     key: "mortel",
     label: "Mortel",
-    motif: "stone",
     colors: {
       primary: "#78716c",
       secondary: "#a8a29e",
@@ -38,7 +36,6 @@ export const RANK_TIERS: RankTier[] = [
   {
     key: "guerrier",
     label: "Guerrier",
-    motif: "shield",
     colors: {
       primary: "#b45309",
       secondary: "#cd7f32",
@@ -50,7 +47,6 @@ export const RANK_TIERS: RankTier[] = [
   {
     key: "heros",
     label: "Héros",
-    motif: "helm",
     colors: {
       primary: "#94a3b8",
       secondary: "#e2e8f0",
@@ -62,7 +58,6 @@ export const RANK_TIERS: RankTier[] = [
   {
     key: "colosse",
     label: "Colosse",
-    motif: "flame",
     colors: {
       primary: "#b91c1c",
       secondary: "#ef4444",
@@ -74,7 +69,6 @@ export const RANK_TIERS: RankTier[] = [
   {
     key: "olympien",
     label: "Olympien",
-    motif: "lightning",
     colors: {
       // Or lumineux dominant (couronne de laurier gravée, braises dorées de
       // l'illustration officielle) — plus de bleu, cf. validation du 22/07/2026.
@@ -88,7 +82,6 @@ export const RANK_TIERS: RankTier[] = [
   {
     key: "titan",
     label: "Titan",
-    motif: "cosmos",
     colors: {
       // Blanc cosmique / argent / gris froid (médaillon fracturé, poussière
       // d'étoiles de l'illustration officielle) — plus de violet, cf.
@@ -116,12 +109,7 @@ export interface RankState {
   tierIndex: number; // 0..29
   rank: RankTier; // Titan
   levelInRank: number; // 1..5
-  romanLevel: string; // "III"
-  fullName: string; // "Titan III"
   xp: number; // Maîtrise (0..100)
-  currentTierXp: number; // Maîtrise (0..100)
-  nextTierXp: number; // toujours 100
-  xpToNext: number; // 100 - Maîtrise
   progress: number; // 0..1
   isMax: boolean;
 }

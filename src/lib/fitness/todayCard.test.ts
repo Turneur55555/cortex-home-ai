@@ -222,7 +222,6 @@ describe("nextTrainingAfter — la prochaine séance prévue (plan récurrent)",
   it("le lendemain quand il est prévu", () => {
     const week = input({ plan: planOf({ 5: muscles(5, ["dos"]) }) }).week;
     expect(nextTrainingAfter(week, THURSDAY)).toMatchObject({
-      date: "2026-10-02",
       daysFromToday: 1,
       dayOfWeek: 5,
     });
@@ -237,7 +236,6 @@ describe("nextTrainingAfter — la prochaine séance prévue (plan récurrent)",
     const sunday = "2026-10-04";
     const week = input({ plan: planOf({ 1: muscles(1, ["dos"]) }), today: sunday }).week;
     expect(nextTrainingAfter(week, sunday)).toMatchObject({
-      date: "2026-10-05",
       daysFromToday: 1,
       dayOfWeek: 1,
     });
@@ -246,7 +244,6 @@ describe("nextTrainingAfter — la prochaine séance prévue (plan récurrent)",
   it("le même jour de la semaine prochaine est atteint à 7 jours — jamais aujourd'hui lui-même", () => {
     const week = input({ plan: planOf({ 4: muscles(4, ["dos"]) }) }).week;
     expect(nextTrainingAfter(week, THURSDAY)).toMatchObject({
-      date: "2026-10-08",
       daysFromToday: 7,
       dayOfWeek: 4,
     });

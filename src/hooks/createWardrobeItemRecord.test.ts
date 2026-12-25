@@ -1,4 +1,4 @@
-import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * `createWardrobeItemRecord` — cœur du pipeline de création d'une pièce

@@ -13,9 +13,7 @@ function recovery(
     id,
     label,
     status,
-    lastTrained: null,
     hoursSinceLast: null,
-    recoveryWindowHours: 48,
     hoursRemaining,
   };
 }

@@ -57,8 +57,6 @@ export type BodyCompositionCandidate = CortexBodyFatCandidate;
 export interface SelectedBodyComposition {
   /** Date la plus récente parmi les méthodes Cortex ayant contribué (mensurations et/ou photo). */
   date: string;
-  /** Poids ACTUEL (§14 du correctif) — jamais le poids historique de la mesure Body Fat. */
-  weightKg: number;
   bodyFatPercent: number;
   bodyFatMinPercent: number;
   bodyFatMaxPercent: number;
@@ -124,7 +122,6 @@ export function selectBodyCompositionForNutrition(
 
   return {
     date,
-    weightKg: currentWeightKg,
     bodyFatPercent: estimate.referencePercent,
     bodyFatMinPercent: estimate.minPercent as number,
     bodyFatMaxPercent: estimate.maxPercent as number,

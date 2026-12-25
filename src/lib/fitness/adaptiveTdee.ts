@@ -107,8 +107,6 @@ export type AdaptiveTdeeStatus = "insufficient_data" | "early_estimate" | "estab
 export type AdaptiveTdeeConfidence = "low" | "medium" | "high";
 
 interface AdaptiveTdeeWindow {
-  startDate: string | null;
-  endDate: string | null;
   calendarDays: number;
 }
 
@@ -121,15 +119,8 @@ interface AdaptiveTdeeWeight {
 }
 
 interface AdaptiveTdeeNutrition {
-  loggedDays: number;
   coverage: number;
   averageCalories: number | null;
-}
-
-interface AdaptiveTdeeComparison {
-  modeledTdeeKcal: number;
-  deltaKcal: number;
-  deltaPercent: number;
 }
 
 export interface AdaptiveTdeeResult {
@@ -141,10 +132,6 @@ export interface AdaptiveTdeeResult {
   window: AdaptiveTdeeWindow;
   weight: AdaptiveTdeeWeight;
   nutrition: AdaptiveTdeeNutrition;
-  /** kcal/j — équivalent énergétique de la tendance de poids (positif = stockage, négatif = déstockage). `null` si non calculable. */
-  energyEquivalentKcalPerDay: number | null;
-  /** Comparaison informative avec le TDEE modélisé — `null` si l'un des deux manque. Jamais utilisée pour corriger quoi que ce soit dans cette phase. */
-  comparison: AdaptiveTdeeComparison | null;
   /** Explication courte, humaine, de l'état retourné (raison du statut). */
   reason: string;
 }
@@ -152,8 +139,6 @@ export interface AdaptiveTdeeResult {
 interface AdaptiveTdeeInput {
   weightSamples: ReadonlyArray<WeightSampleInput>;
   nutritionLogs: ReadonlyArray<NutritionLogInput>;
-  /** TDEE modélisé du jour (computeDailyTDEE(...).totalKcal) — pour comparaison uniquement. */
-  modeledTdeeKcal: number | null;
   /** Date "aujourd'hui" (YYYY-MM-DD) — fournie par l'appelant pour un moteur pur et testable. */
   today: string;
   /**
@@ -387,7 +372,7 @@ function computeNutritionCoverage(
       ? Math.round([...totalsByDay.values()].reduce((sum, kcal) => sum + kcal, 0) / loggedDays)
       : null;
 
-  return { loggedDays, coverage, averageCalories };
+  return { coverage, averageCalories };
 }
 
 // ---------------------------------------------------------------------
@@ -479,8 +464,8 @@ function determineConfidence(
  * réserves (voir en-tête de fichier). Ne fonctionne que sur une fenêtre
  * suffisamment fiable — voir `determineStatus`. Aucune dépendance à une
  * source externe (Apple Health/Garmin/Whoop/Fitbit/Oura) : uniquement
- * poids Cortex (`body_tracking`), nutrition Cortex (`nutrition`) et le TDEE
- * modélisé Cortex (`computeDailyTDEE`), fournis par l'appelant.
+ * poids Cortex (`body_tracking`) et nutrition Cortex (`nutrition`), fournis
+ * par l'appelant.
  */
 export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResult {
   const { ANALYSIS_WINDOW_DAYS } = ADAPTIVE_TDEE_THRESHOLDS;
@@ -491,7 +476,7 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
       status: "insufficient_data",
       observedTdeeKcal: null,
       confidence: null,
-      window: { startDate: null, endDate: null, calendarDays: 0 },
+      window: { calendarDays: 0 },
       weight: {
         measurementCount: 0,
         startTrendKg: null,
@@ -499,9 +484,7 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
         trendChangeKg: null,
         weeklyTrendKg: null,
       },
-      nutrition: { loggedDays: 0, coverage: 0, averageCalories: null },
-      energyEquivalentKcalPerDay: null,
-      comparison: null,
+      nutrition: { coverage: 0, averageCalories: null },
       reason: "Date de référence invalide.",
     };
   }
@@ -516,7 +499,7 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
       status: "insufficient_data",
       observedTdeeKcal: null,
       confidence: null,
-      window: { startDate: null, endDate: null, calendarDays: 0 },
+      window: { calendarDays: 0 },
       weight: {
         measurementCount: 0,
         startTrendKg: null,
@@ -524,9 +507,7 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
         trendChangeKg: null,
         weeklyTrendKg: null,
       },
-      nutrition: { loggedDays: 0, coverage: 0, averageCalories: null },
-      energyEquivalentKcalPerDay: null,
-      comparison: null,
+      nutrition: { coverage: 0, averageCalories: null },
       reason: "Aucune pesée exploitable sur la fenêtre d'analyse.",
     };
   }
@@ -553,37 +534,22 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
   const confidence = determineConfidence(status, calendarDays, weight.measurementCount, nutrition);
 
   let observedTdeeKcal: number | null = null;
-  let energyEquivalentKcalPerDay: number | null = null;
 
   if (
     status !== "insufficient_data" &&
     weight.weeklyTrendKg != null &&
     nutrition.averageCalories != null
   ) {
-    energyEquivalentKcalPerDay =
+    const energyEquivalentKcalPerDay =
       Math.round(((weight.weeklyTrendKg * ADAPTIVE_TDEE_THRESHOLDS.KCAL_PER_KG) / 7) * 10) / 10;
     observedTdeeKcal = Math.round(nutrition.averageCalories - energyEquivalentKcalPerDay);
   }
-
-  const comparison: AdaptiveTdeeComparison | null =
-    observedTdeeKcal != null && input.modeledTdeeKcal != null
-      ? {
-          modeledTdeeKcal: input.modeledTdeeKcal,
-          deltaKcal: Math.round(observedTdeeKcal - input.modeledTdeeKcal),
-          deltaPercent:
-            input.modeledTdeeKcal !== 0
-              ? Math.round(
-                  ((observedTdeeKcal - input.modeledTdeeKcal) / input.modeledTdeeKcal) * 1000,
-                ) / 10
-              : 0,
-        }
-      : null;
 
   return {
     status,
     observedTdeeKcal,
     confidence,
-    window: { startDate, endDate, calendarDays },
+    window: { calendarDays },
     weight: {
       measurementCount: weight.measurementCount,
       startTrendKg: weight.startTrendKg,
@@ -592,8 +558,6 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
       weeklyTrendKg: weight.weeklyTrendKg,
     },
     nutrition,
-    energyEquivalentKcalPerDay,
-    comparison,
     reason,
   };
 }

@@ -55,9 +55,6 @@ export interface SessionGoal {
   setsTarget: number;
   /** 0..1 — séries faites sur séries prévues, plafonné à 1. */
   progress: number;
-  volumeKg: number;
-  /** Le volume de la référence ; `null` si elle n'a aucune charge renseignée. */
-  volumeTargetKg: number | null;
   beaten: boolean;
   /** « 2 980 kg soulevés · encore 860 kg pour battre ta dernière Épaules A ». */
   note: string;
@@ -125,8 +122,6 @@ export function resolveSessionGoal(input: SessionGoalInput): SessionGoal | null 
     setsDone,
     setsTarget,
     progress: Math.min(1, setsDone / setsTarget),
-    volumeKg,
-    volumeTargetKg,
     beaten,
     note,
   };

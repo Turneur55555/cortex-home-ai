@@ -116,24 +116,21 @@ export function EstimatePhotoBodyFatSheet({
     onClose();
   };
 
-  const VIEWS: Array<{ key: ViewKey; label: string; instruction: string; required: boolean }> = [
+  const VIEWS: Array<{ key: ViewKey; label: string; instruction: string }> = [
     {
       key: "front",
       label: "Face",
       instruction: "Corps entier visible, posture naturelle, bras légèrement écartés du corps.",
-      required: true,
     },
     {
       key: "side",
       label: "Profil",
       instruction: "De côté, corps entier, même distance/hauteur de caméra que la photo de face.",
-      required: true,
     },
     {
       key: "back",
       label: "Dos (optionnel)",
       instruction: "De dos, corps entier — améliore la précision mais n'est pas obligatoire.",
-      required: false,
     },
   ];
 

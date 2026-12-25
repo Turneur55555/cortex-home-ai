@@ -1,14 +1,14 @@
 import type { Database } from "@/integrations/supabase/types";
-import { entityKey,getOfflineDb } from "./db";
+import { entityKey, getOfflineDb } from "./db";
 import { getIsOnline } from "./networkStatus";
 import {
-enqueueOperation,
-findPendingCreateForRecord,
-listAllOperations,
-removeOperation,
-updateOperationPayload,
+  enqueueOperation,
+  findPendingCreateForRecord,
+  listAllOperations,
+  removeOperation,
+  updateOperationPayload,
 } from "./syncQueue";
-import type { OfflineEntity,SyncDependencyRef } from "./types";
+import type { OfflineEntity, SyncDependencyRef } from "./types";
 
 /**
  * Repository layer générique offline-first. `createOfflineRepository<T>`

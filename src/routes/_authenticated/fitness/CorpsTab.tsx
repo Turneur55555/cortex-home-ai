@@ -146,7 +146,7 @@ export function CorpsTab() {
               muscle_mass: d.muscle_mass,
             })),
           )
-        : { score: 0, consistency: 0, bodyFat: 0, muscle: 0 },
+        : 0,
     [data],
   );
 
@@ -236,7 +236,7 @@ export function CorpsTab() {
         <span className="text-xs font-semibold text-primary">Ouvrir</span>
       </button>
 
-      <FormScoreCard score={formScore.score} plateau={plateau} count={data?.length ?? 0} />
+      <FormScoreCard score={formScore} plateau={plateau} count={data?.length ?? 0} />
 
       <BodyCompositionCard
         estimate={cortexBodyFatEstimate}

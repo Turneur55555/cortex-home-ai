@@ -14,24 +14,21 @@ export type MuscleId =
   | "avant-bras"
   | "lombaires";
 
-export const MUSCLE_META: Record<
-  MuscleId,
-  { label: string; recoveryHours: number; view: "front" | "back" | "both" }
-> = {
-  pectoraux: { label: "Pectoraux", recoveryHours: 72, view: "front" },
-  dos: { label: "Dos", recoveryHours: 72, view: "back" },
-  epaules: { label: "Épaules", recoveryHours: 72, view: "both" },
-  biceps: { label: "Biceps", recoveryHours: 48, view: "front" },
-  triceps: { label: "Triceps", recoveryHours: 48, view: "back" },
-  abdos: { label: "Abdominaux", recoveryHours: 48, view: "front" },
-  obliques: { label: "Obliques", recoveryHours: 48, view: "front" },
-  quadriceps: { label: "Quadriceps", recoveryHours: 72, view: "front" },
-  ischio: { label: "Ischio-jambiers", recoveryHours: 72, view: "back" },
-  fessiers: { label: "Fessiers", recoveryHours: 72, view: "back" },
-  mollets: { label: "Mollets", recoveryHours: 48, view: "both" },
-  trapeze: { label: "Trapèzes", recoveryHours: 72, view: "back" },
-  "avant-bras": { label: "Avant-bras", recoveryHours: 48, view: "both" },
-  lombaires: { label: "Lombaires", recoveryHours: 72, view: "back" },
+export const MUSCLE_META: Record<MuscleId, { label: string; recoveryHours: number }> = {
+  pectoraux: { label: "Pectoraux", recoveryHours: 72 },
+  dos: { label: "Dos", recoveryHours: 72 },
+  epaules: { label: "Épaules", recoveryHours: 72 },
+  biceps: { label: "Biceps", recoveryHours: 48 },
+  triceps: { label: "Triceps", recoveryHours: 48 },
+  abdos: { label: "Abdominaux", recoveryHours: 48 },
+  obliques: { label: "Obliques", recoveryHours: 48 },
+  quadriceps: { label: "Quadriceps", recoveryHours: 72 },
+  ischio: { label: "Ischio-jambiers", recoveryHours: 72 },
+  fessiers: { label: "Fessiers", recoveryHours: 72 },
+  mollets: { label: "Mollets", recoveryHours: 48 },
+  trapeze: { label: "Trapèzes", recoveryHours: 72 },
+  "avant-bras": { label: "Avant-bras", recoveryHours: 48 },
+  lombaires: { label: "Lombaires", recoveryHours: 72 },
 };
 
 // Patterns écrits avec leurs accents pour rester lisibles (vocabulaire

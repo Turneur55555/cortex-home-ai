@@ -138,13 +138,6 @@ describe("MUSCLE_META", () => {
     }
   });
 
-  it("chaque muscle a une vue valide (front, back ou both)", () => {
-    const validViews = new Set(["front", "back", "both"]);
-    for (const [, meta] of Object.entries(MUSCLE_META)) {
-      expect(validViews.has(meta.view)).toBe(true);
-    }
-  });
-
   it("les muscles à récupération courte ont 48h", () => {
     // biceps, triceps, abdos, obliques, mollets, avant-bras sont à 48h
     const shortRecovery: MuscleId[] = [

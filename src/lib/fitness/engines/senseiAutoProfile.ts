@@ -171,9 +171,6 @@ export interface SenseiAutoProfile {
   /** Nombre de blocs de progression déjà vécus (≥3 semaines consécutives de
    *  hausse de tonnage), tous muscles confondus. */
   progressionCyclesCompleted: number;
-  /** Triés par volume décroissant, TOUS les groupes musculaires (0 pour un
-   *  muscle jamais travaillé récemment). */
-  muscleVolume: MuscleVolumeEntry[];
   mostTrainedMuscles: MuscleId[];
   /** Muscles négligés ou sous-entraînés (les 0 priment) — borné à 3. */
   leastTrainedMuscles: MuscleId[];
@@ -200,9 +197,6 @@ export interface SenseiAutoProfile {
   /** Exercices pratiqués régulièrement par le passé (≥3 séances) puis
    *  abandonnés depuis longtemps (borné à 3). */
   abandonedExercises: string[];
-  /** Exercices les plus fréquemment pratiqués, toutes tendances confondues
-   *  (borné à 3 — sous-ensemble de exerciseProgress, trié pareil). */
-  mostFrequentExercises: string[];
   /** Groupes de variantes (même muscles exacts) où une nettement meilleure
    *  qu'une autre a émergé — borné à 3 groupes. */
   bestVariants: BestVariantGroup[];
@@ -226,7 +220,6 @@ const EMPTY_PROFILE: Omit<SenseiAutoProfile, "sessionsConsidered"> = {
   avgRestSeconds: null,
   optimalWeeklyVolume: null,
   progressionCyclesCompleted: 0,
-  muscleVolume: [],
   mostTrainedMuscles: [],
   leastTrainedMuscles: [],
   overTrainedMuscles: [],
@@ -236,7 +229,6 @@ const EMPTY_PROFILE: Omit<SenseiAutoProfile, "sessionsConsidered"> = {
   bestProgressingExercises: [],
   chronicStagnationExercises: [],
   abandonedExercises: [],
-  mostFrequentExercises: [],
   bestVariants: [],
   fatigue: { level: "faible", reasons: [] },
   weakPoints: [],
@@ -588,8 +580,6 @@ export function inferSenseiAutoProfile(
     .slice(0, MAX_MEMORY_ITEMS)
     .map((e) => e.name);
 
-  const mostFrequentExercises = internalProgress.slice(0, MAX_MEMORY_ITEMS).map((e) => e.name);
-
   // Variantes : exercices ciblant EXACTEMENT les mêmes muscles (le seul
   // regroupement fiable sans référentiel externe de "familles de mouvement")
   // — parmi elles, laquelle donne le meilleur résultat actuellement.
@@ -828,7 +818,6 @@ export function inferSenseiAutoProfile(
     avgRestSeconds: restSeconds.length > 0 ? round(average(restSeconds)) : null,
     optimalWeeklyVolume,
     progressionCyclesCompleted,
-    muscleVolume,
     mostTrainedMuscles,
     leastTrainedMuscles,
     overTrainedMuscles,
@@ -838,7 +827,6 @@ export function inferSenseiAutoProfile(
     bestProgressingExercises,
     chronicStagnationExercises,
     abandonedExercises,
-    mostFrequentExercises,
     bestVariants,
     fatigue,
     weakPoints,

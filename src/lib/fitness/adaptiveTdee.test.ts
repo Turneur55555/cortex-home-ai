@@ -48,7 +48,6 @@ describe("computeAdaptiveTdee — insuffisant", () => {
     const result = computeAdaptiveTdee({
       weightSamples: [],
       nutritionLogs: [],
-      modeledTdeeKcal: 2600,
       today: TODAY,
     });
     expect(result.status).toBe("insufficient_data");
@@ -62,7 +61,6 @@ describe("computeAdaptiveTdee — insuffisant", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2600,
       today: TODAY,
     });
     expect(result.status).toBe("insufficient_data");
@@ -81,7 +79,6 @@ describe("computeAdaptiveTdee — insuffisant", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2600,
       today: TODAY,
     });
     expect(result.status).toBe("insufficient_data");
@@ -96,7 +93,6 @@ describe("computeAdaptiveTdee — insuffisant", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2600,
       today: TODAY,
     });
     expect(result.status).toBe("insufficient_data");
@@ -118,7 +114,6 @@ describe("computeAdaptiveTdee — insuffisant", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2600,
       today: TODAY,
     });
     expect(result.status).toBe("insufficient_data");
@@ -139,7 +134,6 @@ describe("computeAdaptiveTdee — insuffisant", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2200,
       today: TODAY,
     });
     expect(result.status).not.toBe("insufficient_data");
@@ -155,7 +149,6 @@ describe("computeAdaptiveTdee — poids stable", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.status).toBe("established");
@@ -174,7 +167,6 @@ describe("computeAdaptiveTdee — perte de poids", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2650,
       today: TODAY,
     });
     expect(result.status).toBe("established");
@@ -196,7 +188,6 @@ describe("computeAdaptiveTdee — prise de poids", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2400,
       today: TODAY,
     });
     expect(result.status).toBe("established");
@@ -222,10 +213,8 @@ describe("computeAdaptiveTdee — journées nutrition incomplètes (completeDate
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2000,
       today: TODAY,
     });
-    expect(result.nutrition.loggedDays).toBe(21);
     expect(result.nutrition.averageCalories).toBeLessThan(1300);
   });
 
@@ -233,11 +222,9 @@ describe("computeAdaptiveTdee — journées nutrition incomplètes (completeDate
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2000,
       today: TODAY,
       completeDates,
     });
-    expect(result.nutrition.loggedDays).toBe(completeIdx.length);
     expect(result.nutrition.averageCalories).toBe(1800);
   });
 
@@ -245,11 +232,9 @@ describe("computeAdaptiveTdee — journées nutrition incomplètes (completeDate
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2000,
       today: TODAY,
       completeDates: new Set([addDays(start, 0), addDays(start, 3)]),
     });
-    expect(result.nutrition.loggedDays).toBe(2);
     expect(result.status).toBe("insufficient_data");
     expect(result.observedTdeeKcal).toBeNull();
   });
@@ -270,11 +255,9 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.nutrition.averageCalories).toBe(2300);
-    expect(result.nutrition.loggedDays).toBe(15);
   });
 
   it("plusieurs pesées le même jour → conserve la dernière par created_at", () => {
@@ -288,7 +271,6 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     // measurementCount doit rester 21 (un seul point conservé pour ce jour).
@@ -302,7 +284,6 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.status).not.toBe("insufficient_data");
@@ -315,7 +296,6 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2600,
       today: TODAY,
     });
     expect(Number.isFinite(result.observedTdeeKcal)).toBe(true);
@@ -338,7 +318,6 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.observedTdeeKcal!).toBeCloseTo(2300, -1);
@@ -358,13 +337,10 @@ describe("computeAdaptiveTdee — qualité des données", () => {
       created_at: `${addDays(start, 6)}T23:00:00Z`,
     });
     const nutritionLogs = genNutritionSeries(start, 21, 2300);
-    expect(() =>
-      computeAdaptiveTdee({ weightSamples, nutritionLogs, modeledTdeeKcal: 2350, today: TODAY }),
-    ).not.toThrow();
+    expect(() => computeAdaptiveTdee({ weightSamples, nutritionLogs, today: TODAY })).not.toThrow();
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.status).not.toBe("insufficient_data");
@@ -378,10 +354,8 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
-    expect(result.nutrition.loggedDays).toBe(21);
     expect(Number.isFinite(result.nutrition.averageCalories)).toBe(true);
   });
 
@@ -395,13 +369,11 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     const stable = computeAdaptiveTdee({
       weightSamples: stableWeightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     const spiked = computeAdaptiveTdee({
       weightSamples: spikedWeightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     // Une variation brute d'1 kg équivaudrait naïvement à ~7700/7 ≈ 1100
@@ -409,78 +381,6 @@ describe("computeAdaptiveTdee — qualité des données", () => {
     // sur 21 jours doit ramener cet impact à une fraction très inférieure.
     const impactKcal = Math.abs(spiked.observedTdeeKcal! - stable.observedTdeeKcal!);
     expect(impactKcal).toBeLessThan(150);
-  });
-});
-
-describe("computeAdaptiveTdee — comparaison avec le TDEE modélisé", () => {
-  it("TDEE observé > modélisé", () => {
-    const start = addDays(TODAY, -20);
-    const dailySlope = -0.3 / 7;
-    const weightSamples = genLinearWeightSeries(start, 21, 82, dailySlope);
-    const nutritionLogs = genNutritionSeries(start, 21, 2200);
-    const result = computeAdaptiveTdee({
-      weightSamples,
-      nutritionLogs,
-      modeledTdeeKcal: 2350,
-      today: TODAY,
-    });
-    expect(result.comparison).not.toBeNull();
-    expect(result.comparison!.deltaKcal).toBeGreaterThan(0);
-    expect(result.comparison!.modeledTdeeKcal).toBe(2350);
-  });
-
-  it("TDEE observé < modélisé", () => {
-    const start = addDays(TODAY, -20);
-    const dailySlope = 0.2 / 7;
-    const weightSamples = genLinearWeightSeries(start, 21, 78, dailySlope);
-    const nutritionLogs = genNutritionSeries(start, 21, 2500);
-    const result = computeAdaptiveTdee({
-      weightSamples,
-      nutritionLogs,
-      modeledTdeeKcal: 2600,
-      today: TODAY,
-    });
-    expect(result.comparison!.deltaKcal).toBeLessThan(0);
-  });
-
-  it("égalité approximative", () => {
-    const start = addDays(TODAY, -20);
-    const weightSamples = genLinearWeightSeries(start, 21, 80, 0);
-    const nutritionLogs = genNutritionSeries(start, 21, 2300);
-    const result = computeAdaptiveTdee({
-      weightSamples,
-      nutritionLogs,
-      modeledTdeeKcal: 2300,
-      today: TODAY,
-    });
-    expect(Math.abs(result.comparison!.deltaKcal)).toBeLessThan(20);
-  });
-
-  it("aucune comparaison si le TDEE modélisé est absent", () => {
-    const start = addDays(TODAY, -20);
-    const weightSamples = genLinearWeightSeries(start, 21, 80, 0);
-    const nutritionLogs = genNutritionSeries(start, 21, 2300);
-    const result = computeAdaptiveTdee({
-      weightSamples,
-      nutritionLogs,
-      modeledTdeeKcal: null,
-      today: TODAY,
-    });
-    expect(result.comparison).toBeNull();
-  });
-
-  it("ne modifie jamais le TDEE modélisé fourni en entrée (comparaison purement informative)", () => {
-    const start = addDays(TODAY, -20);
-    const weightSamples = genLinearWeightSeries(start, 21, 82, -0.3 / 7);
-    const nutritionLogs = genNutritionSeries(start, 21, 2200);
-    const modeledTdeeKcal = 2650;
-    const result = computeAdaptiveTdee({
-      weightSamples,
-      nutritionLogs,
-      modeledTdeeKcal,
-      today: TODAY,
-    });
-    expect(result.comparison!.modeledTdeeKcal).toBe(modeledTdeeKcal);
   });
 });
 
@@ -493,7 +393,6 @@ describe("computeAdaptiveTdee — jeux de données synthétiques longs", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2800,
       today: TODAY,
     });
     expect(result.status).not.toBe("insufficient_data");
@@ -510,7 +409,6 @@ describe("computeAdaptiveTdee — jeux de données synthétiques longs", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2500,
       today: TODAY,
     });
     expect(result.status).toBe("established");
@@ -527,7 +425,6 @@ describe("computeAdaptiveTdee — jeux de données synthétiques longs", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 3100,
       today: TODAY,
     });
     expect(result.status).toBe("established");
@@ -546,7 +443,6 @@ describe("computeAdaptiveTdee — confiance", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.status).toBe("early_estimate");
@@ -560,7 +456,6 @@ describe("computeAdaptiveTdee — confiance", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.status).toBe("established");
@@ -574,7 +469,6 @@ describe("computeAdaptiveTdee — confiance", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2350,
       today: TODAY,
     });
     expect(result.status).toBe("established");
@@ -590,7 +484,6 @@ describe("computeAdaptiveTdee — autonomie Cortex-native", () => {
     const result = computeAdaptiveTdee({
       weightSamples,
       nutritionLogs,
-      modeledTdeeKcal: 2650,
       today: TODAY,
     });
     expect(result.status).not.toBe("insufficient_data");

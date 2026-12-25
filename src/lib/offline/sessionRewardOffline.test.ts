@@ -30,8 +30,8 @@ import {
  *     de sync : c'est exactement ce qui impose une relecture côté écran.
  *
  * Les MONTANTS d'XP et les seuils de Rang ne sont pas testés ici (ils sont
- * arbitrés par le serveur et couverts par `titleConfig.sql-parity.test.ts` /
- * `characterLevel.sql-parity.test.ts`) : on teste l'HONNÊTETÉ de l'affichage
+ * arbitrés par le serveur et couverts par `titleConfig.sql-parity.test.ts`) :
+ * on teste l'HONNÊTETÉ de l'affichage
  * et la propagation, jamais les règles RPG.
  */
 
@@ -393,12 +393,7 @@ describe("CRIT-03 — récompense d'une séance terminée EN LIGNE", () => {
     ).toBe("confirmed");
 
     expect(totalSessionXp(events)).toBe(XP_PER_MUSCU_SESSION);
-    const level = buildLevelTransitionFromServer(
-      snapshot!.xp_before!,
-      snapshot!.xp_after!,
-      snapshot!.level_before!,
-      snapshot!.level_after!,
-    );
+    const level = buildLevelTransitionFromServer(snapshot!.xp_before!, snapshot!.xp_after!);
     expect(level.xpBefore).toBe(0);
     expect(level.xpAfter).toBe(XP_PER_MUSCU_SESSION);
     expect(await hasQueuedOperationsForRecord(USER, "workouts", w.id)).toBe(false);
@@ -456,8 +451,6 @@ describe("CRIT-03 — récompense d'une séance terminée EN LIGNE", () => {
     const level = buildLevelTransitionFromServer(
       done.snapshot!.xp_before!,
       done.snapshot!.xp_after!,
-      done.snapshot!.level_before!,
-      done.snapshot!.level_after!,
     );
     expect(level.xpBefore).toBe(XP_PER_MUSCU_SESSION);
     expect(level.xpAfter).toBe(XP_PER_MUSCU_SESSION * 2);

@@ -116,8 +116,6 @@ export interface RecipeImporter {
   available: boolean;
   /** Décide si cet importeur sait traiter l'entrée fournie. */
   canHandle(input: ImportInput): boolean;
-  /** Étapes du pipeline, dans l'ordre. */
-  stages(): ImportStage[];
   /** Exécute le pipeline. `onStage` est appelé au début de chaque étape. */
   run(input: ImportInput, onStage: (stageKey: string) => void): Promise<ImportedRecipe>;
 }

@@ -65,7 +65,6 @@ type DepositReport = Partial<
 >;
 
 export type DepositResult = {
-  doc: Tables<"documents">;
   analysis: AnalysisResult;
   report: DepositReport;
 };
@@ -260,7 +259,7 @@ export function useDeposeDocument() {
           (analysis.detected_modules?.[0] as DocModule) ?? "documents";
 
         mark("db:update-analysis");
-        const { data: updatedDoc, error: updErr } = await withTimeout(
+        const { error: updErr } = await withTimeout(
           supabase
             .from("documents")
             .update({
@@ -307,7 +306,7 @@ export function useDeposeDocument() {
           report = reportData as DepositReport;
         }
 
-        return { doc: updatedDoc, analysis, report };
+        return { analysis, report };
       } catch (e) {
         console.error(`[Documents] échec à l'étape "${stage}"`, e);
         // Nettoyage best-effort : ne pas laisser un document "stub" sans

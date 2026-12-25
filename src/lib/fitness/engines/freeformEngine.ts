@@ -15,7 +15,6 @@ export const FreeformActivityEngine: DisciplineEngine = {
   toSessionView(record) {
     const metadata = record.metadata ?? {};
     return {
-      title: record.name,
       summaryStats: baseSummaryStats(record, [
         {
           label: "Activité",
@@ -27,7 +26,6 @@ export const FreeformActivityEngine: DisciplineEngine = {
         },
       ]),
       segments: segmentsFromMetadata(record),
-      notes: record.notes,
     };
   },
 

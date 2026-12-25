@@ -18,12 +18,7 @@ describe("estimateSessionCalories", () => {
       metadata: { caloriesEstimate: 310 },
     };
     const estimate = estimateSessionCalories(workout, 70);
-    expect(estimate).toEqual({
-      kcal: 310,
-      source: "computed",
-      method: "met_duration",
-      confidence: "estimate",
-    });
+    expect(estimate).toEqual({ kcal: 310 });
   });
 
   it("estimates strength sessions from the active time of validated sets (muscu discipline)", () => {
@@ -35,7 +30,6 @@ describe("estimateSessionCalories", () => {
     };
     const estimate = estimateSessionCalories(workout, 70);
     expect(estimate).not.toBeNull();
-    expect(estimate!.method).toBe("reps_active_time");
     expect(estimate!.kcal).toBeGreaterThan(0);
   });
 
@@ -45,15 +39,15 @@ describe("estimateSessionCalories", () => {
       duration_minutes: 60,
       exercises: [{ sets: 4, reps: 10, weight: 50 }],
     };
-    const estimate = estimateSessionCalories(workout, 70);
-    expect(estimate!.method).toBe("reps_active_time");
+    expect(estimateSessionCalories(workout, 70)).toEqual(
+      estimateSessionCalories({ ...workout, discipline: "muscu" }, 70),
+    );
   });
 
   it("estimates non-strength sessions with an explicit moderate intensity, not the volume-derived light default", () => {
     const course: WorkoutForEAT = { date: TODAY, discipline: "course", duration_minutes: 40 };
     const estimate = estimateSessionCalories(course, 70);
     expect(estimate).not.toBeNull();
-    expect(estimate!.method).toBe("met_duration");
     // MET modéré (5.0) × 70 kg × (40/60) h = ~233 kcal — nettement au-dessus
     // de ce que donnerait l'intensité "light" (3.5) par défaut (~163 kcal).
     expect(estimate!.kcal).toBeGreaterThan(200);
@@ -286,16 +280,8 @@ describe("estimateSessionCalories — musculation hybride (blocs course/cardio/H
 
 describe("computeDailyEAT", () => {
   it("returns 0 kcal when there is no session — never invents activity", () => {
-    expect(computeDailyEAT(undefined, 70, TODAY)).toEqual({
-      kcal: 0,
-      sessionCount: 0,
-      confidence: "estimate",
-    });
-    expect(computeDailyEAT([], 70, TODAY)).toEqual({
-      kcal: 0,
-      sessionCount: 0,
-      confidence: "estimate",
-    });
+    expect(computeDailyEAT(undefined, 70, TODAY)).toEqual({ kcal: 0 });
+    expect(computeDailyEAT([], 70, TODAY)).toEqual({ kcal: 0 });
   });
 
   it("computes EAT for a single session", () => {
@@ -308,7 +294,6 @@ describe("computeDailyEAT", () => {
       },
     ];
     const eat = computeDailyEAT(workouts, 70, TODAY);
-    expect(eat.sessionCount).toBe(1);
     expect(eat.kcal).toBeGreaterThan(0);
   });
 
@@ -324,7 +309,6 @@ describe("computeDailyEAT", () => {
     ];
     const single = computeDailyEAT([workouts[0]], 70, TODAY);
     const both = computeDailyEAT(workouts, 70, TODAY);
-    expect(both.sessionCount).toBe(2);
     expect(both.kcal).toBeGreaterThan(single.kcal);
   });
 
@@ -339,7 +323,6 @@ describe("computeDailyEAT", () => {
       },
     ];
     const eat = computeDailyEAT(workouts, 70, TODAY);
-    expect(eat.sessionCount).toBe(2);
     expect(eat.kcal).toBeGreaterThan(0);
     expect(Number.isNaN(eat.kcal)).toBe(false);
   });
@@ -356,8 +339,6 @@ describe("computeDailyEAT", () => {
     ];
     const today = computeDailyEAT(workouts, 70, TODAY);
     const yesterday = computeDailyEAT(workouts, 70, YESTERDAY);
-    expect(today.sessionCount).toBe(1);
-    expect(yesterday.sessionCount).toBe(1);
     expect(today.kcal).not.toBe(yesterday.kcal);
   });
 });

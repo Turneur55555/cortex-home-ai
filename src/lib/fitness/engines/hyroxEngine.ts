@@ -83,12 +83,10 @@ export const HyroxWorkoutEngine: DisciplineEngine = {
     const raw = record.metadata?.objective;
     const objective = typeof raw === "string" ? raw : "simulation_complete";
     return {
-      title: record.name,
       summaryStats: baseSummaryStats(record, [
         { label: "Type de séance", value: OBJECTIVE_LABEL[objective] ?? objective },
       ]),
       segments: segmentsFromMetadata(record),
-      notes: record.notes,
     };
   },
 

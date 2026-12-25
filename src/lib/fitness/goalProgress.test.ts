@@ -25,72 +25,72 @@ describe("evaluateGoalProgress — données insuffisantes (§26/§51)", () => {
     const result = evaluateGoalProgress(
       base({ measurementCount: GOAL_PROGRESS_MIN_MEASUREMENTS - 1 }),
     );
-    expect(result.state).toBe("insufficient_data");
+    expect(result).toBe("insufficient_data");
   });
 
   it("fenêtre trop courte → insufficient_data (§27/§52 : pas de jugement sur 24h/quelques jours)", () => {
     const result = evaluateGoalProgress(
       base({ windowCalendarDays: GOAL_PROGRESS_MIN_WINDOW_DAYS - 1 }),
     );
-    expect(result.state).toBe("insufficient_data");
+    expect(result).toBe("insufficient_data");
   });
 
   it("§52 — tendance lissée null (une seule pesée isolée n'a pas encore produit de régression) → insufficient_data", () => {
     const result = evaluateGoalProgress(base({ observedWeeklyTrendKg: null }));
-    expect(result.state).toBe("insufficient_data");
+    expect(result).toBe("insufficient_data");
   });
 
   it("rythme cible indisponible → insufficient_data", () => {
     const result = evaluateGoalProgress(base({ weeklyTargetChangeKg: null }));
-    expect(result.state).toBe("insufficient_data");
+    expect(result).toBe("insufficient_data");
   });
 });
 
 describe("evaluateGoalProgress — fat_loss/muscle_gain (§25/§51)", () => {
   it("progression exactement au rythme visé → on_track", () => {
-    expect(evaluateGoalProgress(base()).state).toBe("on_track");
+    expect(evaluateGoalProgress(base())).toBe("on_track");
   });
 
   it(`§25 — écart de ${GOAL_PROGRESS_TOLERANCE_PERCENT - 5}% (dans la tolérance) → on_track, pas "behind"`, () => {
     const result = evaluateGoalProgress(
       base({ weeklyTargetChangeKg: -0.5, observedWeeklyTrendKg: -0.48 }),
     );
-    expect(result.state).toBe("on_track");
+    expect(result).toBe("on_track");
   });
 
   it("progression nettement plus rapide que la cible → ahead", () => {
     const result = evaluateGoalProgress(
       base({ weeklyTargetChangeKg: -0.5, observedWeeklyTrendKg: -0.9 }),
     );
-    expect(result.state).toBe("ahead");
+    expect(result).toBe("ahead");
   });
 
   it("progression nettement plus lente que la cible (mais bon sens) → behind", () => {
     const result = evaluateGoalProgress(
       base({ weeklyTargetChangeKg: -0.5, observedWeeklyTrendKg: -0.1 }),
     );
-    expect(result.state).toBe("behind");
+    expect(result).toBe("behind");
   });
 
   it("tendance dans le sens opposé à l'objectif → behind", () => {
     const result = evaluateGoalProgress(
       base({ goal: "fat_loss", weeklyTargetChangeKg: -0.5, observedWeeklyTrendKg: 0.3 }),
     );
-    expect(result.state).toBe("behind");
+    expect(result).toBe("behind");
   });
 
   it("muscle_gain : mêmes règles avec des signes positifs", () => {
     const result = evaluateGoalProgress(
       base({ goal: "muscle_gain", weeklyTargetChangeKg: 0.25, observedWeeklyTrendKg: 0.25 }),
     );
-    expect(result.state).toBe("on_track");
+    expect(result).toBe("on_track");
   });
 
   it("plateau quasi-nul → maintaining, pas 'behind' punitif", () => {
     const result = evaluateGoalProgress(
       base({ weeklyTargetChangeKg: -0.5, observedWeeklyTrendKg: 0.01 }),
     );
-    expect(result.state).toBe("maintaining");
+    expect(result).toBe("maintaining");
   });
 });
 
@@ -104,7 +104,7 @@ describe("evaluateGoalProgress — maintenance (§12/§44/§51)", () => {
         observedWeeklyTrendKg: 0.3,
       }),
     );
-    expect(result.state).toBe("maintaining");
+    expect(result).toBe("maintaining");
   });
 
   it("dérive hors zone → état distinct de maintaining, jamais un faux on_track", () => {
@@ -116,8 +116,8 @@ describe("evaluateGoalProgress — maintenance (§12/§44/§51)", () => {
         observedWeeklyTrendKg: 2,
       }),
     );
-    expect(result.state).not.toBe("maintaining");
-    expect(result.state).not.toBe("on_track");
+    expect(result).not.toBe("maintaining");
+    expect(result).not.toBe("on_track");
   });
 });
 
@@ -125,7 +125,7 @@ describe("evaluateGoalProgress — fluctuation isolée (§52)", () => {
   it("une variation ponctuelle ne suffit pas à faire basculer l'état si measurementCount reste faible", () => {
     // Une seule pesée extrême, mais measurementCount encore sous le seuil.
     const result = evaluateGoalProgress(base({ measurementCount: 1, observedWeeklyTrendKg: -3 }));
-    expect(result.state).toBe("insufficient_data");
+    expect(result).toBe("insufficient_data");
   });
 });
 

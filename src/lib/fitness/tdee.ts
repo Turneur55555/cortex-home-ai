@@ -9,8 +9,6 @@
 // métabolique (ce sera un futur "TDEE adaptatif", clairement distinct de ce
 // TDEE modélisé).
 
-import type { NeatMethod } from "./neat";
-
 interface TDEEComponents {
   /** kcal/j, ou `null` si le profil métabolique est incomplet. */
   bmr: number | null;
@@ -24,24 +22,11 @@ interface TDEEComponents {
 
 type TDEEStatus = "complete" | "incomplete";
 
-/**
- * Niveau de confiance — indicateur RELATIF de la qualité des données
- * sources, pas un pourcentage scientifique. Dérivé de la composante la
- * plus incertaine du calcul (aujourd'hui : la méthode NEAT retenue,
- * puisque BMR/EAT/TEF sont toujours les mêmes moteurs Cortex-native) :
- *  - "high"   : NEAT mesuré par une source santé (active_calories − EAT) ;
- *  - "medium" : NEAT Cortex-native (profil déclaratif) — cas par défaut ;
- *  - "low"    : NEAT estimé à partir des pas (double estimation : pas → MET).
- */
-type TDEEConfidence = "high" | "medium" | "low";
-
 export interface DailyTDEE {
   /** Somme des 4 composantes, ou `null` si `status === "incomplete"`. */
   totalKcal: number | null;
   components: TDEEComponents;
   status: TDEEStatus;
-  /** `null` uniquement quand `status === "incomplete"` — pas de confiance sans total. */
-  confidence: TDEEConfidence | null;
 }
 
 function safeNonNegative(value: number | null | undefined): number | null {
@@ -49,23 +34,11 @@ function safeNonNegative(value: number | null | undefined): number | null {
   return Math.max(0, value);
 }
 
-function confidenceFromNeatMethod(method: NeatMethod): TDEEConfidence {
-  switch (method) {
-    case "wearable_active_calories":
-      return "high";
-    case "steps_estimate":
-      return "low";
-    case "cortex_native":
-    default:
-      return "medium";
-  }
-}
-
 export interface TDEEInput {
   /** BMR du jour (computeBMR) — `null` si le profil métabolique est incomplet. */
   bmr: number | null | undefined;
-  /** kcal NEAT du jour + méthode retenue (computeNEAT) — kcal `null` si insuffisant. */
-  neat: { kcal: number | null; method: NeatMethod };
+  /** NEAT du jour (computeNEAT(...).kcal) — `null` si insuffisant. */
+  neatKcal: number | null;
   /** EAT du jour (computeDailyEAT(...).kcal) — toujours un nombre, 0 valide. */
   eatKcal: number | null | undefined;
   /** TEF du jour (computeTEF(...).totalKcal) — toujours un nombre, 0 valide. */
@@ -90,29 +63,19 @@ export interface TDEEInput {
  */
 export function computeDailyTDEE(input: TDEEInput): DailyTDEE {
   const bmr = safeNonNegative(input.bmr);
-  const neat = safeNonNegative(input.neat.kcal);
+  const neat = safeNonNegative(input.neatKcal);
   const eat = safeNonNegative(input.eatKcal) ?? 0;
   const tef = safeNonNegative(input.tefKcal) ?? 0;
 
   const components: TDEEComponents = { bmr, neat, eat, tef };
 
   if (bmr == null || neat == null) {
-    return { totalKcal: null, components, status: "incomplete", confidence: null };
+    return { totalKcal: null, components, status: "incomplete" };
   }
 
   return {
     totalKcal: Math.round(bmr + neat + eat + tef),
     components,
     status: "complete",
-    confidence: confidenceFromNeatMethod(input.neat.method),
   };
 }
-
-// ---------------------------------------------------------------------
-// Préparation (moteur prêt, UI reportée à une phase ultérieure — voir
-// compte-rendu §16) : écart THÉORIQUE entre l'objectif calorique déclaré
-// (nutrition_goals.calories) et le TDEE modélisé. À ne jamais confondre
-// avec le déficit/surplus RÉELLEMENT consommé de la journée (qui dépend
-// des calories réellement ingérées, pas de l'objectif déclaré) — d'où le
-// nom "gap" et non "deficit réel".
-// ---------------------------------------------------------------------

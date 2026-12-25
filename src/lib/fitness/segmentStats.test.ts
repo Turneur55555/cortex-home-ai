@@ -73,7 +73,7 @@ describe("computeSegmentStats", () => {
   });
 
   it("retourne des stats vides sans données fictives quand aucune occurrence", () => {
-    const stats = computeSegmentStats("400m allure 5 km", []);
+    const stats = computeSegmentStats([]);
     expect(stats.sessionCount).toBe(0);
     expect(stats.totalReps).toBe(0);
     expect(stats.metrics).toEqual([]);
@@ -83,7 +83,7 @@ describe("computeSegmentStats", () => {
   });
 
   it("ignore les segments non complétés dans le comptage", () => {
-    const stats = computeSegmentStats("Tempo", [
+    const stats = computeSegmentStats([
       make("2026-07-01", { distance_m: 1000 }, false),
       make("2026-07-02", { distance_m: 2000 }, true),
     ]);
@@ -98,7 +98,7 @@ describe("computeSegmentStats", () => {
     const reps = Array.from({ length: 8 }, (_, i) =>
       make("2026-07-10", { pace_min_per_km: 4.5 - i * 0.05 }, true, "w-fractionne-1"),
     );
-    const stats = computeSegmentStats("400m allure 5 km", reps);
+    const stats = computeSegmentStats(reps);
     expect(stats.sessionCount).toBe(1);
     expect(stats.totalReps).toBe(8);
     expect(stats.sessions).toHaveLength(1);
@@ -109,7 +109,7 @@ describe("computeSegmentStats", () => {
   });
 
   it("calcule le meilleur/dernier/progression pour l'allure (min = meilleur)", () => {
-    const stats = computeSegmentStats("400m allure 5 km", [
+    const stats = computeSegmentStats([
       make("2026-07-01", { pace_min_per_km: 5.0 }),
       make("2026-07-05", { pace_min_per_km: 4.5 }),
       make("2026-07-10", { pace_min_per_km: 4.2 }),
@@ -122,7 +122,7 @@ describe("computeSegmentStats", () => {
   });
 
   it("calcule le meilleur pour la distance (max = meilleur)", () => {
-    const stats = computeSegmentStats("Sortie longue", [
+    const stats = computeSegmentStats([
       make("2026-07-01", { distance_m: 8000 }),
       make("2026-07-08", { distance_m: 12000 }),
     ]);
@@ -132,14 +132,12 @@ describe("computeSegmentStats", () => {
   });
 
   it("ignore les clés de métrique inconnues (zone, max_heart_rate)", () => {
-    const stats = computeSegmentStats("Seuil", [
-      make("2026-07-01", { zone: 4, max_heart_rate: 180 }),
-    ]);
+    const stats = computeSegmentStats([make("2026-07-01", { zone: 4, max_heart_rate: 180 })]);
     expect(stats.metrics).toEqual([]);
   });
 
   it("calcule une durée estimée seulement quand distance ET allure existent", () => {
-    const stats = computeSegmentStats("400m allure 5 km", [
+    const stats = computeSegmentStats([
       make("2026-07-01", { distance_m: 400, pace_min_per_km: 4.0 }),
     ]);
     expect(stats.estimatedDuration).not.toBeNull();
@@ -147,7 +145,7 @@ describe("computeSegmentStats", () => {
   });
 
   it("additionne la durée estimée de toutes les répétitions d'une même séance", () => {
-    const stats = computeSegmentStats("400m allure 5 km", [
+    const stats = computeSegmentStats([
       make("2026-07-01", { distance_m: 400, pace_min_per_km: 4.0 }, true, "w-1"),
       make("2026-07-01", { distance_m: 400, pace_min_per_km: 5.0 }, true, "w-1"),
     ]);
@@ -156,19 +154,19 @@ describe("computeSegmentStats", () => {
   });
 
   it("ne calcule pas de durée estimée si une seule des deux métriques est présente", () => {
-    const stats = computeSegmentStats("Tempo", [make("2026-07-01", { distance_m: 5000 })]);
+    const stats = computeSegmentStats([make("2026-07-01", { distance_m: 5000 })]);
     expect(stats.estimatedDuration).toBeNull();
   });
 });
 
 describe("buildSegmentNarrative", () => {
   it("annonce l'absence de données sans rien inventer", () => {
-    const stats = computeSegmentStats("400m allure 5 km", []);
+    const stats = computeSegmentStats([]);
     expect(buildSegmentNarrative(stats)).toMatch(/Pas encore réalisé/);
   });
 
   it("mentionne le nombre de séances (pas de répétitions) et la progression réelle", () => {
-    const stats = computeSegmentStats("400m allure 5 km", [
+    const stats = computeSegmentStats([
       {
         workoutId: "1",
         date: "2026-07-01",

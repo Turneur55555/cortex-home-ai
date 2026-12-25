@@ -1,12 +1,12 @@
 // Bibliothèque d'exercices — hooks d'administration (recherche, similarité,
 // fusion manuelle, annulation, archivage, restauration, suppression).
 // Voir docs/architecture/exercises-dataset-integration.md §14.
-import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
-scoreExercisePair,
-type ExistingExerciseForMatch,
+  scoreExercisePair,
+  type ExistingExerciseForMatch,
 } from "../../supabase/functions/_shared/exerciseDatasetMatching.ts";
 
 interface ExerciseMediaRow {

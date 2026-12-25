@@ -359,8 +359,6 @@ interface MacroGoalAdjustmentEntry {
   appliedProteins: number;
   appliedCarbs: number;
   appliedFats: number;
-  /** Phase 7 — `null` pour tout ajustement antérieur à la migration 20260813090000, ou pour un ajustement qui n'en a pas fourni. */
-  reason: string | null;
 }
 
 /** Dernier ajustement de macros appliqué (manuel ou automatique) — affichage compact "Dernier ajustement macros" (§37 du brief Phase 5B). */
@@ -393,7 +391,6 @@ export function useLastMacroGoalAdjustment() {
         appliedProteins: data.applied_proteins,
         appliedCarbs: data.applied_carbs,
         appliedFats: data.applied_fats,
-        reason: data.reason,
       };
     },
   });

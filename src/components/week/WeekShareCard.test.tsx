@@ -15,13 +15,11 @@ import { WeekShareCard } from "./WeekShareCard";
 function makeReport(over: Partial<WeeklyReport> = {}): WeeklyReport {
   return {
     weekStart: "2026-09-21",
-    weekEnd: "2026-09-27",
     weekNumber: 39,
     label: "Semaine 39 · 21 → 27 septembre",
     headline: "Ta meilleure semaine",
     sessions: 5,
     plannedSessions: 5,
-    plannedDone: 5,
     sets: 68,
     volumeKg: 18420,
     minutes: 250,
@@ -71,7 +69,7 @@ describe("WeekShareCard — les faits du bilan, tels quels", () => {
   });
 
   it("« X / Y prévues » n'apparaît que si la comparaison est vérifiable", () => {
-    show(makeReport({ plannedSessions: null, plannedDone: null }));
+    show(makeReport({ plannedSessions: null }));
     expect(text()).not.toContain("prévues");
   });
 

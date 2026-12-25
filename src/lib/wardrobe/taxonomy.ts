@@ -200,7 +200,6 @@ interface WardrobeSizeConfig {
   mode: WardrobeSizeMode;
   /** Options prédéfinies proposées (toujours complétées par une saisie "Personnalisée"). */
   options: string[];
-  allowCustom: boolean;
 }
 
 const LETTER_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -229,11 +228,11 @@ const SHOE_SIZES = Array.from({ length: 27 }, (_, i) => {
 });
 
 const SIZE_CONFIG_BY_CATEGORY: Record<WardrobeUiCategory, WardrobeSizeConfig> = {
-  tops: { mode: "letter", options: LETTER_SIZES, allowCustom: true },
-  outerwear: { mode: "letter", options: LETTER_SIZES, allowCustom: true },
-  bottoms: { mode: "bottoms", options: BOTTOM_SIZES, allowCustom: true },
-  shoes: { mode: "shoes", options: SHOE_SIZES, allowCustom: true },
-  accessories: { mode: "unique", options: ["Taille unique"], allowCustom: true },
+  tops: { mode: "letter", options: LETTER_SIZES },
+  outerwear: { mode: "letter", options: LETTER_SIZES },
+  bottoms: { mode: "bottoms", options: BOTTOM_SIZES },
+  shoes: { mode: "shoes", options: SHOE_SIZES },
+  accessories: { mode: "unique", options: ["Taille unique"] },
 };
 
 export function getSizeConfig(category: WardrobeUiCategory): WardrobeSizeConfig {

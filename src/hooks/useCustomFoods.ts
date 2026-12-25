@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import type { FoodSuggestion } from "@/services/foodSuggestion";
@@ -11,8 +10,6 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * Offline-first (cf. src/lib/offline/), même pattern que `useRecipes.ts` :
  * lecture locale (IndexedDB) d'abord, rafraîchie depuis Supabase si en ligne.
  */
-
-type CustomFoodRow = Tables<"food_custom_foods">;
 
 export const customFoodsRepo = createOfflineRepository("food_custom_foods");
 

@@ -1,21 +1,21 @@
-import { useMutation,useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import type { Json } from "@/integrations/supabase/types";
 import {
-WARDROBE_DB_CATEGORY_BY_UI,
-WARDROBE_FIT_OPTIONS,
-WARDROBE_PATTERN_OPTIONS,
-WARDROBE_UI_CATEGORY_BY_DB,
-WARDROBE_USAGE_OPTIONS,
-canonicalWardrobeColor,
-canonicalWardrobeSubcategory,
-findSubcategory,
-type WardrobeFit,
-type WardrobePattern,
-type WardrobeSleeveLength,
-type WardrobeUsage,
+  WARDROBE_DB_CATEGORY_BY_UI,
+  WARDROBE_FIT_OPTIONS,
+  WARDROBE_PATTERN_OPTIONS,
+  WARDROBE_UI_CATEGORY_BY_DB,
+  WARDROBE_USAGE_OPTIONS,
+  canonicalWardrobeColor,
+  canonicalWardrobeSubcategory,
+  findSubcategory,
+  type WardrobeFit,
+  type WardrobePattern,
+  type WardrobeSleeveLength,
+  type WardrobeUsage,
 } from "@/lib/wardrobe/taxonomy";
 import { pickDisplayStoragePath } from "@/lib/wardrobe/imageProcessing";
 import { suggestWardrobeName } from "@/lib/wardrobe/naming";
@@ -418,7 +418,6 @@ interface WardrobePrefill {
   material: WardrobePrefillField<string>;
   pattern: WardrobePrefillField<WardrobePattern>;
   usage: WardrobePrefillField<WardrobeUsage[]>;
-  description: string | null;
 }
 
 /**
@@ -497,7 +496,6 @@ export function buildWardrobePrefill(rawAnalysis: WardrobeAnalysisResult): Wardr
     material: materialField,
     pattern: patternField,
     usage: usageField,
-    description: analysis.description?.trim() || null,
   };
 }
 

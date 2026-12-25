@@ -80,7 +80,6 @@ interface ReportRecord {
 
 export interface WeeklyReport {
   weekStart: string;
-  weekEnd: string;
   /** 1..53, semaine ISO. */
   weekNumber: number;
   /** « Semaine 39 · 21 → 27 septembre ». */
@@ -90,8 +89,6 @@ export interface WeeklyReport {
   sessions: number;
   /** Jours d'entraînement prévus — `null` si la comparaison n'est pas vérifiable (voir l'en-tête). */
   plannedSessions: number | null;
-  /** Parmi eux, ceux où une séance a été faite — `null` quand `plannedSessions` l'est. */
-  plannedDone: number | null;
   sets: number;
   volumeKg: number;
   /** Somme des durées connues ; `null` si aucune durée n'est renseignée. */
@@ -368,14 +365,12 @@ function reportFrom(
 
   const base = {
     plannedSessions: comparison?.planned ?? null,
-    plannedDone: comparison?.done ?? null,
     records,
     volumeDeltaPercent,
   };
 
   return {
     weekStart,
-    weekEnd: weekEndOf(weekStart),
     weekNumber: isoWeekNumber(weekStart),
     label: weekLabel(weekStart),
     headline: headlineFor(weekStart, week.volumeKg, earlier),
@@ -385,7 +380,7 @@ function reportFrom(
     volumeKg: week.volumeKg,
     minutes: week.hasUnknownDuration ? null : week.minutes,
     previousVolumeKg,
-    sentence: sentenceFor(base),
+    sentence: sentenceFor({ ...base, plannedDone: comparison?.done ?? null }),
   };
 }
 

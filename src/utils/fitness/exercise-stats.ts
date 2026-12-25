@@ -1,6 +1,5 @@
 import { identityKey } from "@/lib/fitness/recentExercises";
 import { computeRankState } from "@/lib/fitness/rank/engine";
-import { DEFAULT_RANK_ENGINE_CONFIG } from "@/lib/fitness/rank/config";
 import { toRankState } from "@/hooks/useExerciseProgression";
 import type { RankState } from "@/lib/fitness/exerciseRanks";
 
@@ -149,7 +148,7 @@ export function computeRanksByName(
   const ranks = new Map<string, RankState>();
   for (const [key, sessions] of sessionsByKey) {
     const name = nameByKey.get(key) ?? key;
-    const result = computeRankState(DEFAULT_RANK_ENGINE_CONFIG, name, sessions, bodyweightKg);
+    const result = computeRankState(name, sessions, bodyweightKg);
     ranks.set(key, toRankState(result.confirmedTierIndex, result.masteryPercent));
   }
   return ranks;

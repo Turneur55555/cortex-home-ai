@@ -36,7 +36,6 @@ describe("ENGINE_REGISTRY", () => {
         duration_minutes: 30,
         metadata: { segments },
       });
-      expect(view.title, id).toBe("Ma séance");
       expect(view.summaryStats, id).toContainEqual({ label: "Durée", value: "30 min" });
       expect(view.segments, id).toEqual(segments);
     }

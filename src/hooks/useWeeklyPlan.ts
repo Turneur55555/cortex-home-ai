@@ -5,11 +5,11 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createExclusiveRunner } from "@/lib/exclusiveByKey";
 import {
-normalizePlanInput,
-planDayWrite,
-type IsoDay,
-type PlanDayInput,
-type PlanWriteOp,
+  normalizePlanInput,
+  planDayWrite,
+  type IsoDay,
+  type PlanDayInput,
+  type PlanWriteOp,
 } from "@/lib/fitness/weeklyPlan";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { createOfflineRepository } from "@/lib/offline/repository";

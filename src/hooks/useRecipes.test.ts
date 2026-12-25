@@ -1,16 +1,16 @@
-import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-IDBCursor,
-IDBCursorWithValue,
-IDBDatabase,
-IDBFactory,
-IDBIndex,
-IDBKeyRange,
-IDBObjectStore,
-IDBOpenDBRequest,
-IDBRequest,
-IDBTransaction,
-IDBVersionChangeEvent,
+  IDBCursor,
+  IDBCursorWithValue,
+  IDBDatabase,
+  IDBFactory,
+  IDBIndex,
+  IDBKeyRange,
+  IDBObjectStore,
+  IDBOpenDBRequest,
+  IDBRequest,
+  IDBTransaction,
+  IDBVersionChangeEvent,
 } from "fake-indexeddb";
 
 /**
@@ -84,7 +84,7 @@ vi.mock("@/lib/offline/networkStatus", async (importOriginal) => {
 import { resetOfflineDbForTests } from "@/lib/offline/db";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { listAllOperations } from "@/lib/offline/syncQueue";
-import { ensureRecipeHydrated,type Recipe } from "./useRecipes";
+import { ensureRecipeHydrated, type Recipe } from "./useRecipes";
 
 const USER_A = "user-a";
 

@@ -28,7 +28,6 @@ export type ExerciseGroup = {
   totalSeries: number;
   totalReps: number;
   maxWeight: number | null;
-  best1RM: number | null;
   volume: number;
   sourceIds: string[];
 };
@@ -119,7 +118,6 @@ export function buildGroups(rows: ExerciseLike[]): ExerciseGroup[] {
       totalSeries: series.length,
       totalReps,
       maxWeight,
-      best1RM,
       volume,
       sourceIds: Array.from(new Set(list.map((r) => r.id))),
     });

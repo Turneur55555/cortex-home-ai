@@ -158,7 +158,6 @@ function createMockImporter(config: {
     label: config.label,
     available: config.available,
     canHandle: config.canHandle,
-    stages: () => STAGES,
     async run(input, onStage) {
       for (const stage of STAGES) {
         onStage(stage.key);
@@ -223,7 +222,6 @@ function createRealImporter(config: {
     label: config.label,
     available: true,
     canHandle: config.canHandle,
-    stages: () => STAGES,
     run: (input, onStage) => runRealImport(config.kind, input, onStage),
   };
 }

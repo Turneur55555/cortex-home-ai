@@ -49,15 +49,11 @@ export function topSet(sets: ReadonlyArray<WorkingSet> | null | undefined): Work
   }
   return best;
 }
-export function totalReps(sets: ReadonlyArray<WorkingSet> | null | undefined): number {
-  if (!sets || sets.length === 0) return 0;
-  return sets.reduce((acc, s) => (isValidSet(s) ? acc + (s.reps as number) : acc), 0);
-}
+
 interface SetsSummary {
   setCount: number;
   tonnage: number;
   best1RM: number | null;
-  totalReps: number;
 }
 export function summarizeSets(sets: ReadonlyArray<WorkingSet> | null | undefined): SetsSummary {
   const valid = (sets ?? []).filter(isValidSet);
@@ -65,7 +61,6 @@ export function summarizeSets(sets: ReadonlyArray<WorkingSet> | null | undefined
     setCount: valid.length,
     tonnage: setsTonnage(sets),
     best1RM: bestEstimated1RM(sets),
-    totalReps: totalReps(sets),
   };
 }
 
@@ -118,10 +113,7 @@ export const SET_FIELD_LIMITS: Record<SetFieldName, { max: number; decimals: num
   weight: { max: 9999.99, decimals: 2 },
 };
 
-type ParsedSetField =
-  | { kind: "cleared" }
-  | { kind: "value"; value: number }
-  | { kind: "invalid"; reason: "not-a-number" | "negative" | "out-of-range" };
+type ParsedSetField = { kind: "cleared" } | { kind: "value"; value: number } | { kind: "invalid" };
 
 /**
  * Nombre décimal simple, éventuellement signé. Volontairement plus strict que
@@ -147,17 +139,17 @@ function roundTo(value: number, decimals: number): number {
 export function parseSetFieldInput(field: SetFieldName, raw: string): ParsedSetField {
   const cleaned = raw.replace(/\s+/g, "").replace(",", ".");
   if (cleaned === "") return { kind: "cleared" };
-  if (!DECIMAL_INPUT.test(cleaned)) return { kind: "invalid", reason: "not-a-number" };
+  if (!DECIMAL_INPUT.test(cleaned)) return { kind: "invalid" };
 
   const parsed = Number(cleaned);
   // `DECIMAL_INPUT` garantit déjà un nombre fini ; ce contrôle reste le
   // dernier rempart contre un `NaN` qui atteindrait la donnée métier.
-  if (!Number.isFinite(parsed)) return { kind: "invalid", reason: "not-a-number" };
-  if (parsed < 0) return { kind: "invalid", reason: "negative" };
+  if (!Number.isFinite(parsed)) return { kind: "invalid" };
+  if (parsed < 0) return { kind: "invalid" };
 
   const limits = SET_FIELD_LIMITS[field];
   const value = roundTo(parsed, limits.decimals);
-  if (value > limits.max) return { kind: "invalid", reason: "out-of-range" };
+  if (value > limits.max) return { kind: "invalid" };
   return { kind: "value", value };
 }
 

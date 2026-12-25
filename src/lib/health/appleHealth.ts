@@ -32,7 +32,6 @@ export interface ParseResult {
   body: ParsedBodyRow[];
   workouts: ParsedWorkoutRow[];
   activity: ParsedActivityRow[];
-  totalRecords: number;
 }
 
 type AppleAttributes = Record<string, string>;
@@ -289,5 +288,5 @@ export async function parseAppleHealthZip(
   }));
 
   onProgress?.("Analyse terminée.");
-  return { body, workouts, activity, totalRecords };
+  return { body, workouts, activity };
 }

@@ -2,10 +2,10 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
-normalizePhotoEstimateResponse,
-PHOTO_BODY_FAT_ENGINE_VERSION,
-type PhotoBodyFatEstimate,
-type RawPhotoEstimateResponse,
+  normalizePhotoEstimateResponse,
+  PHOTO_BODY_FAT_ENGINE_VERSION,
+  type PhotoBodyFatEstimate,
+  type RawPhotoEstimateResponse,
 } from "@/lib/fitness/bodyFatPhotoEstimate";
 
 export interface PhotoPayload {

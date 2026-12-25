@@ -23,16 +23,13 @@ const text = () => (container.textContent ?? "").replace(/[\u202f\u00a0]/g, " ")
 
 const DRAW: Fight = {
   workoutId: "w2",
-  date: "2026-12-15",
   name: "Épaule",
-  ghostWorkoutId: "w1",
   ghostDate: "2026-12-08",
   rounds: [
     {
       name: "Shoulder press",
-      group: "epaules",
-      me: { points: 800, weight: 60, reps: 10, sets: 3 },
-      ghost: { points: 800, weight: 60, reps: 10, sets: 3 },
+      me: { points: 800, weight: 60, reps: 10 },
+      ghost: { points: 800, weight: 60, reps: 10 },
       result: "draw",
     },
   ],
@@ -87,7 +84,7 @@ describe("GhostFightPanel", () => {
               {
                 ...DRAW.rounds[0],
                 result: "win",
-                me: { points: 820, weight: 60, reps: 11, sets: 3 },
+                me: { points: 820, weight: 60, reps: 11 },
               },
             ],
           }}

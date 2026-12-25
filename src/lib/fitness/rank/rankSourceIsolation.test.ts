@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 // scénario d'intégration complet.
 const RANK_ENGINE_SOURCES = [
   "src/lib/fitness/rank/engine.ts",
-  "src/lib/fitness/rank/config.ts",
+  "supabase/functions/_shared/rankEngine.ts",
   "src/lib/fitness/rank/liveRank.ts",
   "src/utils/fitness/exercise-stats.ts",
 ];

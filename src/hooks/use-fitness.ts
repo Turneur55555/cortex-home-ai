@@ -1,34 +1,34 @@
-import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { chunkIds,fetchAllRows,type RangeableQuery } from "@/lib/supabase/pagedRead";
+import { chunkIds, fetchAllRows, type RangeableQuery } from "@/lib/supabase/pagedRead";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository,hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { createPendingIdResolver } from "@/lib/offline/pendingOptimisticId";
 import { logActivity } from "@/lib/activity";
 import { localDateYMD } from "@/lib/dates";
-import type { DisciplineId,SessionSegment } from "@/lib/fitness/engines/types";
+import type { DisciplineId, SessionSegment } from "@/lib/fitness/engines/types";
 import { formatLiveSegments } from "@/lib/fitness/engines/registry";
-import { resolveExerciseIds,tryResolveExerciseId } from "@/services/exerciseResolution";
+import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
 import { identityKey } from "@/lib/fitness/recentExercises";
 import { verifyExerciseRanksForSession } from "@/hooks/useVerifyExerciseRanksForSession";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import { HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
-import { allocateSetNumber,nextSetNumber } from "@/lib/fitness/setNumberAllocation";
+import { allocateSetNumber, nextSetNumber } from "@/lib/fitness/setNumberAllocation";
 import {
-ACTIVE_WORKOUT_CONFLICT_MESSAGE,
-startActiveWorkoutExclusively,
+  ACTIVE_WORKOUT_CONFLICT_MESSAGE,
+  startActiveWorkoutExclusively,
 } from "@/lib/fitness/activeWorkoutStart";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 import {
-FINISH_DURATION_CAP_MINUTES,
-sessionDurationOnFinish,
-validatedSetTimesForWorkout,
+  FINISH_DURATION_CAP_MINUTES,
+  sessionDurationOnFinish,
+  validatedSetTimesForWorkout,
 } from "@/lib/fitness/sessionDuration";
 import type { ClosureDecision } from "@/lib/fitness/closureReview";
 import { summarizeExerciseSetsForHistory } from "@/lib/fitness/sets";
@@ -107,13 +107,10 @@ export const workoutSegmentsRepo = createOfflineRepository<WorkoutSegmentRow>("w
  *  appel par les `queryFn` appelantes : aucune donnée n'est perdue, seule une
  *  relecture réseau redondante disparaît. Voir `lib/offline/serverRefreshWindow.ts`
  *  pour le détail du compromis et les moments qui rouvrent la fenêtre. */
-export async function refreshWorkoutsFromServer(
-  userId: string,
-  options: { force?: boolean } = {},
-): Promise<void> {
+export async function refreshWorkoutsFromServer(userId: string): Promise<void> {
   if (!getIsOnline()) return;
   try {
-    await workoutsServerRefreshGate.run(userId, () => fetchWorkoutsIntoLocalStore(userId), options);
+    await workoutsServerRefreshGate.run(userId, () => fetchWorkoutsIntoLocalStore(userId));
   } catch {
     // Hors ligne ou erreur réseau : on continue avec le store local. La
     // fenêtre de fraîcheur reste OUVERTE (la garde ne l'a pas refermée,

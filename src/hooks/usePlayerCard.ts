@@ -151,15 +151,14 @@ export function usePlayerCard(): { isLoading: boolean; card: PlayerCardModel | n
 
 /** Le combat d'une séance contre son fantôme, et ce qu'elle a fait bouger sur la carte. */
 export function useSessionFight(workoutId: string): {
-  isLoading: boolean;
   fight: Fight | null;
   changes: StatChange[];
 } {
-  const { isLoading, input } = useTrainingInput();
+  const { input } = useTrainingInput();
   const fight = useMemo(() => (input ? buildFight(input, workoutId) : null), [input, workoutId]);
   const changes = useMemo(
     () => (input ? statChangesForWorkout(input, workoutId) : []),
     [input, workoutId],
   );
-  return { isLoading, fight, changes };
+  return { fight, changes };
 }

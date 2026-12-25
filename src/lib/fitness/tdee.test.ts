@@ -3,7 +3,7 @@ import { computeDailyTDEE, type TDEEInput } from "./tdee";
 
 const complete: TDEEInput = {
   bmr: 1650,
-  neat: { kcal: 410, method: "cortex_native" },
+  neatKcal: 410,
   eatKcal: 350,
   tefKcal: 210,
 };
@@ -26,7 +26,7 @@ describe("computeDailyTDEE — agrégation", () => {
   it("gère les valeurs décimales et arrondit le total", () => {
     const result = computeDailyTDEE({
       bmr: 1650.4,
-      neat: { kcal: 409.6, method: "cortex_native" },
+      neatKcal: 409.6,
       eatKcal: 350.2,
       tefKcal: 209.9,
     });
@@ -40,13 +40,12 @@ describe("computeDailyTDEE — données manquantes", () => {
     const result = computeDailyTDEE({ ...complete, bmr: null });
     expect(result.status).toBe("incomplete");
     expect(result.totalKcal).toBeNull();
-    expect(result.confidence).toBeNull();
   });
 
   it("NEAT absent (méthode insuffisante) → incomplete, totalKcal null", () => {
     const result = computeDailyTDEE({
       ...complete,
-      neat: { kcal: null, method: "insufficient_data" },
+      neatKcal: null,
     });
     expect(result.status).toBe("incomplete");
     expect(result.totalKcal).toBeNull();
@@ -67,7 +66,7 @@ describe("computeDailyTDEE — données manquantes", () => {
   it("plusieurs composantes absentes simultanément → incomplete", () => {
     const result = computeDailyTDEE({
       bmr: null,
-      neat: { kcal: null, method: "insufficient_data" },
+      neatKcal: null,
       eatKcal: 0,
       tefKcal: 0,
     });
@@ -79,7 +78,7 @@ describe("computeDailyTDEE — données manquantes", () => {
   it("ne transforme jamais silencieusement une composante inconnue en 0 dans le total (exemple du brief)", () => {
     const result = computeDailyTDEE({
       bmr: 1650,
-      neat: { kcal: null, method: "insufficient_data" },
+      neatKcal: null,
       eatKcal: 300,
       tefKcal: 200,
     });
@@ -105,7 +104,7 @@ describe("computeDailyTDEE — robustesse", () => {
   it("traite Infinity comme une donnée manquante (jamais propagé dans le total)", () => {
     const result = computeDailyTDEE({
       ...complete,
-      neat: { kcal: Number.POSITIVE_INFINITY, method: "cortex_native" },
+      neatKcal: Number.POSITIVE_INFINITY,
     });
     expect(result.status).toBe("incomplete");
     expect(result.totalKcal).toBeNull();
@@ -123,13 +122,12 @@ describe("computeDailyTDEE — autonomie Cortex-native", () => {
   it("calcule un TDEE complet sans Apple Health/Garmin/Whoop/Fitbit — uniquement BMR profil + NEAT déclaratif + EAT/TEF Cortex", () => {
     const result = computeDailyTDEE({
       bmr: 1600,
-      neat: { kcal: 400, method: "cortex_native" },
+      neatKcal: 400,
       eatKcal: 0,
       tefKcal: 150,
     });
     expect(result.status).toBe("complete");
     expect(result.totalKcal).toBe(2150);
-    expect(result.confidence).toBe("medium");
   });
 });
 
@@ -139,25 +137,5 @@ describe("computeDailyTDEE — cohérence", () => {
     expect(result.status).toBe("complete");
     const { bmr, neat, eat, tef } = result.components;
     expect(result.totalKcal).toBe(Math.round((bmr ?? 0) + (neat ?? 0) + eat + tef));
-  });
-});
-
-describe("computeDailyTDEE — confiance", () => {
-  it("NEAT mesuré via wearable (active_calories - EAT) → confiance high", () => {
-    const result = computeDailyTDEE({
-      ...complete,
-      neat: { kcal: 410, method: "wearable_active_calories" },
-    });
-    expect(result.confidence).toBe("high");
-  });
-
-  it("NEAT Cortex-native (profil déclaratif) → confiance medium", () => {
-    const result = computeDailyTDEE({ ...complete, neat: { kcal: 410, method: "cortex_native" } });
-    expect(result.confidence).toBe("medium");
-  });
-
-  it("NEAT estimé à partir des pas → confiance low", () => {
-    const result = computeDailyTDEE({ ...complete, neat: { kcal: 410, method: "steps_estimate" } });
-    expect(result.confidence).toBe("low");
   });
 });

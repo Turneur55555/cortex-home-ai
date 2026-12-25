@@ -23,7 +23,6 @@ import {
 } from "@/lib/fitness/rpg/sessionReward";
 
 interface SessionRewardData {
-  isLoading: boolean;
   /**
    * CHANTIER 4 (CRIT-03) — état RÉEL de la récompense. `totalXp`,
    * `breakdown` et la transition de niveau ne sont exploitables QUE si
@@ -58,11 +57,6 @@ interface SessionRewardData {
  */
 const UNCONFIRMED_POLL_MS = 1_500;
 
-/** Transition neutre : aucune progression inventée tant que rien n'est confirmé. */
-function neutralLevelTransition(xp: number, level: number): LevelTransition {
-  return buildLevelTransitionFromServer(xp, xp, level, level);
-}
-
 /**
  * Récapitulatif d'XP d'une séance pour l'écran de récompense de fin de séance.
  * Lit `xp_events` (détail par source) + les compteurs AUTORITATIFS versés par
@@ -85,7 +79,7 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const isOnline = useNetworkStatus();
-  const { data: userStats, isLoading: statsLoading } = useUserStats();
+  const { data: userStats } = useUserStats();
 
   // Début de l'attente pour CETTE séance — remis à zéro quand l'écran change
   // de séance. Sert uniquement à espacer la relecture serveur (AUD-12) ;
@@ -98,7 +92,7 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
     pollStartedAt.current = { workoutId, at: Date.now() };
   }
 
-  const { data: snapshot, isLoading: snapshotLoading } = useQuery({
+  const { data: snapshot } = useQuery({
     ...SERVER_CONFIRMED_QUERY_OPTIONS,
     queryKey: ["session_reward_snapshot", workoutId],
     enabled: !!user && !!workoutId,
@@ -129,7 +123,7 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
 
   const confirmed = hasServerRewardSnapshot(snapshot);
 
-  const { data: events = [], isLoading: eventsLoading } = useQuery({
+  const { data: events = [] } = useQuery({
     ...SERVER_CONFIRMED_QUERY_OPTIONS,
     queryKey: ["session_xp_events", workoutId, userId],
     // Le détail par source n'existe pas avant que le serveur ait versé l'XP :
@@ -201,30 +195,22 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
       // ancrée sur le dernier état CONFIRMÉ connu (sert uniquement à
       // afficher le rang actuel pendant l'attente).
       const knownXp = userStats?.xp ?? 0;
-      const knownLevel = userStats?.level ?? 1;
       return {
-        isLoading: statsLoading || snapshotLoading,
         confirmation,
         totalXp: 0,
         breakdown: [],
-        level: neutralLevelTransition(knownXp, knownLevel),
+        level: buildLevelTransitionFromServer(knownXp, knownXp),
         hasXp: false,
       };
     }
 
     const totalXp = totalSessionXp(events);
     return {
-      isLoading: eventsLoading,
       confirmation,
       totalXp,
       breakdown: buildXpBreakdown(events),
-      level: buildLevelTransitionFromServer(
-        snapshot!.xp_before!,
-        snapshot!.xp_after!,
-        snapshot!.level_before!,
-        snapshot!.level_after!,
-      ),
+      level: buildLevelTransitionFromServer(snapshot!.xp_before!, snapshot!.xp_after!),
       hasXp: totalXp > 0,
     };
-  }, [confirmation, events, snapshot, userStats, statsLoading, eventsLoading, snapshotLoading]);
+  }, [confirmation, events, snapshot, userStats]);
 }

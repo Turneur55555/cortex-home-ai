@@ -2,9 +2,8 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { logActivity } from "@/lib/activity";
-import type { Tables,TablesInsert,TablesUpdate } from "@/integrations/supabase/types";
+import type { TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 
-type BodyMeasurementRow = Tables<"body_tracking">;
 type BodyMeasurementInsert = TablesInsert<"body_tracking">;
 type BodyMeasurementUpdate = TablesUpdate<"body_tracking">;
 

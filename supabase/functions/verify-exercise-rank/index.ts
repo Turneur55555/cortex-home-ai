@@ -2,15 +2,14 @@
 // cliente, même partielle — voir migration 20260721130000). Le client
 // n'envoie que l'identité de l'exercice ; le serveur reconstruit lui-même
 // l'historique complet (exercise_sets/exercises/workouts) + le poids de
-// corps (body_tracking), recalcule le Rang via une copie fidèle du VRAI
-// moteur TypeScript (../_shared/rankEngine.ts, parité garantie par
-// src/lib/fitness/rank/rankEngine.sql-parity.test.ts), et verse l'XP
+// corps (body_tracking), recalcule le Rang avec le moteur partagé avec l'app
+// (../_shared/rankEngine.ts), et verse l'XP
 // correspondante (une seule fois par exercice et par Titre franchi) via le
 // service role. Toujours HTTP 200, même en erreur (voir autres functions).
 import { createClient } from "@supabase/supabase-js";
 import { checkRateLimit, recordRateLimit } from "../_shared/rate-limit.ts";
 import {
-  computeConfirmedTier,
+  assessRank,
   RANK_KEYS,
   LEVELS_PER_RANK,
   type SessionInput,
@@ -59,7 +58,8 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     });
     const { data: userData, error: userErr } = await supaUser.auth.getUser();
-    if (userErr || !userData.user) return fail("Non authentifié — reconnecte-toi.", userErr?.message);
+    if (userErr || !userData.user)
+      return fail("Non authentifié — reconnecte-toi.", userErr?.message);
     const userId = userData.user.id;
 
     const rl = await checkRateLimit(supaUser, userId, "verify_exercise_rank", 60);
@@ -111,7 +111,6 @@ Deno.serve(async (req) => {
     }
 
     const sessions: SessionInput[] = exerciseRows.map((r: any) => ({
-      workoutId: r.workout_id,
       date: r.workouts.date,
       sets: setsByExercise.get(r.id) ?? [],
     }));
@@ -127,7 +126,7 @@ Deno.serve(async (req) => {
     const bodyweightKg = bodyRows?.[0]?.weight ?? DEFAULT_BODYWEIGHT_KG;
 
     // ── Recalcul ENTIER du Rang, côté serveur ──
-    const result = computeConfirmedTier(exerciseName ?? exerciseRows[0].name, sessions, bodyweightKg);
+    const result = assessRank(exerciseName ?? exerciseRows[0].name, sessions, bodyweightKg);
     const titreIndex = Math.floor(result.confirmedTierIndex / LEVELS_PER_RANK);
     const exerciseKey = exerciseReferenceId ?? exerciseName!.trim().toLowerCase();
 

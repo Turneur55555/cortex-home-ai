@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { Loader2,ShoppingCart } from "lucide-react";
+import { Loader2, ShoppingCart } from "lucide-react";
 import { FullscreenSheet } from "@/components/shared/FormComponents";
-import { useRecipesShoppingPreview,useSaveShoppingList } from "@/hooks/useShoppingList";
+import { useRecipesShoppingPreview, useSaveShoppingList } from "@/hooks/useShoppingList";
 import type { ShoppingLine } from "@/lib/nutrition/shoppingList";
 
 const PRESS = { scale: 0.97 };

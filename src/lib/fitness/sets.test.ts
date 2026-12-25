@@ -8,7 +8,6 @@ import {
   summarizeExerciseSetsForHistory,
   summarizeSets,
   topSet,
-  totalReps,
 } from "./sets";
 
 /**
@@ -52,10 +51,6 @@ describe("agrégats d'un exercice", () => {
     expect(setsTonnage(null)).toBe(0);
   });
 
-  it("totalReps ignore les séries incomplètes", () => {
-    expect(totalReps(sets)).toBe(18);
-  });
-
   it("topSet retient la plus lourde, départagée par le nombre de répétitions", () => {
     expect(topSet(sets)).toEqual({ reps: 8, weight: 80 });
     expect(
@@ -74,12 +69,11 @@ describe("agrégats d'un exercice", () => {
     expect(bestEstimated1RM([{ reps: Number.NaN, weight: 80 }])).toBeNull();
   });
 
-  it("summarizeSets agrège les quatre mesures d'un coup", () => {
+  it("summarizeSets agrège les trois mesures d'un coup", () => {
     expect(summarizeSets(sets)).toEqual({
       setCount: 2,
       tonnage: 10 * 60 + 8 * 80,
       best1RM: bestEstimated1RM(sets),
-      totalReps: 18,
     });
   });
 });
@@ -119,8 +113,8 @@ describe("parseSetFieldInput — C1 : la saisie ne produit JAMAIS de NaN", () =>
   });
 
   it("refuse le négatif — une charge ou des répétitions négatives n'existent pas", () => {
-    expect(parseSetFieldInput("weight", "-5")).toEqual({ kind: "invalid", reason: "negative" });
-    expect(parseSetFieldInput("reps", "-1")).toEqual({ kind: "invalid", reason: "negative" });
+    expect(parseSetFieldInput("weight", "-5")).toEqual({ kind: "invalid" });
+    expect(parseSetFieldInput("reps", "-1")).toEqual({ kind: "invalid" });
   });
 
   it("0 reste accepté : c'est ainsi que se note le poids de corps", () => {
@@ -138,18 +132,12 @@ describe("parseSetFieldInput — C1 : la saisie ne produit JAMAIS de NaN", () =>
   it("refuse le hors-bornes de la colonne plutôt que de le laisser bloquer la séance", () => {
     // Au-delà, PostgREST renvoie 22003 : l'opération épuiserait ses tentatives
     // puis passerait `blocked`, statut qui RETIENT la clôture de la séance.
-    expect(parseSetFieldInput("weight", "10000")).toEqual({
-      kind: "invalid",
-      reason: "out-of-range",
-    });
+    expect(parseSetFieldInput("weight", "10000")).toEqual({ kind: "invalid" });
     expect(parseSetFieldInput("weight", String(SET_FIELD_LIMITS.weight.max))).toEqual({
       kind: "value",
       value: SET_FIELD_LIMITS.weight.max,
     });
-    expect(parseSetFieldInput("reps", "40000")).toEqual({
-      kind: "invalid",
-      reason: "out-of-range",
-    });
+    expect(parseSetFieldInput("reps", "40000")).toEqual({ kind: "invalid" });
   });
 
   it("refuse les notations que `<input type=number>` laisse passer mais qui ne sont pas des saisies", () => {

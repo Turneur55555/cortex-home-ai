@@ -233,12 +233,6 @@ describe("combat contre le fantôme", () => {
     b.muscu("2026-12-01", "Épaule", [["Shoulder press", three(60, 10)]]);
     const id = b.muscu("2026-12-08", "Épaule", [["Shoulder press", three(62.5, 10)]]);
     const card = buildPlayerCard(b.input());
-    expect(card.palmares).toMatchObject({
-      wins: 1,
-      draws: 0,
-      losses: 0,
-      lastWinDate: "2026-12-08",
-    });
     const changes = statChangesForWorkout(b.input(), id);
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ group: "epaules", before: 40, after: 41 });

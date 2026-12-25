@@ -83,14 +83,6 @@ describe("createServerRefreshGate", () => {
     expect(task).toHaveBeenCalledTimes(2);
   });
 
-  it("force ignore la fenêtre sans la court-circuiter pour les autres", async () => {
-    const { gate } = gateWithClock(60_000);
-    const task = vi.fn().mockResolvedValue(undefined);
-    await gate.run("user-a", task);
-    await gate.run("user-a", task, { force: true });
-    expect(task).toHaveBeenCalledTimes(2);
-  });
-
   it("un échec réseau NE referme PAS la fenêtre — la lecture est retentée", async () => {
     const { gate } = gateWithClock(60_000);
     const task = vi

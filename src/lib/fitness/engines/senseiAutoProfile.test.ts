@@ -29,7 +29,6 @@ describe("inferSenseiAutoProfile — profil vide / cas limites", () => {
     expect(result.level).toBe("intermédiaire");
     expect(result.goal).toBe("hypertrophie");
     expect(result.exerciseProgress).toEqual([]);
-    expect(result.muscleVolume).toEqual([]);
     expect(result.mostTrainedMuscles).toEqual([]);
     expect(result.leastTrainedMuscles).toEqual([]);
     expect(result.avgSessionDurationMinutes).toBeNull();
@@ -211,18 +210,6 @@ describe("inferSenseiAutoProfile — volume par groupe musculaire", () => {
       expect(trained.has(muscle)).toBe(false);
     }
   });
-
-  it("calcule un volume hebdomadaire moyen positif pour un muscle entraîné chaque semaine", () => {
-    const workouts: AutoProfileWorkout[] = [];
-    for (let i = 0; i < 4; i += 1) {
-      const date = new Date(2026, 0, 1 + i * 7).toISOString().slice(0, 10);
-      workouts.push(workout(date, [{ name: "Squat", exercise_sets: [set(8, 100), set(8, 100)] }]));
-    }
-    const result = inferSenseiAutoProfile(workouts);
-    const quadriceps = result.muscleVolume.find((m) => m.muscle === "quadriceps");
-    // 2 séries x 8 reps x 100kg = 1600 par séance, 1 séance/semaine.
-    expect(quadriceps?.weeklyVolume).toBe(1600);
-  });
 });
 
 describe("inferSenseiAutoProfile — durée de séance et repos", () => {
@@ -323,9 +310,6 @@ describe("inferSenseiAutoProfile — compatibilité anciennes données (pré set
     expect(squat?.trend).toBe("progression");
     expect(squat?.lastWeight).toBe(90);
     expect(squat?.sessionsTracked).toBe(3);
-    expect(
-      result.muscleVolume.find((m) => m.muscle === "quadriceps")?.weeklyVolume,
-    ).toBeGreaterThan(0);
   });
 
   it("mélange sans erreur des séances anciennes (résumé) et récentes (set-by-set)", () => {
@@ -426,21 +410,7 @@ describe("inferSenseiAutoProfile — statut relatif des groupes musculaires", ()
       );
     }
     const result = inferSenseiAutoProfile(workouts);
-    const pecs = result.muscleVolume.find((m) => m.muscle === "pectoraux");
-    expect(pecs?.status).toBe("surentraine");
     expect(result.overTrainedMuscles).toContain("pectoraux");
-  });
-
-  it("marque 'neglige' un muscle jamais travaillé", () => {
-    const workouts: AutoProfileWorkout[] = [];
-    for (let i = 0; i < 4; i += 1) {
-      const date = new Date(2026, 0, 1 + i * 7).toISOString().slice(0, 10);
-      workouts.push(workout(date, [{ name: "Squat", exercise_sets: [set(8, 80)] }]));
-    }
-    const result = inferSenseiAutoProfile(workouts);
-    const pecs = result.muscleVolume.find((m) => m.muscle === "pectoraux");
-    expect(pecs?.status).toBe("neglige");
-    expect(pecs?.weeklyVolume).toBe(0);
   });
 
   it("n'affirme pas de sur/sous-entraînement avec trop peu de muscles distincts pour comparer", () => {
@@ -450,8 +420,7 @@ describe("inferSenseiAutoProfile — statut relatif des groupes musculaires", ()
       workouts.push(workout(date, [{ name: "Squat", exercise_sets: [set(8, 80)] }]));
     }
     const result = inferSenseiAutoProfile(workouts);
-    const quadriceps = result.muscleVolume.find((m) => m.muscle === "quadriceps");
-    expect(quadriceps?.status).toBe("equilibre");
+    expect(result.overTrainedMuscles).toEqual([]);
   });
 });
 
@@ -598,7 +567,6 @@ describe("inferSenseiAutoProfile — mémoire à long terme", () => {
     }
     workouts.push(workout("2026-04-01", [{ name: "Curl", exercise_sets: [set(10, 15)] }]));
     const result = inferSenseiAutoProfile(workouts);
-    expect(result.mostFrequentExercises[0]).toBe("Squat");
   });
 
   it("identifie la meilleure variante parmi des exercices ciblant les mêmes muscles", () => {
@@ -716,7 +684,6 @@ describe("buildSenseiExplanation", () => {
         avgRestSeconds: null,
         optimalWeeklyVolume: null,
         progressionCyclesCompleted: 0,
-        muscleVolume: [],
         mostTrainedMuscles: [],
         leastTrainedMuscles: [],
         overTrainedMuscles: [],
@@ -726,7 +693,6 @@ describe("buildSenseiExplanation", () => {
         bestProgressingExercises: [],
         chronicStagnationExercises: [],
         abandonedExercises: [],
-        mostFrequentExercises: [],
         bestVariants: [],
         fatigue: { level: "faible", reasons: [] },
         weakPoints: [],

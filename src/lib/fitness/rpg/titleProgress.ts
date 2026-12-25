@@ -6,10 +6,8 @@
 // TOUJOURS l'origine de l'XP (séance, PR, Chronique, défi...) — c'est le
 // rôle du Reward Engine (serveur) de décider qui verse combien.
 //
-// Indépendant de `characterLevel.ts` (aucun import croisé) : ce module ne
-// dérive rien de la courbe de "Niveau" historique, qui reste en place en
-// interne pour compatibilité technique mais n'est plus la source
-// d'affichage du Titre/Grade.
+// Il ne dérive rien de la courbe de "Niveau" historique (`user_stats.level`,
+// calculée et utilisée par le serveur seul).
 // ============================================================
 
 import { RANK_TIERS, type RankTier } from "@/lib/fitness/exerciseRanks";
@@ -20,12 +18,8 @@ export interface TitleProgress {
   tierIndex: number;
   /** Titre (Mortel..Titan), réutilise le libellé/couleurs du Rang par exercice. */
   title: RankTier;
-  /** Index du Titre, 0..5. */
-  titleIndex: number;
   /** Grade nommé courant. */
   grade: string;
-  /** Index du Grade dans son Titre, 0..4. */
-  gradeIndex: number;
   xp: number;
   /** XP au début du palier courant. */
   xpCurrentThreshold: number;
@@ -65,9 +59,7 @@ export function titleProgressForXp(xp: number): TitleProgress {
   return {
     tierIndex,
     title,
-    titleIndex,
     grade,
-    gradeIndex,
     xp: safeXp,
     xpCurrentThreshold,
     xpNextThreshold,

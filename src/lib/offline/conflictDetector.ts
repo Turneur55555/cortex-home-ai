@@ -26,7 +26,6 @@ interface ConflictCheckInput<T> {
   baseUpdatedAt: string | null;
   /** État serveur actuel. */
   serverUpdatedAt: string;
-  serverData: T;
 }
 
 export function detectConflict<T>(input: ConflictCheckInput<T>): boolean {

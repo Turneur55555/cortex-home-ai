@@ -104,11 +104,8 @@ export interface CortexBodyFatEstimate {
   methodCount: number;
   /** `true` uniquement quand les deux méthodes sont présentes ET ne se recouvrent pas (voir tolérance ci-dessus). */
   disagreement: boolean;
-  /** `true` dès qu'au moins une méthode Cortex est disponible — peut alimenter l'affichage/la recommandation manuelle. */
-  usableForRecommendation: boolean;
   /** `true` uniquement si `confidence !== "low"` — jamais sur une seule photo, jamais en désaccord (§9/§18 du correctif). */
   usableForAutomaticAdjustment: boolean;
-  reason: string;
 }
 
 /**
@@ -135,10 +132,7 @@ export function computeCortexBodyFatEstimate(input: {
       methodsUsed: [],
       methodCount: 0,
       disagreement: false,
-      usableForRecommendation: false,
       usableForAutomaticAdjustment: false,
-      reason:
-        "Aucune estimation Cortex disponible — ajoute une estimation par mensurations ou par photos.",
     };
   }
 
@@ -152,10 +146,7 @@ export function computeCortexBodyFatEstimate(input: {
       methodsUsed: ["measurements"],
       methodCount: 1,
       disagreement: false,
-      usableForRecommendation: true,
       usableForAutomaticAdjustment: confidence !== "low",
-      reason:
-        "Estimation basée uniquement sur tes mensurations — ajoute une estimation par photos pour affiner la fourchette Cortex.",
     };
   }
 
@@ -169,10 +160,7 @@ export function computeCortexBodyFatEstimate(input: {
       methodsUsed: ["photo_estimate"],
       methodCount: 1,
       disagreement: false,
-      usableForRecommendation: true,
       usableForAutomaticAdjustment: confidence !== "low",
-      reason:
-        "Estimation basée uniquement sur une analyse photo — indicative, ajoute une estimation par mensurations pour la renforcer.",
     };
   }
 
@@ -194,7 +182,6 @@ export function computeCortexBodyFatEstimate(input: {
   let maxPercent: number;
   let referencePercent: number;
   let confidence: ConfidenceLevel;
-  let reason: string;
 
   if (!disagreement) {
     // Concordance — zone de recouvrement entre la bande de tolérance des
@@ -203,16 +190,12 @@ export function computeCortexBodyFatEstimate(input: {
     maxPercent = roundDisplay(overlapHigh);
     referencePercent = roundDisplay((overlapLow + overlapHigh) / 2);
     confidence = stale ? "low" : "medium";
-    reason = stale
-      ? `Mensurations (${m} %) et photos (${photoRange.minPercent}–${photoRange.maxPercent} %) concordent, mais les deux mesures sont éloignées dans le temps (${Math.round(gapDays)} j) — confiance réduite par prudence.`
-      : `Mensurations (${m} %) et photos (${photoRange.minPercent}–${photoRange.maxPercent} %) concordent — estimation renforcée par les deux méthodes.`;
   } else {
     // Désaccord — élargissement explicite, jamais masqué par une moyenne.
     minPercent = roundDisplay(Math.min(mLow, photoRange.minPercent));
     maxPercent = roundDisplay(Math.max(mHigh, photoRange.maxPercent));
     referencePercent = roundDisplay(median3(m, photoRange.minPercent, photoRange.maxPercent));
     confidence = "low";
-    reason = `Les estimations mensurations (${m} %) et photos (${photoRange.minPercent}–${photoRange.maxPercent} %) diffèrent sensiblement — la fourchette Cortex est élargie et l'automatisation nutritionnelle reste désactivée.`;
   }
 
   return {
@@ -223,9 +206,7 @@ export function computeCortexBodyFatEstimate(input: {
     methodsUsed: ["measurements", "photo_estimate"],
     methodCount: 2,
     disagreement,
-    usableForRecommendation: true,
     usableForAutomaticAdjustment: confidence !== "low",
-    reason,
   };
 }
 

@@ -15,14 +15,13 @@ const COMPLETE_MODELED: DailyTDEE = {
   status: "complete",
   totalKcal: 2570,
   components: { bmr: 1650, neat: 420, eat: 310, tef: 190 },
-  confidence: "medium",
 };
 
 const INSUFFICIENT_OBSERVED: AdaptiveTdeeResult = {
   status: "insufficient_data",
   observedTdeeKcal: null,
   confidence: null,
-  window: { startDate: null, endDate: null, calendarDays: 0 },
+  window: { calendarDays: 0 },
   weight: {
     measurementCount: 0,
     startTrendKg: null,
@@ -30,9 +29,7 @@ const INSUFFICIENT_OBSERVED: AdaptiveTdeeResult = {
     trendChangeKg: null,
     weeklyTrendKg: null,
   },
-  nutrition: { loggedDays: 0, coverage: 0, averageCalories: null },
-  energyEquivalentKcalPerDay: null,
-  comparison: null,
+  nutrition: { coverage: 0, averageCalories: null },
   reason: "Historique trop court (3 j, 7 j minimum).",
 };
 
@@ -40,7 +37,7 @@ const ESTABLISHED_OBSERVED: AdaptiveTdeeResult = {
   status: "established",
   observedTdeeKcal: 2480,
   confidence: "high",
-  window: { startDate: "2026-07-11", endDate: "2026-08-01", calendarDays: 21 },
+  window: { calendarDays: 21 },
   weight: {
     measurementCount: 17,
     startTrendKg: 80,
@@ -48,9 +45,7 @@ const ESTABLISHED_OBSERVED: AdaptiveTdeeResult = {
     trendChangeKg: -0.6,
     weeklyTrendKg: -0.28,
   },
-  nutrition: { loggedDays: 19, coverage: 0.9, averageCalories: 2180 },
-  energyEquivalentKcalPerDay: -308,
-  comparison: { modeledTdeeKcal: 2570, deltaKcal: -90, deltaPercent: -3.5 },
+  nutrition: { coverage: 0.9, averageCalories: 2180 },
   reason: "Estimation établie sur 21 j (17 pesées, 90 % de couverture nutritionnelle).",
 };
 
@@ -63,7 +58,6 @@ const MODEL_ONLY_CALIBRATION: AdaptiveTdeeCalibrationResult = {
   rawDeltaKcal: null,
   appliedCorrectionKcal: 0,
   divergenceSuspected: false,
-  confidence: null,
   reason: "Pas encore assez de données observées — le TDEE adaptatif reste égal au TDEE modélisé.",
 };
 
@@ -76,7 +70,6 @@ const ADAPTED_CALIBRATION: AdaptiveTdeeCalibrationResult = {
   rawDeltaKcal: -90,
   appliedCorrectionKcal: -45,
   divergenceSuspected: false,
-  confidence: "high",
   reason:
     "Historique suffisamment fiable — correction de -45 kcal appliquée au modèle (poids observé 50 %).",
 };
@@ -133,7 +126,6 @@ describe("buildMetabolicAnalysis — dépense modélisée", () => {
       status: "incomplete",
       totalKcal: null,
       components: { bmr: null, neat: null, eat: 300, tef: 200 },
-      confidence: null,
     };
     const result = buildMetabolicAnalysis({
       dailyTDEE: incomplete,
@@ -190,7 +182,6 @@ describe("buildMetabolicAnalysis — TDEE observé indisponible", () => {
     });
     expect(result.observed.available).toBe(false);
     if (!result.observed.available) {
-      expect(result.observed.reason).toBe(INSUFFICIENT_OBSERVED.reason);
       expect(result.observed.progress.weighIns).toEqual({ current: 0, required: 8 });
       expect(result.observed.progress.nutritionCoveragePercent).toEqual({
         current: 0,
@@ -204,7 +195,7 @@ describe("buildMetabolicAnalysis — TDEE observé indisponible", () => {
     const partial: AdaptiveTdeeResult = {
       ...INSUFFICIENT_OBSERVED,
       status: "early_estimate",
-      window: { startDate: "2026-07-24", endDate: "2026-08-01", calendarDays: 9 },
+      window: { calendarDays: 9 },
       weight: {
         measurementCount: 4,
         startTrendKg: 80,
@@ -212,7 +203,7 @@ describe("buildMetabolicAnalysis — TDEE observé indisponible", () => {
         trendChangeKg: -0.2,
         weeklyTrendKg: -0.15,
       },
-      nutrition: { loggedDays: 4, coverage: 0.44, averageCalories: 2300 },
+      nutrition: { coverage: 0.44, averageCalories: 2300 },
       confidence: "low",
       observedTdeeKcal: 2350,
       reason: "Estimation précoce sur 9 j.",

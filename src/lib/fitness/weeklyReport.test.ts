@@ -174,7 +174,6 @@ describe("buildWeeklyReport — les chiffres", () => {
     const r = report(monday(1), workouts)!;
     expect(r).toMatchObject({
       weekStart: "2026-09-21",
-      weekEnd: "2026-09-27",
       weekNumber: 39,
       label: "Semaine 39 · 21 → 27 septembre",
       sessions: 3,
@@ -391,31 +390,31 @@ describe("buildWeeklyReport — la comparaison au plan, seulement quand elle est
 
   it("5 séances sur 5 prévues", () => {
     const r = report(monday(1), fiveSessions, FIVE_DAYS)!;
-    expect(r).toMatchObject({ sessions: 5, plannedSessions: 5, plannedDone: 5 });
+    expect(r).toMatchObject({ sessions: 5, plannedSessions: 5 });
   });
 
   it("un jour prévu non tenu : 4 sur 5", () => {
     const r = report(monday(1), fiveSessions.slice(0, 4), FIVE_DAYS)!;
-    expect(r).toMatchObject({ plannedSessions: 5, plannedDone: 4 });
+    expect(r).toMatchObject({ plannedSessions: 5 });
   });
 
   it("dimanche prévu et non tenu : bien compté comme non tenu (la semaine est finie)", () => {
     const plan = [...[1, 2, 3, 4, 5].map((d) => planRow(d, before)), planRow(7, before)];
     const r = report(monday(1), fiveSessions, plan)!;
-    expect(r).toMatchObject({ plannedSessions: 6, plannedDone: 5 });
+    expect(r).toMatchObject({ plannedSessions: 6 });
   });
 
   it("une séance sur un jour NON prévu est un bonus : elle compte dans les séances, pas dans le rythme", () => {
     const plan = [1, 3].map((d) => planRow(d, before));
     const workouts = [withVolume(day(1, 0), 1000), withVolume(day(1, 1), 1000)]; // lundi (prévu), mardi (libre)
     const r = report(monday(1), workouts, plan)!;
-    expect(r).toMatchObject({ sessions: 2, plannedSessions: 2, plannedDone: 1 });
+    expect(r).toMatchObject({ sessions: 2, plannedSessions: 2 });
   });
 
   it("plan modifié pendant ou après la semaine : aucune comparaison", () => {
     const edited = [...FIVE_DAYS.slice(0, 4), planRow(5, iso(2026, 9, 24))];
     const r = report(monday(1), fiveSessions, edited)!;
-    expect(r).toMatchObject({ plannedSessions: null, plannedDone: null });
+    expect(r).toMatchObject({ plannedSessions: null });
   });
 
   it("sans plan, ou plan de jours de repos seuls : aucune comparaison", () => {
@@ -477,7 +476,7 @@ describe("buildWeeklyReport — la phrase : des faits, jamais une félicitation 
 
   it("rythme non tenu et aucun autre fait : pas de phrase — on ne culpabilise pas", () => {
     const r = report(monday(1), [withVolume(day(1, 0), 1000)], plan)!;
-    expect(r).toMatchObject({ plannedSessions: 2, plannedDone: 1, sentence: null });
+    expect(r).toMatchObject({ plannedSessions: 2, sentence: null });
   });
 
   it("jamais de félicitation sans fait : une semaine ordinaire n'a pas de phrase", () => {

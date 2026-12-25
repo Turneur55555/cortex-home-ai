@@ -33,11 +33,6 @@ interface MacroGrams {
 
 interface DailyTEF {
   totalKcal: number;
-  proteinTEF: number;
-  carbsTEF: number;
-  fatTEF: number;
-  method: "macros";
-  confidence: "estimate";
 }
 
 /** Grammes valides uniquement — jamais de NaN/Infinity/négatif propagé. */
@@ -77,10 +72,5 @@ export function computeTEF(macros: MacroGrams): DailyTEF {
 
   return {
     totalKcal: proteinTEF + carbsTEF + fatTEF,
-    proteinTEF,
-    carbsTEF,
-    fatTEF,
-    method: "macros",
-    confidence: "estimate",
   };
 }

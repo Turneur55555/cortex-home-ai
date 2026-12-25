@@ -9,11 +9,9 @@ import { normalize } from "../exerciseCatalog";
 import { exerciseDifficulty } from "../exerciseRanks";
 import type { MuscleId } from "../muscleMapping";
 import type { RelevanceLabel, RelevanceScore, TrainingObjective } from "./types";
-import type { RoleMap } from "./muscleRoles";
 
 interface RelevanceInput {
   exerciseName: string;
-  roles: RoleMap;
   objective: TrainingObjective;
   isGenericModel: boolean;
   /** Muscles principaux actuellement négligés (retard de fréquence). */
@@ -111,5 +109,5 @@ export function computeRelevance(input: RelevanceInput): RelevanceScore {
   }
 
   const stars = Math.max(1, Math.min(5, Math.round(score)));
-  return { stars, label: labelFor(stars), reasons };
+  return { stars, label: labelFor(stars) };
 }

@@ -180,15 +180,11 @@ export type NeatMethod =
   | "wearable_active_calories"
   | "steps_estimate"
   | "insufficient_data";
-type NeatSource = "profile" | "wearable" | "computed" | "none";
-type NeatConfidence = "medium" | "high" | "insufficient";
 
 interface NeatResult {
   /** null uniquement quand method === "insufficient_data" — jamais un NEAT inventé. */
   kcal: number | null;
   method: NeatMethod;
-  source: NeatSource;
-  confidence: NeatConfidence;
 }
 
 interface NeatInput {
@@ -234,8 +230,6 @@ export function computeNEAT(input: NeatInput): NeatResult {
     return {
       kcal: nativeEstimate,
       method: "cortex_native",
-      source: "profile",
-      confidence: "medium",
     };
   }
 
@@ -245,8 +239,6 @@ export function computeNEAT(input: NeatInput): NeatResult {
     return {
       kcal: Math.max(0, activeCalories - eat),
       method: "wearable_active_calories",
-      source: "wearable",
-      confidence: "high",
     };
   }
 
@@ -255,10 +247,8 @@ export function computeNEAT(input: NeatInput): NeatResult {
     return {
       kcal: stepsEstimate,
       method: "steps_estimate",
-      source: "computed",
-      confidence: "medium",
     };
   }
 
-  return { kcal: null, method: "insufficient_data", source: "none", confidence: "insufficient" };
+  return { kcal: null, method: "insufficient_data" };
 }

@@ -177,7 +177,7 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
   );
   // Seules les journées complètes (bouclées, ou dîner saisi) entrent dans le
   // TDEE observé : un dîner non noté n'est pas un déficit.
-  const { closedDates } = useClosedNutritionDates();
+  const closedDates = useClosedNutritionDates();
   const nutritionCompleteDates = useMemo(
     () => completeDates(nutritionRangeRows ?? [], closedDates),
     [nutritionRangeRows, closedDates],
@@ -226,7 +226,7 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
 
   const dailyTDEE = computeDailyTDEE({
     bmr,
-    neat: { kcal: dailyNEAT.kcal, method: dailyNEAT.method },
+    neatKcal: dailyNEAT.kcal,
     eatKcal: dailyEAT.kcal,
     tefKcal: dailyTEF.totalKcal,
   });
@@ -234,7 +234,6 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
   const adaptiveTdee = computeAdaptiveTdee({
     weightSamples: bodyRows ?? [],
     nutritionLogs: nutritionRangeRows ?? [],
-    modeledTdeeKcal: dailyTDEE.totalKcal,
     today,
     completeDates: nutritionCompleteDates,
   });
@@ -695,7 +694,7 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
           estimatedDurationWeeks: physicalGoalTrajectory?.estimatedDurationWeeks ?? null,
         }
       : null,
-    progress: physicalGoalProgress ? { state: physicalGoalProgress.state } : null,
+    progress: physicalGoalProgress ? { state: physicalGoalProgress } : null,
   });
 
   const nutritionHealthInsight = useNutritionHealthInsight();
@@ -726,7 +725,7 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
                   </p>
                   {physicalGoalProgress && (
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {GOAL_PROGRESS_STATE_LABELS[physicalGoalProgress.state]}
+                      {GOAL_PROGRESS_STATE_LABELS[physicalGoalProgress]}
                     </p>
                   )}
                 </div>
@@ -1658,7 +1657,7 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
                   <div className="mt-2 flex items-center gap-1.5 text-[11px]">
                     <span className="text-muted-foreground">Progression</span>
                     <span className="font-semibold text-foreground">
-                      {GOAL_PROGRESS_STATE_LABELS[physicalGoalProgress.state]}
+                      {GOAL_PROGRESS_STATE_LABELS[physicalGoalProgress]}
                     </span>
                   </div>
                 )}

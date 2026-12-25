@@ -15,7 +15,6 @@ describe("computeRecovery", () => {
     const result = computeRecovery([], NOW);
     for (const [, recovery] of result) {
       expect(recovery.status).toBe("unknown");
-      expect(recovery.lastTrained).toBeNull();
       expect(recovery.hoursSinceLast).toBeNull();
       expect(recovery.hoursRemaining).toBeNull();
     }
@@ -126,7 +125,6 @@ describe("computeRecovery", () => {
     const pec = result.get("pectoraux");
     expect(pec!.id).toBe("pectoraux");
     expect(pec!.label).toBe("Pectoraux");
-    expect(pec!.recoveryWindowHours).toBe(72);
   });
 });
 
@@ -166,7 +164,6 @@ describe("computeRecovery — zones d'un cours encadré (Lagree)", () => {
   it("une séance de cours sans exercice marque ses zones comme travaillées", () => {
     const map = computeRecovery([lagree], now);
     expect(map.get("fessiers")?.status).toBe("fatigued");
-    expect(map.get("quadriceps")?.lastTrained).not.toBeNull();
     expect(map.get("abdos")?.status).toBe("fatigued");
   });
 
@@ -177,12 +174,12 @@ describe("computeRecovery — zones d'un cours encadré (Lagree)", () => {
   });
 
   it("garde la date la plus récente entre un cours et une séance de musculation", () => {
+    const course = computeRecovery([lagree], now).get("quadriceps")?.hoursSinceLast;
     const map = computeRecovery(
       [{ date: "2026-10-28", exercises: [{ name: "Squat barre" }] }, lagree],
       now,
     );
-    expect(map.get("quadriceps")?.lastTrained?.toISOString()).toBe(
-      new Date("2026-11-04T12:00:00").toISOString(),
-    );
+    expect(course).not.toBeNull();
+    expect(map.get("quadriceps")?.hoursSinceLast).toBe(course);
   });
 });

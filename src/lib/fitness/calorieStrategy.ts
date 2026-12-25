@@ -106,14 +106,7 @@ const CALORIE_STRATEGY_ROUNDING_STEP_KCAL = 25;
 
 type CalorieReferenceSource = "adaptive" | "modeled";
 
-interface CalorieStrategyTargetRate {
-  key: FatLossRate | MuscleGainRate;
-  label: string;
-  weeklyBodyWeightPercent: number;
-}
-
 interface CalorieStrategyResult {
-  goal: CalorieStrategyGoal;
   /** `null` si aucun TDEE exploitable — voir `limitReasons`. */
   referenceTdeeKcal: number | null;
   referenceSource: CalorieReferenceSource;
@@ -121,10 +114,7 @@ interface CalorieStrategyResult {
   recommendedCalories: number | null;
   /** `recommendedCalories - referenceTdeeKcal` — convention unique du moteur. `null` si non calculable. */
   dailyDeltaKcal: number | null;
-  /** `null` pour `maintenance` (aucun rythme appliqué). */
-  targetRate: CalorieStrategyTargetRate | null;
   estimatedWeeklyWeightChangeKg: number | null;
-  estimatedWeeklyWeightChangePercent: number | null;
   /** `true` si un garde-fou a modifié/empêché la recommandation — voir `limitReasons`. */
   limited: boolean;
   limitReasons: string[];
@@ -174,20 +164,16 @@ function pickReferenceTdee(calibration: AdaptiveTdeeCalibrationResult): {
 }
 
 function emptyResult(
-  goal: CalorieStrategyGoal,
   referenceTdeeKcal: number | null,
   referenceSource: CalorieReferenceSource,
   limitReasons: string[],
 ): CalorieStrategyResult {
   return {
-    goal,
     referenceTdeeKcal,
     referenceSource,
     recommendedCalories: null,
     dailyDeltaKcal: null,
-    targetRate: null,
     estimatedWeeklyWeightChangeKg: null,
-    estimatedWeeklyWeightChangePercent: null,
     limited: true,
     limitReasons,
   };
@@ -206,7 +192,7 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
   const { kcal: referenceTdeeKcal, source: referenceSource } = pickReferenceTdee(input.calibration);
 
   if (referenceTdeeKcal == null) {
-    return emptyResult(input.goal, null, referenceSource, [
+    return emptyResult(null, referenceSource, [
       "Aucun TDEE exploitable — recommandation indisponible.",
     ]);
   }
@@ -217,25 +203,22 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
     // maintien EST le TDEE de référence, pas une valeur combinant plusieurs
     // approximations (voir CALORIE_STRATEGY_ROUNDING_STEP_KCAL plus haut).
     return {
-      goal: "maintenance",
       referenceTdeeKcal,
       referenceSource,
       recommendedCalories: referenceTdeeKcal,
       dailyDeltaKcal: 0,
-      targetRate: null,
       estimatedWeeklyWeightChangeKg: 0,
-      estimatedWeeklyWeightChangePercent: 0,
       limited: false,
       limitReasons: [],
     };
   }
 
   if (input.goal !== "fat_loss" && input.goal !== "muscle_gain") {
-    return emptyResult(input.goal, referenceTdeeKcal, referenceSource, ["Objectif inconnu."]);
+    return emptyResult(referenceTdeeKcal, referenceSource, ["Objectif inconnu."]);
   }
 
   if (!isValidPositiveFinite(input.weightKg)) {
-    return emptyResult(input.goal, referenceTdeeKcal, referenceSource, [
+    return emptyResult(referenceTdeeKcal, referenceSource, [
       "Poids nécessaire pour cette stratégie non disponible.",
     ]);
   }
@@ -244,7 +227,7 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
   const rateTable = CALORIE_STRATEGY_RATES[input.goal];
   const rateKey = input.rate;
   if (rateKey == null || !(rateKey in rateTable)) {
-    return emptyResult(input.goal, referenceTdeeKcal, referenceSource, [
+    return emptyResult(referenceTdeeKcal, referenceSource, [
       "Rythme cible manquant ou non reconnu pour cet objectif.",
     ]);
   }
@@ -285,22 +268,13 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
   const dailyDeltaKcal = recommendedCalories - referenceTdeeKcal;
   const estimatedWeeklyWeightChangeKg =
     Math.round(((dailyDeltaKcal * 7) / KCAL_PER_KG_BODY_MASS) * 100) / 100;
-  const estimatedWeeklyWeightChangePercent =
-    Math.round((estimatedWeeklyWeightChangeKg / weightKg) * 1000) / 10;
 
   return {
-    goal: input.goal,
     referenceTdeeKcal,
     referenceSource,
     recommendedCalories,
     dailyDeltaKcal,
-    targetRate: {
-      key: rateKey,
-      label: rate.label,
-      weeklyBodyWeightPercent: rate.weeklyBodyWeightPercent,
-    },
     estimatedWeeklyWeightChangeKg,
-    estimatedWeeklyWeightChangePercent,
     limited: limitReasons.length > 0,
     limitReasons,
   };
@@ -394,10 +368,6 @@ type AutoCalorieAdjustmentReason =
 interface AutoCalorieAdjustmentResult {
   eligible: boolean;
   reasons: AutoCalorieAdjustmentReason[];
-  currentCalories: number | null;
-  recommendedCalories: number | null;
-  /** `recommended - current`. `null` si l'un des deux manque. */
-  differenceKcal: number | null;
   /** Cible à appliquer si `eligible`, sinon `null`. Toujours entre `current` et `recommended`, jamais au-delà. */
   proposedCalories: number | null;
 }
@@ -419,7 +389,6 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function autoAdjustmentResult(
-  input: AutoCalorieAdjustmentInput,
   eligible: boolean,
   reasons: AutoCalorieAdjustmentReason[],
   proposedCalories: number | null = null,
@@ -427,12 +396,6 @@ function autoAdjustmentResult(
   return {
     eligible,
     reasons,
-    currentCalories: input.currentCalories,
-    recommendedCalories: input.recommendedCalories,
-    differenceKcal:
-      input.currentCalories != null && input.recommendedCalories != null
-        ? input.recommendedCalories - input.currentCalories
-        : null,
     proposedCalories,
   };
 }
@@ -446,19 +409,19 @@ export function evaluateAutoCalorieAdjustment(
   input: AutoCalorieAdjustmentInput,
 ): AutoCalorieAdjustmentResult {
   if (input.mode !== "automatic") {
-    return autoAdjustmentResult(input, false, ["manual_mode"]);
+    return autoAdjustmentResult(false, ["manual_mode"]);
   }
   if (!isValidPositiveFinite(input.recommendedCalories)) {
-    return autoAdjustmentResult(input, false, ["recommendation_unavailable"]);
+    return autoAdjustmentResult(false, ["recommendation_unavailable"]);
   }
   if (!isValidPositiveFinite(input.currentCalories)) {
-    return autoAdjustmentResult(input, false, ["current_goal_unavailable"]);
+    return autoAdjustmentResult(false, ["current_goal_unavailable"]);
   }
 
   const differenceKcal = input.recommendedCalories - input.currentCalories;
 
   if (Math.abs(differenceKcal) < AUTO_CALORIE_ADJUSTMENT_CONFIG.MIN_AUTO_ADJUSTMENT_KCAL) {
-    return autoAdjustmentResult(input, false, ["within_tolerance"]);
+    return autoAdjustmentResult(false, ["within_tolerance"]);
   }
 
   // Cooldown : uniquement s'il existe un ajustement automatique précédent
@@ -470,7 +433,7 @@ export function evaluateAutoCalorieAdjustment(
     if (Number.isFinite(nowMs) && Number.isFinite(lastMs)) {
       const daysSinceLast = (nowMs - lastMs) / 86_400_000;
       if (daysSinceLast < AUTO_CALORIE_ADJUSTMENT_CONFIG.AUTO_ADJUSTMENT_COOLDOWN_DAYS) {
-        return autoAdjustmentResult(input, false, ["cooldown_active"]);
+        return autoAdjustmentResult(false, ["cooldown_active"]);
       }
     }
   }
@@ -482,5 +445,5 @@ export function evaluateAutoCalorieAdjustment(
     CALORIE_STRATEGY_ROUNDING_STEP_KCAL,
   );
 
-  return autoAdjustmentResult(input, true, ["eligible"], proposedCalories);
+  return autoAdjustmentResult(true, ["eligible"], proposedCalories);
 }

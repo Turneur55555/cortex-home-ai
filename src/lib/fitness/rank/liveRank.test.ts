@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RANK_ENGINE_CONFIG } from "./config";
 import {
   NEXT_RANK_WEIGHT_STEP_KG,
   describeNextRank,
@@ -10,7 +9,7 @@ import {
   tierLabel,
   type LiveRankInput,
 } from "./liveRank";
-import type { SessionInput } from "./types";
+import type { SessionInput } from "../../../../supabase/functions/_shared/rankEngine.ts";
 
 const NOW = new Date("2026-10-30T09:00:00");
 const TODAY = "2026-10-30";
@@ -29,7 +28,6 @@ const CHEST_HISTORY = weekly(
 
 function input(overrides: Partial<LiveRankInput> = {}): LiveRankInput {
   return {
-    config: DEFAULT_RANK_ENGINE_CONFIG,
     exerciseName: "Chest press",
     history: CHEST_HISTORY,
     currentSets: [],
@@ -206,7 +204,7 @@ describe("rankHistoryByExercise", () => {
     );
     expect([...map.keys()]).toEqual(["name:chest press"]);
     expect(map.get("name:chest press")).toEqual([
-      { workoutId: "past", date: "2026-10-28", sets: [{ reps: 10, weight: 70 }] },
+      { date: "2026-10-28", sets: [{ reps: 10, weight: 70 }] },
     ]);
   });
 });

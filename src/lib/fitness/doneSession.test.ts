@@ -173,11 +173,7 @@ describe("buildDoneSessionDraft — pré-remplir, jamais inventer", () => {
 
   it("priorité à la dernière séance du même nom : ses vraies séries, dans l'ordre", () => {
     const draft = buildDoneSessionDraft({ target, workouts: [DOS_26], template: TEMPLATE });
-    expect(draft?.source).toEqual({
-      kind: "last-session",
-      workoutId: DOS_26.id,
-      date: "2026-10-26",
-    });
+    expect(draft?.source).toEqual({ kind: "last-session", date: "2026-10-26" });
     expect(draft?.exercises.map((e) => [e.name, e.sets.length, e.included])).toEqual([
       ["Tirage poitrine", 3, true],
       ["Rowing barre", 2, true],
@@ -188,7 +184,7 @@ describe("buildDoneSessionDraft — pré-remplir, jamais inventer", () => {
 
   it("sans historique : les valeurs par défaut de la séance sauvegardée, dans SON ordre", () => {
     const draft = buildDoneSessionDraft({ target, workouts: [], template: TEMPLATE });
-    expect(draft?.source).toEqual({ kind: "template", templateId: "tpl-dos" });
+    expect(draft?.source).toEqual({ kind: "template" });
     expect(draft?.exercises.map((e) => e.name)).toEqual(["Tirage poitrine", "Rowing barre"]);
     // Charge inconnue dans le modèle : champ VIDE, jamais 0 inventé.
     expect(draft?.exercises[0].sets).toEqual(
@@ -250,7 +246,7 @@ describe("defaultDoneSessionDuration — une proposition tirée d'un fait", () =
     const express = workout("2026-10-26", "Dos", [], { duration_minutes: 1 });
     expect(defaultDoneSessionDuration([express, live], "Dos", TODAY)).toEqual({
       minutes: 50,
-      from: { kind: "same-name", date: "2026-10-22" },
+      from: { kind: "same-name" },
     });
   });
 
@@ -259,7 +255,7 @@ describe("defaultDoneSessionDuration — une proposition tirée d'un fait", () =
     const stuck = workout("2026-10-27", "Dos", [], { duration_minutes: 600 });
     expect(defaultDoneSessionDuration([pecs, stuck], "Dos", TODAY)).toEqual({
       minutes: 40,
-      from: { kind: "last-session", date: "2026-10-28" },
+      from: { kind: "last-session" },
     });
   });
 

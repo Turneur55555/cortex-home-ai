@@ -106,7 +106,7 @@ export function useWardrobeBulkImport() {
   }, [controller, existingItems, proposals.length, progress.processed]);
 
   const addFiles = useCallback(
-    (fileList: FileList | File[]): { accepted: string[]; rejected: BulkFileRejection[] } => {
+    (fileList: FileList | File[]) => {
       const files = Array.from(fileList);
       const remainingSlots = Math.max(
         0,
@@ -136,8 +136,7 @@ export function useWardrobeBulkImport() {
         );
       }
 
-      const ids = controller.addFiles(accepted);
-      return { accepted: ids, rejected };
+      controller.addFiles(accepted);
     },
     [controller],
   );

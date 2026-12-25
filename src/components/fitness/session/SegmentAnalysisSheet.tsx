@@ -94,10 +94,7 @@ export function SegmentAnalysisSheet({
     isCourse ? undefined : rawLabel,
   );
   const instances = isCourse ? courseInstances : otherInstances;
-  const stats = useMemo(
-    () => computeSegmentStats(displayLabel, instances ?? []),
-    [displayLabel, instances],
-  );
+  const stats = useMemo(() => computeSegmentStats(instances ?? []), [instances]);
   const narrative = useMemo(() => buildSegmentNarrative(stats), [stats]);
   // Vocabulaire harmonisé (15/07/2026) : "répétition" pour toutes les
   // disciplines, jamais "occurrence" (mot technique qui avait fuité ici

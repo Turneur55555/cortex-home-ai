@@ -14,9 +14,6 @@ type NutritionTotals = {
 
 type NutritionRemaining = {
   calories: number | null;
-  proteins: number | null;
-  carbs: number | null;
-  fats: number | null;
 } | null;
 
 /**
@@ -44,9 +41,6 @@ export function useNutritionTotals(data: NutritionData, goals: NutritionGoalsDat
     const r = (g: number | null | undefined, v: number) => (g != null ? Math.round(g - v) : null);
     return {
       calories: r(goals.calories, totals.calories),
-      proteins: r(goals.proteins, totals.proteins),
-      carbs: r(goals.carbs, totals.carbs),
-      fats: r(goals.fats, totals.fats),
     };
   }, [goals, totals]);
 

@@ -119,8 +119,6 @@ describe("computeNEAT — Cortex-native is the primary method (no external servi
       eatKcal: undefined,
     });
     expect(result.method).toBe("cortex_native");
-    expect(result.source).toBe("profile");
-    expect(result.confidence).toBe("medium");
     expect(result.kcal).toBe(Math.round(1700 * 0.25));
   });
 
@@ -169,12 +167,7 @@ describe("computeNEAT — Niveau A (wearable active_calories, optional fallback)
       activeCalories: 850,
       eatKcal: 400,
     });
-    expect(result).toEqual({
-      kcal: 450,
-      method: "wearable_active_calories",
-      source: "wearable",
-      confidence: "high",
-    });
+    expect(result).toEqual({ kcal: 450, method: "wearable_active_calories" });
   });
 
   it("returns the full active_calories when EAT is 0", () => {
@@ -214,8 +207,6 @@ describe("computeNEAT — Niveau B (steps estimate, optional fallback)", () => {
       eatKcal: 200,
     });
     expect(result.method).toBe("steps_estimate");
-    expect(result.source).toBe("computed");
-    expect(result.confidence).toBe("medium");
     expect(result.kcal).toBeGreaterThan(0);
   });
 
@@ -297,12 +288,7 @@ describe("computeNEAT — priority (a single method wins, never combined)", () =
 
   it("returns insufficient_data when nothing at all is usable", () => {
     const result = computeNEAT({ bmr: null, activityLevel: null, steps: null, weightKg: 70 });
-    expect(result).toEqual({
-      kcal: null,
-      method: "insufficient_data",
-      source: "none",
-      confidence: "insufficient",
-    });
+    expect(result).toEqual({ kcal: null, method: "insufficient_data" });
   });
 
   it("returns insufficient_data for an unknown activity level string, falling through to the next method", () => {
@@ -376,7 +362,6 @@ describe("computeNEAT — Apple Health independence (hard requirement)", () => {
     });
     expect(result.kcal).not.toBeNull();
     expect(result.method).toBe("cortex_native");
-    expect(result.source).toBe("profile");
   });
 
   it("still returns insufficient_data (never a fabricated value) if the profile is also incomplete and no wearable data exists", () => {

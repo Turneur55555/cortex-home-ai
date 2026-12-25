@@ -75,7 +75,7 @@ describe("buildSessionRecap — séries et tonnage de la carte récap", () => {
     expect(recap).toEqual({
       totalSets: 3,
       totalVolumeKg: 0,
-      exercises: [{ id: "t", name: "Tractions", imagePath: null, sets: 3 }],
+      exercises: [{ id: "t", name: "Tractions", sets: 3 }],
     });
   });
 });

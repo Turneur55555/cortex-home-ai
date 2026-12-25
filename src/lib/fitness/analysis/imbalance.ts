@@ -68,7 +68,6 @@ export function detectImbalances(input: ImbalanceInput): Imbalance[] {
   const fatiguedPrimary = input.primary.filter((id) => byId.get(id)?.status === "fatigued");
   if (fatiguedPrimary.length > 0) {
     out.push({
-      type: "recuperation_incomplete",
       severity: "warning",
       text: `Muscle(s) moteur(s) encore en récupération : ${labels(fatiguedPrimary)}.`,
       recommendation:
@@ -83,7 +82,6 @@ export function detectImbalances(input: ImbalanceInput): Imbalance[] {
     const weaker = push.ratio > pull.ratio ? "poussée" : "tirage";
     const neglected = push.ratio > pull.ratio ? push.neglected : pull.neglected;
     out.push({
-      type: "push_pull",
       severity: "warning",
       text: `Déséquilibre poussée/tirage : la chaîne de ${weaker} est en retard (${labels(neglected)} peu sollicités).`,
       recommendation:
@@ -98,7 +96,6 @@ export function detectImbalances(input: ImbalanceInput): Imbalance[] {
   const lower = groupNeglect(byId, LOWER);
   if (lower.ratio - upper.ratio >= 0.5) {
     out.push({
-      type: "haut_bas",
       severity: "warning",
       text: `Le bas du corps est nettement sous-travaillé (${labels(lower.neglected)}).`,
       recommendation:
@@ -106,7 +103,6 @@ export function detectImbalances(input: ImbalanceInput): Imbalance[] {
     });
   } else if (upper.ratio - lower.ratio >= 0.6) {
     out.push({
-      type: "haut_bas",
       severity: "info",
       text: "Le haut du corps est peu sollicité ces derniers temps.",
       recommendation: "Ajoute du volume sur le haut du corps pour un développement harmonieux.",
@@ -120,7 +116,6 @@ export function detectImbalances(input: ImbalanceInput): Imbalance[] {
   });
   if (neglectedPrimary.length > 0) {
     out.push({
-      type: "muscle_neglige",
       severity: "info",
       text: `${labels(neglectedPrimary)} n'a pas été stimulé depuis plus d'une semaine.`,
       recommendation: "Une fréquence de 2×/semaine par groupe musculaire optimise la progression.",
@@ -130,7 +125,6 @@ export function detectImbalances(input: ImbalanceInput): Imbalance[] {
   // 5. Progression insuffisante sur cet exercice.
   if (input.progressState === "stagnation" || input.progressState === "regression") {
     out.push({
-      type: "progression_insuffisante",
       severity: input.progressState === "regression" ? "warning" : "info",
       text:
         input.progressState === "regression"

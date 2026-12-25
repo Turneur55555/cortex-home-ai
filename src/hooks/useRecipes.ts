@@ -4,10 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import type { MacroTotals } from "@/lib/nutrition/recipes";
-import type { ImportedRecipe,RecipeSourceKind } from "@/lib/nutrition/recipeImport";
-import { entityKey,getOfflineDb } from "@/lib/offline/db";
+import type { ImportedRecipe, RecipeSourceKind } from "@/lib/nutrition/recipeImport";
+import { entityKey, getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
-import { createOfflineRepository,hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
 /**
@@ -27,8 +27,6 @@ type RecipeIngredient = Tables<"recipe_ingredients">;
 export interface RecipeWithMacros extends Recipe {
   ingredients: RecipeIngredient[];
   perServingMacros: MacroTotals;
-  /** Somme des grammages d'ingrédients (null si un ingrédient n'a pas de grammage connu). */
-  totalGrams: number | null;
 }
 
 export const RECIPES_KEY = ["recipes"] as const;
@@ -85,9 +83,6 @@ async function readRecipe(id: string, userId: string): Promise<RecipeWithMacros>
       carbs: recipe.per_serving_carbs ?? 0,
       fat: recipe.per_serving_fats ?? 0,
     },
-    totalGrams: ingredients.every((ing) => ing.grams != null && ing.grams > 0)
-      ? ingredients.reduce((sum, ing) => sum + (ing.grams ?? 0), 0)
-      : null,
   };
 }
 

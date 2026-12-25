@@ -23,8 +23,6 @@ interface SessionStat {
   topWeight: number | null;
   /** Nouveau record de 1RM estimé par rapport aux séances précédentes. */
   isPR1RM: boolean;
-  /** Nouveau record de charge (top set) par rapport aux séances précédentes. */
-  isPRWeight: boolean;
 }
 
 const byDateAsc = (a: SessionInput, b: SessionInput) =>
@@ -40,16 +38,13 @@ export function buildSessionStats(
   if (!sessions || sessions.length === 0) return [];
   const sorted = [...sessions].sort(byDateAsc);
   let max1RM = -Infinity;
-  let maxWeight = -Infinity;
 
   return sorted.map((s) => {
     const sum = summarizeSets(s.sets);
     const tw = topSet(s.sets)?.weight ?? null;
 
     const isPR1RM = sum.best1RM != null && sum.best1RM > max1RM;
-    const isPRWeight = tw != null && tw > maxWeight;
     if (isPR1RM && sum.best1RM != null) max1RM = sum.best1RM;
-    if (isPRWeight && tw != null) maxWeight = tw;
 
     return {
       date: s.date,
@@ -59,7 +54,6 @@ export function buildSessionStats(
       best1RM: sum.best1RM,
       topWeight: tw,
       isPR1RM,
-      isPRWeight,
     };
   });
 }

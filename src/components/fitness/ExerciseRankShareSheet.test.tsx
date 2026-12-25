@@ -25,12 +25,7 @@ const RANK: RankState = {
   tierIndex: 6,
   rank: GUERRIER,
   levelInRank: 2,
-  romanLevel: "II",
-  fullName: "Guerrier II",
   xp: 40,
-  currentTierXp: 40,
-  nextTierXp: 100,
-  xpToNext: 60,
   progress: 0.4,
   isMax: false,
 };

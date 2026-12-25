@@ -253,7 +253,6 @@ export function describeLastTime(reference: SessionReference, todayDate: string)
 // ── La prochaine séance prévue ──────────────────────────────────────────
 
 interface NextTraining {
-  date: string;
   /** 1 = demain … 7 = même jour de la semaine prochaine. */
   daysFromToday: number;
   dayOfWeek: IsoDay;
@@ -276,7 +275,7 @@ export function nextTrainingAfter(
     const dayOfWeek = isoDayOf(date);
     const day = planByDay.get(dayOfWeek) ?? null;
     if (day !== null && day.kind !== "rest") {
-      return { date, daysFromToday: offset, dayOfWeek, day };
+      return { daysFromToday: offset, dayOfWeek, day };
     }
   }
   return null;

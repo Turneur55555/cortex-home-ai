@@ -13,8 +13,6 @@ import { isValidSet, setsTonnage, type WorkingSet } from "@/lib/fitness/sets";
 interface RecapExercise {
   id: string;
   name: string;
-  /** Chemin storage de la photo perso (résolu en URL signée par l'appelant). */
-  imagePath: string | null;
   /** Nombre de séries valides réalisées. */
   sets: number;
 }
@@ -84,7 +82,6 @@ export function buildSessionRecap(exercises: ReadonlyArray<RecapSourceExercise>)
     list.push({
       id: ex.id,
       name: ex.name || "Exercice",
-      imagePath: ex.image_path ?? null,
       sets,
     });
   }

@@ -111,9 +111,7 @@ export interface DoneSessionDraft {
   name: string;
   date: string;
   /** D'où viennent les valeurs pré-remplies — dit tel quel à l'écran. */
-  source:
-    | { kind: "last-session"; workoutId: string; date: string }
-    | { kind: "template"; templateId: string };
+  source: { kind: "last-session"; date: string } | { kind: "template" };
   exercises: DoneExerciseDraft[];
 }
 
@@ -266,7 +264,7 @@ export function buildDoneSessionDraft(input: {
       return {
         name,
         date: target.date,
-        source: { kind: "last-session", workoutId: reference.id, date: reference.date },
+        source: { kind: "last-session", date: reference.date },
         exercises,
       };
     }
@@ -278,7 +276,7 @@ export function buildDoneSessionDraft(input: {
       return {
         name,
         date: target.date,
-        source: { kind: "template", templateId: template.id },
+        source: { kind: "template" },
         exercises,
       };
     }
@@ -313,7 +311,7 @@ const MIN_REAL_SESSION_MINUTES = 10;
 interface DurationSuggestion {
   minutes: number;
   /** Le fait d'où elle vient : la séance du même nom, ou la dernière séance tout court. */
-  from: { kind: "same-name" | "last-session"; date: string };
+  from: { kind: "same-name" | "last-session" };
 }
 
 const roundTo5 = (minutes: number): number => Math.max(5, Math.round(minutes / 5) * 5);
@@ -339,13 +337,13 @@ export function defaultDoneSessionDuration(
     if (normalizeName(workout.name) !== wanted) continue;
     const minutes = realDuration(workout);
     if (minutes !== null) {
-      return { minutes: roundTo5(minutes), from: { kind: "same-name", date: workout.date } };
+      return { minutes: roundTo5(minutes), from: { kind: "same-name" } };
     }
   }
   for (const workout of past) {
     const minutes = realDuration(workout);
     if (minutes !== null) {
-      return { minutes: roundTo5(minutes), from: { kind: "last-session", date: workout.date } };
+      return { minutes: roundTo5(minutes), from: { kind: "last-session" } };
     }
   }
   return null;

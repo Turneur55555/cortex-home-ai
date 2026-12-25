@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
-import { buildShoppingList,type ShoppingLine } from "@/lib/nutrition/shoppingList";
+import { buildShoppingList, type ShoppingLine } from "@/lib/nutrition/shoppingList";
 import { resolveIngredientCategory } from "@/lib/nutrition/ingredientCategory";
 import type { IngredientCategory } from "@/lib/nutrition/recipeImport/types";
 import { createOfflineRepository } from "@/lib/offline/repository";

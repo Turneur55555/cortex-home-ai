@@ -189,10 +189,10 @@ export function ActiveGenericSessionView({
                   <DisciplineIcon icon={entry.icon} className="h-3.5 w-3.5 text-muted-foreground" />
                 )}
                 {/* Addendum 3 : streak déjà générique, alignée sur ActiveWorkoutView (muscu). */}
-                {streak.current > 0 && (
+                {streak > 0 && (
                   <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-bold text-orange-400">
                     <Flame className="h-3 w-3" />
-                    {streak.current} sem.
+                    {streak} sem.
                   </span>
                 )}
               </div>

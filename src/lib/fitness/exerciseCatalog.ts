@@ -1,11 +1,6 @@
 type CatalogExercise = {
   name: string;
   group: string;
-  // Additif (dataset externe hasaneyldrm/exercises-dataset, voir
-  // docs/architecture/exercises-dataset-integration.md) : synonymes/traductions
-  // permettant de retrouver un exercice par un nom alternatif ("lat pulldown"
-  // retrouve "Tirage vertical"). Absent pour les exercices sans enrichissement.
-  aliases?: string[];
 };
 
 export function normalize(s: string): string {

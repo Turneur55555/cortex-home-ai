@@ -54,26 +54,6 @@ export interface GoalProgressInput {
   windowCalendarDays: number;
 }
 
-interface GoalProgressResult {
-  state: GoalProgressState;
-  reason: string;
-  observedWeeklyTrendKg: number | null;
-  weeklyTargetChangeKg: number | null;
-}
-
-function result(
-  state: GoalProgressState,
-  reason: string,
-  input: Pick<GoalProgressInput, "observedWeeklyTrendKg" | "weeklyTargetChangeKg">,
-): GoalProgressResult {
-  return {
-    state,
-    reason,
-    observedWeeklyTrendKg: input.observedWeeklyTrendKg,
-    weeklyTargetChangeKg: input.weeklyTargetChangeKg,
-  };
-}
-
 /**
  * Compare la progression RÉELLE (poids lissé, réutilisé depuis
  * `adaptiveTdee.ts`) à la trajectoire visée. Ne modifie jamais rien — ne
@@ -81,61 +61,28 @@ function result(
  * (§30/§31 du brief : la seule chaîne d'écriture reste
  * `evaluateAutoCalorieAdjustment`/`evaluateAutoMacroAdjustment`).
  */
-export function evaluateGoalProgress(input: GoalProgressInput): GoalProgressResult {
-  const hasEnoughData =
-    input.observedWeeklyTrendKg != null &&
-    input.measurementCount >= GOAL_PROGRESS_MIN_MEASUREMENTS &&
-    input.windowCalendarDays >= GOAL_PROGRESS_MIN_WINDOW_DAYS;
-
-  if (!hasEnoughData) {
-    return result(
-      "insufficient_data",
-      `Pas encore assez de pesées récentes pour évaluer la progression (minimum ${GOAL_PROGRESS_MIN_MEASUREMENTS} pesées sur ${GOAL_PROGRESS_MIN_WINDOW_DAYS} jours).`,
-      input,
-    );
+export function evaluateGoalProgress(input: GoalProgressInput): GoalProgressState {
+  const observed = input.observedWeeklyTrendKg;
+  if (
+    observed == null ||
+    input.measurementCount < GOAL_PROGRESS_MIN_MEASUREMENTS ||
+    input.windowCalendarDays < GOAL_PROGRESS_MIN_WINDOW_DAYS
+  ) {
+    return "insufficient_data";
   }
 
   if (input.goal === "maintenance") {
-    const tolerance = input.maintenanceToleranceKg ?? 0;
-    const withinZone = Math.abs(input.observedWeeklyTrendKg!) <= tolerance;
-    return withinZone
-      ? result("maintaining", "Poids stable dans la zone de maintien.", input)
-      : result("behind", "Poids en train de dériver hors de la zone de maintien visée.", input);
+    return Math.abs(observed) <= (input.maintenanceToleranceKg ?? 0) ? "maintaining" : "behind";
   }
+  const target = input.weeklyTargetChangeKg;
+  if (target == null) return "insufficient_data";
+  // Plateau récent, pas encore de mouvement net.
+  if (Math.abs(observed) <= PLATEAU_EPSILON_KG_PER_WEEK) return "maintaining";
+  if (Math.sign(observed) !== Math.sign(target)) return "behind";
 
-  if (input.weeklyTargetChangeKg == null) {
-    return result(
-      "insufficient_data",
-      "Rythme cible indisponible pour comparer la progression.",
-      input,
-    );
-  }
-
-  const observed = input.observedWeeklyTrendKg!;
-  if (Math.abs(observed) <= PLATEAU_EPSILON_KG_PER_WEEK) {
-    return result(
-      "maintaining",
-      "Poids stable — plateau récent, pas encore de mouvement net.",
-      input,
-    );
-  }
-
-  const sameDirection = Math.sign(observed) === Math.sign(input.weeklyTargetChangeKg);
-  if (!sameDirection) {
-    return result("behind", "La tendance récente va dans le sens opposé à l'objectif.", input);
-  }
-
-  const ratio = Math.abs(observed) / Math.abs(input.weeklyTargetChangeKg);
-  const lowerBound = 1 - GOAL_PROGRESS_TOLERANCE_PERCENT / 100;
-  const upperBound = 1 + GOAL_PROGRESS_TOLERANCE_PERCENT / 100;
-
-  if (ratio >= lowerBound && ratio <= upperBound) {
-    return result("on_track", "Progression conforme au rythme visé.", input);
-  }
-  if (ratio > upperBound) {
-    return result("ahead", "Progression plus rapide que le rythme visé.", input);
-  }
-  return result("behind", "Progression plus lente que le rythme visé.", input);
+  const ratio = Math.abs(observed) / Math.abs(target);
+  if (ratio > 1 + GOAL_PROGRESS_TOLERANCE_PERCENT / 100) return "ahead";
+  return ratio >= 1 - GOAL_PROGRESS_TOLERANCE_PERCENT / 100 ? "on_track" : "behind";
 }
 
 // ---------------------------------------------------------------------

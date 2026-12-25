@@ -217,7 +217,6 @@ type NutritionHealthAnalysisStatus = "good" | "attention" | "insufficient_data";
 type NutritionHealthInsightSeverity = "info" | "attention";
 
 interface NutritionHealthInsight {
-  type: string;
   title: string;
   explanation: string;
   severity: NutritionHealthInsightSeverity;
@@ -268,7 +267,6 @@ export function parseNutritionHealthAnalysisResult(
     if (!isNonEmptyShortString(i.explanation)) return null;
     if (i.severity !== "info" && i.severity !== "attention") return null;
     insights.push({
-      type: i.type,
       title: i.title,
       explanation: i.explanation,
       severity: i.severity,

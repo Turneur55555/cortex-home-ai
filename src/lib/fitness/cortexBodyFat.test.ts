@@ -28,7 +28,6 @@ describe("computeCortexBodyFatEstimate — indépendance vis-à-vis des méthode
     const r = computeCortexBodyFatEstimate({ measurements: null, photo: null });
     expect(r.methodCount).toBe(0);
     expect(r.referencePercent).toBeNull();
-    expect(r.usableForRecommendation).toBe(false);
     expect(r.usableForAutomaticAdjustment).toBe(false);
   });
 
@@ -43,7 +42,6 @@ describe("computeCortexBodyFatEstimate — indépendance vis-à-vis des méthode
     expect(r.referencePercent).toBe(15.2);
     expect(r.minPercent).toBe(15.2);
     expect(r.maxPercent).toBe(15.2);
-    expect(r.usableForRecommendation).toBe(true);
   });
 
   // C. Photo seule.

@@ -1,4 +1,4 @@
-import { useQuery,useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
@@ -7,17 +7,17 @@ import { createOfflineRepository } from "@/lib/offline/repository";
 
 import { resolveExerciseIds } from "@/services/exerciseResolution";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
-import { GENERIC_ACTIVE_KEY,HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
-import { courseOfTemplate,templateSessionShape } from "@/lib/fitness/courses";
+import { GENERIC_ACTIVE_KEY, HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
+import { courseOfTemplate, templateSessionShape } from "@/lib/fitness/courses";
 import { orderedTemplateItems as orderedTemplateItemsPure } from "@/lib/fitness/workoutTemplates";
 import {
-ACTIVE_KEY,
-completeWorkout,
-createExerciseWithSets,
-createWorkoutSegments,
-groupByField,
-refreshAfterCompletion,
-startActiveWorkout,
+  ACTIVE_KEY,
+  completeWorkout,
+  createExerciseWithSets,
+  createWorkoutSegments,
+  groupByField,
+  refreshAfterCompletion,
+  startActiveWorkout,
 } from "@/hooks/use-fitness";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 import { logActivity } from "@/lib/activity";
@@ -76,8 +76,6 @@ export interface WorkoutTemplateRow {
    *  inchangé pour les templates existants (aucune ligne en base). */
   segments: WorkoutTemplateSegmentRow[];
 }
-
-type TemplateRow = Tables<"workout_templates">;
 
 /** Entrée éditable d'un exercice de modèle — utilisée pour créer/mettre à
  *  jour un modèle depuis l'éditeur (position dérivée de l'ordre du tableau). */

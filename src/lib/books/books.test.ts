@@ -72,12 +72,8 @@ describe("stats", () => {
       mk({ id: "4", status: "to_read" }),
     ]);
     expect(s.readCount).toBe(2);
-    expect(s.readingCount).toBe(1);
-    expect(s.toReadCount).toBe(1);
-    expect(s.averageRating).toBe(4.5);
     expect(s.totalPages).toBe(500);
     expect(s.byYear[0]).toEqual({ year: 2026, count: 1 });
-    expect(s.topGenres[0]).toEqual({ genre: "SF", count: 2 });
   });
   it("trie du plus récent au plus ancien", () => {
     const sorted = sortBooks([

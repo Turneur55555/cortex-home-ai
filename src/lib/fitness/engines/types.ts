@@ -97,11 +97,9 @@ export interface LiveSegmentRow {
 }
 
 export interface SessionView {
-  title: string;
   /** Stats mises en avant en haut de carte (durée, type de séance...). */
   summaryStats: SessionStat[];
   segments: SessionSegment[];
-  notes?: string;
 }
 
 // ---- Moteurs de discipline ----

@@ -100,19 +100,14 @@ interface HabitualEntry {
 interface HabitualItem {
   /** Identité de l'aliment (`foodIdentity`), variantes de nom réunies. */
   key: string;
-  /** Journées (parmi celles regardées) où l'aliment figurait à ce repas. */
-  days: number;
   /** Poids habituel en grammes ; `null` si l'aliment est saisi sans poids (favori, saisie libre). */
   grams: number | null;
   entry: HabitualEntry;
 }
 
 export interface HabitualMeal {
-  meal: MealSlug;
-  /** Journées regardées pour ce repas (≤ HABIT_RULES.recentMealDays). */
-  mealDays: number;
   items: HabitualItem[];
-  totals: { calories: number; proteins: number; carbs: number; fats: number };
+  totals: { calories: number };
 }
 
 export type HabitualMeals = Partial<Record<MealSlug, HabitualMeal>>;
@@ -353,7 +348,7 @@ export function computeHabitualMeals(
       const latest = list[0];
       const sameVariant = mealRows.filter((r) => foodKey(r.name) === foodKey(latest.name));
       const grams = hasPer100(latest) ? typicalGramsOf(sameVariant) : null;
-      items.push({ key: id, days: d.size, grams, entry: buildEntry(latest, grams) });
+      items.push({ key: id, grams, entry: buildEntry(latest, grams) });
     }
     // Affichage : le plus nourrissant d'abord (« Poulet · Riz · Harissa »).
     items.sort(
@@ -371,14 +366,9 @@ export function computeHabitualMeals(
       { calories: 0, proteins: 0, carbs: 0, fats: 0 },
     );
     result[meal] = {
-      meal,
-      mealDays: recentDates.length,
       items,
       totals: {
         calories: Math.round(totals.calories),
-        proteins: Math.round(totals.proteins * 10) / 10,
-        carbs: Math.round(totals.carbs * 10) / 10,
-        fats: Math.round(totals.fats * 10) / 10,
       },
     };
   }

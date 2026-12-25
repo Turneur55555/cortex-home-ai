@@ -46,7 +46,6 @@ describe("selectBodyCompositionForNutrition — Body Fat Cortex (mensurations + 
       CURRENT_WEIGHT_KG,
     );
     expect(result).not.toBeNull();
-    expect(result!.weightKg).toBe(CURRENT_WEIGHT_KG);
     expect(result!.leanMassKg).toBeCloseTo(CURRENT_WEIGHT_KG - CURRENT_WEIGHT_KG * 0.15, 1);
     expect(result!.method).toBe("measurements");
     expect(result!.methodsUsed).toEqual(["measurements"]);
@@ -68,8 +67,6 @@ describe("selectBodyCompositionForNutrition — Body Fat Cortex (mensurations + 
       resultAtDifferentWeight!.leanMassKg,
       1,
     );
-    expect(resultAtCurrentWeight!.weightKg).toBe(70.3);
-    expect(resultAtDifferentWeight!.weightKg).toBe(74.2);
   });
 
   it("photo seule → sélectionnée, fourchette conservée, usableForAutomaticAdjustment=false (confiance low)", () => {

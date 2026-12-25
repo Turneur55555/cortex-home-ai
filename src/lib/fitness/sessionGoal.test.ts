@@ -93,7 +93,7 @@ describe("resolveSessionGoal — une référence, ou rien", () => {
       history: [past("Épaules A")],
       templates: [],
     });
-    expect(state).toMatchObject({ setsDone: 0, volumeKg: 0 });
+    expect(state).toMatchObject({ setsDone: 0, progress: 0 });
   });
 });
 
@@ -104,8 +104,6 @@ describe("resolveSessionGoal — au démarrage", () => {
       setsDone: 0,
       setsTarget: 14,
       progress: 0,
-      volumeKg: 0,
-      volumeTargetKg: 3840,
       beaten: false,
       note: "Objectif : 14 séries · 3 840 kg",
     });
@@ -118,7 +116,7 @@ describe("resolveSessionGoal — au démarrage", () => {
         { reps: 8, weight: 100 },
       ],
     });
-    expect(state).toMatchObject({ setsDone: 0, volumeKg: 0, progress: 0 });
+    expect(state).toMatchObject({ setsDone: 0, progress: 0 });
     expect(state?.note).toBe("Objectif : 14 séries · 3 840 kg");
   });
 });
@@ -133,8 +131,6 @@ describe("resolveSessionGoal — en cours de séance", () => {
       setsDone: 9,
       setsTarget: 14,
       progress: 9 / 14,
-      volumeKg: 2980,
-      volumeTargetKg: 3840,
       beaten: false,
       note: "2 980 kg soulevés · encore 860 kg pour battre ta dernière Épaules A",
     });
@@ -142,12 +138,14 @@ describe("resolveSessionGoal — en cours de séance", () => {
 
   it("une série cochée sans charge compte comme faite, pour 0 kg", () => {
     const state = goal({ sets: [...ticked(10, null, 2), ...ticked(8, 40)] });
-    expect(state).toMatchObject({ setsDone: 3, volumeKg: 320 });
+    expect(state?.setsDone).toBe(3);
+    expect(state?.note).toContain("320 kg soulevés");
   });
 
   it("seules les séries cochées comptent dans le volume, pas celles juste saisies", () => {
     const state = goal({ sets: [...ticked(8, 40), { reps: 8, weight: 200, completed: false }] });
-    expect(state).toMatchObject({ setsDone: 1, volumeKg: 320 });
+    expect(state?.setsDone).toBe(1);
+    expect(state?.note).toContain("320 kg soulevés");
   });
 
   it("les séries de plusieurs exercices s'additionnent", () => {
@@ -157,13 +155,13 @@ describe("resolveSessionGoal — en cours de séance", () => {
       history: [past("Épaules A")],
       templates: [],
     });
-    expect(state).toMatchObject({ setsDone: 5, volumeKg: 3 * 320 + 2 * 200 });
+    expect(state?.setsDone).toBe(5);
+    expect(state?.note).toContain("1 360 kg soulevés");
   });
 
   it("égalité exacte : ce n'est PAS battu, on le dit tel quel", () => {
     // 12 séries de 8×40 = 3 840 kg pile.
     const state = goal({ sets: ticked(8, 40, 12) });
-    expect(state?.volumeKg).toBe(3840);
     expect(state?.beaten).toBe(false);
     expect(state?.label).toBe("Objectif de séance");
     expect(state?.note).toBe("3 840 kg · à égalité avec ta dernière Épaules A");
@@ -180,8 +178,6 @@ describe("resolveSessionGoal — l'objectif dépassé", () => {
       setsDone: 15,
       setsTarget: 14,
       progress: 1,
-      volumeKg: 4120,
-      volumeTargetKg: 3840,
       beaten: true,
       note: "4 120 kg · +280 kg au-dessus de ta dernière Épaules A",
     });
@@ -189,7 +185,10 @@ describe("resolveSessionGoal — l'objectif dépassé", () => {
 
   it("un seul kilo de plus suffit : la comparaison est stricte", () => {
     const state = goal({ sets: [...ticked(8, 40, 12), ...ticked(1, 1)] });
-    expect(state).toMatchObject({ volumeKg: 3841, beaten: true });
+    expect(state).toMatchObject({
+      beaten: true,
+      note: "3 841 kg · +1 kg au-dessus de ta dernière Épaules A",
+    });
   });
 
   it("la barre ne dépasse jamais 100 %, même avec plus de séries que prévu", () => {
@@ -201,7 +200,6 @@ describe("resolveSessionGoal — l'objectif dépassé", () => {
     const state = goal({ sets: ticked(8, 100, 6) });
     expect(state).toMatchObject({
       setsDone: 6,
-      volumeKg: 4800,
       beaten: true,
       label: "Objectif dépassé",
     });
@@ -264,7 +262,11 @@ describe("resolveSessionGoal — référence sans charge (poids de corps)", () =
   it("des séries détaillées sans charge font une référence, comme dans le récap : objectif en séries, sans volume", () => {
     // Avant le 02/11/2026, le récap ignorait les séries au poids du corps détaillées (charge
     // NULL) : la même séance faisait un objectif saisie en résumé, et aucun en séries détaillées.
-    expect(run([])).toMatchObject({ setsTarget: 10, volumeTargetKg: null, setsDone: 0 });
+    expect(run([])).toMatchObject({
+      setsTarget: 10,
+      setsDone: 0,
+      note: "Objectif : 10 séries",
+    });
   });
 
   it("une référence dont les séries portent une charge nulle n'a pas de volume à battre", () => {
@@ -278,7 +280,7 @@ describe("resolveSessionGoal — référence sans charge (poids de corps)", () =
       ],
       templates: [],
     });
-    expect(state).toMatchObject({ setsTarget: 10, volumeTargetKg: null, setsDone: 0 });
+    expect(state).toMatchObject({ setsTarget: 10, setsDone: 0 });
     expect(state?.note).toBe("Objectif : 10 séries");
   });
 
@@ -314,7 +316,7 @@ describe("resolveSessionGoal — la référence", () => {
     );
     const newer = past("Épaules A");
     const state = goal({ history: [older, newer] });
-    expect(state?.volumeTargetKg).toBe(3840);
+    expect(state?.note).toBe("Objectif : 14 séries · 3 840 kg");
   });
 
   it("la note reprend le nom tel qu'il est écrit dans l'historique", () => {
@@ -326,7 +328,7 @@ describe("resolveSessionGoal — la référence", () => {
     const state = goal({
       history: [past("Épaules A", { status: "active", date: "2026-10-01" }), past("Épaules A")],
     });
-    expect(state?.volumeTargetKg).toBe(3840);
+    expect(state?.note).toBe("Objectif : 14 séries · 3 840 kg");
   });
 });
 

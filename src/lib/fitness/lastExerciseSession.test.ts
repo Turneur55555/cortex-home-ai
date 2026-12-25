@@ -70,7 +70,6 @@ describe("selectLastExerciseSessions", () => {
     });
 
     expect(result.get(KEY_DC)).toEqual({
-      workoutId: "w-recente",
       date: "2026-06-01",
       sets: [
         { set_number: 1, reps: 10, weight: 70 },
@@ -125,7 +124,7 @@ describe("selectLastExerciseSessions", () => {
         ],
       }),
     });
-    expect(result.get(KEY_DC)?.workoutId).toBe("w-passee");
+    expect(result.get(KEY_DC)?.date).toBe("2026-06-01");
   });
 
   it("une séance ACTIVE présente dans le store local n'est pas une référence non plus", () => {
@@ -159,7 +158,7 @@ describe("selectLastExerciseSessions", () => {
         ],
       }),
     });
-    expect(result.get(KEY_DC)?.workoutId).toBe("w-passee");
+    expect(result.get(KEY_DC)?.date).toBe("2026-06-01");
   });
 
   it("remonte à la séance précédente quand la plus récente n'a aucune série renseignée", () => {
@@ -186,7 +185,7 @@ describe("selectLastExerciseSessions", () => {
         ],
       }),
     });
-    expect(result.get(KEY_DC)?.workoutId).toBe("w-pleine");
+    expect(result.get(KEY_DC)?.date).toBe("2026-06-01");
   });
 
   it("l'identité prime sur le nom : deux libellés différents, même référence d'exercice", () => {

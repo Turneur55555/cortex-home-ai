@@ -15,7 +15,6 @@ interface DeepAIResult {
   text: string | null;
   isLoading: boolean;
   error: string | null;
-  hasRun: boolean;
   run: () => void;
 }
 
@@ -84,7 +83,6 @@ export function useDeepExerciseAI(analysis: ExerciseAnalysis | null): DeepAIResu
     text: query.data ?? null,
     isLoading: query.isFetching,
     error: query.error ? (query.error as Error).message : null,
-    hasRun: query.isFetched,
     run: () => {
       if (!query.isFetching) void query.refetch();
     },

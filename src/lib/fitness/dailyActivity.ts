@@ -38,7 +38,6 @@ export interface MergedDailyActivity {
   date: string;
   steps: SourcedValue<number> | null;
   activeCalories: SourcedValue<number> | null;
-  avgHr: SourcedValue<number> | null;
   restingHr: SourcedValue<number> | null;
   hrvMs: SourcedValue<number> | null;
 }
@@ -75,7 +74,6 @@ export function mergeDailyActivityRows(
     date: rows[0].date,
     steps: pickField(rows, "steps"),
     activeCalories: pickField(rows, "active_calories"),
-    avgHr: pickField(rows, "avg_hr"),
     restingHr: pickField(rows, "resting_hr"),
     hrvMs: pickField(rows, "hrv_ms"),
   };

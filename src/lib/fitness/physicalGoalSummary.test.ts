@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  describeSince,
   formatSignedKg,
   formatWeightKg,
   summarizeGoal,
@@ -26,7 +25,6 @@ describe("summarizeGoal — des faits lus dans l'objectif et la dernière pesée
   it("perte de gras : libellé, ancienneté, écart au départ, écart visé, part du chemin", () => {
     expect(summary()).toEqual({
       label: "Perte de gras",
-      weeksSince: 7,
       sinceLabel: "depuis 7 semaines",
       changeKg: -4.2,
       targetChangeKg: -6,
@@ -100,38 +98,6 @@ describe("summarizeGoal — des faits lus dans l'objectif et la dernière pesée
   it("les écarts sont arrondis à une décimale (pas de 4,199999)", () => {
     expect(summary({ startingWeightKg: 82.67, currentWeightKg: 78.4 }).changeKg).toBe(-4.3);
     expect(summary({ startingWeightKg: 82.63, currentWeightKg: 78.4 }).changeKg).toBe(-4.2);
-  });
-});
-
-describe("summarizeGoal — l'ancienneté", () => {
-  it("semaines COMPLÈTES : 6 jours = 0 semaine, 7 jours = 1", () => {
-    const at = (daysAgo: number) =>
-      summary({ startedAt: new Date(2026, 9, 1 - daysAgo, 12).toISOString() }).weeksSince;
-    expect(at(0)).toBe(0);
-    expect(at(6)).toBe(0);
-    expect(at(7)).toBe(1);
-    expect(at(13)).toBe(1);
-    expect(at(14)).toBe(2);
-  });
-
-  it("démarré dans le futur (horloge décalée) : 0, jamais négatif", () => {
-    expect(summary({ startedAt: new Date(2026, 9, 5, 12).toISOString() }).weeksSince).toBe(0);
-  });
-
-  it("horodatage illisible : 0 semaine plutôt qu'un plantage", () => {
-    expect(summary({ startedAt: "pas une date" }).weeksSince).toBe(0);
-  });
-
-  it("le jour de début est le jour LOCAL (pas le jour UTC)", () => {
-    // 00h30 locale le 24/09 : en UTC c'est encore le 23/09 en France — 7 jours avant le 01/10 local.
-    const s = summary({ startedAt: new Date(2026, 8, 24, 0, 30).toISOString() });
-    expect(s.weeksSince).toBe(1);
-  });
-
-  it("describeSince : jamais « 0 semaine »", () => {
-    expect(describeSince(0)).toBe("cette semaine");
-    expect(describeSince(1)).toBe("depuis 1 semaine");
-    expect(describeSince(7)).toBe("depuis 7 semaines");
   });
 });
 

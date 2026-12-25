@@ -8,7 +8,7 @@
 //
 // Note (suppression Hall of Fame + Tendances, 25/07/2026) : les deux
 // sections ont été retirées de cet écran à la demande produit. Les
-// helpers `computeHallOfFame`, `computeForgotten`, `computePlateaus` et
+// helpers `computeCareer`, `computeForgotten`, `computePlateaus` et
 // le composant `WorkoutProgressCharts` restent utilisés ailleurs dans
 // l'app — on ne retire ici QUE leurs usages locaux devenus obsolètes.
 // ============================================================
@@ -24,20 +24,17 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { fr } from "date-fns/locale";
 
 import { WorkoutCard, type WorkoutRow } from "@/components/fitness/WorkoutCard";
 import { GenericHistoryCard } from "@/components/fitness/session/GenericHistoryCard";
 import { SectionReveal } from "@/components/fitness/SectionReveal";
 import { formatTonnage } from "@/lib/fitness/strength";
 import {
-  computeHallOfFame,
+  computeCareer,
   computeForgotten,
   computePlateaus,
   computeRecordsBySession,
 } from "@/lib/fitness/chronicles";
-import { useLatestBodyWeight } from "@/hooks/useLatestBodyWeight";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { AnimatedNumber, ModuleSectionTitle, PopIn, GoldCard } from "../livreParts";
@@ -49,11 +46,6 @@ interface Props {
   volByName: Map<string, Array<{ date: string; volume: number }>>;
   prByGym: Map<string, Map<string, number>>;
   histByGym: Map<string, Map<string, Array<{ date: string; weight: number }>>>;
-  /** Conservé pour compatibilité avec ChroniquesPage (les Tendances ont
-   *  été supprimées : plus consommé localement). */
-  nameByKey: Map<string, string>;
-  /** Idem — plus consommé localement depuis la suppression des Tendances. */
-  topExercises: string[];
   imageUrls: Map<string, string> | undefined;
   latestDate: string;
   onRepeatLive: (w: WorkoutRow) => void;
@@ -76,12 +68,7 @@ export function ProgressionModule({
   onSaveAsTemplate,
   onOpenChronicle,
 }: Props) {
-  const { data: bodyWeightKg } = useLatestBodyWeight();
-
-  const career = useMemo(
-    () => computeHallOfFame(workouts, bodyWeightKg ?? null).career,
-    [workouts, bodyWeightKg],
-  );
+  const career = useMemo(() => computeCareer(workouts), [workouts]);
   const forgotten = useMemo(() => computeForgotten(workouts), [workouts]);
   const plateaus = useMemo(() => computePlateaus(workouts), [workouts]);
   // Journal de progression (refonte 25/07/2026) : records tombés par
