@@ -99,7 +99,7 @@ describe("computeCalorieStrategy — perte de graisse", () => {
 
   it("garde-fou activé pour un poids très élevé + rythme rapide", () => {
     const result = computeCalorieStrategy(baseInput({ weightKg: 200, rate: "fast" }));
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
     expect(result.limitReasons.some((r) => r.includes("plafonné"))).toBe(true);
     expect(Math.abs(result.dailyDeltaKcal!)).toBeLessThanOrEqual(
       CALORIE_STRATEGY_GUARDRAILS.MAX_DEFICIT_KCAL,
@@ -185,7 +185,7 @@ describe("computeCalorieStrategy — prise de masse", () => {
     const result = computeCalorieStrategy(
       baseInput({ goal: "muscle_gain", weightKg: 220, rate: "moderate" }),
     );
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
     expect(result.dailyDeltaKcal!).toBeLessThanOrEqual(
       CALORIE_STRATEGY_GUARDRAILS.MAX_SURPLUS_KCAL,
     );
@@ -211,7 +211,7 @@ describe("computeCalorieStrategy — source du TDEE de référence", () => {
     const result = computeCalorieStrategy(baseInput({ goal: "maintenance", calibration: NO_TDEE }));
     expect(result.referenceTdeeKcal).toBeNull();
     expect(result.recommendedCalories).toBeNull();
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
     expect(result.limitReasons.length).toBeGreaterThan(0);
   });
 });
@@ -220,7 +220,7 @@ describe("computeCalorieStrategy — robustesse", () => {
   it("NaN dans le poids → non exploitable, pas de crash", () => {
     const result = computeCalorieStrategy(baseInput({ weightKg: Number.NaN }));
     expect(result.recommendedCalories).toBeNull();
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 
   it("Infinity dans le poids → non exploitable, pas de crash", () => {
@@ -254,7 +254,7 @@ describe("computeCalorieStrategy — robustesse", () => {
       baseInput({ goal: "bulk" as unknown as CalorieStrategyInput["goal"] }),
     );
     expect(result.recommendedCalories).toBeNull();
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 
   it("rythme inconnu → non exploitable", () => {
@@ -272,7 +272,7 @@ describe("computeCalorieStrategy — robustesse", () => {
   it("valeurs extrêmes (poids très élevé) restent plafonnées sans exception", () => {
     expect(() => computeCalorieStrategy(baseInput({ weightKg: 5000, rate: "fast" }))).not.toThrow();
     const result = computeCalorieStrategy(baseInput({ weightKg: 5000, rate: "fast" }));
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
     expect(result.recommendedCalories).not.toBeNull();
     expect(result.recommendedCalories!).toBeGreaterThanOrEqual(0);
   });
@@ -301,7 +301,7 @@ describe("computeCalorieStrategy — robustesse", () => {
     expect(result.recommendedCalories!).toBeGreaterThanOrEqual(
       CALORIE_STRATEGY_GUARDRAILS.ABSOLUTE_MIN_FLOOR_KCAL,
     );
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 });
 

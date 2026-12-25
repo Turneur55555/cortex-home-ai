@@ -133,8 +133,6 @@ interface CalorieStrategyResult {
   /** `recommendedCalories - referenceTdeeKcal` — convention unique du moteur. `null` si non calculable. */
   dailyDeltaKcal: number | null;
   estimatedWeeklyWeightChangeKg: number | null;
-  /** `true` si un garde-fou a modifié/empêché la recommandation — voir `limitReasons`. */
-  limited: boolean;
   limitReasons: string[];
 }
 
@@ -192,7 +190,6 @@ function emptyResult(
     recommendedCalories: null,
     dailyDeltaKcal: null,
     estimatedWeeklyWeightChangeKg: null,
-    limited: true,
     limitReasons,
   };
 }
@@ -225,7 +222,6 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
       recommendedCalories: referenceTdeeKcal,
       dailyDeltaKcal: 0,
       estimatedWeeklyWeightChangeKg: 0,
-      limited: false,
       limitReasons: [],
     };
   }
@@ -289,7 +285,6 @@ export function computeCalorieStrategy(input: CalorieStrategyInput): CalorieStra
     recommendedCalories,
     dailyDeltaKcal,
     estimatedWeeklyWeightChangeKg,
-    limited: limitReasons.length > 0,
     limitReasons,
   };
 }

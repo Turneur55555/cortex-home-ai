@@ -615,9 +615,9 @@ export function inferSenseiAutoProfile(
     ),
     overTrainedMuscles: muscles(muscleVolumes.filter((m) => m.status === "surentraine")),
     exerciseProgress: exercises.slice(0, MAX_TRACKED_EXERCISES),
-    neverDoneExercises: EXERCISE_CATALOG.filter((c) => !practiced.has(normalize(c.name)))
-      .map((c) => ({ name: c.name, muscles: exerciseToMuscles(c.name) }))
-      .filter((c) => c.muscles.length > 0)
+    neverDoneExercises: EXERCISE_CATALOG.filter((name) => !practiced.has(normalize(name)))
+      .map((name) => ({ name, muscles: exerciseToMuscles(name) }))
+      .filter((e) => e.muscles.length > 0)
       .sort((a, b) => fillsGap(b) - fillsGap(a))
       .slice(0, MAX_NEVER_DONE),
     recentSessions: played

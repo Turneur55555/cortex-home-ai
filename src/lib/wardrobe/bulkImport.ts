@@ -201,9 +201,6 @@ export interface BulkImportProgress {
   total: number;
   /** Analysées avec succès ou en erreur (i.e. traitement terminé, prêtes à revue). */
   processed: number;
-  ready: number;
-  errors: number;
-  validated: number;
 }
 
 /**
@@ -248,16 +245,8 @@ export class BulkWardrobeImportController {
 
   getProgress(): BulkImportProgress {
     const all = this.getProposals();
-    const errors = all.filter((p) => p.status === "erreur").length;
-    const ready = all.filter((p) => p.status === "prete").length;
-    const validated = all.filter((p) => p.status === "validee").length;
-    return {
-      total: all.length,
-      processed: errors + ready + validated,
-      ready,
-      errors,
-      validated,
-    };
+    const done = all.filter((p) => ["erreur", "prete", "validee"].includes(p.status));
+    return { total: all.length, processed: done.length };
   }
 
   private patch(jobId: string, patch: Partial<BulkWardrobeProposal>): void {

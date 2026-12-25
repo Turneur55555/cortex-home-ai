@@ -10,7 +10,7 @@ import {
   WARDROBE_SLEEVE_LENGTH_OPTIONS,
   WARDROBE_USAGE_OPTIONS,
   getCharacteristicsConfig,
-  getSizeConfig,
+  WARDROBE_SIZES,
   getSubcategoriesForCategory,
   hasAnyCharacteristic,
 } from "@/lib/wardrobe/taxonomy";
@@ -81,11 +81,9 @@ export function WardrobeItemForm({
   onDetailsOpenChange: (open: boolean) => void;
 }) {
   const { category } = draft;
-  const sizeConfig = category ? getSizeConfig(category) : null;
+  const sizes = category ? WARDROBE_SIZES[category] : null;
   const details = category ? getCharacteristicsConfig(category) : null;
-  const [customSize, setCustomSize] = useState(
-    () => !!draft.size && !sizeConfig?.options.includes(draft.size),
-  );
+  const [customSize, setCustomSize] = useState(() => !!draft.size && !sizes?.includes(draft.size));
   const note = (key: keyof WardrobeItemDraft) =>
     suggested[key] ? "proposé par Cortex" : undefined;
 
@@ -141,7 +139,7 @@ export function WardrobeItemForm({
         />
       </Field>
 
-      {sizeConfig && (
+      {sizes && (
         <Field label="Taille">
           <select
             value={customSize ? CUSTOM_SIZE_VALUE : draft.size}
@@ -153,7 +151,7 @@ export function WardrobeItemForm({
             className={CONTROL}
           >
             <option value="">Facultatif</option>
-            {sizeConfig.options.map((o) => (
+            {sizes.map((o) => (
               <option key={o} value={o}>
                 {o}
               </option>

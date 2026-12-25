@@ -259,7 +259,7 @@ serve(
       const kcal100 = Number(food.calories);
       const micros = microsFromFood(food);
       if (Number.isFinite(kcal100) && kcal100 > 0 && Object.keys(micros).length > 0) {
-        profiles.set(key, { kcal100, micros, source: food.source === "usda" ? "usda" : "catalog" });
+        profiles.set(key, { kcal100, micros });
       }
     }
 
@@ -291,11 +291,7 @@ serve(
           micros = enrichCache[sid];
         }
         if (micros && Object.keys(micros).length > 0) {
-          profiles.set(name, {
-            kcal100,
-            micros,
-            source: food.source === "usda" ? "usda" : "catalog",
-          });
+          profiles.set(name, { kcal100, micros });
           continue;
         }
       }
@@ -319,7 +315,7 @@ serve(
       for (const name of needAi) {
         const p = cached.get(normalize(name)) ?? freshByName.get(name);
         if (p) {
-          profiles.set(name, { kcal100: p.kcal100, micros: p.micros, source: "ai" });
+          profiles.set(name, p);
           aiEstimatedCount++;
         }
       }

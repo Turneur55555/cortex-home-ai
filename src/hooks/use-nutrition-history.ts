@@ -31,24 +31,20 @@ export function useNutritionHistory(days = 30) {
       if (error) throw error;
 
       const map = new Map<string, DayNutrition>();
-      for (const row of data ?? []) {
-        const r = row as Record<string, number | string | null>;
-        const d = String(r.date);
-        const cur = map.get(d) ?? { date: d, ...ZERO };
-        cur.calories += Number(r.calories ?? 0);
-        cur.proteins += Number(r.proteins ?? 0);
-        cur.carbs += Number(r.carbs ?? 0);
-        cur.fats += Number(r.fats ?? 0);
-        if (r.meal === DAY_COMPLETING_MEAL) cur.hasDinner = true;
-        map.set(d, cur);
+      for (const row of data) {
+        const day = map.get(row.date) ?? { date: row.date, ...ZERO };
+        day.calories += row.calories ?? 0;
+        day.proteins += row.proteins ?? 0;
+        day.carbs += row.carbs ?? 0;
+        day.fats += row.fats ?? 0;
+        if (row.meal === DAY_COMPLETING_MEAL) day.hasDinner = true;
+        map.set(row.date, day);
       }
 
-      const series: DayNutrition[] = [];
-      for (let i = days - 1; i >= 0; i--) {
-        const d = format(subDays(new Date(), i), "yyyy-MM-dd");
-        series.push(map.get(d) ?? { date: d, ...ZERO });
-      }
-      return series;
+      return Array.from({ length: days }, (_, i) => {
+        const date = format(subDays(new Date(), days - 1 - i), "yyyy-MM-dd");
+        return map.get(date) ?? { date, ...ZERO };
+      });
     },
   });
 }

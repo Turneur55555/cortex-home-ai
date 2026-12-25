@@ -14,10 +14,10 @@ import {
   type WardrobeAnalysisResult,
 } from "./useWardrobe";
 import {
+  WARDROBE_SIZES,
   WARDROBE_SUBCATEGORIES,
   findSubcategory,
   getCharacteristicsConfig,
-  getSizeConfig,
   getSubcategoriesForCategory,
 } from "@/lib/wardrobe/taxonomy";
 
@@ -297,14 +297,11 @@ describe("taxonomie Dressing (Phase 4.1) — formulaire adaptatif", () => {
   });
 
   it("taille adaptative : hauts/vestes en lettres, bas en EU/W, chaussures en pointure, accessoires en taille unique", () => {
-    expect(getSizeConfig("tops").mode).toBe("letter");
-    expect(getSizeConfig("outerwear").mode).toBe("letter");
-    expect(getSizeConfig("bottoms").mode).toBe("bottoms");
-    expect(getSizeConfig("shoes").mode).toBe("shoes");
-    expect(getSizeConfig("accessories").mode).toBe("unique");
-    expect(getSizeConfig("tops").options).toContain("M");
-    expect(getSizeConfig("bottoms").options).toContain("W32");
-    expect(getSizeConfig("shoes").options).toContain("42");
+    expect(WARDROBE_SIZES.tops).toContain("M");
+    expect(WARDROBE_SIZES.outerwear).toContain("M");
+    expect(WARDROBE_SIZES.bottoms).toContain("W32");
+    expect(WARDROBE_SIZES.shoes).toContain("42");
+    expect(WARDROBE_SIZES.accessories).toEqual(["Taille unique"]);
   });
 
   it("propose Baignade par défaut pour les types de maillots de bain", () => {

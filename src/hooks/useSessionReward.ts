@@ -15,25 +15,24 @@ import {
 import { rewardSnapshotPollIntervalMs } from "@/lib/fitness/rpg/rewardPolling";
 import {
   totalSessionXp,
-  buildXpBreakdown,
+  hasRecordXp,
   buildLevelTransitionFromServer,
   type SessionXpEvent,
-  type XpBreakdownLine,
   type LevelTransition,
 } from "@/lib/fitness/rpg/sessionReward";
 
 interface SessionRewardData {
   /**
    * CHANTIER 4 (CRIT-03) — état RÉEL de la récompense. `totalXp`,
-   * `breakdown` et la transition de niveau ne sont exploitables QUE si
+   * `hasRecord` et la transition de niveau ne sont exploitables QUE si
    * `confirmation === "confirmed"` : dans les deux autres états le serveur
    * n'a encore rien calculé pour cette séance.
    */
   confirmation: RewardConfirmation;
   /** XP totale versée pour CETTE séance (somme des xp_events). 0 tant que non confirmée. */
   totalXp: number;
-  /** Détail par source, ordonné (muscu → records → soutien). */
-  breakdown: XpBreakdownLine[];
+  /** La séance a été récompensée pour un nouveau record. */
+  hasRecord: boolean;
   /** Transition de niveau induite par la séance. */
   level: LevelTransition;
   /** true tant qu'aucun xp_event n'existe (ex. migration R1 non déployée) —
@@ -198,7 +197,7 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
       return {
         confirmation,
         totalXp: 0,
-        breakdown: [],
+        hasRecord: false,
         level: buildLevelTransitionFromServer(knownXp, knownXp),
         hasXp: false,
       };
@@ -208,7 +207,7 @@ export function useSessionReward(workoutId: string | null | undefined): SessionR
     return {
       confirmation,
       totalXp,
-      breakdown: buildXpBreakdown(events),
+      hasRecord: hasRecordXp(events),
       level: buildLevelTransitionFromServer(snapshot!.xp_before!, snapshot!.xp_after!),
       hasXp: totalXp > 0,
     };

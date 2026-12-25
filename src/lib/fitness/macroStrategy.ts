@@ -142,8 +142,6 @@ export interface MacroStrategyResult {
   carbsG: number | null;
   /** `"lean_mass"` uniquement si `proteinTargetOverrideG` a été fourni ET utilisé (protéines non verrouillées) — `"body_weight"` sinon, y compris quand les protéines sont verrouillées. */
   proteinBasis: ProteinBasis;
-  /** `true` si l'enveloppe a contraint une ou plusieurs cibles, ou si la donnée est insuffisante. */
-  limited: boolean;
   limitReasons: string[];
   /** `true` si les TROIS macros sont verrouillées — Cortex ne peut plus rien calculer, voir §13 du brief Phase 5B. */
   allMacrosLocked: boolean;
@@ -175,7 +173,6 @@ function unavailable(calorieTarget: number | null, reason: string): MacroStrateg
     fatsG: null,
     carbsG: null,
     proteinBasis: "body_weight",
-    limited: true,
     limitReasons: [reason],
     allMacrosLocked: false,
     locksIncompatible: false,
@@ -235,7 +232,6 @@ export function computeMacroStrategy(input: MacroStrategyInput): MacroStrategyRe
       carbsG: lockedCarbsG,
       fatsG: lockedFatG,
       proteinBasis: "body_weight",
-      limited: outOfTolerance,
       limitReasons: outOfTolerance
         ? [
             "Toutes les macros sont verrouillées : impossible de les ajuster pour respecter l'objectif calorique sans casser un verrou.",
@@ -254,7 +250,6 @@ export function computeMacroStrategy(input: MacroStrategyInput): MacroStrategyRe
       carbsG: lockedCarbsG ?? 0,
       fatsG: lockedFatG ?? 0,
       proteinBasis: "body_weight",
-      limited: true,
       limitReasons: [
         "Les valeurs verrouillées dépassent déjà l'objectif calorique actif — application automatique bloquée.",
       ],
@@ -339,7 +334,6 @@ export function computeMacroStrategy(input: MacroStrategyInput): MacroStrategyRe
     fatsG: fatG,
     carbsG,
     proteinBasis: lockedProteinG == null && leanMassTargetG != null ? "lean_mass" : "body_weight",
-    limited: limitReasons.length > 0,
     limitReasons,
     allMacrosLocked: false,
     locksIncompatible: false,

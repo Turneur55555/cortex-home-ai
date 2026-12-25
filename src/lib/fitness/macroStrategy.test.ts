@@ -58,7 +58,7 @@ describe("computeMacroStrategy — protéines", () => {
       MACRO_STRATEGY_COEFFICIENTS.BODYWEIGHT_CAP_KG *
       MACRO_STRATEGY_COEFFICIENTS.PROTEIN_G_PER_KG.maintenance;
     expect(result.proteinsG!).toBeLessThanOrEqual(cappedExpected + 5);
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 
   it("poids faible — protéines cohérentes, pas de plancher artificiel absurde", () => {
@@ -70,7 +70,7 @@ describe("computeMacroStrategy — protéines", () => {
   it("données invalides (poids NaN) → aucune protéine fabriquée", () => {
     const result = computeMacroStrategy(base({ bodyWeightKg: Number.NaN }));
     expect(result.proteinsG).toBeNull();
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 });
 
@@ -95,14 +95,14 @@ describe("computeMacroStrategy — lipides", () => {
 
   it("enveloppe calorique confortable — lipides à leur cible, jamais réduits", () => {
     const result = computeMacroStrategy(base({ calories: 3500, bodyWeightKg: 70 }));
-    expect(result.limited).toBe(false);
+    expect(result.limitReasons).toEqual([]);
   });
 
   it("enveloppe calorique contrainte — lipides réduits sous leur cible, signalé", () => {
     const result = computeMacroStrategy(
       base({ calories: 1300, bodyWeightKg: 100, goal: "fat_loss" }),
     );
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
     expect(result.limitReasons.some((r) => r.includes("Lipides"))).toBe(true);
   });
 });
@@ -153,7 +153,7 @@ describe("computeMacroStrategy — enveloppe calorique impossible (exemple du br
     );
     expect(result.carbsG).not.toBeLessThan(0);
     expect(result.carbsG).toBe(0);
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
     expect(result.limitReasons.length).toBeGreaterThan(0);
   });
 
@@ -163,7 +163,7 @@ describe("computeMacroStrategy — enveloppe calorique impossible (exemple du br
     );
     expect(result.fatsG).toBe(0);
     expect(result.carbsG).toBe(0);
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
     expect(result.limitReasons.some((r) => r.includes("extrême"))).toBe(true);
   });
 });
@@ -218,7 +218,7 @@ describe("computeMacroStrategy — robustesse", () => {
   it("NaN dans les calories → non exploitable", () => {
     const result = computeMacroStrategy(base({ calories: Number.NaN }));
     expect(result.proteinsG).toBeNull();
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 
   it("Infinity dans le poids → non exploitable", () => {
@@ -248,7 +248,7 @@ describe("computeMacroStrategy — robustesse", () => {
       base({ goal: "bulk" as unknown as MacroStrategyInput["goal"] }),
     );
     expect(result.proteinsG).toBeNull();
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 
   it("enveloppe calorique très faible ne plante pas et reste non négative", () => {
@@ -262,7 +262,7 @@ describe("computeMacroStrategy — robustesse", () => {
   it("enveloppe calorique très forte ne plante pas", () => {
     expect(() => computeMacroStrategy(base({ calories: 8000, bodyWeightKg: 110 }))).not.toThrow();
     const result = computeMacroStrategy(base({ calories: 8000, bodyWeightKg: 110 }));
-    expect(result.limited).toBe(false);
+    expect(result.limitReasons).toEqual([]);
   });
 });
 
@@ -363,7 +363,7 @@ describe("computeMacroStrategy — verrous individuels", () => {
     expect(result.proteinsG).toBe(160);
     expect(result.carbsG).toBe(220);
     expect(result.fatsG).toBe(65);
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 
   it("locks compatibles (somme < enveloppe) → répartition normale, aucune limitation liée aux locks", () => {
@@ -378,7 +378,7 @@ describe("computeMacroStrategy — verrous individuels", () => {
       base({ calories: 1500, lockedProteinsG: 200, lockedFatsG: 100 }),
     );
     expect(incompatible.locksIncompatible).toBe(true);
-    expect(incompatible.limited).toBe(true);
+    expect(incompatible.limitReasons).not.toEqual([]);
     expect(incompatible.proteinsG).toBe(200); // jamais réduit
     expect(incompatible.fatsG).toBe(100); // jamais réduit
     expect(incompatible.carbsG).toBe(0); // non verrouillé, ne peut pas être négatif
@@ -582,7 +582,7 @@ describe("computeMacroStrategy — proteinTargetOverrideG (Phase 7)", () => {
     expect(result.proteinsG).toBe(200); // 800 kcal / 4 kcal/g
     expect(result.fatsG).toBe(0);
     expect(result.carbsG).toBe(0);
-    expect(result.limited).toBe(true);
+    expect(result.limitReasons).not.toEqual([]);
   });
 });
 

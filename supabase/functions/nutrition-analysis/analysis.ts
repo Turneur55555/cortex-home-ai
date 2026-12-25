@@ -120,7 +120,6 @@ export function matchFood<T extends { normalized_name?: unknown }>(
 export type MicroProfile = {
   kcal100: number;
   micros: Record<string, number>;
-  source: "catalog" | "usda" | "ai";
 };
 
 type NutrientStatus = "ok" | "low" | "deficient" | "unknown";

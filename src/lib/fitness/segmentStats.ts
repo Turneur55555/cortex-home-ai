@@ -347,9 +347,7 @@ export function bestMetricValue(
 interface MetricStat {
   key: string;
   label: string;
-  best: number;
   bestFormatted: string;
-  latest: number;
   latestFormatted: string;
   progressionPct: number | null;
   trend: Trend;
@@ -382,9 +380,7 @@ function buildStat(
   return {
     key,
     label,
-    best,
     bestFormatted: format(best),
-    latest,
     latestFormatted: format(latest),
     progressionPct,
     trend,

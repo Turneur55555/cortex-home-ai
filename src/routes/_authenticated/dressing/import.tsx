@@ -14,7 +14,7 @@ import { useWardrobeBulkImport, type BulkWardrobeProposal } from "@/hooks/useWar
 import { WARDROBE_ADD_CATEGORIES } from "@/hooks/useWardrobe";
 import {
   getCharacteristicsConfig,
-  getSizeConfig,
+  WARDROBE_SIZES,
   getSubcategoriesForCategory,
 } from "@/lib/wardrobe/taxonomy";
 
@@ -289,7 +289,7 @@ function ProposalCard({
   const subcategoryOptions = proposal.category
     ? getSubcategoriesForCategory(proposal.category)
     : [];
-  const sizeConfig = proposal.category ? getSizeConfig(proposal.category) : null;
+  const sizes = proposal.category ? WARDROBE_SIZES[proposal.category] : null;
   const characteristics = proposal.category ? getCharacteristicsConfig(proposal.category) : null;
 
   const isBusy =
@@ -446,14 +446,14 @@ function ProposalCard({
               <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Taille
               </label>
-              {sizeConfig ? (
+              {sizes ? (
                 <select
                   value={proposal.size}
                   onChange={(e) => onUpdate({ size: e.target.value })}
                   className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-xs font-medium outline-none focus:border-primary"
                 >
                   <option value="">Facultatif</option>
-                  {sizeConfig.options.map((o) => (
+                  {sizes.map((o) => (
                     <option key={o} value={o}>
                       {o}
                     </option>

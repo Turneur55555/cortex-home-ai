@@ -203,7 +203,7 @@ describe("BulkWardrobeImportController — 10 photos", () => {
     const progress = controller.getProgress();
     expect(progress.total).toBe(10);
     expect(progress.processed).toBe(10);
-    expect(progress.ready).toBe(10);
+    expect(controller.getProposals().every((p) => p.status === "prete")).toBe(true);
   });
 });
 
@@ -258,10 +258,7 @@ describe("BulkWardrobeImportController — succès partiel / isolation des erreu
     expect(controller.getProposal(badId)?.status).toBe("erreur");
     expect(controller.getProposal(badId)?.errorStage).toBe("analyse");
     expect(call).toBe(3);
-
-    const progress = controller.getProgress();
-    expect(progress.errors).toBe(1);
-    expect(progress.ready).toBe(2);
+    expect(controller.getProgress()).toEqual({ total: 3, processed: 3 });
   });
 
   it("le détourage en échec ne bloque jamais l'import : l'original reste utilisable", async () => {
@@ -391,9 +388,8 @@ describe("BulkWardrobeImportController — validation en série", () => {
     const result = await controller.validateAll();
     expect(result.succeeded.length).toBe(2);
     expect(result.failed.length).toBe(1);
-
-    const progress = controller.getProgress();
-    expect(progress.validated).toBe(2);
+    const validated = controller.getProposals().filter((p) => p.status === "validee");
+    expect(validated).toHaveLength(2);
   });
 
   it("valide 50 pièces en série sans dépasser la concurrence pour la création", async () => {

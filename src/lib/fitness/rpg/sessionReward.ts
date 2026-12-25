@@ -3,7 +3,7 @@
 //
 // Transforme les `xp_events` d'UNE séance (déjà versés par le serveur, voir
 // migration 20260717120000) en un récapitulatif prêt à afficher : total,
-// détail par source ordonné, transition de niveau. Aucune règle d'économie
+// record, transition de niveau. Aucune règle d'économie
 // n'est décidée ici (le serveur est l'autorité) — on ne fait que présenter.
 // ============================================================
 
@@ -15,58 +15,14 @@ export interface SessionXpEvent {
   amount: number;
 }
 
-export interface XpBreakdownLine {
-  source: string;
-  label: string;
-  /** Nom d'icône lucide, résolu côté composant. */
-  icon: string;
-  amount: number;
-}
-
-interface SourceMeta {
-  label: string;
-  icon: string;
-  /** Ordre d'affichage (plus petit = plus haut / plus important). */
-  order: number;
-}
-
-// Vocabulaire muscu-primaire : la séance muscu domine, puis les récompenses
-// ponctuelles, puis le soutien. Toute source inconnue tombe sur un repli neutre.
-const SOURCE_META: Record<string, SourceMeta> = {
-  workout_muscu: { label: "Séance de musculation", icon: "Dumbbell", order: 0 },
-  pr_muscu: { label: "Nouveau record", icon: "Trophy", order: 1 },
-  streak: { label: "Série de régularité", icon: "Flame", order: 2 },
-  workout_support: { label: "Séance de soutien", icon: "Activity", order: 3 },
-  workout_course: { label: "Cours", icon: "Sparkles", order: 3 },
-  badge: { label: "Badge débloqué", icon: "Medal", order: 4 },
-  goal: { label: "Quête accomplie", icon: "Target", order: 5 },
-};
-
-function metaFor(source: string): SourceMeta {
-  return SOURCE_META[source] ?? { label: "Bonus", icon: "Sparkles", order: 99 };
-}
-
 /** Somme d'XP versée pour la séance. */
 export function totalSessionXp(events: SessionXpEvent[]): number {
   return events.reduce((sum, e) => sum + (e.amount > 0 ? e.amount : 0), 0);
 }
 
-/**
- * Détail par source, agrégé (plusieurs events d'une même source cumulés) puis
- * ordonné selon la hiérarchie muscu-primaire. Les montants nuls/négatifs sont
- * ignorés.
- */
-export function buildXpBreakdown(events: SessionXpEvent[]): XpBreakdownLine[] {
-  const bySource = new Map<string, number>();
-  for (const e of events) {
-    if (e.amount > 0) bySource.set(e.source, (bySource.get(e.source) ?? 0) + e.amount);
-  }
-  return Array.from(bySource.entries())
-    .map(([source, amount]): XpBreakdownLine => {
-      const meta = metaFor(source);
-      return { source, label: meta.label, icon: meta.icon, amount };
-    })
-    .sort((a, b) => metaFor(a.source).order - metaFor(b.source).order);
+/** La séance a-t-elle été récompensée pour un nouveau record ? */
+export function hasRecordXp(events: SessionXpEvent[]): boolean {
+  return events.some((e) => e.source === "pr_muscu" && e.amount > 0);
 }
 
 export interface LevelTransition {

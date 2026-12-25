@@ -194,14 +194,6 @@ export function hasAnyCharacteristic(config: WardrobeCharacteristicsConfig): boo
 
 // ─── Taille adaptative ───────────────────────────────────────────────────
 
-type WardrobeSizeMode = "letter" | "bottoms" | "shoes" | "unique";
-
-interface WardrobeSizeConfig {
-  mode: WardrobeSizeMode;
-  /** Options prédéfinies proposées (toujours complétées par une saisie "Personnalisée"). */
-  options: string[];
-}
-
 const LETTER_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const BOTTOM_SIZES = [
   "34",
@@ -227,17 +219,14 @@ const SHOE_SIZES = Array.from({ length: 27 }, (_, i) => {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 });
 
-const SIZE_CONFIG_BY_CATEGORY: Record<WardrobeUiCategory, WardrobeSizeConfig> = {
-  tops: { mode: "letter", options: LETTER_SIZES },
-  outerwear: { mode: "letter", options: LETTER_SIZES },
-  bottoms: { mode: "bottoms", options: BOTTOM_SIZES },
-  shoes: { mode: "shoes", options: SHOE_SIZES },
-  accessories: { mode: "unique", options: ["Taille unique"] },
+/** Tailles proposées par catégorie, toujours complétées par une saisie « Personnalisée ». */
+export const WARDROBE_SIZES: Record<WardrobeUiCategory, string[]> = {
+  tops: LETTER_SIZES,
+  outerwear: LETTER_SIZES,
+  bottoms: BOTTOM_SIZES,
+  shoes: SHOE_SIZES,
+  accessories: ["Taille unique"],
 };
-
-export function getSizeConfig(category: WardrobeUiCategory): WardrobeSizeConfig {
-  return SIZE_CONFIG_BY_CATEGORY[category];
-}
 
 // ─── Normalisation des saisies libres (couleur, type précis) ───────────────
 

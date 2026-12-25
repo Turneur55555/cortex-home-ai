@@ -10,9 +10,9 @@ import {
   WARDROBE_USAGE_OPTIONS,
   findSubcategory,
   getCharacteristicsConfig,
-  getSizeConfig,
   getSubcategoriesForCategory,
   hasAnyCharacteristic,
+  WARDROBE_SIZES,
 } from "./taxonomy";
 
 describe("WARDROBE_DB_CATEGORY_BY_UI / WARDROBE_UI_CATEGORY_BY_DB", () => {
@@ -58,18 +58,14 @@ describe("getCharacteristicsConfig — aucun champ non pertinent", () => {
   });
 });
 
-describe("getSizeConfig", () => {
-  it("chaque catégorie a un mode de taille et au moins une option", () => {
-    for (const category of ["tops", "bottoms", "outerwear", "shoes", "accessories"] as const) {
-      const config = getSizeConfig(category);
-      expect(config.options.length).toBeGreaterThan(0);
-    }
+describe("WARDROBE_SIZES", () => {
+  it("chaque catégorie propose au moins une taille", () => {
+    for (const sizes of Object.values(WARDROBE_SIZES)) expect(sizes.length).toBeGreaterThan(0);
   });
 
   it("la pointure va de 35 à 48", () => {
-    const shoes = getSizeConfig("shoes");
-    expect(shoes.options[0]).toBe("35");
-    expect(shoes.options.at(-1)).toBe("48");
+    expect(WARDROBE_SIZES.shoes[0]).toBe("35");
+    expect(WARDROBE_SIZES.shoes.at(-1)).toBe("48");
   });
 });
 

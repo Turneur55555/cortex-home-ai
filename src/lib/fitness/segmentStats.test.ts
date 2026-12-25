@@ -105,7 +105,7 @@ describe("computeSegmentStats", () => {
     expect(stats.sessions[0].repCount).toBe(8);
     // Meilleure allure de la séance = la plus rapide (min) des 8 répétitions.
     const pace = stats.metrics.find((m) => m.key === "pace_min_per_km")!;
-    expect(pace.best).toBeCloseTo(4.5 - 7 * 0.05, 5);
+    expect(pace.history[0].value).toBeCloseTo(4.5 - 7 * 0.05, 5);
   });
 
   it("calcule le meilleur/dernier/progression pour l'allure (min = meilleur)", () => {
@@ -115,8 +115,8 @@ describe("computeSegmentStats", () => {
       make("2026-07-10", { pace_min_per_km: 4.2 }),
     ]);
     const pace = stats.metrics.find((m) => m.key === "pace_min_per_km")!;
-    expect(pace.best).toBe(4.2);
-    expect(pace.latest).toBe(4.2);
+    expect(pace.bestFormatted).toBe(pace.latestFormatted);
+    expect(pace.history.map((p) => p.value)).toEqual([5, 4.5, 4.2]);
     expect(pace.trend).toBe("up"); // allure plus rapide = amélioration
     expect(pace.progressionPct).toBeGreaterThan(0);
   });
@@ -127,7 +127,6 @@ describe("computeSegmentStats", () => {
       make("2026-07-08", { distance_m: 12000 }),
     ]);
     const dist = stats.metrics.find((m) => m.key === "distance_m")!;
-    expect(dist.best).toBe(12000);
     expect(dist.bestFormatted).toBe("12.00 km");
   });
 
@@ -141,7 +140,7 @@ describe("computeSegmentStats", () => {
       make("2026-07-01", { distance_m: 400, pace_min_per_km: 4.0 }),
     ]);
     expect(stats.estimatedDuration).not.toBeNull();
-    expect(stats.estimatedDuration!.latest).toBeCloseTo(1.6, 5);
+    expect(stats.estimatedDuration!.history[0].value).toBeCloseTo(1.6, 5);
   });
 
   it("additionne la durée estimée de toutes les répétitions d'une même séance", () => {
@@ -150,7 +149,7 @@ describe("computeSegmentStats", () => {
       make("2026-07-01", { distance_m: 400, pace_min_per_km: 5.0 }, true, "w-1"),
     ]);
     // (0.4*4.0) + (0.4*5.0) = 1.6 + 2.0 = 3.6
-    expect(stats.estimatedDuration!.latest).toBeCloseTo(3.6, 5);
+    expect(stats.estimatedDuration!.history[0].value).toBeCloseTo(3.6, 5);
   });
 
   it("ne calcule pas de durée estimée si une seule des deux métriques est présente", () => {

@@ -97,7 +97,7 @@ export function SessionRewardScreen({
   workoutId: string;
   onContinue: () => void;
 }) {
-  const { totalXp, breakdown, level, hasXp, confirmation } = useSessionReward(workoutId);
+  const { totalXp, hasRecord, level, hasXp, confirmation } = useSessionReward(workoutId);
   // CHANTIER 4 (CRIT-03) : tant que le serveur n'a pas versé l'XP de CETTE
   // séance, aucun montant ni aucune progression n'est affiché — un état
   // honnête prend la place (voir `lib/fitness/rpg/rewardConfirmation.ts`).
@@ -105,7 +105,6 @@ export function SessionRewardScreen({
   // la cinématique de montée de grade ne peut pas se déclencher par erreur.
   const rewardPending = confirmation !== "confirmed";
   const titleTransition = buildTitleTransition(level.xpBefore, level.xpAfter);
-  const hasPr = breakdown.some((b) => b.source === "pr_muscu");
   const rankKey = titleTransition.after.title.key;
   const beforeRankKey = titleTransition.before.title.key;
   const theme = rankThemeByKey(rankKey);
@@ -448,7 +447,7 @@ export function SessionRewardScreen({
           )}
 
           {/* Record personnel */}
-          {hasPr && !rewardPending && (
+          {hasRecord && !rewardPending && (
             <Section delay={0.55}>
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2.5">
                 <Trophy className="h-4 w-4 shrink-0 text-amber-300" />

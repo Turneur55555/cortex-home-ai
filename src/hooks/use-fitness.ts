@@ -725,29 +725,14 @@ export function useUpdateWorkoutSchedule() {
   );
 }
 
-// Type alias pour le cache `workouts` (incluant les exercices imbriqués).
-type WorkoutsCache = Array<{
-  id: string;
-  exercises?: Array<{
-    id: string;
-    workout_id: string;
-    user_id: string;
-    name: string;
-    sets: number | null;
-    reps: number | null;
-    weight: number | null;
-    image_path: string | null;
-    muscle_groups: string[] | null;
-  }> | null;
-  [k: string]: unknown;
-}>;
-
-type CachedExercise = NonNullable<WorkoutsCache[number]["exercises"]>[number];
+/** Historique en cache : séances et leurs exercices imbriqués. */
+type CachedRow = { id: string; [column: string]: unknown };
+type WorkoutsCache = Array<CachedRow & { exercises?: CachedRow[] | null }>;
 
 /** Applique `update` aux exercices de chaque séance de l'historique en cache. */
 const patchExercises = (
   workouts: WorkoutsCache,
-  update: (exercises: CachedExercise[], workoutId: string) => CachedExercise[],
+  update: (exercises: CachedRow[], workoutId: string) => CachedRow[],
 ): WorkoutsCache => workouts.map((w) => ({ ...w, exercises: update(w.exercises ?? [], w.id) }));
 
 // Suppression batchée : cascade locale des séries + suppressions offline-first.

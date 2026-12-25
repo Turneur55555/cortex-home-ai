@@ -15,7 +15,6 @@ import { subscribeToNetworkStatus } from "@/lib/offline/networkStatus";
 
 interface AuthContextValue {
   user: User | null;
-  session: Session | null;
   loading: boolean;
   signOut: () => Promise<void>;
 }
@@ -143,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user: session?.user ?? null, session, loading, signOut }}>
+    <AuthContext.Provider value={{ user: session?.user ?? null, loading, signOut }}>
       {children}
     </AuthContext.Provider>
   );
