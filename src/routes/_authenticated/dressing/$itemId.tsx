@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ImageOff, Loader2, TriangleAlert } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { BackLink } from "@/components/shared/BackLink";
+import { ImageOff, Loader2, TriangleAlert } from "lucide-react";
 import {
   WARDROBE_ADD_CATEGORIES,
   useUpdateWardrobeItem,
@@ -34,13 +35,7 @@ function EditWardrobeItemPage() {
   if (isError || !item) {
     return (
       <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
-        <Link
-          to="/dressing"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Mon dressing
-        </Link>
+        <BackLink to="/dressing" label="Mon dressing" />
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center">
           <TriangleAlert className="mx-auto h-7 w-7 text-destructive" />
           <p className="mt-2 text-sm font-medium">Pièce introuvable</p>
@@ -107,13 +102,7 @@ function EditForm({ item }: { item: WardrobeItemDetail }) {
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header className="mb-6">
-        <Link
-          to="/dressing"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Mon dressing
-        </Link>
+        <BackLink to="/dressing" label="Mon dressing" />
         <h1 className="text-2xl font-bold tracking-tight">Modifier la pièce</h1>
       </header>
 

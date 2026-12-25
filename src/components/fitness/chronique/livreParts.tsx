@@ -72,8 +72,6 @@ export function AnimatedNumber({
   );
 }
 
-// ── Sheen : reflet lumineux qui balaie une carte (shimmer premium) ────────────
-
 // ── PopIn : apparition pop au scroll + léger hover desktop ────────────────────
 
 export function PopIn({
@@ -170,5 +168,3 @@ export function GoldCard({
     </div>
   );
 }
-
-// ── Tuile de badge (débloqué / verrouillé assombri) ───────────────────────────

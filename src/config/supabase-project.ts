@@ -1,29 +1,12 @@
 /**
- * SOURCE DE VÉRITÉ UNIQUE — configuration Supabase officielle du projet.
+ * SOURCE DE VÉRITÉ UNIQUE — la SEULE base autorisée est `bcwfvpwxzlmkxobvbtzp`
+ * (décision produit du 31/07/2026).
  *
- * POURQUOI CETTE CONFIGURATION EST FORCÉE :
- * L'intégration Lovable Cloud injecte automatiquement, à chaque build, des
- * variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` qui pointent
- * vers un AUTRE projet Supabase (instance Cloud auto-provisionnée). Ce fichier
- * `.env` est auto-généré et gitignoré : impossible de le corriger durablement.
+ * Valeurs épinglées volontairement : Lovable Cloud injecte à chaque build des variables
+ * `VITE_SUPABASE_*` qui pointent vers une AUTRE instance, dans un `.env` généré et gitignoré,
+ * impossible à corriger durablement. Aperçu, publication et CI parlent ainsi à la même base.
  *
- * Conséquence : preview, publication et CI parleraient à des bases différentes,
- * ce qui a déjà provoqué des diagnostics faux (tables/RPC « manquantes » alors
- * qu'elles existent en réalité sur la base officielle).
- *
- * Décision produit (31/07/2026) : la SEULE base autorisée est
- * `bcwfvpwxzlmkxobvbtzp`. Les valeurs ci-dessous sont donc épinglées
- * volontairement, et les variables d'environnement sont ignorées quand elles
- * ne correspondent pas à ce projet.
- *
- * Ces valeurs ne sont pas des secrets : URL publique + clé anon publiable,
- * destinées au bundle client (la sécurité repose sur le RLS).
- *
- * COMMENT SUPPRIMER CE FICHIER PLUS TARD :
- * Le jour où l'environnement injectera `VITE_SUPABASE_URL` pointant vers
- * `bcwfvpwxzlmkxobvbtzp`, la garde de `client.ts` utilisera automatiquement les
- * variables d'environnement. Il suffira alors de supprimer ce module et ses
- * imports — aucun autre changement nécessaire.
+ * Ce ne sont pas des secrets : URL publique et clé anon publiable (la sécurité repose sur le RLS).
  */
 
 export const SUPABASE_PROJECT_REF = "bcwfvpwxzlmkxobvbtzp";

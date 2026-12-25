@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft, Clock, History, Shirt } from "lucide-react";
+import { BackLink } from "@/components/shared/BackLink";
+import { Clock, History, Shirt } from "lucide-react";
 import { OutfitLook, PieceTile } from "@/components/wardrobe/OutfitLook";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DressingTabs } from "@/components/wardrobe/DressingTabs";
 import { useWardrobePersonalization } from "@/hooks/useWardrobeInsights";
-import type { WardrobeItemView } from "@/hooks/useWardrobe";
+import { useItemsById } from "@/hooks/useWardrobe";
 import { OUTFIT_CONTEXTS } from "@/lib/wardrobe/outfitEngine";
 import {
   FORGOTTEN_AFTER_DAYS,
@@ -35,25 +36,17 @@ function dayTitle(date: string, today: string): string {
 function StyleJournalPage() {
   const { items, history, today, forgottenItemIds, isLoading } = useWardrobePersonalization();
 
-  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const resolve = (ids: string[]) =>
-    ids.map((id) => itemById.get(id)).filter((i): i is WardrobeItemView => !!i);
+  const resolve = useItemsById(items);
 
   const days = useMemo(() => groupHistoryByDay(history), [history]);
   const summary = useMemo(() => summarizeHistory(history, today), [history, today]);
-  const mostWorn = summary.mostWornItem ? itemById.get(summary.mostWornItem.id) : undefined;
+  const mostWorn = summary.mostWornItem ? resolve([summary.mostWornItem.id])[0] : undefined;
   const forgotten = resolve(forgottenItemIds);
 
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header className="mb-5">
-        <Link
-          to="/dressing"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Mon dressing
-        </Link>
+        <BackLink to="/dressing" label="Mon dressing" />
         <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
           Style
         </p>

@@ -35,8 +35,7 @@ import { completeDates } from "@/lib/nutrition/dayCompletion";
 import {
   useApplyCalorieGoal,
   useApplyMacroGoal,
-  useLastCalorieGoalAdjustment,
-  useLastMacroGoalAdjustment,
+  useLastAdjustment,
   useNutritionGoals,
   useUpdateCalorieStrategyPreference,
   useUpdateMacroStrategyPreference,
@@ -157,10 +156,10 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
   const { data: nutritionGoals } = useNutritionGoals();
   const updateCalorieStrategyPreference = useUpdateCalorieStrategyPreference();
   const applyCalorieGoal = useApplyCalorieGoal();
-  const { data: lastCalorieAdjustment } = useLastCalorieGoalAdjustment();
+  const { data: lastCalorieAdjustment } = useLastAdjustment("calorie_goal_adjustments");
   const updateMacroStrategyPreference = useUpdateMacroStrategyPreference();
   const applyMacroGoal = useApplyMacroGoal();
-  const { data: lastMacroAdjustment } = useLastMacroGoalAdjustment();
+  const { data: lastMacroAdjustment } = useLastAdjustment("macro_goal_adjustments");
   const { data: physicalGoal } = usePhysicalGoal();
   const cancelPhysicalGoal = useCancelPhysicalGoal();
   const completePhysicalGoal = useCompletePhysicalGoal();
@@ -1256,13 +1255,13 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
                   Dernier ajustement
                 </p>
                 <p className="mt-1 text-xs font-semibold">
-                  {lastCalorieAdjustment.previousCalories != null
-                    ? `${lastCalorieAdjustment.previousCalories} → ${lastCalorieAdjustment.appliedCalories} kcal`
-                    : `${lastCalorieAdjustment.appliedCalories} kcal`}
+                  {lastCalorieAdjustment.previous_calories != null
+                    ? `${lastCalorieAdjustment.previous_calories} → ${lastCalorieAdjustment.applied_calories} kcal`
+                    : `${lastCalorieAdjustment.applied_calories} kcal`}
                 </p>
                 <p className="text-[10px] text-muted-foreground/60">
                   {lastCalorieAdjustment.mode === "automatic" ? "Automatique" : "Manuel"} ·{" "}
-                  {new Date(lastCalorieAdjustment.createdAt).toLocaleDateString("fr-FR", {
+                  {new Date(lastCalorieAdjustment.created_at).toLocaleDateString("fr-FR", {
                     day: "numeric",
                     month: "long",
                   })}
@@ -1506,29 +1505,29 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
                 <div className="mt-1 space-y-0.5 text-xs font-semibold">
                   <p>
                     P{" "}
-                    {lastMacroAdjustment.previousProteins != null
-                      ? `${lastMacroAdjustment.previousProteins} → `
+                    {lastMacroAdjustment.previous_proteins != null
+                      ? `${lastMacroAdjustment.previous_proteins} → `
                       : ""}
-                    {lastMacroAdjustment.appliedProteins} g
+                    {lastMacroAdjustment.applied_proteins} g
                   </p>
                   <p>
                     G{" "}
-                    {lastMacroAdjustment.previousCarbs != null
-                      ? `${lastMacroAdjustment.previousCarbs} → `
+                    {lastMacroAdjustment.previous_carbs != null
+                      ? `${lastMacroAdjustment.previous_carbs} → `
                       : ""}
-                    {lastMacroAdjustment.appliedCarbs} g
+                    {lastMacroAdjustment.applied_carbs} g
                   </p>
                   <p>
                     L{" "}
-                    {lastMacroAdjustment.previousFats != null
-                      ? `${lastMacroAdjustment.previousFats} → `
+                    {lastMacroAdjustment.previous_fats != null
+                      ? `${lastMacroAdjustment.previous_fats} → `
                       : ""}
-                    {lastMacroAdjustment.appliedFats} g
+                    {lastMacroAdjustment.applied_fats} g
                   </p>
                 </div>
                 <p className="mt-1 text-[10px] text-muted-foreground/60">
                   {lastMacroAdjustment.mode === "automatic" ? "Automatique" : "Manuel"} ·{" "}
-                  {new Date(lastMacroAdjustment.createdAt).toLocaleDateString("fr-FR", {
+                  {new Date(lastMacroAdjustment.created_at).toLocaleDateString("fr-FR", {
                     day: "numeric",
                     month: "long",
                   })}

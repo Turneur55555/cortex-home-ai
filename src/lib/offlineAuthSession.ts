@@ -66,8 +66,7 @@ function looksLikeUsableSession(value: unknown): value is Session {
 }
 
 /**
- * Lit la session persistée par Supabase (même clé et même ordre de lecture
- * que le `persistentStorage` de `integrations/supabase/client.ts`).
+ * Lit la session persistée par Supabase.
  * Retourne `null` si rien n'est stocké, si le contenu est illisible, ou si
  * la session est trop ancienne pour être encore utilisée sans vérification.
  */
@@ -76,7 +75,6 @@ export function readStoredAuthSession(now: number = Date.now()): Session | null 
   let raw: string | null = null;
   try {
     raw = window.localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
-    if (raw === null) raw = window.sessionStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
   } catch {
     return null;
   }

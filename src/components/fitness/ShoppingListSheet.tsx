@@ -29,7 +29,6 @@ function groupByCategory(items: ShoppingListItem[]): Array<[string, ShoppingList
  */
 export function ShoppingListSheet({ onClose }: { onClose: () => void }) {
   const { data: items, isLoading } = useShoppingList();
-  const toggle = useToggleShoppingItem();
   const clearBought = useClearBoughtItems();
 
   const pending = useMemo(() => (items ?? []).filter((i) => !i.done), [items]);
@@ -70,21 +69,7 @@ export function ShoppingListSheet({ onClose }: { onClose: () => void }) {
             </p>
             <ul className="mt-2 divide-y divide-border/60 rounded-xl border border-border/60">
               {catItems.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => toggle.mutate({ id: item.id, done: true })}
-                    aria-label={`Marquer ${item.name} comme acheté`}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm">{item.name}</span>
-                  {item.quantity != null && (
-                    <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-                      {item.quantity}
-                      {item.unit ? ` ${item.unit}` : ""}
-                    </span>
-                  )}
-                </li>
+                <ShoppingRow key={item.id} item={item} />
               ))}
             </ul>
           </div>
@@ -109,28 +94,39 @@ export function ShoppingListSheet({ onClose }: { onClose: () => void }) {
             </div>
             <ul className="mt-2 divide-y divide-border/60 rounded-xl border border-border/60 opacity-60">
               {bought.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => toggle.mutate({ id: item.id, done: false })}
-                    aria-label={`Marquer ${item.name} comme non acheté`}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="min-w-0 flex-1 truncate text-sm line-through">{item.name}</span>
-                  {item.quantity != null && (
-                    <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-                      {item.quantity}
-                      {item.unit ? ` ${item.unit}` : ""}
-                    </span>
-                  )}
-                </li>
+                <ShoppingRow key={item.id} item={item} />
               ))}
             </ul>
           </div>
         )}
       </div>
     </FullscreenSheet>
+  );
+}
+
+function ShoppingRow({ item }: { item: ShoppingListItem }) {
+  const toggle = useToggleShoppingItem();
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <button
+        type="button"
+        onClick={() => toggle.mutate({ id: item.id, done: !item.done })}
+        aria-label={`Marquer ${item.name} comme ${item.done ? "non acheté" : "acheté"}`}
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+          item.done ? "bg-primary text-primary-foreground" : "border border-border"
+        }`}
+      >
+        {item.done && <Check className="h-3.5 w-3.5" />}
+      </button>
+      <span className={`min-w-0 flex-1 truncate text-sm ${item.done ? "line-through" : ""}`}>
+        {item.name}
+      </span>
+      {item.quantity != null && (
+        <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+          {item.quantity}
+          {item.unit ? ` ${item.unit}` : ""}
+        </span>
+      )}
+    </li>
   );
 }

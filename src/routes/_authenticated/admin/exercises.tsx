@@ -523,6 +523,17 @@ function CompareCard({ a, b, onClose }: { a: ExerciseRow; b: ExerciseRow; onClos
   );
 }
 
+function ReadError({ error, what }: { error: unknown; what: string }) {
+  const unauthorized = error instanceof AdminActionError && error.kind === "unauthorized";
+  return (
+    <div className="text-sm text-destructive">
+      {unauthorized
+        ? "Accès refusé — cette lecture est réservée à l'administration Cortex."
+        : `Erreur technique lors du chargement ${what} — réessaie plus tard.`}
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // Onglet Suggestions de similarité
 // ─────────────────────────────────────────────────────────────────────────
@@ -532,16 +543,7 @@ function SimilarityTab() {
   const mergeMutation = useMergeExercises();
 
   if (isLoading) return <div className="text-sm text-muted-foreground">Chargement…</div>;
-  if (isError) {
-    const unauthorized = error instanceof AdminActionError && error.kind === "unauthorized";
-    return (
-      <div className="text-sm text-destructive">
-        {unauthorized
-          ? "Accès refusé — cette lecture est réservée à l'administration Cortex."
-          : "Erreur technique lors du chargement des suggestions — réessaie plus tard."}
-      </div>
-    );
-  }
+  if (isError) return <ReadError error={error} what="des suggestions" />;
   if (!pairs || pairs.length === 0) {
     return (
       <div className="text-sm text-muted-foreground">
@@ -610,16 +612,7 @@ function HistoryTab() {
   const undoMutation = useUndoMerge();
 
   if (isLoading) return <div className="text-sm text-muted-foreground">Chargement…</div>;
-  if (isError) {
-    const unauthorized = error instanceof AdminActionError && error.kind === "unauthorized";
-    return (
-      <div className="text-sm text-destructive">
-        {unauthorized
-          ? "Accès refusé — cette lecture est réservée à l'administration Cortex."
-          : "Erreur technique lors du chargement de l'historique — réessaie plus tard."}
-      </div>
-    );
-  }
+  if (isError) return <ReadError error={error} what="de l'historique" />;
   if (!log || log.length === 0) {
     return <div className="text-sm text-muted-foreground">Aucune fusion effectuée.</div>;
   }

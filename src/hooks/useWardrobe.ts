@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -201,24 +202,44 @@ export function validateWardrobePhotoFile(
   return { ok: true };
 }
 
-export interface CreateWardrobeItemInput {
-  file: File;
+const ITEM_COLUMNS =
+  "id, user_id, name, brand, category, subcategory, primary_color, storage_path, processed_storage_path, created_at, size, secondary_colors, pattern, material, fit, formality, seasons, sleeve_length, usage";
+
+/** Ce que l'utilisateur peut saisir ou corriger sur une pièce. */
+interface WardrobeItemFields {
   category: WardrobeAddCategoryKey;
   name?: string;
   brand?: string;
   primaryColor?: string;
-  /** Taille — jamais proposée par Cortex Vision, toujours saisie par l'utilisateur. */
+  /** Jamais proposée par Cortex Vision, toujours saisie par l'utilisateur. */
   size?: string;
-  /** Métadonnées Phase 4 (Cortex Vision) — toujours facultatives, jamais requises. */
   subcategory?: string | null;
-  secondaryColors?: string[];
-  pattern?: string | null;
-  material?: string | null;
+  sleeveLength?: string | null;
   fit?: string | null;
+  material?: string | null;
+  pattern?: string | null;
+  usage?: string[];
+}
+
+const itemColumns = (input: WardrobeItemFields) => ({
+  category: WARDROBE_DB_CATEGORY[input.category],
+  name: input.name?.trim() || null,
+  brand: input.brand?.trim() || null,
+  primary_color: canonicalWardrobeColor(input.primaryColor),
+  size: input.size?.trim() || null,
+  subcategory: canonicalWardrobeSubcategory(input.subcategory),
+  sleeve_length: input.sleeveLength ?? null,
+  fit: input.fit ?? null,
+  material: input.material?.trim() || null,
+  pattern: input.pattern ?? null,
+  usage: input.usage ?? [],
+});
+
+export interface CreateWardrobeItemInput extends WardrobeItemFields {
+  file: File;
+  secondaryColors?: string[];
   formality?: string | null;
   seasons?: string[];
-  sleeveLength?: string | null;
-  usage?: string[];
   aiDescription?: string | null;
   /** Réponse brute validée de l'analyse IA, conservée à titre de métadonnée
    *  — jamais utilisée comme vérité fonctionnelle : ce sont les valeurs
@@ -288,20 +309,10 @@ export async function createWardrobeItemRecord(
     user_id: authUserId,
     storage_path: storagePath,
     processed_storage_path: processedStoragePath,
-    category: WARDROBE_DB_CATEGORY[input.category],
-    name: input.name?.trim() || null,
-    brand: input.brand?.trim() || null,
-    primary_color: canonicalWardrobeColor(input.primaryColor),
-    size: input.size?.trim() || null,
-    subcategory: canonicalWardrobeSubcategory(input.subcategory),
+    ...itemColumns(input),
     secondary_colors: input.secondaryColors ?? [],
-    pattern: input.pattern ?? null,
-    material: input.material ?? null,
-    fit: input.fit ?? null,
     formality: input.formality ?? null,
     seasons: input.seasons ?? [],
-    sleeve_length: input.sleeveLength ?? null,
-    usage: input.usage ?? [],
     ai_description: input.aiDescription ?? null,
     ai_metadata: input.aiMetadata ?? {},
   });
@@ -549,6 +560,14 @@ export async function analyzeWardrobePhoto(file: File): Promise<WardrobeAnalysis
   );
 }
 
+/** Rend les pièces correspondant à une liste d'identifiants, dans l'ordre demandé. */
+export function useItemsById(items: readonly WardrobeItemView[]) {
+  return useMemo(() => {
+    const byId = new Map(items.map((i) => [i.id, i]));
+    return (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  }, [items]);
+}
+
 export function useWardrobeItems() {
   const { user } = useAuth();
 
@@ -562,10 +581,7 @@ export function useWardrobeItems() {
         () =>
           supabase
             .from("wardrobe_items")
-            .select(
-              "id, user_id, name, brand, category, subcategory, primary_color, storage_path, processed_storage_path, created_at, size, secondary_colors, pattern, material, fit, formality, seasons, sleeve_length, usage",
-              { count: "exact" },
-            )
+            .select(ITEM_COLUMNS, { count: "exact" })
             .eq("user_id", user!.id)
             .order("created_at", { ascending: false })
             .order("id"),
@@ -621,9 +637,7 @@ export function useWardrobeItem(id: string | undefined) {
     queryFn: async (): Promise<WardrobeItemDetail | null> => {
       const { data, error } = await supabase
         .from("wardrobe_items")
-        .select(
-          "id, user_id, name, brand, category, subcategory, primary_color, storage_path, processed_storage_path, created_at, size, secondary_colors, pattern, material, fit, formality, seasons, sleeve_length, usage",
-        )
+        .select(ITEM_COLUMNS)
         .eq("id", id!)
         .maybeSingle();
       if (error) throw error;
@@ -632,26 +646,8 @@ export function useWardrobeItem(id: string | undefined) {
   });
 }
 
-interface UpdateWardrobeItemInput {
-  id: string;
-  category: WardrobeAddCategoryKey;
-  name?: string;
-  brand?: string;
-  primaryColor?: string;
-  size?: string;
-  subcategory?: string | null;
-  sleeveLength?: string | null;
-  fit?: string | null;
-  material?: string | null;
-  pattern?: string | null;
-  usage?: string[];
-}
-
 /**
- * Cœur de la mise à jour d'une pièce — même forme de payload que
- * `createWardrobeItemRecord` pour les champs modifiables (photo exclue :
- * hors périmètre de cette première version, cf. mission). Extrait en
- * fonction pure testable, comme `createWardrobeItemRecord`.
+ * Met à jour les champs modifiables d'une pièce (la photo ne l'est pas).
  *
  * RLS (`wardrobe_items_update_own`) empêche déjà la modification d'une
  * pièce d'un autre utilisateur ; `.eq("user_id", authUserId)` est une
@@ -659,23 +655,11 @@ interface UpdateWardrobeItemInput {
  */
 async function updateWardrobeItemRecord(
   authUserId: string,
-  input: UpdateWardrobeItemInput,
+  input: WardrobeItemFields & { id: string },
 ): Promise<void> {
   const { error } = await supabase
     .from("wardrobe_items")
-    .update({
-      category: WARDROBE_DB_CATEGORY[input.category],
-      name: input.name?.trim() || null,
-      brand: input.brand?.trim() || null,
-      primary_color: canonicalWardrobeColor(input.primaryColor),
-      size: input.size?.trim() || null,
-      subcategory: canonicalWardrobeSubcategory(input.subcategory),
-      sleeve_length: input.sleeveLength ?? null,
-      fit: input.fit ?? null,
-      material: input.material?.trim() || null,
-      pattern: input.pattern ?? null,
-      usage: input.usage ?? [],
-    })
+    .update(itemColumns(input))
     .eq("id", input.id)
     .eq("user_id", authUserId);
   if (error) throw error;

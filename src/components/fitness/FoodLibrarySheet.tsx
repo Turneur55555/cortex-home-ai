@@ -536,7 +536,3 @@ function FavoritesList({
     </ul>
   );
 }
-
-// ─── "Repas" ────────────────────────────────────────────────────────────────
-// Rendu par le composant partagé SavedMealsList (@/components/fitness/SavedMealsList),
-// seule bibliothèque de repas enregistrés de l'app — voir l'appel dans le JSX ci-dessus.

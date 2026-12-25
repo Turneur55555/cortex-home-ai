@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, ChevronLeft, Loader2, Pencil, Pill, Plus, Trash2 } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { BackLink } from "@/components/shared/BackLink";
+import { Check, Loader2, Pencil, Pill, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
@@ -46,13 +47,7 @@ function SupplementsPage() {
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header className="mb-4">
-        <Link
-          to="/nutrition"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Nutrition
-        </Link>
+        <BackLink to="/nutrition" label="Nutrition" />
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">

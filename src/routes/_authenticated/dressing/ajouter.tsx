@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ImagePlus, Loader2, Sparkles, TriangleAlert, X } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { BackLink } from "@/components/shared/BackLink";
+import { Camera, ImagePlus, Loader2, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   analyzeWardrobePhoto,
@@ -189,13 +190,7 @@ function AddWardrobeItemPage() {
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header className="mb-6">
-        <Link
-          to="/dressing"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Mon dressing
-        </Link>
+        <BackLink to="/dressing" label="Mon dressing" />
         <h1 className="text-2xl font-bold tracking-tight">Ajouter une pièce</h1>
       </header>
 

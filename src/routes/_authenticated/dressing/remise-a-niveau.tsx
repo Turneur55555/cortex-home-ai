@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, ChevronLeft, ChevronRight, Loader2, Scissors, Square } from "lucide-react";
+import { BackLink } from "@/components/shared/BackLink";
+import { Check, ChevronRight, Loader2, Scissors, Square } from "lucide-react";
 import { PieceTile } from "@/components/wardrobe/OutfitLook";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWardrobeItems, type WardrobeItemView } from "@/hooks/useWardrobe";
@@ -42,13 +43,7 @@ function MaintenancePage() {
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header className="mb-4">
-        <Link
-          to="/dressing/vestiaire"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Vestiaire
-        </Link>
+        <BackLink to="/dressing/vestiaire" label="Vestiaire" />
         <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
           Quelques minutes, une seule fois
         </p>

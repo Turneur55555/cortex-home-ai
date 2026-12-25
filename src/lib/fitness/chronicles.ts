@@ -1,22 +1,8 @@
-// ============================================================
-// LOT C2 — Le Livre des Chroniques : dérivations PURES (zéro React).
-//
-// Tout ce module LIT l'historique déjà chargé (useWorkouts) et en dérive
-// les vues du Livre : Hall of Fame, Légendes, Techniques oubliées,
-// Potentiel caché, Spécialisations, Galerie des Records. AUCUNE donnée
-// n'est inventée : chaque valeur provient d'une agrégation des séries
-// réellement enregistrées ; quand une donnée n'existe pas, la fonction
-// retourne null / une liste vide et l'UI masque la carte.
-//
-// Aucun moteur, hook, mutation ou calcul existant n'est modifié — ce
-// fichier ne fait qu'importer les helpers purs déjà en place
-// (workoutGrouping, calories, muscleMapping).
-// ============================================================
+// Les Chroniques : lectures de l'historique déjà chargé (records, carrière, techniques oubliées,
+// plateaux, familles musculaires). Rien n'est inventé : une donnée absente rend `null` ou une liste vide.
 
 import { buildGroups, sessionMuscleActivation } from "./workoutGrouping";
 import type { ExerciseLike } from "./workoutGrouping";
-import { estimateSessionCalories } from "./eat";
-import { plausibleDurationMinutes } from "./sessionDuration";
 import { type MuscleId } from "./muscleMapping";
 
 /** Forme minimale d'une séance consommée par ce module (sur-ensemble
@@ -47,67 +33,41 @@ function sortAsc(workouts: WorkoutLike[]): WorkoutLike[] {
 }
 
 // ─── Records tombés par séance ────────────────────────────────────────────────
-// (Déplacé de ChroniquePage.tsx pour être partagé — comportement identique.)
-// Un exercice jamais vu = « nouvel exercice » ; une charge max STRICTEMENT
-// supérieure au meilleur passé = PR.
 
 export type SessionRecord = {
   key: string;
   name: string;
   weight: number;
   isNew: boolean;
-  /** Meilleure charge précédente battue par ce record — `null` pour un
-   *  tout premier exercice (`isNew`), auquel cas il n'y a rien à comparer.
-   *  Additif (jamais lu par les consommateurs existants du Hall of Fame /
-   *  des badges) — sert uniquement le bloc "Records" du journal de
-   *  progression pour afficher le delta (ex. "+5 kg"). */
+  /** Charge battue ; `null` pour un exercice jamais vu. */
   previousWeight: number | null;
 };
 
+/** Un exercice jamais vu est « nouveau » ; une charge max strictement supérieure au passé, un record. */
 export function computeRecordsBySession(
   muscuWorkouts: WorkoutLike[],
 ): Map<string, SessionRecord[]> {
-  const sorted = sortAsc(muscuWorkouts);
-  const runningMax = new Map<string, number>();
+  const best = new Map<string, number>();
   const bySession = new Map<string, SessionRecord[]>();
-  for (const w of sorted) {
-    const groups = buildGroups(w.exercises ?? []);
+  for (const w of sortAsc(muscuWorkouts)) {
     const records: SessionRecord[] = [];
-    for (const g of groups) {
-      if (g.maxWeight == null) continue;
-      const prev = runningMax.get(g.key);
-      if (prev == null) {
-        records.push({
-          key: g.key,
-          name: g.name,
-          weight: g.maxWeight,
-          isNew: true,
-          previousWeight: null,
-        });
-        runningMax.set(g.key, g.maxWeight);
-      } else if (g.maxWeight > prev) {
-        records.push({
-          key: g.key,
-          name: g.name,
-          weight: g.maxWeight,
-          isNew: false,
-          previousWeight: prev,
-        });
-        runningMax.set(g.key, g.maxWeight);
-      }
+    for (const { key, name, maxWeight: weight } of buildGroups(w.exercises ?? [])) {
+      const previousWeight = best.get(key) ?? null;
+      if (weight == null || (previousWeight != null && weight <= previousWeight)) continue;
+      best.set(key, weight);
+      records.push({ key, name, weight, isNew: previousWeight == null, previousWeight });
     }
     bySession.set(w.id, records);
   }
   return bySession;
 }
 
-// ─── 3. Totaux carrière ───────────────────────────────────────────────────────
+// ─── Totaux carrière ──────────────────────────────────────────────────────────
 
-/** Compteurs animés du récap carrière : séances, tonnage, séries, records battus. */
+/** Compteurs animés du récap carrière : séances, tonnage, records battus. */
 export function computeCareer(workouts: WorkoutLike[]): {
   sessions: number;
   tonnage: number;
-  series: number;
   prCount: number;
 } {
   const muscu = workouts.filter(isMuscu);
@@ -115,77 +75,53 @@ export function computeCareer(workouts: WorkoutLike[]): {
   return {
     sessions: workouts.length,
     tonnage: Math.round(groups.reduce((sum, g) => sum + g.volume, 0)),
-    series: groups.reduce((sum, g) => sum + g.totalSeries, 0),
     prCount: [...computeRecordsBySession(muscu).values()].flat().filter((r) => !r.isNew).length,
   };
 }
 
-// ─── 4. Les Légendes ──────────────────────────────────────────────────────────
+// ─── Parcours d'un exercice ───────────────────────────────────────────────────
 
-type LegendCard = {
+interface ExerciseTimeline {
   key: string;
   name: string;
-  pr: number;
-  /** % de progression entre la charge max de la 1re séance et le PR (null si baseline nulle). */
-  progressionPct: number | null;
-  sessions: number;
-};
+  /** Une entrée par séance, de la plus ancienne à la plus récente. */
+  sessions: Array<{ date: string; maxWeight: number }>;
+}
 
-export function computeLegends(workouts: WorkoutLike[], limit = 6): LegendCard[] {
-  const muscu = sortAsc(workouts.filter(isMuscu));
-  const byKey = new Map<
-    string,
-    {
-      name: string;
-      imagePath: string | null;
-      firstMax: number | null;
-      pr: number;
-      sessions: number;
-      lastUsed: string;
-    }
-  >();
-
-  for (const w of muscu) {
-    for (const g of buildGroups(w.exercises ?? [])) {
-      if (g.maxWeight == null) continue;
-      const entry = byKey.get(g.key);
-      if (!entry) {
-        byKey.set(g.key, {
-          name: g.name,
-          imagePath: g.imagePath,
-          firstMax: g.maxWeight,
-          pr: g.maxWeight,
-          sessions: 1,
-          lastUsed: w.date,
-        });
-      } else {
-        entry.sessions += 1;
-        entry.lastUsed = w.date;
-        if (g.maxWeight > entry.pr) entry.pr = g.maxWeight;
-        if (entry.imagePath == null && g.imagePath != null) entry.imagePath = g.imagePath;
-      }
+/** Exercices de musculation et leurs séances ; `weightedOnly` écarte les séances sans charge. */
+function exerciseTimelines(workouts: WorkoutLike[], weightedOnly: boolean): ExerciseTimeline[] {
+  const byKey = new Map<string, ExerciseTimeline>();
+  for (const w of sortAsc(workouts.filter(isMuscu))) {
+    for (const { key, name, maxWeight } of buildGroups(w.exercises ?? [])) {
+      if (weightedOnly && maxWeight == null) continue;
+      const session = { date: w.date, maxWeight: maxWeight ?? 0 };
+      const timeline = byKey.get(key);
+      if (timeline) timeline.sessions.push(session);
+      else byKey.set(key, { key, name, sessions: [session] });
     }
   }
+  return [...byKey.values()];
+}
 
-  const cards: LegendCard[] = [];
-  for (const [key, e] of byKey) {
-    if (e.sessions < 2) continue; // une légende se construit sur la durée
-    const progressionPct =
-      e.firstMax != null && e.firstMax > 0
-        ? Math.round(((e.pr - e.firstMax) / e.firstMax) * 100)
-        : null;
-    cards.push({
-      key,
-      name: e.name,
-      pr: e.pr,
-      progressionPct,
-      sessions: e.sessions,
-    });
-  }
+const daysSince = (date: string, now: Date) =>
+  (now.getTime() - new Date(`${date}T12:00:00`).getTime()) / 86_400_000;
 
-  // Classement : les exercices les plus construits d'abord (séances puis
-  // progression puis PR).
-  return cards
+/** Exercices construits sur la durée (au moins deux séances), les plus joués d'abord. */
+export function computeLegends(workouts: WorkoutLike[], limit = 6) {
+  return exerciseTimelines(workouts, true)
+    .filter((t) => t.sessions.length >= 2)
+    .map(({ key, name, sessions }) => {
+      const first = sessions[0].maxWeight;
+      const pr = Math.max(...sessions.map((s) => s.maxWeight));
+      return {
+        key,
+        name,
+        pr,
+        /** Progression entre la première séance et le record (`null` si partie de zéro). */
+        progressionPct: first > 0 ? Math.round(((pr - first) / first) * 100) : null,
+        sessions: sessions.length,
+      };
+    })
     .sort(
       (a, b) =>
         b.sessions - a.sessions || (b.progressionPct ?? 0) - (a.progressionPct ?? 0) || b.pr - a.pr,
@@ -193,134 +129,58 @@ export function computeLegends(workouts: WorkoutLike[], limit = 6): LegendCard[]
     .slice(0, limit);
 }
 
-// ─── 5. Techniques oubliées ───────────────────────────────────────────────────
-
-type ForgottenExercise = {
-  key: string;
-  name: string;
-  daysSince: number;
-  /** Muscles qui perdent leur stimulation (libellés lisibles). */
-  impact: string[];
-};
-
 const FORGOTTEN_THRESHOLD_DAYS = 21;
 
-export function computeForgotten(
-  workouts: WorkoutLike[],
-  now: Date = new Date(),
-  limit = 5,
-): ForgottenExercise[] {
-  const muscu = sortAsc(workouts.filter(isMuscu));
-  const byKey = new Map<string, { name: string; lastUsed: string; sessions: number }>();
-  for (const w of muscu) {
-    for (const g of buildGroups(w.exercises ?? [])) {
-      const entry = byKey.get(g.key);
-      if (!entry) byKey.set(g.key, { name: g.name, lastUsed: w.date, sessions: 1 });
-      else {
-        entry.sessions += 1;
-        entry.lastUsed = w.date;
-      }
-    }
-  }
-
-  const result: ForgottenExercise[] = [];
-  for (const [key, e] of byKey) {
-    if (e.sessions < 2) continue; // jamais vraiment adopté ≠ oublié
-    const daysSince = Math.floor(
-      (now.getTime() - new Date(e.lastUsed + "T12:00:00").getTime()) / 86_400_000,
-    );
-    if (daysSince < FORGOTTEN_THRESHOLD_DAYS) continue;
-    // Impact : mêmes mappings muscle que le Scan des Titans.
-    const impact = sessionMuscleActivation([
-      { id: "probe", name: e.name, weight: 1, sets: null, reps: 1 },
-    ]).map((a) => a.label);
-    result.push({
+/** Techniques oubliées : exercices adoptés (au moins deux séances) mais absents depuis trois semaines. */
+export function computeForgotten(workouts: WorkoutLike[], now: Date = new Date(), limit = 5) {
+  return exerciseTimelines(workouts, false)
+    .filter((t) => t.sessions.length >= 2)
+    .map(({ key, name, sessions }) => ({
       key,
-      name: e.name,
-      daysSince,
-      impact,
-    });
-  }
-  return result.sort((a, b) => b.daysSince - a.daysSince).slice(0, limit);
+      name,
+      daysSince: Math.floor(daysSince(sessions[sessions.length - 1].date, now)),
+    }))
+    .filter((e) => e.daysSince >= FORGOTTEN_THRESHOLD_DAYS)
+    .sort((a, b) => b.daysSince - a.daysSince)
+    .slice(0, limit)
+    .map((e) => ({
+      ...e,
+      /** Muscles qui perdent leur stimulation, selon le même tableau que le Scan des Titans. */
+      impact: sessionMuscleActivation([
+        { id: "probe", name: e.name, weight: 1, sets: null, reps: 1 },
+      ]).map((a) => a.label),
+    }));
 }
-
-// ─── 6. Le potentiel caché (plateaux) ─────────────────────────────────────────
-
-type PlateauExercise = {
-  key: string;
-  name: string;
-  /** Semaines écoulées depuis la dernière amélioration de la charge max. */
-  weeksSinceImprovement: number;
-  /** Nombre de séances jouées sans progresser depuis. */
-  stalledSessions: number;
-  pr: number;
-};
 
 const PLATEAU_MIN_STALLED_SESSIONS = 3;
+/** Au-delà, l'exercice est abandonné : il relève des techniques oubliées. */
 const PLATEAU_ACTIVE_WINDOW_DAYS = 45;
 
-export function computePlateaus(
-  workouts: WorkoutLike[],
-  now: Date = new Date(),
-  limit = 5,
-): PlateauExercise[] {
-  const muscu = sortAsc(workouts.filter(isMuscu));
-  const byKey = new Map<
-    string,
-    { name: string; pr: number; lastImproved: string; lastUsed: string; stalled: number }
-  >();
-
-  for (const w of muscu) {
-    for (const g of buildGroups(w.exercises ?? [])) {
-      if (g.maxWeight == null) continue;
-      const entry = byKey.get(g.key);
-      if (!entry) {
-        byKey.set(g.key, {
-          name: g.name,
-          pr: g.maxWeight,
-          lastImproved: w.date,
-          lastUsed: w.date,
-          stalled: 0,
-        });
-      } else {
-        entry.lastUsed = w.date;
-        if (g.maxWeight > entry.pr) {
-          entry.pr = g.maxWeight;
-          entry.lastImproved = w.date;
-          entry.stalled = 0;
-        } else {
-          entry.stalled += 1;
-        }
+/** Potentiel caché : exercices encore joués, mais dont le record ne bouge plus. */
+export function computePlateaus(workouts: WorkoutLike[], now: Date = new Date(), limit = 5) {
+  return exerciseTimelines(workouts, true)
+    .flatMap(({ key, name, sessions }) => {
+      const pr = Math.max(...sessions.map((s) => s.maxWeight));
+      const prIndex = sessions.findIndex((s) => s.maxWeight === pr);
+      const stalledSessions = sessions.length - 1 - prIndex;
+      const lastUsed = sessions[sessions.length - 1].date;
+      if (
+        stalledSessions < PLATEAU_MIN_STALLED_SESSIONS ||
+        Math.floor(daysSince(lastUsed, now)) > PLATEAU_ACTIVE_WINDOW_DAYS
+      ) {
+        return [];
       }
-    }
-  }
-
-  const result: PlateauExercise[] = [];
-  for (const [key, e] of byKey) {
-    if (e.stalled < PLATEAU_MIN_STALLED_SESSIONS) continue;
-    const daysSinceUsed = Math.floor(
-      (now.getTime() - new Date(e.lastUsed + "T12:00:00").getTime()) / 86_400_000,
-    );
-    // Un exercice abandonné relève des "Techniques oubliées", pas du plateau.
-    if (daysSinceUsed > PLATEAU_ACTIVE_WINDOW_DAYS) continue;
-    const weeksSinceImprovement = Math.max(
-      1,
-      Math.floor(
-        (now.getTime() - new Date(e.lastImproved + "T12:00:00").getTime()) / (7 * 86_400_000),
-      ),
-    );
-    result.push({
-      key,
-      name: e.name,
-      weeksSinceImprovement,
-      stalledSessions: e.stalled,
-      pr: e.pr,
-    });
-  }
-  return result.sort((a, b) => b.weeksSinceImprovement - a.weeksSinceImprovement).slice(0, limit);
+      const weeksSinceImprovement = Math.max(
+        1,
+        Math.floor(daysSince(sessions[prIndex].date, now) / 7),
+      );
+      return { key, name, weeksSinceImprovement, stalledSessions, pr };
+    })
+    .sort((a, b) => b.weeksSinceImprovement - a.weeksSinceImprovement)
+    .slice(0, limit);
 }
 
-// ─── 7. Spécialisations ───────────────────────────────────────────────────────
+// ─── Spécialisations ──────────────────────────────────────────────────────────
 
 export type Specialization = {
   id: string;
@@ -381,8 +241,6 @@ export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[]
   return cards.sort((a, b) => b.volume - a.volume);
 }
 
-// ─── 8. Galerie des Records (badges) ─────────────────────────────────────────
-
 // ─── LOT C3 — Projection sur l'échelle de rangs RPG existante ─────────────────
 //
 // Purement PRÉSENTATIONNELLE : projette un volume cumulé sur la MÊME échelle
@@ -408,11 +266,3 @@ export function projectVolumeToRankTier(volumeKg: number): {
     masteryPercent: tierIndex >= 29 ? 100 : Math.round((clamped - tierIndex) * 100),
   };
 }
-
-// ─── LOT C3 — Galerie des Records : collections à paliers ─────────────────────
-//
-// Salle des trophées : chaque catégorie est une échelle de paliers, chacun
-// débloqué ou non selon les MÊMES métriques déjà dérivées (série la plus
-// lourde, tonnage carrière, séances, streak, PR/séance, séries). Aucune
-// nouvelle métrique métier — uniquement un re-seuillage pour l'affichage
-// (paliers verrouillés visibles mais assombris + progression globale).

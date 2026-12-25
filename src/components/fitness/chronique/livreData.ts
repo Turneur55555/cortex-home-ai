@@ -13,8 +13,6 @@ import { toRankState } from "@/hooks/useExerciseProgression";
 import { projectVolumeToRankTier } from "@/lib/fitness/chronicles";
 import { gradeName } from "@/lib/fitness/rpg/grade";
 
-// ── Rareté des Légendes (dérivée du niveau déjà calculé) ──────────────────────
-
 // ── Rang RPG d'une spécialisation (même échelle que le Profil) ────────────────
 
 type SpecRank = {

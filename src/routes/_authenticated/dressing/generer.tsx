@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, Footprints, Heart, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
+import { BackLink } from "@/components/shared/BackLink";
+import { Footprints, Heart, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { MissingPiecesCard } from "@/components/wardrobe/MissingPiecesCard";
 import { OutfitLook } from "@/components/wardrobe/OutfitLook";
 import { useGenerateOutfits, useOutfitFeedback, useSaveOutfit } from "@/hooks/useOutfitGenerator";
@@ -69,13 +70,7 @@ function GenerateOutfitPage() {
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header className="mb-6">
-        <Link
-          to="/dressing"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Mon dressing
-        </Link>
+        <BackLink to="/dressing" label="Mon dressing" />
         <h1 className="text-2xl font-bold tracking-tight">Composer une tenue</h1>
       </header>
 

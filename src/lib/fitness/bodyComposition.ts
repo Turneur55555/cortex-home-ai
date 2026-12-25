@@ -201,20 +201,3 @@ export function computeLeanMass(
   if (fatMass == null || !isValidPositiveWeight(weightKg)) return null;
   return Math.round((weightKg - fatMass) * 10) / 10;
 }
-
-// ---------------------------------------------------------------------
-// Une mesure de composition corporelle — source de vérité minimale (§6).
-// ---------------------------------------------------------------------
-
-// ---------------------------------------------------------------------
-// Comparabilité entre méthodes (§18/§19 du brief) — DEXA 15 % → balance
-// 17 % ne signifie pas mécaniquement "+2 points de graisse" : les méthodes
-// ne sont pas normalisées entre elles en Phase 6A.
-// ---------------------------------------------------------------------
-
-// ---------------------------------------------------------------------
-// Tendance — prudente, ne réagit pas à chaque fluctuation (§20 : pas de
-// lissage sophistiqué en Phase 6A, l'historique brut est conservé tel
-// quel). Compare les deux mesures les plus RÉCENTES ayant un Body Fat
-// renseigné, dans l'ordre chronologique fourni par l'appelant.
-// ---------------------------------------------------------------------

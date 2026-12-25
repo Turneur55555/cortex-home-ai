@@ -143,10 +143,7 @@ export function ExerciseExplorerSheet({
   const [newName, setNewName] = useState("");
   const [newGroup, setNewGroup] = useState(CATALOG_GROUPS[0]);
   const [editingExercise, setEditingExercise] = useState<DbCatalogRow | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editGroup, setEditGroup] = useState("");
-  const [promotingExercise, setPromotingExercise] = useState<DbCatalogRow | null>(null);
-  const [promoteGroup, setPromoteGroup] = useState(CATALOG_GROUPS[0]);
+  const [promotingName, setPromotingName] = useState<string | null>(null);
   const [openExercise, setOpenExercise] = useState<BrowserExercise | null>(null);
   const [rankByName, setRankByName] = useState<Map<string, RankState>>(new Map());
 
@@ -269,14 +266,10 @@ export function ExerciseExplorerSheet({
     }
   };
 
-  const handleEditSave = async () => {
-    if (!editingExercise || !editName.trim()) return;
+  const handleEditSave = async (name: string, category: string) => {
+    if (!editingExercise || !name) return;
     try {
-      await updateExercise.mutateAsync({
-        id: editingExercise.id,
-        name: editName.trim(),
-        category: editGroup,
-      });
+      await updateExercise.mutateAsync({ id: editingExercise.id, name, category });
       toast.success("Exercice modifié");
       setEditingExercise(null);
     } catch (e) {
@@ -284,32 +277,14 @@ export function ExerciseExplorerSheet({
     }
   };
 
-  const handlePromote = async () => {
-    if (!promotingExercise) return;
+  const handlePromote = async (name: string, category: string) => {
     try {
-      await promoteExercise.mutateAsync({ name: promotingExercise.name, category: promoteGroup });
-      toast.success(`"${promotingExercise.name}" ajouté au catalogue`);
-      setPromotingExercise(null);
+      await promoteExercise.mutateAsync({ name, category });
+      toast.success(`"${name}" ajouté au catalogue`);
+      setPromotingName(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     }
-  };
-
-  const openEdit = (row: DbCatalogRow) => {
-    setEditingExercise(row);
-    setEditName(row.name);
-    setEditGroup(row.category ?? "");
-  };
-
-  const openPromote = (ex: BrowserExercise) => {
-    setPromotingExercise({
-      id: ex.id,
-      name: ex.name,
-      category: ex.group,
-      sort_order: 999,
-      created_at: "",
-    });
-    setPromoteGroup(CATALOG_GROUPS[0]);
   };
 
   // ── "Utiliser" l'exercice — comportement contextuel ────────────────────────
@@ -397,7 +372,7 @@ export function ExerciseExplorerSheet({
         key: "promote",
         label: "Ajouter au catalogue",
         icon: <Star className="h-4 w-4" />,
-        onClick: () => openPromote(ex),
+        onClick: () => setPromotingName(ex.name),
       });
     } else if (row?.owned) {
       // CTX-06 : « Modifier » / « Supprimer » ne sont proposés que pour les
@@ -408,7 +383,7 @@ export function ExerciseExplorerSheet({
           key: "edit",
           label: "Modifier",
           icon: <Pencil className="h-4 w-4" />,
-          onClick: () => openEdit(row),
+          onClick: () => setEditingExercise(row),
         },
         {
           key: "delete",
@@ -429,9 +404,9 @@ export function ExerciseExplorerSheet({
       onStartSession: !activeWorkout ? () => handlePrimaryUseAction(ex.name) : undefined,
       onAddToActiveWorkout: activeWorkout ? () => handlePrimaryUseAction(ex.name) : undefined,
       // CTX-06 : édition/suppression réservées au catalogue personnel.
-      onEdit: !custom && row?.owned ? () => openEdit(row) : undefined,
+      onEdit: !custom && row?.owned ? () => setEditingExercise(row) : undefined,
       onDelete: !custom && row?.owned ? () => handleDelete(ex.id, ex.name) : undefined,
-      onPromote: custom ? () => openPromote(ex) : undefined,
+      onPromote: custom ? () => setPromotingName(ex.name) : undefined,
     };
   };
 
@@ -547,22 +522,7 @@ export function ExerciseExplorerSheet({
                 placeholder="Nom de l'exercice…"
                 className="mb-3 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
               />
-              <div className="mb-3 grid grid-cols-2 gap-1.5">
-                {CATALOG_GROUPS.map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setNewGroup(g)}
-                    className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
-                      newGroup === g
-                        ? "border-primary bg-primary/20 text-primary"
-                        : "border-border bg-card/50 text-muted-foreground"
-                    }`}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
+              <GroupPicker value={newGroup} onChange={setNewGroup} />
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -777,27 +737,27 @@ export function ExerciseExplorerSheet({
           />
         )}
 
-        {/* Modifier */}
         {editingExercise && (
-          <EditExerciseSheet
-            name={editName}
-            group={editGroup}
+          <ExerciseFormSheet
+            title="Modifier l'exercice"
+            confirmLabel="Sauvegarder"
+            renamable
+            initialName={editingExercise.name}
+            initialGroup={editingExercise.category ?? ""}
             pending={updateExercise.isPending}
-            onNameChange={setEditName}
-            onGroupChange={setEditGroup}
             onCancel={() => setEditingExercise(null)}
-            onSave={handleEditSave}
+            onConfirm={handleEditSave}
           />
         )}
 
-        {/* Promouvoir */}
-        {promotingExercise && (
-          <PromoteExerciseSheet
-            name={promotingExercise.name}
-            group={promoteGroup}
+        {promotingName != null && (
+          <ExerciseFormSheet
+            title={`Ajouter "${promotingName}" au catalogue`}
+            confirmLabel="Ajouter"
+            initialName={promotingName}
+            initialGroup={CATALOG_GROUPS[0]}
             pending={promoteExercise.isPending}
-            onGroupChange={setPromoteGroup}
-            onCancel={() => setPromotingExercise(null)}
+            onCancel={() => setPromotingName(null)}
             onConfirm={handlePromote}
           />
         )}
@@ -806,97 +766,51 @@ export function ExerciseExplorerSheet({
   );
 }
 
-// ── Petites feuilles de gestion (modifier / promouvoir) ──────────────────────
-
-function EditExerciseSheet({
-  name,
-  group,
-  pending,
-  onNameChange,
-  onGroupChange,
-  onCancel,
-  onSave,
-}: {
-  name: string;
-  group: string;
-  pending: boolean;
-  onNameChange: (v: string) => void;
-  onGroupChange: (v: string) => void;
-  onCancel: () => void;
-  onSave: () => void;
-}) {
+/** Choix du groupe musculaire d'un exercice. */
+function GroupPicker({ value, onChange }: { value: string; onChange: (group: string) => void }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center" onClick={onCancel}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-      <div
-        className="relative w-full max-w-[430px] rounded-t-3xl border-t border-border bg-card p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-elevated"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">
-          Modifier l'exercice
-        </p>
-        <input
-          autoFocus
-          type="text"
-          value={name}
-          onChange={(e) => onNameChange(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && onSave()}
-          className="mb-3 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
-        />
-        <div className="mb-4 grid grid-cols-2 gap-1.5">
-          {CATALOG_GROUPS.map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => onGroupChange(g)}
-              className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
-                group === g
-                  ? "border-primary bg-primary/20 text-primary"
-                  : "border-border bg-card/50 text-muted-foreground"
-              }`}
-            >
-              {g}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-muted-foreground"
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={!name.trim() || pending}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            Sauvegarder
-          </button>
-        </div>
-      </div>
+    <div className="mb-4 grid grid-cols-2 gap-1.5">
+      {CATALOG_GROUPS.map((g) => (
+        <button
+          key={g}
+          type="button"
+          onClick={() => onChange(g)}
+          className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+            value === g
+              ? "border-primary bg-primary/20 text-primary"
+              : "border-border bg-card/50 text-muted-foreground"
+          }`}
+        >
+          {g}
+        </button>
+      ))}
     </div>
   );
 }
 
-function PromoteExerciseSheet({
-  name,
-  group,
+/** Petite feuille au-dessus du catalogue : modifier un exercice, ou l'ajouter au sien. */
+function ExerciseFormSheet({
+  title,
+  confirmLabel,
+  initialName,
+  initialGroup,
+  renamable = false,
   pending,
-  onGroupChange,
   onCancel,
   onConfirm,
 }: {
-  name: string;
-  group: string;
+  title: string;
+  confirmLabel: string;
+  initialName: string;
+  initialGroup: string;
+  renamable?: boolean;
   pending: boolean;
-  onGroupChange: (v: string) => void;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: (name: string, group: string) => void;
 }) {
+  const [name, setName] = useState(initialName);
+  const [group, setGroup] = useState(initialGroup);
+  const Icon = pending ? Loader2 : renamable ? Check : Plus;
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center" onClick={onCancel}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
@@ -904,25 +818,18 @@ function PromoteExerciseSheet({
         className="relative w-full max-w-[430px] rounded-t-3xl border-t border-border bg-card p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-elevated"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">
-          Ajouter "{name}" au catalogue
-        </p>
-        <div className="mb-4 grid grid-cols-2 gap-1.5">
-          {CATALOG_GROUPS.map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => onGroupChange(g)}
-              className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
-                group === g
-                  ? "border-primary bg-primary/20 text-primary"
-                  : "border-border bg-card/50 text-muted-foreground"
-              }`}
-            >
-              {g}
-            </button>
-          ))}
-        </div>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">{title}</p>
+        {renamable && (
+          <input
+            autoFocus
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && onConfirm(name.trim(), group)}
+            className="mb-3 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
+          />
+        )}
+        <GroupPicker value={group} onChange={setGroup} />
         <div className="flex gap-2">
           <button
             type="button"
@@ -933,12 +840,12 @@ function PromoteExerciseSheet({
           </button>
           <button
             type="button"
-            onClick={onConfirm}
-            disabled={pending}
+            onClick={() => onConfirm(name.trim(), group)}
+            disabled={!name.trim() || pending}
             className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            Ajouter
+            <Icon className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
+            {confirmLabel}
           </button>
         </div>
       </div>

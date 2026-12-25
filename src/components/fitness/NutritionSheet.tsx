@@ -84,8 +84,6 @@ async function saveCustomFood(
   }
 }
 
-// PantryPicker removed: Maison/stocks module deleted.
-
 // ─── NutritionSheet ───────────────────────────────────────────────────────────
 
 interface NutritionSheetProps {

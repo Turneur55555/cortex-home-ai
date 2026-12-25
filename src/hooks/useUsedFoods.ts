@@ -78,29 +78,28 @@ function aggregateUsedFoods(rows: UsedRow[], resultLimit: number): FoodSuggestio
     }));
 }
 
+const usedFoods = (limit: number, namePattern = "%") =>
+  supabase
+    .from("nutrition")
+    .select(USED_COLUMNS)
+    .ilike("name", namePattern)
+    .not("base_calories", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
 export function useUsedFoods(rowLimit = 1000, resultLimit = 60) {
   return useQuery({
     queryKey: ["used_foods", rowLimit, resultLimit],
     staleTime: 60_000,
     queryFn: async (): Promise<FoodSuggestion[]> => {
-      const { data, error } = await supabase
-        .from("nutrition")
-        .select(USED_COLUMNS)
-        .not("name", "is", null)
-        .not("base_calories", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(rowLimit);
+      const { data, error } = await usedFoods(rowLimit);
       if (error) throw error;
-      return aggregateUsedFoods(data ?? [], resultLimit);
+      return aggregateUsedFoods(data, resultLimit);
     },
   });
 }
 
-/**
- * Recherche par nom dans TOUT l'historique (pas seulement la fenêtre récente
- * de `useUsedFoods`) : un aliment saisi il y a des mois reste retrouvable.
- * Requête bornée (200 lignes) filtrée côté base.
- */
+/** Recherche par nom dans TOUT l'historique, pas seulement les saisies récentes. */
 export function useUsedFoodsSearch(query: string) {
   // On retire les caractères spéciaux du filtre ilike (%, _, virgule, parenthèses).
   const q = query
@@ -112,16 +111,9 @@ export function useUsedFoodsSearch(query: string) {
     enabled: q.length >= 2,
     staleTime: 60_000,
     queryFn: async (): Promise<FoodSuggestion[]> => {
-      const { data, error } = await supabase
-        .from("nutrition")
-        .select(USED_COLUMNS)
-        .not("name", "is", null)
-        .not("base_calories", "is", null)
-        .ilike("name", `%${q}%`)
-        .order("created_at", { ascending: false })
-        .limit(200);
+      const { data, error } = await usedFoods(200, `%${q}%`);
       if (error) throw error;
-      return aggregateUsedFoods(data ?? [], 30);
+      return aggregateUsedFoods(data, 30);
     },
   });
 }

@@ -211,7 +211,6 @@ export function clearStoredAuthSession(): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
-    window.sessionStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
   } catch {
     // Un stockage indisponible ne doit jamais faire échouer la déconnexion.
   }

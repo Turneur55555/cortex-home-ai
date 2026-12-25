@@ -441,6 +441,22 @@ async function remapUniqueSequence(
   return true;
 }
 
+/** La ligne serveur a changé depuis la version modifiée ici : conflit mis de côté, à arbitrer. */
+async function hasVersionConflict(
+  op: SyncOperation,
+  entity: OfflineEntity | undefined,
+  serverRow: Awaited<ReturnType<typeof fetchServerRow>>,
+): Promise<boolean> {
+  if (op.baseUpdatedAt === null || !entity || !serverRow) return false;
+  const conflict = detectConflict({
+    entity,
+    baseUpdatedAt: op.baseUpdatedAt,
+    serverUpdatedAt: serverRow.updated_at ?? "",
+  });
+  if (conflict) await markConflict({ op, entity, serverRow, reason: "updated_at_mismatch" });
+  return Boolean(conflict);
+}
+
 async function applyOperation(
   op: SyncOperation,
 ): Promise<"done" | "conflict" | "retry" | "blocked" | "remapped"> {
@@ -532,16 +548,8 @@ async function applyOperation(
         // jamais rester bloqué : dès que le `create` aboutit, cette même
         // opération aboutit à son tour au passage suivant (ou au même
         // passage si le `create` réussit avant qu'elle ne soit atteinte).
-      } else if (op.baseUpdatedAt !== null && entity) {
-        const conflict = detectConflict({
-          entity,
-          baseUpdatedAt: op.baseUpdatedAt,
-          serverUpdatedAt: serverRow.updated_at ?? "",
-        });
-        if (conflict) {
-          await markConflict({ op, entity, serverRow, reason: "updated_at_mismatch" });
-          return "conflict";
-        }
+      } else if (await hasVersionConflict(op, entity, serverRow)) {
+        return "conflict";
       }
       const { data, error } = await withTimeout<SupabaseResult>(
         (supabase as any)
@@ -563,17 +571,7 @@ async function applyOperation(
     // toute façon satisfaite.
     if (op.baseUpdatedAt !== null) {
       const serverRow = await fetchServerRow(op);
-      if (serverRow && entity) {
-        const conflict = detectConflict({
-          entity,
-          baseUpdatedAt: op.baseUpdatedAt,
-          serverUpdatedAt: serverRow.updated_at ?? "",
-        });
-        if (conflict) {
-          await markConflict({ op, entity, serverRow, reason: "updated_at_mismatch" });
-          return "conflict";
-        }
-      }
+      if (await hasVersionConflict(op, entity, serverRow)) return "conflict";
       if (!serverRow) {
         // Déjà supprimée côté serveur (ex: retry après coupure juste après
         // succès) — idempotent, on continue le nettoyage local.

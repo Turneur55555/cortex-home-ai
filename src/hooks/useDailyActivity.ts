@@ -9,114 +9,70 @@ import {
 
 const SELECT_COLUMNS = "date, source, steps, active_calories, avg_hr, resting_hr, hrv_ms";
 
+/** Relevés de l'utilisateur, du plus récent au plus ancien ; une panne vaut « aucun relevé ». */
+async function readActivity(from: string, to: string, limit: number): Promise<DailyActivityRow[]> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+  const { data } = await supabase
+    .from("daily_activity")
+    .select(SELECT_COLUMNS)
+    .eq("user_id", user.id)
+    .gte("date", from)
+    .lte("date", to)
+    .order("date", { ascending: false })
+    .limit(limit);
+  return data ?? [];
+}
+
+/** Un relevé par source et par date : l'import Apple Santé et la saisie manuelle, avec de la marge. */
+const MAX_SOURCES = 4;
+const FIRST_DAY = "0001-01-01";
+const LAST_DAY = "9999-12-31";
+
 /**
- * Dernier relevé d'activité connu (table `daily_activity`) — désormais
- * alimentée soit par un import (Apple Health, `source: "apple_health"`),
- * soit par une saisie manuelle Cortex-native (Phase 10, `source:
- * "manual"`). Les deux peuvent coexister pour la MÊME date (UNIQUE
- * user_id/date/source) — fusionnées champ par champ via
- * `mergeDailyActivityRows` (le manuel gagne quand renseigné). Retourne
- * `null` tant qu'aucune donnée n'existe, quelle que soit la source.
+ * Dernier relevé connu, import et saisie confondus : la saisie l'emporte champ par champ
+ * (`mergeDailyActivityRows`).
  */
 export function useLatestActivity() {
   return useQuery({
     queryKey: ["daily_activity", "latest"],
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<MergedDailyActivity | null> => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return null;
-      // Au plus 2 sources par date aujourd'hui (apple_health/manual) — 6
-      // lignes couvrent large les 3 dates les plus récentes sans sur-fetcher.
-      const { data, error } = await supabase
-        .from("daily_activity")
-        .select(SELECT_COLUMNS)
-        .eq("user_id", user.id)
-        .order("date", { ascending: false })
-        .limit(6);
-      if (error || !data || data.length === 0) return null;
-      const latestDate = data[0].date;
-      const rows = data.filter((r) => r.date === latestDate) as DailyActivityRow[];
-      return mergeDailyActivityRows(rows);
+      const rows = await readActivity(FIRST_DAY, LAST_DAY, MAX_SOURCES);
+      return mergeDailyActivityRows(rows.filter((r) => r.date === rows[0].date));
     },
   });
 }
 
-/**
- * Relevé d'activité pour une date PRÉCISE (contrairement à
- * `useLatestActivity`, qui renvoie le dernier relevé connu — pas
- * nécessairement aujourd'hui). Nécessaire pour tout calcul qui doit
- * correspondre à "la journée demandée" (ex. NEAT quotidien, Phase 2D) :
- * ne jamais présenter l'activité d'un autre jour comme celle du jour
- * demandé. `null` si aucune ligne n'existe pour cette date (toutes sources
- * confondues).
- */
+/** Relevé d'une date précise ; `null` sans relevé ce jour-là, jamais celui d'un autre jour. */
 export function useActivityForDate(dateYMD: string) {
   return useQuery({
     queryKey: ["daily_activity", "date", dateYMD],
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<MergedDailyActivity | null> => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return null;
-      const { data, error } = await supabase
-        .from("daily_activity")
-        .select(SELECT_COLUMNS)
-        .eq("user_id", user.id)
-        .eq("date", dateYMD);
-      if (error || !data) return null;
-      return mergeDailyActivityRows(data as DailyActivityRow[]);
-    },
+    queryFn: async (): Promise<MergedDailyActivity | null> =>
+      mergeDailyActivityRows(await readActivity(dateYMD, dateYMD, MAX_SOURCES)),
   });
 }
 
-interface RestingHrHistoryPoint {
-  date: string;
-  restingHr: number;
-}
-
-/**
- * Historique de FC repos fusionné par jour (toutes sources confondues,
- * manuel prioritaire) sur les `days` derniers jours — utilisé pour établir
- * la baseline personnelle de `evaluateSystemicRecovery` (Phase 10 §8).
- * Ne calcule RIEN ici (pure lecture) : le calcul de récupération reste
- * dans `lib/fitness/systemicRecovery.ts`.
- */
+/** Fréquence cardiaque de repos par jour, référence personnelle de `evaluateSystemicRecovery`. */
 export function useRestingHrHistory(days = 60) {
   return useQuery({
     queryKey: ["daily_activity", "resting_hr_history", days],
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<RestingHrHistoryPoint[]> => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return [];
+    queryFn: async (): Promise<Array<{ date: string; restingHr: number }>> => {
       const since = new Date();
       since.setUTCDate(since.getUTCDate() - days);
-      const { data, error } = await supabase
-        .from("daily_activity")
-        .select(SELECT_COLUMNS)
-        .eq("user_id", user.id)
-        .gte("date", since.toISOString().slice(0, 10))
-        .not("resting_hr", "is", null)
-        .order("date", { ascending: false });
-      if (error || !data) return [];
-      const byDate = new Map<string, DailyActivityRow[]>();
-      for (const row of data as DailyActivityRow[]) {
-        const existing = byDate.get(row.date) ?? [];
-        existing.push(row);
-        byDate.set(row.date, existing);
-      }
-      const points: RestingHrHistoryPoint[] = [];
-      for (const [date, rows] of byDate) {
-        const merged = mergeDailyActivityRows(rows);
-        if (merged?.restingHr != null) {
-          points.push({ date, restingHr: merged.restingHr.value });
-        }
-      }
-      return points;
+      const rows = await readActivity(
+        since.toISOString().slice(0, 10),
+        LAST_DAY,
+        (days + 2) * MAX_SOURCES,
+      );
+      return [...new Set(rows.map((r) => r.date))].flatMap((date) => {
+        const restingHr = mergeDailyActivityRows(rows.filter((r) => r.date === date))?.restingHr;
+        return restingHr ? { date, restingHr: restingHr.value } : [];
+      });
     },
   });
 }

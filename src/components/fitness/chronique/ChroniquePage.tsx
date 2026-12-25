@@ -32,6 +32,7 @@ import {
   TrendingUp,
   Trophy,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 import { format, parseISO, differenceInCalendarDays } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -143,6 +144,35 @@ function GlassCard({
     >
       {children}
     </div>
+  );
+}
+
+function ExploitCard({
+  icon: Icon,
+  label,
+  name,
+  detail,
+  tone = "text-white/60",
+  className,
+}: {
+  icon: LucideIcon;
+  label: string;
+  name: string;
+  detail: string;
+  tone?: string;
+  className?: string;
+}) {
+  return (
+    <GlassCard className={className}>
+      <div className="flex items-start gap-2 p-4">
+        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} />
+        <div className="min-w-0">
+          <p className={`text-[10px] font-bold uppercase tracking-wider ${tone}`}>{label}</p>
+          <p className="truncate text-sm font-semibold text-white/90">{name}</p>
+          <p className="text-xs text-muted-foreground">{detail}</p>
+        </div>
+      </div>
+    </GlassCard>
   );
 }
 
@@ -412,69 +442,45 @@ export function ChroniquePage({
             </SectionTitle>
             <div className="grid grid-cols-2 gap-3">
               {prs.map((r) => (
-                <GlassCard key={`pr-${r.key}`} className="border-amber-400/20">
-                  <div className="flex items-start gap-2 p-4">
-                    <Trophy className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                        Record
-                      </p>
-                      <p className="truncate text-sm font-semibold text-white/90">{r.name}</p>
-                      <p className="text-xs text-muted-foreground">{r.weight} kg</p>
-                    </div>
-                  </div>
-                </GlassCard>
+                <ExploitCard
+                  key={`pr-${r.key}`}
+                  icon={Trophy}
+                  label="Record"
+                  name={r.name}
+                  detail={`${r.weight} kg`}
+                  tone="text-amber-400"
+                  className="border-amber-400/20"
+                />
               ))}
               {newExercises.map((r) => (
-                <GlassCard key={`new-${r.key}`} className="border-primary/20">
-                  <div className="flex items-start gap-2 p-4">
-                    <Zap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                        Nouvel exercice
-                      </p>
-                      <p className="truncate text-sm font-semibold text-white/90">{r.name}</p>
-                      <p className="text-xs text-muted-foreground">{r.weight} kg</p>
-                    </div>
-                  </div>
-                </GlassCard>
+                <ExploitCard
+                  key={`new-${r.key}`}
+                  icon={Zap}
+                  label="Nouvel exercice"
+                  name={r.name}
+                  detail={`${r.weight} kg`}
+                  tone="text-primary"
+                  className="border-primary/20"
+                />
               ))}
               {agg.bestSet && (
-                <GlassCard>
-                  <div className="flex items-start gap-2 p-4">
-                    <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-white/70" />
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">
-                        Meilleure série
-                      </p>
-                      <p className="truncate text-sm font-semibold text-white/90">
-                        {agg.bestSet.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {agg.bestSet.weight} kg
-                        {agg.bestSet.reps != null ? ` × ${agg.bestSet.reps}` : ""}
-                      </p>
-                    </div>
-                  </div>
-                </GlassCard>
+                <ExploitCard
+                  icon={TrendingUp}
+                  label="Meilleure série"
+                  name={agg.bestSet.name}
+                  detail={
+                    `${agg.bestSet.weight} kg` +
+                    (agg.bestSet.reps != null ? ` × ${agg.bestSet.reps}` : "")
+                  }
+                />
               )}
               {agg.topVolume && (
-                <GlassCard>
-                  <div className="flex items-start gap-2 p-4">
-                    <Layers className="mt-0.5 h-4 w-4 shrink-0 text-white/70" />
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">
-                        Plus gros tonnage
-                      </p>
-                      <p className="truncate text-sm font-semibold text-white/90">
-                        {agg.topVolume.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatTonnage(agg.topVolume.volume)}
-                      </p>
-                    </div>
-                  </div>
-                </GlassCard>
+                <ExploitCard
+                  icon={Layers}
+                  label="Plus gros tonnage"
+                  name={agg.topVolume.name}
+                  detail={formatTonnage(agg.topVolume.volume)}
+                />
               )}
             </div>
           </div>

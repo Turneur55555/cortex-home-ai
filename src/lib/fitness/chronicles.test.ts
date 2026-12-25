@@ -40,17 +40,16 @@ describe("computeRecordsBySession", () => {
 });
 
 describe("computeCareer", () => {
-  it("additionne séances, tonnage, séries et records battus", () => {
+  it("additionne séances, tonnage et records battus", () => {
     expect(computeCareer(HISTORY)).toEqual({
       sessions: 3,
       tonnage: 800 + 720 + 600 + 3 * 500,
-      series: 6,
       prCount: 2, // DC 90 puis 100
     });
   });
 
   it("aucune séance : tout à zéro", () => {
-    expect(computeCareer([])).toEqual({ sessions: 0, tonnage: 0, series: 0, prCount: 0 });
+    expect(computeCareer([])).toEqual({ sessions: 0, tonnage: 0, prCount: 0 });
   });
 });
 

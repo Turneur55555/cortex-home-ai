@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BackLink } from "@/components/shared/BackLink";
 import {
   Backpack,
   Check,
-  ChevronLeft,
   Dumbbell,
   Heart,
   Images,
@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDressingTrainingDay, useGymBag } from "@/hooks/useDressingToday";
 import { useOutfitFeedback, useSaveOutfit, useUnwearOutfit } from "@/hooks/useOutfitGenerator";
 import { useWeeklyOutfits } from "@/hooks/useWardrobeInsights";
-import type { WardrobeItemView } from "@/hooks/useWardrobe";
+import { useItemsById, type WardrobeItemView } from "@/hooks/useWardrobe";
 import type { WeekDayPlan } from "@/lib/wardrobe/weeklyOutfits";
 import { cn } from "@/lib/utils";
 
@@ -76,21 +76,13 @@ function TodayOutfitPage() {
   const training = useDressingTrainingDay(today);
   const gymBag = useGymBag(personalization, training.isTraining);
 
-  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const resolve = (ids: string[]) =>
-    ids.map((id) => itemById.get(id)).filter((i): i is WardrobeItemView => !!i);
+  const resolve = useItemsById(items);
   const todayPlan = days.find((d) => d.isToday);
 
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header>
-        <Link
-          to="/profil"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Profil
-        </Link>
+        <BackLink to="/profil" label="Profil" />
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">

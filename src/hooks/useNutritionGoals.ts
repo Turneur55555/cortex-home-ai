@@ -2,6 +2,7 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
 import type {
   CalorieStrategyGoal,
   CalorieStrategyMode,
@@ -15,6 +16,9 @@ export type NutritionGoals = {
   carbs: number | null;
   fats: number | null;
 };
+
+const rounded = (value: number | null | undefined) =>
+  value != null ? Math.round(value) : undefined;
 
 function isCalorieStrategyGoal(value: unknown): value is CalorieStrategyGoal {
   return value === "fat_loss" || value === "maintenance" || value === "muscle_gain";
@@ -177,25 +181,19 @@ export function useApplyCalorieGoal() {
       const { error } = await supabase.rpc("apply_calorie_goal_adjustment", {
         _mode: input.mode,
         _applied_calories: Math.round(input.appliedCalories),
-        _recommended_calories:
-          input.recommendedCalories != null ? Math.round(input.recommendedCalories) : undefined,
+        _recommended_calories: rounded(input.recommendedCalories),
         _goal: input.goal ?? undefined,
         _target_rate: input.targetRate ?? undefined,
-        _reference_tdee_kcal:
-          input.referenceTdeeKcal != null ? Math.round(input.referenceTdeeKcal) : undefined,
+        _reference_tdee_kcal: rounded(input.referenceTdeeKcal),
         _reference_source: input.referenceSource ?? undefined,
         _reason: input.reason ?? undefined,
         _macro_mode: input.macroMode ?? undefined,
-        _applied_proteins:
-          input.appliedProteins != null ? Math.round(input.appliedProteins) : undefined,
-        _applied_carbs: input.appliedCarbs != null ? Math.round(input.appliedCarbs) : undefined,
-        _applied_fats: input.appliedFats != null ? Math.round(input.appliedFats) : undefined,
-        _recommended_proteins:
-          input.recommendedProteins != null ? Math.round(input.recommendedProteins) : undefined,
-        _recommended_carbs:
-          input.recommendedCarbs != null ? Math.round(input.recommendedCarbs) : undefined,
-        _recommended_fats:
-          input.recommendedFats != null ? Math.round(input.recommendedFats) : undefined,
+        _applied_proteins: rounded(input.appliedProteins),
+        _applied_carbs: rounded(input.appliedCarbs),
+        _applied_fats: rounded(input.appliedFats),
+        _recommended_proteins: rounded(input.recommendedProteins),
+        _recommended_carbs: rounded(input.recommendedCarbs),
+        _recommended_fats: rounded(input.recommendedFats),
         _protein_locked: input.proteinLocked ?? undefined,
         _carbs_locked: input.carbsLocked ?? undefined,
         _fat_locked: input.fatLocked ?? undefined,
@@ -288,13 +286,10 @@ export function useApplyMacroGoal() {
         _applied_proteins: Math.round(input.appliedProteins),
         _applied_carbs: Math.round(input.appliedCarbs),
         _applied_fats: Math.round(input.appliedFats),
-        _recommended_proteins:
-          input.recommendedProteins != null ? Math.round(input.recommendedProteins) : undefined,
-        _recommended_carbs:
-          input.recommendedCarbs != null ? Math.round(input.recommendedCarbs) : undefined,
-        _recommended_fats:
-          input.recommendedFats != null ? Math.round(input.recommendedFats) : undefined,
-        _calorie_target: input.calorieTarget != null ? Math.round(input.calorieTarget) : undefined,
+        _recommended_proteins: rounded(input.recommendedProteins),
+        _recommended_carbs: rounded(input.recommendedCarbs),
+        _recommended_fats: rounded(input.recommendedFats),
+        _calorie_target: rounded(input.calorieTarget),
         _goal: input.goal ?? undefined,
         _protein_locked: input.proteinLocked ?? undefined,
         _carbs_locked: input.carbsLocked ?? undefined,
@@ -314,84 +309,27 @@ export function useApplyMacroGoal() {
   );
 }
 
-interface CalorieGoalAdjustmentEntry {
-  createdAt: string;
-  mode: "manual_apply" | "automatic";
-  previousCalories: number | null;
-  appliedCalories: number;
-}
-
-/** Dernier ajustement appliqué (manuel ou automatique) — pour l'affichage compact "Dernier ajustement". */
-export function useLastCalorieGoalAdjustment() {
+/** Dernier ajustement appliqué, manuel ou automatique — encart « Dernier ajustement ». */
+export function useLastAdjustment<T extends "calorie_goal_adjustments" | "macro_goal_adjustments">(
+  table: T,
+) {
   return useQuery({
-    queryKey: ["calorie_goal_adjustments"],
+    queryKey: [table],
     staleTime: 60_000,
-    queryFn: async (): Promise<CalorieGoalAdjustmentEntry | null> => {
+    queryFn: async (): Promise<Tables<T> | null> => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return null;
       const { data, error } = await supabase
-        .from("calorie_goal_adjustments")
-        .select("created_at, mode, previous_calories, applied_calories")
+        .from(table as "macro_goal_adjustments")
+        .select("*")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      if (!data) return null;
-      return {
-        createdAt: data.created_at,
-        mode: data.mode === "automatic" ? "automatic" : "manual_apply",
-        previousCalories: data.previous_calories,
-        appliedCalories: data.applied_calories,
-      };
-    },
-  });
-}
-
-interface MacroGoalAdjustmentEntry {
-  createdAt: string;
-  mode: "manual_apply" | "automatic";
-  previousProteins: number | null;
-  previousCarbs: number | null;
-  previousFats: number | null;
-  appliedProteins: number;
-  appliedCarbs: number;
-  appliedFats: number;
-}
-
-/** Dernier ajustement de macros appliqué (manuel ou automatique) — affichage compact "Dernier ajustement macros" (§37 du brief Phase 5B). */
-export function useLastMacroGoalAdjustment() {
-  return useQuery({
-    queryKey: ["macro_goal_adjustments"],
-    staleTime: 60_000,
-    queryFn: async (): Promise<MacroGoalAdjustmentEntry | null> => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return null;
-      const { data, error } = await supabase
-        .from("macro_goal_adjustments")
-        .select(
-          "created_at, mode, previous_proteins, previous_carbs, previous_fats, applied_proteins, applied_carbs, applied_fats, reason",
-        )
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) return null;
-      return {
-        createdAt: data.created_at,
-        mode: data.mode === "automatic" ? "automatic" : "manual_apply",
-        previousProteins: data.previous_proteins,
-        previousCarbs: data.previous_carbs,
-        previousFats: data.previous_fats,
-        appliedProteins: data.applied_proteins,
-        appliedCarbs: data.applied_carbs,
-        appliedFats: data.applied_fats,
-      };
+      return data as Tables<T> | null;
     },
   });
 }

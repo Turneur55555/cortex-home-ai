@@ -26,7 +26,6 @@
     "src/hooks/useBodyPhotoEstimate.ts::body_photo_analyses": 1,
     "src/hooks/useCollections.ts::recipe_collection_recipes": 2,
     "src/hooks/useCollections.ts::recipe_collections": 1,
-    "src/hooks/useDailyActivity.ts::daily_activity": 2,
     "src/hooks/useExerciseAdmin.ts::exercise_media": 2,
     "src/hooks/useMealPlan.ts::meal_plans": 1,
     "src/hooks/useNutritionData.ts::nutrition": 2,

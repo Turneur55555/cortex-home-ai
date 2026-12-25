@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarDays, Check, ChevronLeft, Footprints, History, RefreshCw } from "lucide-react";
+import { BackLink } from "@/components/shared/BackLink";
+import { CalendarDays, Check, Footprints, History, RefreshCw } from "lucide-react";
 import { MissingPiecesCard } from "@/components/wardrobe/MissingPiecesCard";
 import { OutfitLook } from "@/components/wardrobe/OutfitLook";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSaveOutfit } from "@/hooks/useOutfitGenerator";
 import { useWeeklyOutfits } from "@/hooks/useWardrobeInsights";
-import type { WardrobeItemView } from "@/hooks/useWardrobe";
+import { useItemsById, type WardrobeItemView } from "@/hooks/useWardrobe";
 import { addDaysYMD } from "@/lib/dates";
 import { OUTFIT_CONTEXTS, isOutfitContext } from "@/lib/wardrobe/outfitEngine";
 import type { WeekDayPlan } from "@/lib/wardrobe/weeklyOutfits";
@@ -37,22 +38,14 @@ function WeekOutfitsPage() {
   const { weekStart, days, personalization, setDayContext, rerollDay } = useWeeklyOutfits();
   const { items, isLoading, suggestions, forgottenItemIds } = personalization;
 
-  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const resolve = (ids: string[]) =>
-    ids.map((id) => itemById.get(id)).filter((i): i is WardrobeItemView => !!i);
+  const resolve = useItemsById(items);
 
   const wornCount = days.filter((d) => d.status === "worn").length;
 
   return (
     <main className="flex flex-1 flex-col px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
       <header className="mb-5">
-        <Link
-          to="/dressing"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Mon dressing
-        </Link>
+        <BackLink to="/dressing" label="Mon dressing" />
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">

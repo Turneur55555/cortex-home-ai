@@ -379,6 +379,23 @@ function computeNutritionCoverage(
 // Statut et confiance
 // ---------------------------------------------------------------------
 
+const insufficient = (reason: string) => ({ status: "insufficient_data" as const, reason });
+
+const NO_WEIGHT: Omit<AdaptiveTdeeResult, "reason"> = {
+  status: "insufficient_data",
+  observedTdeeKcal: null,
+  confidence: null,
+  window: { calendarDays: 0 },
+  weight: {
+    measurementCount: 0,
+    startTrendKg: null,
+    endTrendKg: null,
+    trendChangeKg: null,
+    weeklyTrendKg: null,
+  },
+  nutrition: { coverage: 0, averageCalories: null },
+};
+
 function determineStatus(
   calendarDays: number,
   weight: AdaptiveTdeeWeight & { measurementCount: number },
@@ -389,34 +406,29 @@ function determineStatus(
   const density = calendarDays > 0 ? measurementCount / calendarDays : 0;
 
   if (calendarDays < EARLY.MIN_CALENDAR_DAYS) {
-    return {
-      status: "insufficient_data",
-      reason: `Historique trop court (${calendarDays} j, ${EARLY.MIN_CALENDAR_DAYS} j minimum).`,
-    };
+    return insufficient(
+      `Historique trop court (${calendarDays} j, ${EARLY.MIN_CALENDAR_DAYS} j minimum).`,
+    );
   }
   if (measurementCount < EARLY.MIN_WEIGHT_MEASUREMENTS) {
-    return {
-      status: "insufficient_data",
-      reason: `Pas assez de pesées (${measurementCount}, ${EARLY.MIN_WEIGHT_MEASUREMENTS} minimum).`,
-    };
+    return insufficient(
+      `Pas assez de pesées (${measurementCount}, ${EARLY.MIN_WEIGHT_MEASUREMENTS} minimum).`,
+    );
   }
   if (density < EARLY.MIN_WEIGHT_DENSITY) {
-    return {
-      status: "insufficient_data",
-      reason: `Pesées trop espacées sur la période (${measurementCount} pesées sur ${calendarDays} j).`,
-    };
+    return insufficient(
+      `Pesées trop espacées sur la période (${measurementCount} pesées sur ${calendarDays} j).`,
+    );
   }
   if (weight.weeklyTrendKg == null) {
-    return {
-      status: "insufficient_data",
-      reason: "Tendance de poids non calculable (pesées trop concentrées après lissage).",
-    };
+    return insufficient(
+      "Tendance de poids non calculable (pesées trop concentrées après lissage).",
+    );
   }
   if (nutrition.coverage < EARLY.MIN_NUTRITION_COVERAGE) {
-    return {
-      status: "insufficient_data",
-      reason: `Couverture nutritionnelle insuffisante (${Math.round(nutrition.coverage * 100)} %, ${Math.round(EARLY.MIN_NUTRITION_COVERAGE * 100)} % minimum).`,
-    };
+    return insufficient(
+      `Couverture nutritionnelle insuffisante (${Math.round(nutrition.coverage * 100)} %, ${Math.round(EARLY.MIN_NUTRITION_COVERAGE * 100)} % minimum).`,
+    );
   }
 
   const meetsEstablished =
@@ -472,21 +484,7 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
   const today = isValidDateString(input.today) ? input.today : null;
 
   if (!today) {
-    return {
-      status: "insufficient_data",
-      observedTdeeKcal: null,
-      confidence: null,
-      window: { calendarDays: 0 },
-      weight: {
-        measurementCount: 0,
-        startTrendKg: null,
-        endTrendKg: null,
-        trendChangeKg: null,
-        weeklyTrendKg: null,
-      },
-      nutrition: { coverage: 0, averageCalories: null },
-      reason: "Date de référence invalide.",
-    };
+    return { ...NO_WEIGHT, reason: "Date de référence invalide." };
   }
 
   const analysisStart = addDaysISO(today, -(ANALYSIS_WINDOW_DAYS - 1));
@@ -495,21 +493,7 @@ export function computeAdaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResul
   );
 
   if (weightInAnalysisWindow.length === 0) {
-    return {
-      status: "insufficient_data",
-      observedTdeeKcal: null,
-      confidence: null,
-      window: { calendarDays: 0 },
-      weight: {
-        measurementCount: 0,
-        startTrendKg: null,
-        endTrendKg: null,
-        trendChangeKg: null,
-        weeklyTrendKg: null,
-      },
-      nutrition: { coverage: 0, averageCalories: null },
-      reason: "Aucune pesée exploitable sur la fenêtre d'analyse.",
-    };
+    return { ...NO_WEIGHT, reason: "Aucune pesée exploitable sur la fenêtre d'analyse." };
   }
 
   // Fenêtre = de la plus ancienne pesée exploitable jusqu'à aujourd'hui —

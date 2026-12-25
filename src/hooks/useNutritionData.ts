@@ -169,6 +169,14 @@ export function useUpdateNutrition() {
   );
 }
 
+async function copyRows(userId: string, rows: NutritionRow[], date: string): Promise<number> {
+  for (const r of rows) {
+    const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
+    await nutritionRepo.create(userId, { ...rest, date, entry_source: "copy" });
+  }
+  return rows.length;
+}
+
 export function useCopyNutritionDay() {
   return useUserMutation(
     async (userId, { from, to }: { from: string; to: string }) => {
@@ -176,11 +184,7 @@ export function useCopyNutritionDay() {
       const all = await nutritionRepo.list(userId);
       const rows = all.filter((r) => r.date === from);
       if (rows.length === 0) throw new Error("Aucun repas à copier ce jour-là");
-      for (const r of rows) {
-        const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" });
-      }
-      return rows.length;
+      return copyRows(userId, rows, to);
     },
     {
       success: (n) => `${n} repas copiés`,
@@ -214,11 +218,7 @@ export function useCopyNutritionMeal() {
       const all = await nutritionRepo.list(userId);
       const rows = all.filter((r) => r.date === from && r.meal === meal);
       if (rows.length === 0) throw new Error("Aucun aliment à copier pour ce repas");
-      for (const r of rows) {
-        const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
-        await nutritionRepo.create(userId, { ...rest, date: to, entry_source: "copy" });
-      }
-      return rows.length;
+      return copyRows(userId, rows, to);
     },
     {
       success: (n) => `${n} aliment${n > 1 ? "s" : ""} copié${n > 1 ? "s" : ""}`,

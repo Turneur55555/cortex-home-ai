@@ -21,6 +21,12 @@ import { buildTitleTransition } from "@/lib/fitness/rpg/sessionReward";
 import { nextGradeLabel } from "@/lib/fitness/rpg/titleProgress";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const RISE = {
+  initial: { opacity: 0, y: 10 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.45, ease: EASE },
+};
 
 /**
  * Séquence de la célébration de montée de grade — purement présentationnelle
@@ -326,13 +332,7 @@ export function SessionRewardScreen({
               <div className="mt-5 min-h-[132px] rounded-2xl border border-white/8 bg-white/[0.03] p-5 text-center">
                 <AnimatePresence mode="wait">
                   {(phase === "unlocked" || phase === "rankUnlocked") && (
-                    <motion.div
-                      key="unlocked"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.45, ease: EASE }}
-                    >
+                    <motion.div key="unlocked" {...RISE}>
                       <p
                         className="text-2xl font-black uppercase tracking-[0.08em]"
                         style={{ color: theme.secondary, textShadow: rankTextGlow(theme.glow, 22) }}
@@ -377,13 +377,7 @@ export function SessionRewardScreen({
                   )}
 
                   {phase === "firstGrade" && (
-                    <motion.div
-                      key="firstGrade"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.45, ease: EASE }}
-                    >
+                    <motion.div key="firstGrade" {...RISE}>
                       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">
                         Premier grade
                       </p>

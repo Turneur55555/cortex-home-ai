@@ -113,11 +113,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
-    try {
-      sessionStorage.removeItem("icortex.daily_quote.v1");
-    } catch {
-      // ignore
-    }
     const outgoingUserId = session?.user?.id ?? null;
     const { error } = await supabase.auth.signOut();
     if (error) {
