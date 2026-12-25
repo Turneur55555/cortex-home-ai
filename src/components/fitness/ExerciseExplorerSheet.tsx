@@ -19,7 +19,8 @@ import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { defaultWorkoutName } from "@/lib/fitness/config";
 import { findSimilarExercises } from "@/lib/fitness/exerciseSimilar";
 import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
+import { photoToBase64 } from "@/lib/image";
 import { toast } from "sonner";
 import { Portal } from "@/components/Portal";
 import {
@@ -84,41 +85,6 @@ type Suggestion = {
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const ALL_GROUPS = [...CATALOG_GROUPS, "Mes exercices"];
-
-async function fileToCompressedBase64(file: File): Promise<{ base64: string; mime: string }> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const im = new Image();
-      im.onload = () => resolve(im);
-      im.onerror = () => reject(new Error("image load failed"));
-      im.src = dataUrl;
-    });
-    const MAX = 1280;
-    const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-    const w = Math.round(img.width * scale);
-    const h = Math.round(img.height * scale);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("canvas ctx null");
-    ctx.drawImage(img, 0, 0, w, h);
-    const compressed = canvas.toDataURL("image/jpeg", 0.82);
-    const [, b64] = compressed.split(",");
-    return { base64: b64, mime: "image/jpeg" };
-  } catch {
-    const [head, b64] = dataUrl.split(",");
-    const mime = head.match(/data:(.*?);/)?.[1] ?? "image/jpeg";
-    return { base64: b64, mime };
-  }
-}
 
 interface ExerciseExplorerSheetProps {
   /** "catalog" : tap principal ouvre la fiche. "picker" : tap principal
@@ -497,33 +463,21 @@ export function ExerciseExplorerSheet({
     setSuggestions(null);
     setDetectedMachine(null);
     try {
-      const { base64, mime } = await fileToCompressedBase64(file);
-      const { data, error } = await supabase.functions.invoke("scan-exercise", {
-        body: {
-          image_base64: base64,
-          mime_type: mime,
-          catalog: items.map((i) => ({ name: i.name, group: i.group })),
-        },
-      });
-      if (error) {
-        toast.error(error.message ?? "Erreur lors du scan.");
-        return;
-      }
-      const payload = data as {
-        error?: string;
+      const { b64, mime } = await photoToBase64(file);
+      const result = await callFunction<{
         suggestions?: Suggestion[];
         detected_machine?: string;
-      };
-      if (payload?.error) {
-        toast.error(payload.error);
-        return;
-      }
-      if (!payload?.suggestions?.length) {
+      }>("scan-exercise", {
+        image_base64: b64,
+        mime_type: mime,
+        catalog: items.map((i) => ({ name: i.name, group: i.group })),
+      });
+      if (!result?.suggestions?.length) {
         toast.error("Aucune correspondance trouvée.");
         return;
       }
-      setSuggestions(payload.suggestions);
-      setDetectedMachine(payload.detected_machine ?? null);
+      setSuggestions(result.suggestions);
+      setDetectedMachine(result.detected_machine ?? null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur lors du scan.");
     } finally {

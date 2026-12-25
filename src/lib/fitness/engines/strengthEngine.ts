@@ -6,7 +6,7 @@
 // (senseiAutoProfile.ts), comme la récupération musculaire.
 // ============================================================
 
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import { GYMS } from "@/lib/fitness/config";
 import { buildSenseiExplanation, type SenseiAutoProfile } from "./senseiAutoProfile";
 import { buildCardioRunSegment, buildHyroxPrepSegments } from "./hyroxEngine";
@@ -91,39 +91,16 @@ export async function generateStrengthSession(
   answers: SenseiAnswers,
   autoProfile: SenseiAutoProfile,
 ): Promise<GeneratedSession> {
-  const { data, error } = await supabase.functions.invoke("coach-workout", {
-    body: {
-      muscles: answers.muscles,
-      duration_minutes: Number(answers.duration_minutes) || 45,
-      equipment: answers.equipment,
-      level: autoProfile.level,
-      goal: autoProfile.goal,
-      training_profile: {
-        sessionsConsidered: autoProfile.sessionsConsidered,
-        weeklyFrequency: autoProfile.weeklyFrequency,
-        avgSessionDurationMinutes: autoProfile.avgSessionDurationMinutes,
-        avgRestSeconds: autoProfile.avgRestSeconds,
-        optimalWeeklyVolume: autoProfile.optimalWeeklyVolume,
-        progressionCyclesCompleted: autoProfile.progressionCyclesCompleted,
-        mostTrainedMuscles: autoProfile.mostTrainedMuscles,
-        leastTrainedMuscles: autoProfile.leastTrainedMuscles,
-        overTrainedMuscles: autoProfile.overTrainedMuscles,
-        exerciseProgress: autoProfile.exerciseProgress,
-        neverDoneExercises: autoProfile.neverDoneExercises,
-        recentSessions: autoProfile.recentSessions,
-        bestProgressingExercises: autoProfile.bestProgressingExercises,
-        chronicStagnationExercises: autoProfile.chronicStagnationExercises,
-        abandonedExercises: autoProfile.abandonedExercises,
-        bestVariants: autoProfile.bestVariants,
-        fatigue: autoProfile.fatigue,
-        weakPoints: autoProfile.weakPoints,
-      },
-    },
+  const { level, goal, ...training_profile } = autoProfile;
+  const answer = await callFunction<CoachWorkoutResponse>("coach-workout", {
+    muscles: answers.muscles,
+    duration_minutes: Number(answers.duration_minutes) || 45,
+    equipment: answers.equipment,
+    level,
+    goal,
+    training_profile,
   });
-  if (error) throw new Error(error.message);
-  if (data?.error) throw new Error(data.error);
-
-  const template = toWorkoutTemplate(data as CoachWorkoutResponse);
+  const template = toWorkoutTemplate(answer);
   template.explanation = buildSenseiExplanation(
     autoProfile,
     template.exercises.map((e) => e.name),
@@ -134,7 +111,7 @@ export async function generateStrengthSession(
     template.segments = buildCardioRunSegment();
     blockDiscipline = "course";
   } else if (answers.training_mode === "hyrox_prep") {
-    template.segments = buildHyroxPrepSegments(autoProfile.level);
+    template.segments = buildHyroxPrepSegments(level);
     blockDiscipline = "hyrox";
   }
 

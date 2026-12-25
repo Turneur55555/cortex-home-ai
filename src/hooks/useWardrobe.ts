@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserMutation } from "@/hooks/useUserMutation";
@@ -20,6 +20,8 @@ import {
 import { pickDisplayStoragePath } from "@/lib/wardrobe/imageProcessing";
 import { suggestWardrobeName } from "@/lib/wardrobe/naming";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
+import { callFunction } from "@/lib/callFunction";
+import { photoToBase64 } from "@/lib/image";
 
 /** Catégories affichées dans l'UI du Dressing (aucun impact DB). */
 export const WARDROBE_FILTERS = [
@@ -499,23 +501,9 @@ export function buildWardrobePrefill(rawAnalysis: WardrobeAnalysisResult): Wardr
   };
 }
 
-/**
- * Extrait et valide côté client la réponse de l'Edge Function d'analyse.
- * Lève une erreur explicite (jamais de crash silencieux) si le backend a
- * renvoyé une erreur métier ou une charge utile invalide/incomplète — dans
- * ce cas, l'appelant bascule sur le fallback manuel (cf. useAnalyzeWardrobePhoto).
- */
-export function parseWardrobeAnalysisResponse(
-  data: unknown,
-  invokeError?: { message?: string } | null,
-): WardrobeAnalysisResult {
-  if (invokeError) throw new Error(invokeError.message || "Analyse impossible.");
-  const payload = data as
-    | { error?: string; analysis?: Partial<WardrobeAnalysisResult> }
-    | null
-    | undefined;
-  if (payload?.error) throw new Error(payload.error);
-  const analysis = payload?.analysis;
+/** Analyse photo exploitable, ou erreur : l'appelant bascule alors sur la saisie manuelle. */
+export function parseWardrobeAnalysisResponse(data: unknown): WardrobeAnalysisResult {
+  const analysis = (data as { analysis?: Partial<WardrobeAnalysisResult> } | null)?.analysis;
   if (
     !analysis ||
     typeof analysis.category !== "string" ||
@@ -550,18 +538,15 @@ export function parseWardrobeAnalysisResponse(
   return reconcileWardrobeColor(normalized);
 }
 
-export function useAnalyzeWardrobePhoto() {
-  return useMutation({
-    mutationFn: async (input: {
-      base64: string;
-      mime: string;
-    }): Promise<WardrobeAnalysisResult> => {
-      const { data, error } = await supabase.functions.invoke("analyze-wardrobe-item", {
-        body: { image_base64: input.base64, mime_type: input.mime },
-      });
-      return parseWardrobeAnalysisResponse(data, error);
-    },
-  });
+export async function analyzeWardrobePhoto(file: File): Promise<WardrobeAnalysisResult> {
+  const { b64, mime } = await photoToBase64(file);
+  return parseWardrobeAnalysisResponse(
+    await callFunction(
+      "analyze-wardrobe-item",
+      { image_base64: b64, mime_type: mime },
+      "Analyse impossible.",
+    ),
+  );
 }
 
 export function useWardrobeItems() {

@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 
 export interface AnalysisNutrient {
   key: string;
@@ -13,7 +13,6 @@ export interface AnalysisNutrient {
 }
 
 interface NutritionAnalysisResult {
-  ok: boolean;
   period_days: number;
   /** Aliments des journées complètes (les seuls qui comptent, INVARIANTS §6.1). */
   meals_analyzed: number;
@@ -32,19 +31,16 @@ interface NutritionAnalysisResult {
   supplements_unquantified?: Array<{ name: string; nutrient: string }>;
   ai_summary: string | null;
   disclaimer: string;
-  error?: string;
 }
 
 export function useNutritionAnalysis() {
   return useMutation({
     mutationFn: async (days: number): Promise<NutritionAnalysisResult> => {
-      const { data, error } = await supabase.functions.invoke<NutritionAnalysisResult>(
-        "nutrition-analysis",
-        { body: { days } },
-      );
-      if (error) throw error;
-      if (!data) throw new Error("Réponse vide");
-      return data;
+      const result = await callFunction<NutritionAnalysisResult | null>("nutrition-analysis", {
+        days,
+      });
+      if (!result) throw new Error("Réponse vide");
+      return result;
     },
   });
 }

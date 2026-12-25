@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { FunctionsFetchError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
+import { shrinkPhoto } from "@/lib/image";
 
 // Classifications possibles pour un document. Toutes ne mènent pas à une
 // écriture en base : "habits"/"menager" n'ont aucune table métier (modules
@@ -103,38 +104,7 @@ function isImageFile(file: File): boolean {
 async function compressImage(file: File): Promise<Blob> {
   const isHeic =
     /\.(heic|heif)$/i.test(file.name) || file.type === "image/heic" || file.type === "image/heif";
-  if (isHeic) return file;
-
-  const dataUrl = await new Promise<string>((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result as string);
-    r.onerror = () => rej(new Error("Lecture de l'image échouée"));
-    r.readAsDataURL(file);
-  });
-  const img = await new Promise<HTMLImageElement>((res, rej) => {
-    const i = new Image();
-    i.onload = () => res(i);
-    i.onerror = () => rej(new Error("Image invalide ou format non supporté"));
-    i.src = dataUrl;
-  });
-  const MAX = 1600;
-  const ratio = Math.min(1, MAX / Math.max(img.width, img.height));
-  const w = Math.round(img.width * ratio);
-  const h = Math.round(img.height * ratio);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
-  return new Promise<Blob>((res, rej) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) rej(new Error("Compression échouée"));
-        else res(blob);
-      },
-      "image/jpeg",
-      0.85,
-    );
-  });
+  return isHeic ? file : shrinkPhoto(file, 1600);
 }
 
 // Chaque étape réseau du pipeline est bornée par un timeout explicite : si une

@@ -4,7 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import type { MacroTotals } from "@/lib/nutrition/recipes";
-import type { ImportedRecipe, RecipeSourceKind } from "@/lib/nutrition/recipeImport";
+import {
+  requestRecipeImport,
+  type ImportedRecipe,
+  type RecipeSourceKind,
+} from "@/lib/nutrition/recipeImport";
 import { entityKey, getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
@@ -276,11 +280,6 @@ interface ReanalyzeArgs {
   sourceUrl: string;
 }
 
-interface RecipeReanalyzeEdgeResponse {
-  recipe?: ImportedRecipe;
-  error?: string;
-}
-
 /**
  * "Réanalyser la recette" — repart du lien Instagram enregistré et relance
  * tout le pipeline (edge function `recipe-import`, `reanalyze: true` :
@@ -301,21 +300,10 @@ export function useReanalyzeRecipe() {
       if (!getIsOnline()) {
         throw new Error("Réanalyser une recette nécessite une connexion Internet.");
       }
-      const { data, error } = await supabase.functions.invoke<RecipeReanalyzeEdgeResponse>(
-        "recipe-import",
-        {
-          body: {
-            source: sourceKind,
-            input: { kind: "url", value: sourceUrl },
-            reanalyze: true,
-            recipeId,
-          },
-        },
+      return requestRecipeImport(
+        { source: sourceKind, url: sourceUrl, reanalyze: { recipeId } },
+        "La réanalyse a échoué.",
       );
-      if (error) throw new Error(error.message);
-      if (!data || data.error || !data.recipe)
-        throw new Error(data?.error ?? "La réanalyse a échoué.");
-      return data.recipe;
     },
     { invalidates: (_result, { recipeId }) => [recipeKey(recipeId)] },
   );

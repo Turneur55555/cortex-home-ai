@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { format } from "date-fns";
 import { Camera, ImagePlus, X } from "lucide-react";
 import { Field, Sheet } from "@/components/shared/FormComponents";
-import { fileToBase64Compressed } from "@/lib/nutrition/utils";
+import { photoToBase64 } from "@/lib/image";
 import {
   useEstimateBodyFatFromPhotos,
   useSaveBodyPhotoAnalysis,
@@ -59,7 +59,7 @@ export function EstimatePhotoBodyFatSheet({
 
   const onPick = async (view: ViewKey, file: File | undefined) => {
     if (!file) return;
-    const { b64, mime } = await fileToBase64Compressed(file);
+    const { b64, mime } = await photoToBase64(file);
     setPhotos((p) => ({
       ...p,
       [view]: { previewUrl: `data:${mime};base64,${b64}`, payload: { b64, mime } },

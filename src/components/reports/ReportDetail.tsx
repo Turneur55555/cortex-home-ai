@@ -25,6 +25,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import { useWeeklyReport } from "@/hooks/useWeeklyReports";
+import { exportPdf } from "@/lib/exportPdf";
 import type { WeeklyReport, WeeklyReportSummary } from "@/types/weekly-report";
 
 type Tab = "resume" | "fitness" | "nutrition" | "corps" | "ia";
@@ -51,19 +52,7 @@ export function ReportDetail({ id }: { id: string }) {
   const handleExportPdf = async () => {
     if (!report || !contentRef.current) return;
     try {
-      const { default: html2canvas } = await import("html2canvas");
-      const { jsPDF } = await import("jspdf");
-      const canvas = await html2canvas(contentRef.current, {
-        backgroundColor: "#0f0f13",
-        scale: 2,
-        useCORS: true,
-      });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`rapport-semaine-${report.week_start}.pdf`);
+      await exportPdf(contentRef.current, `rapport-semaine-${report.week_start}.pdf`);
     } catch (e) {
       console.error("PDF export failed:", e);
     }

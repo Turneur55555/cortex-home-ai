@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import type {
   RecipeVariant,
@@ -51,11 +52,6 @@ interface GenerateVariantsArgs {
   customPrompt?: string;
 }
 
-interface RecipeVariantsEdgeResponse {
-  variants?: RecipeVariant[];
-  error?: string;
-}
-
 /** Un seul appel edge function (donc un seul appel Gemini côté serveur) par demande — voir recipe-variants-handler.ts. */
 export async function generateRecipeVariants({
   recipe,
@@ -65,24 +61,16 @@ export async function generateRecipeVariants({
   if (!getIsOnline()) {
     throw new Error("Générer des variantes nécessite une connexion Internet.");
   }
-  const { data, error } = await supabase.functions.invoke<RecipeVariantsEdgeResponse>(
-    "recipe-variants",
-    {
-      body: {
-        requestType,
-        customPrompt,
-        recipe: toSourceSnapshot(recipe),
-      },
-    },
-  );
-  if (error) throw new Error(error.message);
-  if (!data || data.error || !data.variants) {
-    throw new Error(data?.error ?? "La génération des variantes a échoué.");
-  }
-  if (data.variants.length !== 3) {
+  const answer = await callFunction<{ variants?: RecipeVariant[] } | null>("recipe-variants", {
+    requestType,
+    customPrompt,
+    recipe: toSourceSnapshot(recipe),
+  });
+  if (!answer?.variants) throw new Error("La génération des variantes a échoué.");
+  if (answer.variants.length !== 3) {
     throw new Error("Réponse IA invalide : nombre de variantes incorrect.");
   }
-  return data.variants;
+  return answer.variants;
 }
 
 export function useGenerateRecipeVariants() {

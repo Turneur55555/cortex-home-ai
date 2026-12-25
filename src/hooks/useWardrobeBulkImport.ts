@@ -3,8 +3,7 @@
  * contrôleur pur `BulkWardrobeImportController` (src/lib/wardrobe/bulkImport.ts).
  *
  * Réutilise EXACTEMENT le pipeline existant :
- * - Vision : même edge function `analyze-wardrobe-item` + même parsing que
- *   `useAnalyzeWardrobePhoto`.
+ * - Vision : `analyzeWardrobePhoto`.
  * - Détourage : `processWardrobePhoto` (Phase 5), inchangé.
  * - Storage + insert `wardrobe_items` : `createWardrobeItemRecord`, extrait
  *   de `useCreateWardrobeItem` sans changement de comportement.
@@ -18,7 +17,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { fileToBase64Compressed } from "@/lib/nutrition/utils";
 import { processWardrobePhoto } from "@/lib/wardrobe/backgroundRemoval";
 import {
   BulkWardrobeImportController,
@@ -28,8 +26,8 @@ import {
 } from "@/lib/wardrobe/bulkImport";
 import {
   WARDROBE_MAX_FILE_SIZE_BYTES,
+  analyzeWardrobePhoto,
   createWardrobeItemRecord,
-  parseWardrobeAnalysisResponse,
   useWardrobeItems,
   validateWardrobePhotoFile,
 } from "@/hooks/useWardrobe";
@@ -58,13 +56,7 @@ export function useWardrobeBulkImport() {
   if (!controllerRef.current) {
     controllerRef.current = new BulkWardrobeImportController({
       concurrency: WARDROBE_BULK_CONCURRENCY,
-      analyzePhoto: async (file) => {
-        const { b64, mime } = await fileToBase64Compressed(file);
-        const { data, error } = await supabase.functions.invoke("analyze-wardrobe-item", {
-          body: { image_base64: b64, mime_type: mime },
-        });
-        return parseWardrobeAnalysisResponse(data, error);
-      },
+      analyzePhoto: analyzeWardrobePhoto,
       cutoutPhoto: (file) => processWardrobePhoto(file),
       createItem: async ({ file, processedFile, proposal }) => {
         const {

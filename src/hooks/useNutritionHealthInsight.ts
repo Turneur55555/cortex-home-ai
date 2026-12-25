@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import {
   parseNutritionHealthAnalysisResult,
   type NutritionHealthAnalysisContext,
@@ -19,12 +19,9 @@ export function useNutritionHealthInsight() {
     mutationFn: async (
       context: NutritionHealthAnalysisContext,
     ): Promise<NutritionHealthAnalysisResult> => {
-      const { data, error } = await supabase.functions.invoke("nutrition-health-insight", {
-        body: { context },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      const parsed = parseNutritionHealthAnalysisResult(data);
+      const parsed = parseNutritionHealthAnalysisResult(
+        await callFunction("nutrition-health-insight", { context }),
+      );
       if (!parsed) throw new Error("Réponse d'analyse invalide — réessaie plus tard.");
       return parsed;
     },

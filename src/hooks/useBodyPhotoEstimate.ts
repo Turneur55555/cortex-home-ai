@@ -1,6 +1,7 @@
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import {
   normalizePhotoEstimateResponse,
   PHOTO_BODY_FAT_ENGINE_VERSION,
@@ -30,22 +31,16 @@ export function useEstimateBodyFatFromPhotos() {
         back?: PhotoPayload | null;
       },
     ): Promise<PhotoBodyFatEstimate> => {
-      const { data, error } = await supabase.functions.invoke("estimate-body-fat-photo", {
-        body: {
-          front: input.front,
-          side: input.side,
-          back: input.back ?? undefined,
-        },
+      const answer = await callFunction<Partial<RawPhotoEstimateResponse>>(
+        "estimate-body-fat-photo",
+        { front: input.front, side: input.side, back: input.back ?? undefined },
+      );
+      return normalizePhotoEstimateResponse({
+        status: answer.status!,
+        minPercent: answer.minPercent ?? null,
+        maxPercent: answer.maxPercent ?? null,
+        warnings: Array.isArray(answer.warnings) ? answer.warnings : [],
       });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      const raw: RawPhotoEstimateResponse = {
-        status: data.status,
-        minPercent: data.minPercent ?? null,
-        maxPercent: data.maxPercent ?? null,
-        warnings: Array.isArray(data.warnings) ? data.warnings : [],
-      };
-      return normalizePhotoEstimateResponse(raw);
     },
   );
 }

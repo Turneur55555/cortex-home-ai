@@ -174,18 +174,6 @@ describe("parseWardrobeAnalysisResponse — fallback manuel sur réponse invalid
     expect(parseWardrobeAnalysisResponse({ analysis })).toEqual(analysis);
   });
 
-  it("lève une erreur si l'invoke Supabase a échoué (timeout/réseau)", () => {
-    expect(() => parseWardrobeAnalysisResponse(null, { message: "Network error" })).toThrow(
-      "Network error",
-    );
-  });
-
-  it("lève l'erreur métier renvoyée par l'Edge Function (ex: limite atteinte)", () => {
-    expect(() => parseWardrobeAnalysisResponse({ error: "Limite atteinte." })).toThrow(
-      "Limite atteinte.",
-    );
-  });
-
   it("lève une erreur générique si la charge utile est vide", () => {
     expect(() => parseWardrobeAnalysisResponse({})).toThrow("Analyse impossible.");
   });

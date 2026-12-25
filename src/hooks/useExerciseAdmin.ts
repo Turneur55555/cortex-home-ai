@@ -2,7 +2,7 @@
 // fusion manuelle, annulation, archivage, restauration, suppression).
 // Voir docs/architecture/exercises-dataset-integration.md §14.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FunctionsHttpError } from "@supabase/supabase-js";
+import { callFunction, type FunctionCallError } from "@/lib/callFunction";
 import { supabase } from "@/integrations/supabase/client";
 import {
   scoreExercisePair,
@@ -185,26 +185,19 @@ export class AdminActionError extends Error {
 }
 
 async function invokeAdminAction<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke("admin-exercise-actions", { body });
-  if (error) {
-    if (error instanceof FunctionsHttpError) {
-      const status = error.context?.status as number | undefined;
-      let message = "Erreur du service d'administration.";
-      try {
-        const parsed = await error.context.json();
-        if (parsed?.error) message = parsed.error;
-      } catch {
-        // Corps non JSON (ou déjà consommé) — on garde le message par défaut.
-      }
-      throw new AdminActionError(
-        message,
-        status === 401 || status === 403 ? "unauthorized" : "server",
-      );
-    }
-    throw new AdminActionError(error.message ?? "Erreur réseau.", "server");
+  try {
+    return await callFunction<T>(
+      "admin-exercise-actions",
+      body,
+      "Erreur du service d'administration.",
+    );
+  } catch (e) {
+    const { message, status } = e as FunctionCallError;
+    throw new AdminActionError(
+      message,
+      status === 401 || status === 403 ? "unauthorized" : "server",
+    );
   }
-  if (data?.error) throw new AdminActionError(data.error, "server");
-  return data as T;
 }
 
 // ── Recherche — sur toute la bibliothèque (Cortex + Dataset + Fusionnés),
@@ -393,14 +386,8 @@ export interface ImportDatasetSummary {
 export function useImportDataset() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (dryRun: boolean): Promise<ImportDatasetSummary> => {
-      const { data, error } = await supabase.functions.invoke("import-exercises-dataset", {
-        body: { dry_run: dryRun },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      return data as ImportDatasetSummary;
-    },
+    mutationFn: (dryRun: boolean) =>
+      callFunction<ImportDatasetSummary>("import-exercises-dataset", { dry_run: dryRun }),
     onSuccess: (summary) => {
       if (!summary.dryRun) {
         qc.invalidateQueries({ queryKey: ["admin", "exercises"] });
@@ -424,14 +411,8 @@ interface DetectSimilaritiesSummary {
 export function useDetectSimilarities() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (dryRun: boolean): Promise<DetectSimilaritiesSummary> => {
-      const { data, error } = await supabase.functions.invoke("detect-exercise-similarities", {
-        body: { dry_run: dryRun },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      return data as DetectSimilaritiesSummary;
-    },
+    mutationFn: (dryRun: boolean) =>
+      callFunction<DetectSimilaritiesSummary>("detect-exercise-similarities", { dry_run: dryRun }),
     onSuccess: (summary) => {
       if (!summary.dryRun) qc.invalidateQueries({ queryKey: ["admin", "similarity-pairs"] });
     },

@@ -9,8 +9,7 @@
  * entièrement injecté (`BulkImportDeps`) pour rester testable sans réseau
  * ni navigateur, et pour réutiliser EXACTEMENT le pipeline du flux d'ajout
  * individuel (cf. src/hooks/useWardrobeBulkImport.ts qui fournit ces deps
- * à partir de `createWardrobeItemRecord`, `processWardrobePhoto`,
- * `fileToBase64Compressed`, l'edge function `analyze-wardrobe-item`).
+ * à partir de `analyzeWardrobePhoto`, `processWardrobePhoto`, `createWardrobeItemRecord`).
  *
  * Règle clé (§10 de la mission) : rien n'est uploadé en Storage tant qu'une
  * pièce n'est pas validée par l'utilisateur — abandonner l'import ne

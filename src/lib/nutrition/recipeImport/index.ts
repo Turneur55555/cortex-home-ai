@@ -7,7 +7,7 @@
  * pipeline (`RecipeImporter`) et la même UI le jour où il existera.
  */
 
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import type {
   ImportInput,
   ImportStage,
@@ -180,9 +180,18 @@ function createMockImporter(config: {
   };
 }
 
-interface RecipeImportEdgeResponse {
-  recipe?: ImportedRecipe;
-  error?: string;
+/** Appelle `recipe-import` (import, ou réanalyse d'une recette déjà importée). */
+export async function requestRecipeImport(
+  request: { source: RecipeSourceKind; url: string; reanalyze?: { recipeId: string } },
+  failureMessage: string,
+): Promise<ImportedRecipe> {
+  const answer = await callFunction<{ recipe?: ImportedRecipe } | null>("recipe-import", {
+    source: request.source,
+    input: { kind: "url", value: request.url },
+    ...(request.reanalyze && { reanalyze: true, recipeId: request.reanalyze.recipeId }),
+  });
+  if (!answer?.recipe) throw new Error(failureMessage);
+  return answer.recipe;
 }
 
 /**
@@ -200,16 +209,9 @@ async function runRealImport(
 ): Promise<ImportedRecipe> {
   if (input.kind !== "url") throw new Error("Cette source attend un lien.");
   onStage(STAGES[0].key);
-  const { data, error } = await supabase.functions.invoke<RecipeImportEdgeResponse>(
-    "recipe-import",
-    {
-      body: { source, input: { kind: "url", value: input.value } },
-    },
-  );
-  if (error) throw new Error(error.message);
-  if (!data || data.error || !data.recipe) throw new Error(data?.error ?? "L'import a échoué.");
+  const recipe = await requestRecipeImport({ source, url: input.value }, "L'import a échoué.");
   for (const stage of STAGES.slice(1)) onStage(stage.key);
-  return data.recipe;
+  return recipe;
 }
 
 function createRealImporter(config: {

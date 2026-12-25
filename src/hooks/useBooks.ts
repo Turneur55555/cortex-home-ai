@@ -6,7 +6,7 @@ import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
-import { computeDownscaleDimensions } from "@/lib/wardrobe/imageProcessing";
+import { shrinkPhoto } from "@/lib/image";
 import { sortBooks } from "@/lib/books/stats";
 import { normalizeBookInput, validateBookInput } from "@/lib/books/validation";
 import type { Book, BookInput } from "@/lib/books/types";
@@ -79,28 +79,9 @@ export function useBook(id: string) {
   return { ...rest, data: data?.find((b) => b.id === id) };
 }
 
-/** Réduit une photo avant upload (canvas) ; renvoie l'original si le navigateur ne sait pas. */
-async function shrinkImage(file: File): Promise<Blob> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const { width, height } = computeDownscaleDimensions(
-      bitmap.width,
-      bitmap.height,
-      COVER_MAX_DIMENSION,
-    );
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-    return blob ?? file;
-  } catch {
-    return file;
-  }
-}
-
 export async function uploadBookCover(userId: string, file: File): Promise<string> {
-  const blob = await shrinkImage(file);
+  // Photo que le navigateur ne sait pas décoder : envoyée telle quelle.
+  const blob = await shrinkPhoto(file, COVER_MAX_DIMENSION).catch(() => file);
   const path = `${userId}/${crypto.randomUUID()}.jpg`;
   const { error } = await supabase.storage
     .from(COVER_BUCKET)

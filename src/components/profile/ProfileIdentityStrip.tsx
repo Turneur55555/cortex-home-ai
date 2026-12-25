@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { shrinkPhoto } from "@/lib/image";
 import { toast } from "sonner";
 
 interface Props {
@@ -9,36 +10,6 @@ interface Props {
   avatarUrl?: string | null;
   onEdit: () => void;
   onAvatarChange: (url: string) => Promise<void>;
-}
-
-async function compressAvatar(file: File): Promise<Blob> {
-  const dataUrl = await new Promise<string>((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result as string);
-    r.onerror = () => rej(new Error("Lecture du fichier échouée"));
-    r.readAsDataURL(file);
-  });
-  const img = await new Promise<HTMLImageElement>((res, rej) => {
-    const i = new Image();
-    i.onload = () => res(i);
-    i.onerror = () => rej(new Error("Image invalide ou format non supporté"));
-    i.src = dataUrl;
-  });
-  const MAX = 512;
-  const ratio = Math.min(1, MAX / Math.max(img.width, img.height));
-  const w = Math.round(img.width * ratio);
-  const h = Math.round(img.height * ratio);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
-  return new Promise<Blob>((res, rej) => {
-    canvas.toBlob(
-      (blob) => (blob ? res(blob) : rej(new Error("Compression échouée"))),
-      "image/jpeg",
-      0.85,
-    );
-  });
 }
 
 /**
@@ -59,7 +30,7 @@ export function ProfileIdentityStrip({ pseudo, avatarUrl, onEdit, onAvatarChange
     }
     setUploading(true);
     try {
-      const compressed = await compressAvatar(file);
+      const compressed = await shrinkPhoto(file, 512);
       const path = `${user.id}/avatar-${Date.now()}.jpg`;
       const { error } = await supabase.storage
         .from("avatars")

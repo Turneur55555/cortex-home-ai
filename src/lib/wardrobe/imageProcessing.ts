@@ -55,27 +55,6 @@ export const WARDROBE_NORMALIZED_MARGIN_RATIO = 0.08;
 export const WARDROBE_PROCESSING_MAX_DIMENSION = 1280;
 
 /**
- * Calcule les dimensions réduites (sans dépasser `maxDimension` sur le plus
- * grand côté) à utiliser avant détourage — préserve toujours le ratio.
- * Retourne les dimensions source inchangées si elles sont déjà assez petites
- * (jamais d'agrandissement).
- */
-export function computeDownscaleDimensions(
-  srcWidth: number,
-  srcHeight: number,
-  maxDimension: number = WARDROBE_PROCESSING_MAX_DIMENSION,
-): { width: number; height: number } {
-  if (srcWidth <= 0 || srcHeight <= 0) return { width: 0, height: 0 };
-  const largest = Math.max(srcWidth, srcHeight);
-  if (largest <= maxDimension) return { width: srcWidth, height: srcHeight };
-  const scale = maxDimension / largest;
-  return {
-    width: Math.round(srcWidth * scale),
-    height: Math.round(srcHeight * scale),
-  };
-}
-
-/**
  * Détermine le chemin Storage à afficher pour un item : la version
  * détourée/normalisée si elle existe (§7 — priorité au traitement), sinon
  * l'original (fallback automatique).

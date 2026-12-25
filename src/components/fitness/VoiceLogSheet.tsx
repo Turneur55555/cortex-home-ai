@@ -1,53 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, MicOff, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { FullscreenSheet as Sheet } from "@/components/shared/FormComponents";
-import {
-  clampMacroSet,
-  detectMealFromHour,
-  isMealSlug,
-  type MealSlug,
-} from "@/lib/nutrition/meals";
-import { buildAiMealLogEntry } from "@/lib/nutrition/weight";
-import {
-  buildKnownFoods,
-  defaultSavedMealName,
-  groundAiItems,
-  knownFoodsPayload,
-  resolveAnalyzedMeal,
-  savedMealItemsFromAi,
-  type AiMealItem,
-} from "@/lib/nutrition/aiMealGrounding";
-import { useAddNutritionBatch } from "@/hooks/use-fitness";
-import { useCreateSavedMeal } from "@/hooks/use-saved-meals";
-import { useNutritionHabitsHistory } from "@/hooks/useNutritionHabits";
+import { callFunction } from "@/lib/callFunction";
+import type { MealSlug } from "@/lib/nutrition/meals";
+import { useAiMealReview, type AiMealAnalysis } from "@/hooks/useAiMealReview";
 import { MealSelect } from "@/components/fitness/MealSelect";
 import { AiMealItemsReview } from "@/components/fitness/AiMealItemsReview";
 import { AiSaveAsMealOption } from "@/components/fitness/AiSaveAsMealOption";
 
-interface ParseResult {
-  items: AiMealItem[];
-  meal?: string;
-  confidence?: number;
-  details?: string;
-}
-
-// Vérifie si SpeechRecognition est disponible (Chrome iOS / Safari 17+).
-const hasSpeechRecognition =
-  typeof window !== "undefined" &&
-  (typeof window.SpeechRecognition !== "undefined" ||
-    typeof (window as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition !==
-      "undefined");
-
-type SpeechRecognitionType = typeof SpeechRecognition;
-
-function getSpeechRecognition(): SpeechRecognitionType | null {
-  if (typeof window === "undefined") return null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return window.SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null;
-}
+// Absent de certains navigateurs : la saisie au clavier reste alors le seul moyen.
+const SpeechRecognitionApi: typeof SpeechRecognition | undefined =
+  typeof window === "undefined"
+    ? undefined
+    : (window.SpeechRecognition ??
+      (window as { webkitSpeechRecognition?: typeof SpeechRecognition }).webkitSpeechRecognition);
 
 interface VoiceLogSheetProps {
   date: string;
@@ -60,67 +28,26 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
   const [recording, setRecording] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [manualText, setManualText] = useState("");
-  const [items, setItems] = useState<AiMealItem[]>([]);
-  const [parseResult, setParseResult] = useState<ParseResult | null>(null);
-  const [meal, setMeal] = useState<MealSlug>(() => initialMeal ?? detectMealFromHour());
-  const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
-  const addBatch = useAddNutritionBatch();
-  const createSavedMeal = useCreateSavedMeal();
-  // Un plat qu'on refait se rajoute ensuite depuis « Mes repas », sans nouvelle analyse.
-  const [saveAsMeal, setSaveAsMeal] = useState(false);
-  const [savedMealName, setSavedMealName] = useState("");
-
-  // Aliments déjà dans le journal : l'IA réutilise leur nom, et leurs macros
-  // sont recalculés depuis LEURS valeurs /100 g (voir aiMealGrounding.ts).
-  const { data: history } = useNutritionHabitsHistory();
-  const knownFoods = useMemo(() => buildKnownFoods(history ?? []), [history]);
+  const review = useAiMealReview({ date, source: "ai_voice", initialMeal, onSaved: onClose });
+  const { analysis, items } = review;
 
   const parse = useMutation({
-    mutationFn: async (text: string) => {
-      const { data, error } = await supabase.functions.invoke("parse-meal-text", {
-        body: {
-          text,
-          ...(knownFoods.length > 0 ? { known_foods: knownFoodsPayload(knownFoods) } : {}),
-        },
-      });
-      if (error) throw new Error("Erreur de connexion au service IA. Vérifie ta connexion.");
-      if (data?.error) throw new Error(data.error as string);
-      return data as ParseResult;
-    },
-    onSuccess: (d) => {
-      setParseResult(d);
-      const grounded = groundAiItems(d.items ?? [], knownFoods);
-      setItems(grounded);
-      setSaveAsMeal(false);
-      setSavedMealName(defaultSavedMealName(grounded));
-      setEditingIdx(null);
-      // Le texte dicté peut dire le repas (« ce midi… ») : l'IA est crue,
-      // après le créneau ouvert et avant l'heure.
-      setMeal(
-        resolveAnalyzedMeal<MealSlug>({
-          fromSlot: initialMeal,
-          aiGuess: isMealSlug(d.meal ?? "") ? (d.meal as MealSlug) : null,
-          byHour: detectMealFromHour(),
-          trustAiGuess: true,
-        }),
-      );
-      const n = grounded.length;
-      const fromJournal = grounded.filter((i) => i.groundedOn).length;
-      toast.success(
-        `${n} aliment${n > 1 ? "s" : ""} identifié${n > 1 ? "s" : ""}` +
-          (fromJournal > 0
-            ? ` · ${fromJournal} reconnu${fromJournal > 1 ? "s" : ""} dans ton journal`
-            : ""),
-      );
-    },
+    mutationFn: (text: string) =>
+      callFunction<AiMealAnalysis>(
+        "parse-meal-text",
+        { text, ...review.knownFoodsBody },
+        "Erreur de connexion au service IA. Vérifie ta connexion.",
+      ),
+    // Le texte dicté peut dire le repas (« ce midi… ») : l'IA est crue,
+    // après le créneau ouvert et avant l'heure.
+    onSuccess: (result) => review.show(result, "identifié", true),
     onError: (e: Error) => toast.error(e.message),
   });
 
   const startRecording = () => {
-    const SR = getSpeechRecognition();
-    if (!SR) return;
-    const recognition = new SR();
+    if (!SpeechRecognitionApi) return;
+    const recognition = new SpeechRecognitionApi();
     recognition.lang = "fr-FR";
     recognition.continuous = false;
     recognition.interimResults = true;
@@ -174,49 +101,14 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
     const text = manualText.trim();
     if (!text) return;
     setTranscript(text);
-    setItems([]);
-    setParseResult(null);
+    review.clear();
     parse.mutate(text);
-  };
-
-  const confirm = () => {
-    if (items.length === 0) return;
-    addBatch.mutate(
-      items.map((item) => {
-        // B9 : borne aux contraintes DB avant insertion (l'IA peut halluciner).
-        const m = clampMacroSet(item);
-        // Même contrat que MealScanSheet : le poids estimé par l'IA devient
-        // le poids de référence du journal (consumed_quantity/consumed_unit),
-        // base_* dérivé pour 100 g à partir de ce même poids.
-        return {
-          date,
-          meal,
-          ...buildAiMealLogEntry({ ...item, ...m }),
-          entry_source: "ai_voice",
-          food_id: item.foodId ?? null,
-        };
-      }),
-      {
-        onSuccess: () => {
-          if (saveAsMeal) {
-            createSavedMeal.mutate({
-              name: savedMealName.trim() || defaultSavedMealName(items),
-              meal,
-              items: savedMealItemsFromAi(items),
-            });
-          }
-          onClose();
-        },
-      },
-    );
   };
 
   const reset = () => {
     setTranscript("");
     setManualText("");
-    setItems([]);
-    setParseResult(null);
-    setEditingIdx(null);
+    review.clear();
     stopRecording();
   };
 
@@ -224,7 +116,7 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
     <Sheet title="Saisie vocale" onClose={onClose}>
       <div className="space-y-4">
         {/* Mic button */}
-        {hasSpeechRecognition && (
+        {SpeechRecognitionApi && (
           <div className="flex flex-col items-center gap-3 py-2">
             <button
               type="button"
@@ -307,29 +199,15 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
         </div>
 
         {/* Results */}
-        {parseResult && !parse.isPending && items.length > 0 && (
+        {analysis && !parse.isPending && items.length > 0 && (
           <>
-            {parseResult.details && (
-              <p className="text-[11px] italic text-muted-foreground">{parseResult.details}</p>
+            {analysis.details && (
+              <p className="text-[11px] italic text-muted-foreground">{analysis.details}</p>
             )}
 
-            <AiMealItemsReview
-              items={items}
-              onItemsChange={setItems}
-              editingIdx={editingIdx}
-              onEditingIdxChange={setEditingIdx}
-            />
-
-            <AiSaveAsMealOption
-              checked={saveAsMeal}
-              onCheckedChange={setSaveAsMeal}
-              name={savedMealName}
-              onNameChange={setSavedMealName}
-              disabled={editingIdx != null}
-            />
-
-            {/* Meal selector */}
-            <MealSelect value={meal} onChange={setMeal} disabled={editingIdx != null} />
+            <AiMealItemsReview {...review.itemsProps} />
+            <AiSaveAsMealOption {...review.saveAsMealProps} />
+            <MealSelect {...review.mealProps} />
 
             <div className="flex gap-2">
               <button
@@ -341,11 +219,11 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
               </button>
               <button
                 type="button"
-                onClick={confirm}
-                disabled={addBatch.isPending || editingIdx != null}
+                onClick={review.save}
+                disabled={review.isSaving || review.isEditing}
                 className="inline-flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-gradient-primary text-sm font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
               >
-                {addBatch.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                {review.isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
                 <Plus className="h-4 w-4" />
                 Ajouter {items.length} aliment{items.length > 1 ? "s" : ""}
               </button>
@@ -354,7 +232,7 @@ export function VoiceLogSheet({ date, onClose, initialMeal }: VoiceLogSheetProps
         )}
 
         {/* All removed */}
-        {parseResult && !parse.isPending && items.length === 0 && (
+        {analysis && !parse.isPending && items.length === 0 && (
           <p className="text-center text-sm text-muted-foreground">
             Tous les aliments ont été retirés.
           </p>

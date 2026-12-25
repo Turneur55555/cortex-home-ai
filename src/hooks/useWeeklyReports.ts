@@ -1,6 +1,7 @@
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import type { WeeklyReport } from "@/types/weekly-report";
 
 export function useWeeklyReports() {
@@ -38,13 +39,8 @@ export function useWeeklyReport(id: string) {
 
 export function useGenerateReport() {
   return useUserMutation(
-    async (_userId, weekStart?: string) => {
-      const { data, error } = await supabase.functions.invoke("generate-weekly-report", {
-        body: { week_start: weekStart },
-      });
-      if (error) throw error;
-      return data;
-    },
+    async (_userId, weekStart?: string) =>
+      callFunction("generate-weekly-report", { week_start: weekStart }),
     { success: "Rapport généré avec succès !", invalidates: [["weekly_reports"]] },
   );
 }

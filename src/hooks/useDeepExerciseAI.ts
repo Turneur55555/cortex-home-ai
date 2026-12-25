@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 import { OBJECTIVE_LABELS, ROLE_LABELS, type ExerciseAnalysis } from "@/lib/fitness/analysis";
 
@@ -69,13 +69,12 @@ export function useDeepExerciseAI(analysis: ExerciseAnalysis | null): DeepAIResu
     retry: false,
     queryFn: async (): Promise<string> => {
       if (!analysis) throw new Error("Analyse indisponible");
-      const { data, error } = await supabase.functions.invoke("analyze-exercise", {
-        body: buildPayload(analysis),
-      });
-      if (error) throw new Error(error.message);
-      const text = (data as { text?: string } | null)?.text;
-      if (!text) throw new Error("Réponse vide");
-      return text;
+      const answer = await callFunction<{ text?: string } | null>(
+        "analyze-exercise",
+        buildPayload(analysis),
+      );
+      if (!answer?.text) throw new Error("Réponse vide");
+      return answer.text;
     },
   });
 

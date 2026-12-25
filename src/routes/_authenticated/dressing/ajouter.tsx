@@ -3,8 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Camera, ChevronLeft, ImagePlus, Loader2, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
+  analyzeWardrobePhoto,
   buildWardrobePrefill,
-  useAnalyzeWardrobePhoto,
   useCreateWardrobeItem,
   validateWardrobePhotoFile,
   type WardrobeAnalysisResult,
@@ -16,7 +16,6 @@ import {
   type WardrobeItemDraft,
 } from "@/lib/wardrobe/itemDraft";
 import { findSubcategory } from "@/lib/wardrobe/taxonomy";
-import { fileToBase64Compressed } from "@/lib/nutrition/utils";
 import { processWardrobePhoto } from "@/lib/wardrobe/backgroundRemoval";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -46,7 +45,6 @@ type CutoutStatus = "idle" | "processing" | "done" | "error";
 function AddWardrobeItemPage() {
   const navigate = useNavigate();
   const createItem = useCreateWardrobeItem();
-  const analyzePhoto = useAnalyzeWardrobePhoto();
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -103,8 +101,7 @@ function AddWardrobeItemPage() {
     setAnalysisStatus("loading");
     setAnalysisError(null);
     try {
-      const { b64, mime } = await fileToBase64Compressed(selected);
-      const analysis = await analyzePhoto.mutateAsync({ base64: b64, mime });
+      const analysis = await analyzeWardrobePhoto(selected);
       const prefill = buildWardrobePrefill(analysis);
       const found = Object.entries(prefill).filter(([, field]) => field.value);
       // Pas d'usage détecté par Cortex : celui du type précis, s'il en a un (maillot de bain…).

@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  WARDROBE_PROCESSING_MAX_DIMENSION,
-  computeCenteredFit,
-  computeDownscaleDimensions,
-  pickDisplayStoragePath,
-} from "./imageProcessing";
+import { computeCenteredFit, pickDisplayStoragePath } from "./imageProcessing";
 
 describe("computeCenteredFit — normalisation (Phase 5 §3)", () => {
   it("centre une image carrée dans un canvas carré avec la marge attendue", () => {
@@ -55,33 +50,6 @@ describe("computeCenteredFit — normalisation (Phase 5 §3)", () => {
     const rect = computeCenteredFit(500, 500, 1000, 0.9);
     expect(rect.width).toBeGreaterThan(0);
     expect(rect.height).toBeGreaterThan(0);
-  });
-});
-
-describe("computeDownscaleDimensions — perf (Phase 5 §6)", () => {
-  it("ne modifie pas une image déjà plus petite que la limite", () => {
-    expect(computeDownscaleDimensions(800, 600, WARDROBE_PROCESSING_MAX_DIMENSION)).toEqual({
-      width: 800,
-      height: 600,
-    });
-  });
-
-  it("réduit une image trop grande en conservant le ratio", () => {
-    const result = computeDownscaleDimensions(4000, 3000, 1280);
-    expect(result.width).toBe(1280);
-    expect(result.height).toBe(960);
-  });
-
-  it("ne fait jamais d'agrandissement (upscale)", () => {
-    const result = computeDownscaleDimensions(200, 100, 1280);
-    expect(result.width).toBe(200);
-    expect(result.height).toBe(100);
-  });
-
-  it("gère les images très hautes (portrait) sans dépasser la limite en hauteur", () => {
-    const result = computeDownscaleDimensions(600, 5000, 1280);
-    expect(result.height).toBe(1280);
-    expect(result.width).toBe(154); // 600 * (1280/5000), arrondi
   });
 });
 

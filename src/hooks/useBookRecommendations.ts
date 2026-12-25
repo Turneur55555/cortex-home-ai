@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/callFunction";
 import {
   buildTasteProfile,
   filterNewSuggestions,
@@ -21,12 +21,11 @@ export function useBookRecommendations() {
       wish?: string;
     }): Promise<EnrichedSuggestion[]> => {
       const profile = buildTasteProfile(books);
-      const { data, error } = await supabase.functions.invoke("book-recommendations", {
-        body: { ...profile, wish: wish?.trim() || undefined },
+      const answer = await callFunction("book-recommendations", {
+        ...profile,
+        wish: wish?.trim() || undefined,
       });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      const fresh = filterNewSuggestions(parseSuggestions(data), books).slice(0, 8);
+      const fresh = filterNewSuggestions(parseSuggestions(answer), books).slice(0, 8);
       return Promise.all(
         fresh.map(async (s) => {
           try {

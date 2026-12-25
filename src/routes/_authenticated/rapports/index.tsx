@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { FileText, Loader2, Plus, AlertCircle } from "lucide-react";
 import { useWeeklyReports, useGenerateReport } from "@/hooks/useWeeklyReports";
 import { ReportCard } from "@/components/reports/ReportCard";
+import { exportPdf } from "@/lib/exportPdf";
 import type { WeeklyReport } from "@/types/weekly-report";
 
 export const Route = createFileRoute("/_authenticated/rapports/")({
@@ -13,17 +14,8 @@ export const Route = createFileRoute("/_authenticated/rapports/")({
 });
 
 async function exportReportPdf(report: WeeklyReport) {
-  const { default: html2canvas } = await import("html2canvas");
-  const { jsPDF } = await import("jspdf");
-  const el = document.getElementById(`report-preview-${report.id}`);
-  if (!el) return;
-  const canvas = await html2canvas(el, { backgroundColor: "#0f0f13", scale: 2 });
-  const imgData = canvas.toDataURL("image/png");
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const pdfWidth = pdf.internal.pageSize.getWidth();
-  const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-  pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-  pdf.save(`rapport-semaine-${report.week_start}.pdf`);
+  const preview = document.getElementById(`report-preview-${report.id}`);
+  if (preview) await exportPdf(preview, `rapport-semaine-${report.week_start}.pdf`);
 }
 
 function RapportsPage() {
