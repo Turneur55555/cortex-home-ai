@@ -235,6 +235,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+import { readMarker } from "./confirmedWrites";
 import { clearAllOfflineDataForTests, getOfflineDb, resetOfflineDbForTests } from "./db";
 import {
   createOfflineRepository,
@@ -540,15 +541,14 @@ describe("MAJ-01 — les colonnes calculées côté serveur survivent à un upda
     };
     serverStore.set("workouts", new Map([[id, { ...serverRow }]]));
     // Le client a hydraté une version ANTÉRIEURE, sans l'XP.
-    await hydrateEntitiesFromServer<WorkoutRow>("workouts", USER_A, [
-      {
-        ...serverRow,
-        xp_before: null,
-        xp_after: null,
-        level_before: null,
-        level_after: null,
-      } as unknown as WorkoutRow,
-    ]);
+    const staleRow = {
+      ...serverRow,
+      xp_before: null,
+      xp_after: null,
+      level_before: null,
+      level_after: null,
+    } as unknown as WorkoutRow;
+    await hydrateEntitiesFromServer("workouts", USER_A, [staleRow], { marker: readMarker() });
 
     await workoutsRepo.update(id, USER_A, { notes: "penser au gainage" });
     await processSyncQueue(USER_A);

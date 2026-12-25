@@ -14,6 +14,9 @@ type RestTimerState = {
   totalSec: number; // full duration for progress ring
   pausedRemaining: number | null; // seconds remaining if paused
   exerciseId: string | null;
+  /** Sous quel nom la durée est retenue : l'identité de l'exercice, stable d'une séance à l'autre
+   *  (`exerciseId` est l'id de la LIGNE, neuf à chaque séance). */
+  memoryKey: string | null;
   finished: boolean; // reached zero, awaiting user action
 };
 
@@ -27,6 +30,7 @@ const defaultState: RestTimerState = {
   totalSec: 0,
   pausedRemaining: null,
   exerciseId: null,
+  memoryKey: null,
   finished: false,
 };
 
@@ -153,10 +157,15 @@ function onFinish() {
 // ─── Actions ─────────────────────────────────────────────────────────────────
 
 export const restTimer = {
-  start(seconds: number, exerciseId: string | null = null) {
+  start(
+    seconds: number,
+    exerciseId: string | null = null,
+    memoryKey: string | null = exerciseId === state.exerciseId ? state.memoryKey : null,
+  ) {
     if (seconds <= 0) return;
-    if (exerciseId) {
-      perExerciseDefaults = { ...perExerciseDefaults, [exerciseId]: seconds };
+    const key = memoryKey ?? exerciseId;
+    if (key) {
+      perExerciseDefaults = { ...perExerciseDefaults, [key]: seconds };
       writeJSON(DEFAULTS_KEY, perExerciseDefaults);
     }
     setState({
@@ -164,6 +173,7 @@ export const restTimer = {
       totalSec: seconds,
       pausedRemaining: null,
       exerciseId,
+      memoryKey,
       finished: false,
     });
     ensureTick();
@@ -179,12 +189,26 @@ export const restTimer = {
       /* ignore */
     }
   },
-  startForExercise(exerciseId: string | null, fallbackSeconds?: number) {
+  startForExercise(
+    exerciseId: string | null,
+    fallbackSeconds?: number,
+    memoryKey: string | null = null,
+  ) {
+    const key = memoryKey ?? exerciseId;
     const seconds =
-      (exerciseId && perExerciseDefaults[exerciseId]) ||
-      fallbackSeconds ||
-      settings.defaultDuration;
-    this.start(seconds, exerciseId);
+      (key && perExerciseDefaults[key]) || fallbackSeconds || settings.defaultDuration;
+    this.start(seconds, exerciseId, memoryKey);
+  },
+  /** Prolonge le repos en cours, une fois : la durée retenue pour l'exercice ne change pas. */
+  extend(seconds: number) {
+    if (state.pausedRemaining != null) {
+      setState({
+        pausedRemaining: state.pausedRemaining + seconds,
+        totalSec: state.totalSec + seconds,
+      });
+    } else if (state.endAt != null) {
+      setState({ endAt: state.endAt + seconds * 1000, totalSec: state.totalSec + seconds });
+    }
   },
   pause() {
     if (state.endAt == null || state.pausedRemaining != null) return;

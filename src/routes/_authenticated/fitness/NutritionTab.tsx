@@ -58,7 +58,7 @@ import {
   type DayCompletion,
 } from "@/lib/nutrition/dayCompletion";
 import type { HabitualMeal } from "@/lib/nutrition/habits";
-import { isHapticsEnabled } from "@/lib/haptics";
+import { vibrate } from "@/lib/haptics";
 import { useSupplements, useToggleSupplementLog } from "@/hooks/use-supplements";
 import { MealActionMenu } from "@/components/fitness/MealActionMenu";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -997,16 +997,6 @@ function MacroChip({ color, label, value }: { color: string; label: string; valu
       </p>
     </div>
   );
-}
-
-/** Vibration courte de confirmation — respecte le réglage « Vibrations » du profil. */
-function vibrate(pattern: number | number[]) {
-  if (!isHapticsEnabled()) return;
-  try {
-    navigator.vibrate?.(pattern);
-  } catch {
-    /* non pris en charge */
-  }
 }
 
 /** « 150 g », « 4,5 g » — format français. */

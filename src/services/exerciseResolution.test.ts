@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { canonicalizeExerciseLabel } from "./exerciseResolution";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({ online: true, lookup: vi.fn() }));
+vi.mock("@/lib/offline/networkStatus", () => ({ getIsOnline: () => h.online }));
+vi.mock("@/integrations/supabase/client", () => {
+  const query = { select: () => query, eq: () => query, ilike: () => query, maybeSingle: h.lookup };
+  return { supabase: { from: () => query } };
+});
+
+import { canonicalizeExerciseLabel, tryResolveExerciseId } from "./exerciseResolution";
 
 describe("canonicalizeExerciseLabel", () => {
   it("retire un suffixe de fraction i/reps", () => {
@@ -45,5 +53,32 @@ describe("canonicalizeExerciseLabel", () => {
     // pas de faux positif sur un nom hypothétique se terminant par un nombre
     // sans mot-clé de contexte (aucun cas réel actuellement dans le catalogue)
     expect(canonicalizeExerciseLabel("Tabata 20")).toBe("Tabata 20");
+  });
+});
+
+describe("tryResolveExerciseId — ne fait jamais attendre un démarrage de séance", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    h.online = true;
+    h.lookup.mockReset();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("en ligne : l'identité connue", async () => {
+    h.lookup.mockResolvedValue({ data: { id: "ref-1" }, error: null });
+    await expect(tryResolveExerciseId("muscu", "Squat")).resolves.toBe("ref-1");
+  });
+
+  it("hors connexion : aucune requête, réponse immédiate", async () => {
+    h.online = false;
+    await expect(tryResolveExerciseId("muscu", "Squat")).resolves.toBeNull();
+    expect(h.lookup).not.toHaveBeenCalled();
+  });
+
+  it("réseau qui ne répond pas : on n'attend pas plus de 2,5 s", async () => {
+    h.lookup.mockReturnValue(new Promise(() => {}));
+    const resolved = tryResolveExerciseId("muscu", "Squat");
+    await vi.advanceTimersByTimeAsync(2_500);
+    await expect(resolved).resolves.toBeNull();
   });
 });

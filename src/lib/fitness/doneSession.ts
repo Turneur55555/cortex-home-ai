@@ -11,10 +11,10 @@
  * cas, par une confirmation.
  *
  * ── Ce que fait ce module ──
- * 1. `buildDoneSessionDraft` pré-remplit la séance à confirmer : avec les séries de la DERNIÈRE
- *    séance terminée du même nom (le geste le plus probable est « comme la dernière fois »), sinon
- *    avec les valeurs par défaut de la séance sauvegardée. Sans l'un ni l'autre : `null`, et le
- *    bouton n'est pas proposé — on n'invente jamais une séance.
+ * 1. `buildDoneSessionDraft` pré-remplit la séance à confirmer : avec la séance prévue, à ses
+ *    charges du jour (`planned_sets`, `lib/fitness/startingSets.ts`), sinon avec les séries de la
+ *    DERNIÈRE séance terminée du même nom. Sans l'un ni l'autre : `null`, et le bouton n'est pas
+ *    proposé — on n'invente jamais une séance.
  * 2. `defaultDoneSessionDuration` propose une durée tirée d'un fait (la dernière durée plausible
  *    d'une séance du même nom, sinon de n'importe quelle séance). Le joueur la confirme ou la
  *    corrige : elle n'est jamais enregistrée sans être passée sous ses yeux.
@@ -56,7 +56,7 @@ interface SourceSet {
 }
 
 /** Un exercice d'une séance de l'historique (`useWorkouts` s'y range tel quel). */
-interface SourceExercise {
+export interface SourceExercise {
   name: string | null;
   position?: number | null;
   image_path?: string | null;
@@ -85,6 +85,9 @@ export interface SourceTemplate {
     default_sets: number | null;
     default_reps: number | null;
     default_weight: number | null;
+    exercise_reference_id?: string | null;
+    /** Les séries telles que « Commencer » les préparerait (`lib/fitness/startingSets.ts`). */
+    planned_sets?: readonly PerformedSet[];
   }[];
 }
 
@@ -128,41 +131,58 @@ function newestFirst(a: SourceWorkout, b: SourceWorkout): number {
 const toField = (value: number | null | undefined): string =>
   value == null || !Number.isFinite(value) ? "" : String(value).replace(".", ",");
 
+/** Une série faite, relue de l'historique. `weight: 0` = au poids du corps, `null` = inconnue. */
+export interface PerformedSet {
+  reps: number | null;
+  weight: number | null;
+}
+
+const finiteOrNull = (value: number | null | undefined): number | null =>
+  value == null || !Number.isFinite(value) ? null : value;
+
 /**
  * Les séries d'un exercice de l'historique, dans l'ordre. Les séries COCHÉES d'abord (une
  * série saisie mais pas cochée n'a pas été faite) ; à défaut, toutes les séries détaillées ;
  * à défaut, les colonnes résumé — avec la même convention que « Refaire en live »
  * (`useStartWorkoutFromTemplate`) : sans charge, `sets` porte les répétitions et `reps` la charge
  * (format de saisie antérieur à `exercise_sets`).
+ *
+ * `unloaded` : ce que vaut une série COCHÉE sans charge. 0, le poids du corps, sans quoi le
+ * brouillon d'une séance avec tractions ou dips serait invalide par construction (« Indique la
+ * charge… » à chaque fois). `startingSets.ts` passe `null` : lui sait si l'exercice se charge.
  */
-export function setsFromHistoryExercise(exercise: SourceExercise): DoneSetDraft[] {
+export function performedSets(exercise: SourceExercise, unloaded: 0 | null = 0): PerformedSet[] {
   const detailed = [...(exercise.exercise_sets ?? [])]
     .filter((s) => typeof s.reps === "number" && s.reps > 0)
     .sort((a, b) => (a.set_number ?? 0) - (b.set_number ?? 0));
   const done = detailed.filter((s) => s.completed === true);
   const chosen = done.length > 0 ? done : detailed;
   if (chosen.length > 0) {
-    // Une série COCHÉE sans charge est une série au poids du corps : c'est ainsi que la saisie
-    // en direct l'enregistre (charge vide → `NULL`). Elle se pré-remplit à « 0 », sans quoi le
-    // brouillon d'une séance avec tractions ou dips serait invalide par construction
-    // (« Indique la charge… » à chaque fois). Ce n'est pas deviner la charge : l'historique dit
-    // que cette série a été faite sans charge. Une série non cochée garde son champ vide.
+    // Une série non cochée garde sa charge inconnue.
     return chosen.map((s) => ({
-      reps: toField(s.reps),
-      weight: s.completed === true && s.weight == null ? "0" : toField(s.weight),
+      reps: finiteOrNull(s.reps),
+      weight: finiteOrNull(s.weight) ?? (s.completed === true ? unloaded : null),
     }));
   }
   if (exercise.weight != null) {
     const count = Math.max(1, exercise.sets ?? 1);
     return Array.from({ length: count }, () => ({
-      reps: toField(exercise.reps),
-      weight: toField(exercise.weight),
+      reps: finiteOrNull(exercise.reps),
+      weight: finiteOrNull(exercise.weight),
     }));
   }
   if (exercise.sets != null || exercise.reps != null) {
-    return [{ reps: toField(exercise.sets), weight: toField(exercise.reps) }];
+    return [{ reps: finiteOrNull(exercise.sets), weight: finiteOrNull(exercise.reps) }];
   }
   return [];
+}
+
+/** Les mêmes séries, en texte, telles que le brouillon les met dans ses champs. */
+export function setsFromHistoryExercise(exercise: SourceExercise): DoneSetDraft[] {
+  return performedSets(exercise).map(({ reps, weight }) => ({
+    reps: toField(reps),
+    weight: toField(weight),
+  }));
 }
 
 /**
@@ -220,11 +240,16 @@ function draftFromTemplate(template: SourceTemplate): DoneExerciseDraft[] {
   const byKey = new Map<string, DoneExerciseDraft>();
   for (const exercise of ordered) {
     if (!exercise.name.trim()) continue;
-    const key = identityKey({ name: exercise.name });
-    const count = Math.max(1, exercise.default_sets ?? 1);
-    const sets = Array.from({ length: count }, () => ({
-      reps: toField(exercise.default_reps),
-      weight: toField(exercise.default_weight),
+    const key = identityKey(exercise);
+    const planned: readonly PerformedSet[] =
+      exercise.planned_sets ??
+      Array.from({ length: Math.max(1, exercise.default_sets ?? 1) }, () => ({
+        reps: exercise.default_reps,
+        weight: exercise.default_weight,
+      }));
+    const sets = planned.map(({ reps, weight }) => ({
+      reps: toField(reps),
+      weight: toField(weight),
     }));
     const existing = byKey.get(key);
     if (existing) {
@@ -235,7 +260,7 @@ function draftFromTemplate(template: SourceTemplate): DoneExerciseDraft[] {
       key,
       name: exercise.name.trim(),
       imagePath: null,
-      exerciseReferenceId: null,
+      exerciseReferenceId: exercise.exercise_reference_id ?? null,
       included: true,
       sets,
     });
@@ -244,9 +269,11 @@ function draftFromTemplate(template: SourceTemplate): DoneExerciseDraft[] {
 }
 
 /**
- * Le brouillon à confirmer. Priorité à la dernière séance du même nom (ses vraies séries), puis
- * à la séance sauvegardée prévue. `null` sans aucune source : on ne propose pas « Je l'ai faite »
- * pour une séance qu'on ne sait pas pré-remplir.
+ * Le brouillon à confirmer. Priorité à la séance prévue, telle que l'écran d'avant séance la
+ * montre : reprendre la dernière séance du même nom ramenait ses charges d'il y a une semaine
+ * (tirage à 75 kg le lundi, alors que le jeudi était passé à 80). À défaut de modèle, la dernière
+ * séance du même nom. `null` sans aucune source : on ne propose pas « Je l'ai faite » pour une
+ * séance qu'on ne sait pas pré-remplir.
  */
 export function buildDoneSessionDraft(input: {
   target: DoneSessionTarget;
@@ -257,31 +284,23 @@ export function buildDoneSessionDraft(input: {
   const name = target.name.trim();
   if (name === "") return null;
 
-  const reference = lastSameNamedWorkout(workouts, name, target.date);
-  if (reference) {
-    const exercises = draftFromWorkout(reference);
+  if (template && template.id === target.templateId) {
+    const exercises = draftFromTemplate(template);
     if (exercises.length > 0) {
-      return {
+      return { name, date: target.date, source: { kind: "template" }, exercises };
+    }
+  }
+
+  const reference = lastSameNamedWorkout(workouts, name, target.date);
+  const exercises = reference ? draftFromWorkout(reference) : [];
+  return reference && exercises.length > 0
+    ? {
         name,
         date: target.date,
         source: { kind: "last-session", date: reference.date },
         exercises,
-      };
-    }
-  }
-
-  if (template && template.id === target.templateId) {
-    const exercises = draftFromTemplate(template);
-    if (exercises.length > 0) {
-      return {
-        name,
-        date: target.date,
-        source: { kind: "template" },
-        exercises,
-      };
-    }
-  }
-  return null;
+      }
+    : null;
 }
 
 /**
@@ -311,7 +330,7 @@ const MIN_REAL_SESSION_MINUTES = 10;
 interface DurationSuggestion {
   minutes: number;
   /** Le fait d'où elle vient : la séance du même nom, ou la dernière séance tout court. */
-  from: { kind: "same-name" | "last-session" };
+  from: { kind: "same-name" | "last-session"; date: string };
 }
 
 const roundTo5 = (minutes: number): number => Math.max(5, Math.round(minutes / 5) * 5);
@@ -337,13 +356,13 @@ export function defaultDoneSessionDuration(
     if (normalizeName(workout.name) !== wanted) continue;
     const minutes = realDuration(workout);
     if (minutes !== null) {
-      return { minutes: roundTo5(minutes), from: { kind: "same-name" } };
+      return { minutes: roundTo5(minutes), from: { kind: "same-name", date: workout.date } };
     }
   }
   for (const workout of past) {
     const minutes = realDuration(workout);
     if (minutes !== null) {
-      return { minutes: roundTo5(minutes), from: { kind: "last-session" } };
+      return { minutes: roundTo5(minutes), from: { kind: "last-session", date: workout.date } };
     }
   }
   return null;

@@ -8,6 +8,7 @@ import { addDaysYMD, localDateYMD } from "@/lib/dates";
 import { createExclusiveRunner } from "@/lib/exclusiveByKey";
 import { getIsOnline } from "@/lib/offline/networkStatus";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+import { readMarker } from "@/lib/offline/confirmedWrites";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 
 // ============================================================
@@ -38,6 +39,7 @@ const CLOSURE_READ_LIMIT = 1000;
 async function refreshClosuresFromServer(userId: string): Promise<void> {
   if (!getIsOnline()) return;
   const from = addDaysYMD(localDateYMD(), -CLOSURE_WINDOW_DAYS);
+  const marker = readMarker();
   try {
     const { data, error, count } = await supabase
       .from("nutrition_day_closures")
@@ -56,7 +58,10 @@ async function refreshClosuresFromServer(userId: string): Promise<void> {
       "nutrition_day_closures",
       userId,
       data as NutritionDayClosureRow[],
-      complete ? { reconcileWithin: (row) => row.date >= from } : undefined,
+      {
+        marker,
+        ...(complete && { reconcileWithin: (row: NutritionDayClosureRow) => row.date >= from }),
+      },
     );
   } catch {
     // Hors ligne ou erreur réseau : on continue avec le store local.

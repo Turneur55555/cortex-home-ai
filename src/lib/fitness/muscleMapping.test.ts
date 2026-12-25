@@ -66,6 +66,18 @@ describe("exerciseToMuscles", () => {
     expect(muscles).toContain("abdos");
   });
 
+  it("ses exercices de tous les jours tombent sur les bons muscles (25/12/2026)", () => {
+    // Le Scan des Titans montrait les abdominaux fatigués après trois rotations d'épaule, et
+    // jamais les triceps après un pushdown.
+    expect(exerciseToMuscles("Rotation externe de l’épaule à la poulie")).toEqual(["epaules"]);
+    expect(exerciseToMuscles("Pushdown corde")).toEqual(["triceps"]);
+    expect(exerciseToMuscles("Pull over poulie haute")).toEqual(["dos"]);
+    expect(exerciseToMuscles("Wrist curl à la poulie basse")).toEqual(["avant-bras"]);
+    expect(exerciseToMuscles("Curl poignet inversé haltères")).toEqual(["avant-bras"]);
+    expect(exerciseToMuscles("Leg curl assis machine")).toEqual(["ischio"]);
+    expect(exerciseToMuscles("Bayesian Curl")).toEqual(["biceps", "avant-bras"]);
+  });
+
   it("retourne un tableau vide pour un exercice inconnu", () => {
     const muscles = exerciseToMuscles("exercice_totalement_inconnu_xyz");
     expect(muscles).toEqual([]);

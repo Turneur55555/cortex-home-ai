@@ -49,6 +49,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
+import { getIsOnline } from "@/lib/offline/networkStatus";
 
 /**
  * Échappe les caractères spéciaux d'un motif ILIKE (`%`, `_`, `\`) afin que
@@ -146,20 +147,33 @@ export async function resolveExerciseId(
   return data?.id ?? null;
 }
 
-/** Comme `resolveExerciseId`, sans jamais bloquer l'écriture principale : `null` en cas d'échec
- *  (y compris hors connexion). */
+/** Au-delà, l'écriture part sans l'identité : on ne fait pas attendre quelqu'un devant sa barre. */
+const RESOLUTION_TIMEOUT_MS = 2_500;
+
+/**
+ * Comme `resolveExerciseId`, sans jamais bloquer l'écriture principale : `null` en cas d'échec,
+ * hors connexion, ou si la réponse tarde. Une lecture qui échoue est rejouée par le client Supabase
+ * (1, 2 puis 4 s) : hors connexion, « Commencer » attendait 8 secondes (mesuré le 25/12/2026).
+ */
 export async function tryResolveExerciseId(
   discipline: DisciplineId,
   label: string,
 ): Promise<string | null> {
+  if (!getIsOnline()) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLate = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), RESOLUTION_TIMEOUT_MS);
+  });
   try {
-    return await resolveExerciseId(discipline, label);
+    return await Promise.race([resolveExerciseId(discipline, label), tooLate]);
   } catch (e) {
     console.error(
       `[Phase3] resolveExerciseId(${discipline}) a échoué pour "${label}" — écriture principale non bloquée`,
       e,
     );
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

@@ -36,9 +36,6 @@
     "src/hooks/useShoppingList.ts::shopping_list": 1,
     "src/hooks/useUserExercisePhotos.ts::user_exercise_illustrations": 1,
     "src/hooks/useWorkoutAnalyses.ts::workout_analyses": 1,
-    "src/hooks/useWorkoutTemplates.ts::workout_template_exercises": 1,
-    "src/hooks/useWorkoutTemplates.ts::workout_template_segments": 1,
-    "src/hooks/useWorkoutTemplates.ts::workout_templates": 1,
     "src/lib/health/exportData.ts::t": 1,
     "src/lib/health/importAppleHealth.ts::body_tracking": 1,
     "src/lib/offline/syncEngine.ts::table": 1

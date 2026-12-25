@@ -58,7 +58,9 @@ import type { LastSession, LastSessionSet } from "@/hooks/useLastExerciseSession
 import type { MuscleId } from "@/lib/fitness/muscleMapping";
 import type { MuscleRecovery } from "@/lib/fitness/recovery";
 import { estimate1RM } from "@/lib/fitness/strength";
+import { identityKey } from "@/lib/fitness/recentExercises";
 import { parseSetFieldInput } from "@/lib/fitness/sets";
+import { vibrate } from "@/lib/haptics";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import {
   useAddGenericSegment,
@@ -423,12 +425,8 @@ function MuscuExerciseCard({
   const handleToggleDone = (set: ActiveSet, done: boolean) => {
     updateSet.mutate({ id: set.id, completed: done });
     if (done) {
-      restTimer.startForExercise(exercise.id);
-      try {
-        navigator.vibrate?.(50);
-      } catch {
-        // Vibration API non supportée — dégradation silencieuse, sans impact fonctionnel.
-      }
+      restTimer.startForExercise(exercise.id, undefined, identityKey(exercise));
+      vibrate(50);
     }
   };
 

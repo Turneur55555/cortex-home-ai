@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { buildConflictRecord, detectConflict } from "./conflictDetector";
+import { markWriteConfirmed } from "./confirmedWrites";
 import { entityKey, getOfflineDb } from "./db";
 import { buildUpdatePayload } from "./repository";
 import {
@@ -269,6 +270,8 @@ function logSyncError(op: SyncOperation, error: SyncErrorDetails, permanent: boo
 async function applyServerRowToEntity(op: SyncOperation, serverRow: unknown): Promise<void> {
   const db = await getOfflineDb();
   const key = entityKey(op.table, op.recordLocalId);
+  // Toute lecture serveur partie avant cet instant est périmée pour cette ligne.
+  markWriteConfirmed(op.table, op.recordLocalId);
   const current = (await db.get("entities", key)) as OfflineEntity | undefined;
   if (!current) return;
 
@@ -575,6 +578,7 @@ async function applyOperation(
       if (!serverRow) {
         // Déjà supprimée côté serveur (ex: retry après coupure juste après
         // succès) — idempotent, on continue le nettoyage local.
+        markWriteConfirmed(op.table, op.recordLocalId);
         if (entity) await db.delete("entities", key);
         return "done";
       }
@@ -584,6 +588,7 @@ async function applyOperation(
       `suppression ${op.table}`,
     );
     if (error) throw error;
+    markWriteConfirmed(op.table, op.recordLocalId);
     if (entity) await db.delete("entities", key);
     return "done";
   } catch (err) {

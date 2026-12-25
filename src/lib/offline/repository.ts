@@ -1,4 +1,5 @@
 import type { Database } from "@/integrations/supabase/types";
+import { confirmedSince, readMarker } from "./confirmedWrites";
 import { entityKey, getOfflineDb } from "./db";
 import { getIsOnline } from "./networkStatus";
 import {
@@ -200,9 +201,10 @@ export function createOfflineRepository<T extends BaseRow>(
   return {
     async refresh(userId, read) {
       if (!getIsOnline()) return;
+      const marker = readMarker();
       try {
         const { data, error } = await read();
-        if (!error && data) await hydrateEntitiesFromServer(table, userId, data as T[]);
+        if (!error && data) await hydrateEntitiesFromServer(table, userId, data as T[], { marker });
       } catch {
         // Hors ligne ou erreur réseau : le store local fait foi.
       }
@@ -444,6 +446,12 @@ export function createOfflineRepository<T extends BaseRow>(
  */
 interface HydrationOptions<T> {
   /**
+   * Repère pris AVANT la lecture serveur (`confirmedWrites.ts`) : une ligne confirmée depuis est
+   * plus récente que cette réponse, on ne l'écrase ni ne la supprime. OBLIGATOIRE : une lecture
+   * qui l'oublie ne compile pas (INVARIANTS §1.11).
+   */
+  marker: number;
+  /**
    * Périmètre PROUVÉ COMPLET par l'appelant — prédicat évalué sur la ligne
    * LOCALE. Absent (cas par défaut) : hydratation strictement additive,
    * aucune suppression locale, comportement historique inchangé.
@@ -467,7 +475,8 @@ interface HydrationResult {
  * initiale et après une synchronisation réussie. N'écrase JAMAIS un
  * enregistrement local qui a une modification non synchronisée
  * (`syncStatus: 'pending' | 'failed' | 'conflict'`) : ce cas relève du
- * conflict detector, pas d'un simple refresh.
+ * conflict detector, pas d'un simple refresh. Ni une ligne confirmée par le
+ * serveur APRÈS le départ de la lecture (`marker`) : la réponse est périmée.
  *
  * Additive par défaut. Voir `HydrationOptions.reconcileWithin` pour le seul
  * cas où une suppression locale est autorisée (MAJ-03).
@@ -476,11 +485,14 @@ export async function hydrateEntitiesFromServer<T extends BaseRow>(
   table: OfflineCompatibleTableName,
   userId: string,
   rows: T[],
-  options?: HydrationOptions<T>,
+  { marker, reconcileWithin }: HydrationOptions<T>,
 ): Promise<HydrationResult> {
+  const isNewerThanResponse = (id: string) => confirmedSince(marker, table, id);
+
   const db = await getOfflineDb();
   const tx = db.transaction("entities", "readwrite");
   for (const row of rows) {
+    if (isNewerThanResponse(row.id)) continue;
     const key = entityKey(table, row.id);
     const existing = await tx.store.get(key);
     if (existing && existing.syncStatus !== "synced") continue;
@@ -499,7 +511,6 @@ export async function hydrateEntitiesFromServer<T extends BaseRow>(
   }
   await tx.done;
 
-  const reconcileWithin = options?.reconcileWithin;
   if (!reconcileWithin) return { removedLocalIds: [] };
 
   // Lu AVANT d'ouvrir la transaction de réconciliation : `listAllOperations`
@@ -521,6 +532,7 @@ export async function hydrateEntitiesFromServer<T extends BaseRow>(
     if (local.deleted) continue;
     if (serverIds.has(local.localId)) continue;
     if (queuedRecordIds.has(local.localId)) continue;
+    if (isNewerThanResponse(local.localId)) continue;
     if (!reconcileWithin(local.data)) continue;
     await reconcileTx.store.delete(local.key ?? entityKey(table, local.localId));
     removedLocalIds.push(local.localId);

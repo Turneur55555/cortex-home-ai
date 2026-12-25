@@ -10,6 +10,16 @@ export function isHapticsEnabled(): boolean {
   }
 }
 
+/** Vibration courte de confirmation — respecte le réglage « Vibrations » du profil. */
+export function vibrate(pattern: number | number[]): void {
+  if (!isHapticsEnabled()) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    /* non pris en charge */
+  }
+}
+
 export function setHapticsEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(KEY, enabled ? "1" : "0");

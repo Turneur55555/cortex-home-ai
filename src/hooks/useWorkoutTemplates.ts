@@ -3,19 +3,28 @@ import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import { createOfflineRepository } from "@/lib/offline/repository";
-
-import { resolveExerciseIds } from "@/services/exerciseResolution";
+import { readMarker } from "@/lib/offline/confirmedWrites";
+import { getIsOnline } from "@/lib/offline/networkStatus";
+import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { fetchAllRows } from "@/lib/supabase/pagedRead";
+import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { GENERIC_ACTIVE_KEY, HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
 import { courseOfTemplate, templateSessionShape } from "@/lib/fitness/courses";
+import {
+  indexExerciseHistory,
+  livingTemplateExercise,
+  type LivingTemplateExercise,
+} from "@/lib/fitness/startingSets";
 import { orderedTemplateItems as orderedTemplateItemsPure } from "@/lib/fitness/workoutTemplates";
 import {
   ACTIVE_KEY,
   completeWorkout,
   createExerciseWithSets,
   createWorkoutSegments,
+  readWorkoutHistory,
   refreshAfterCompletion,
+  refreshWorkoutsFromServer,
   startActiveWorkout,
 } from "@/hooks/use-fitness";
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
@@ -71,7 +80,9 @@ export interface WorkoutTemplateRow {
   /** Cours encadré démarré par ce modèle (`lagree`) ; `null` = modèle de
    *  musculation. Voir `lib/fitness/courses.ts`. */
   course_key: string | null;
-  exercises: WorkoutTemplateExerciseRow[];
+  /** Chaque exercice porte ses valeurs À JOUR (`lib/fitness/startingSets.ts`) : celles de la
+   *  dernière fois, sauf si le modèle a été réglé depuis. */
+  exercises: LivingTemplateExercise<WorkoutTemplateExerciseRow>[];
   /** Vide pour tout modèle force-only classique — comportement 100%
    *  inchangé pour les templates existants (aucune ligne en base). */
   segments: WorkoutTemplateSegmentRow[];
@@ -142,16 +153,48 @@ const templateSegmentsRepo = createOfflineRepository<WorkoutTemplateSegmentRow>(
   "workout_template_segments",
 );
 
+/** Rapatrie les modèles. Chaque lecture étant prouvée complète, un exercice retiré d'un modèle sur
+ *  un autre appareil l'est aussi ici : sans cela, « Dos » démarrait avec 14 exercices sur
+ *  l'ordinateur au lieu des 5 gardés sur le téléphone (25/12/2026). Best effort : en cas d'échec,
+ *  le store local fait foi. */
 async function refreshTemplatesFromServer(userId: string): Promise<void> {
-  await templatesRepo.refresh(userId, () =>
-    supabase.from("workout_templates").select("*").eq("user_id", userId),
-  );
-  await templateExercisesRepo.refresh(userId, () =>
-    supabase.from("workout_template_exercises").select("*").eq("user_id", userId),
-  );
-  await templateSegmentsRepo.refresh(userId, () =>
-    supabase.from("workout_template_segments").select("*").eq("user_id", userId),
-  );
+  if (!getIsOnline()) return;
+  const hydrate = async (
+    table: "workout_templates" | "workout_template_exercises" | "workout_template_segments",
+    readAll: () => Promise<{ id: string }[]>,
+  ) => {
+    const marker = readMarker();
+    const rows = await readAll();
+    await hydrateEntitiesFromServer(table, userId, rows, { marker, reconcileWithin: () => true });
+  };
+  const complete = { count: "exact" } as const;
+  try {
+    await hydrate("workout_templates", () =>
+      fetchAllRows(() =>
+        supabase.from("workout_templates").select("*", complete).eq("user_id", userId).order("id"),
+      ),
+    );
+    await hydrate("workout_template_exercises", () =>
+      fetchAllRows(() =>
+        supabase
+          .from("workout_template_exercises")
+          .select("*", complete)
+          .eq("user_id", userId)
+          .order("id"),
+      ),
+    );
+    await hydrate("workout_template_segments", () =>
+      fetchAllRows(() =>
+        supabase
+          .from("workout_template_segments")
+          .select("*", complete)
+          .eq("user_id", userId)
+          .order("id"),
+      ),
+    );
+  } catch (error) {
+    console.error("[templates] modèles non rafraîchis :", error);
+  }
 }
 
 export function useWorkoutTemplates() {
@@ -163,12 +206,15 @@ export function useWorkoutTemplates() {
     enabled: !!userId,
     queryFn: async (): Promise<WorkoutTemplateRow[]> => {
       if (!userId) return [];
-      await refreshTemplatesFromServer(userId);
-      const [templates, exercises, segments] = await Promise.all([
+      // Les séances d'abord : ce sont elles qui mettent les charges des modèles à jour.
+      await Promise.all([refreshTemplatesFromServer(userId), refreshWorkoutsFromServer(userId)]);
+      const [templates, exercises, segments, workouts] = await Promise.all([
         templatesRepo.list(userId),
         templateExercisesRepo.list(userId),
         templateSegmentsRepo.list(userId),
+        readWorkoutHistory(userId),
       ]);
+      const history = indexExerciseHistory(workouts);
       const exercisesByTemplate = groupBy(exercises, (row) => row.template_id);
       const segmentsByTemplate = groupBy(segments, (row) => row.template_id);
       return [...templates]
@@ -181,9 +227,9 @@ export function useWorkoutTemplates() {
           course_key: t.course_key ?? null,
           created_at: t.created_at,
           updated_at: t.updated_at,
-          exercises: [...(exercisesByTemplate.get(t.id) ?? [])].sort(
-            (a, b) => a.position - b.position,
-          ),
+          exercises: [...(exercisesByTemplate.get(t.id) ?? [])]
+            .sort((a, b) => a.position - b.position)
+            .map((exercise) => livingTemplateExercise(exercise, t.name, history)),
           segments: [...(segmentsByTemplate.get(t.id) ?? [])]
             .sort((a, b) => a.position - b.position)
             .map((s) => ({
@@ -330,7 +376,8 @@ export function useDuplicateWorkoutTemplate() {
 
 /**
  * Démarre une séance ACTIVE depuis un modèle : structure complète reprise
- * (exercices, ordre, supersets, notes, paramètres par défaut). Offline-first
+ * (exercices, ordre, supersets, notes), séries préparées aux charges de la
+ * dernière fois (`planned_sets`, `lib/fitness/startingSets.ts`). Offline-first
  * dès lors que le modèle est déjà synchronisé localement : réutilise
  * workoutsRepo/exercisesRepo/exerciseSetsRepo/workoutSegmentsRepo
  * (use-fitness.ts, même garantie "une seule séance active" — voir
@@ -351,8 +398,8 @@ export function useStartWorkoutFromSavedTemplate() {
       });
 
       const exercises = [...template.exercises].sort((a, b) => a.position - b.position);
-      const exerciseIds = await resolveExerciseIds(
-        exercises.map((e) => ({ discipline: "muscu", label: e.name })),
+      const exerciseIds = await Promise.all(
+        exercises.map((e) => e.exercise_reference_id ?? tryResolveExerciseId("muscu", e.name)),
       );
       for (const [index, e] of exercises.entries()) {
         await createExerciseWithSets(
@@ -365,12 +412,8 @@ export function useStartWorkoutFromSavedTemplate() {
             exercise_reference_id: exerciseIds[index],
             position: e.position,
           },
-          // Séries non validées, pré-remplies avec les valeurs du modèle : l'utilisateur les ajuste.
-          Array.from({ length: Math.max(1, e.default_sets ?? 1) }, () => ({
-            reps: e.default_reps,
-            weight: e.default_weight,
-            completed: false,
-          })),
+          // Séries à faire, exactement celles que l'écran d'avant séance a montrées.
+          e.planned_sets.map((set) => ({ ...set, completed: false })),
         );
       }
 
@@ -389,8 +432,6 @@ export function useStartWorkoutFromSavedTemplate() {
       return workout.id;
     },
     {
-      success: (_result, template) =>
-        courseOfTemplate(template) ? "Cours démarré ✦" : "Séance démarrée depuis le modèle 💪",
       invalidates: [ACTIVE_KEY, HYBRID_BLOCKS_KEY, GENERIC_ACTIVE_KEY],
     },
   );

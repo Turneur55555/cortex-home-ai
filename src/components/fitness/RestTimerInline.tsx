@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { restTimer, useRestTimer } from "@/hooks/useRestTimer";
@@ -36,6 +36,17 @@ export function RestTimerInline({ exerciseId }: { exerciseId: string }) {
 
   const visible = t.isActive && t.exerciseId === exerciseId;
 
+  // Le repos s'ouvre sous les séries, souvent derrière la barre du bas : on le montre.
+  const zoneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!visible) return;
+    const id = setTimeout(
+      () => zoneRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+      300,
+    );
+    return () => clearTimeout(id);
+  }, [visible]);
+
   const progress = t.totalSec > 0 ? Math.min(1, 1 - t.remaining / t.totalSec) : 0;
   const R = 26;
   const C = 2 * Math.PI * R;
@@ -61,7 +72,10 @@ export function RestTimerInline({ exerciseId }: { exerciseId: string }) {
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           className="overflow-hidden"
         >
-          <div className="mt-3 border-t border-white/10 pt-3">
+          <div
+            ref={zoneRef}
+            className="mt-3 scroll-mb-[calc(var(--bottom-nav-height,5.75rem)+1rem)] border-t border-white/10 pt-3"
+          >
             <div className="flex items-center gap-3">
               {/* Progression circulaire + temps restant */}
               <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">

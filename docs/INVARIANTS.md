@@ -135,6 +135,18 @@ Un morceau différé qui ne charge pas affiche un repli **local**, jamais l'écr
 → `src/components/shared/lazyWithPreload.ts`, `src/components/shared/DeferredPart.tsx`
 → vérifié par `components/fitness/sessionPathEager.test.ts`, `components/shared/DeferredPart.test.tsx`
 
+### 1.11 Une réponse serveur périmée n'annule jamais une écriture confirmée
+
+Une lecture serveur est une photo prise à son départ. Si la file envoie une ligne pendant que la
+réponse revient, cette réponse est périmée pour cette ligne : l'appliquer dévaliderait une série,
+effacerait une ligne neuve ou ressusciterait une ligne supprimée. `syncStatus` ne protège plus à ce
+moment-là, l'écriture est déjà `synced`. Toute lecture qui remplit le store local prend donc un
+repère **avant** de partir (`readMarker`) et le remet à `hydrateEntitiesFromServer`, qui ignore les
+lignes confirmées depuis. Un compteur, jamais une heure : aucun écart d'horloge ne le fausse.
+→ `src/lib/offline/confirmedWrites.ts`, `src/lib/offline/repository.ts` (`marker`, obligatoire dans
+le type : l'oublier ne compile pas)
+→ vérifié par `offline/staleServerRead.test.ts`
+
 ---
 
 ## 2. Séance : unicité, numérotation, clôture
@@ -190,6 +202,16 @@ saisie inexploitable → **rien n'est écrit** et le champ revient à la valeur 
 ou une valeur hors bornes partie en base devient une opération `blocked`, donc une séance retenue.
 → `src/lib/fitness/sets.ts` (`parseSetFieldInput`)
 → vérifié par `sets.test.ts`, `exerciseCard/ActiveExerciseCard.setInput.test.tsx`
+
+### 2.5 Une séance démarre aux charges de la dernière fois
+
+La plus récente des deux vérités gagne : la dernière séance terminée qui contient l'exercice, ou le
+modèle s'il a été réglé **depuis**. Les valeurs figées d'un modèle ne préparent jamais une séance à
+elles seules : elles vieillissent, et l'app enregistre alors des baisses qui n'ont pas eu lieu. Une
+charge pas notée (`null`) n'est pas « au poids du corps » (0) : c'est l'historique qui tranche. La
+liste, le planning, l'écran d'avant séance et « Commencer » lisent tous les mêmes `planned_sets`.
+→ `src/lib/fitness/startingSets.ts`, `src/hooks/useWorkoutTemplates.ts`
+→ vérifié par `startingSets.test.ts`, `offline/startingSetsOffline.test.tsx`
 
 ---
 

@@ -135,7 +135,7 @@ export function DoneSessionSheet({
           <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
             {draft.source.kind === "last-session"
               ? `Comme ta séance du ${longDayLabel(draft.source.date).toLocaleLowerCase("fr-FR")} — corrige seulement ce qui a changé.`
-              : "Pré-remplie avec ta séance sauvegardée — corrige ce qui a changé."}
+              : "Avec tes dernières charges — corrige seulement ce qui a changé."}
           </p>
 
           <ul className="mt-4 space-y-2">

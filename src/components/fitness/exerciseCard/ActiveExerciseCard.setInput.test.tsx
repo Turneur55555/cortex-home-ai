@@ -69,6 +69,7 @@ const EXERCISE: ActiveExercise = {
   weight: null,
   exercise_reference_id: null,
   position: 0,
+  created_at: "2026-09-07T08:00:00Z",
   exercise_sets: [{ id: "set-1", set_number: 1, reps: 10, weight: 80, completed: false }],
 };
 

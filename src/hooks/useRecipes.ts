@@ -11,6 +11,7 @@ import {
 } from "@/lib/nutrition/recipeImport";
 import { entityKey, getOfflineDb } from "@/lib/offline/db";
 import { getIsOnline } from "@/lib/offline/networkStatus";
+import { readMarker } from "@/lib/offline/confirmedWrites";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
@@ -71,6 +72,7 @@ export function useRecipes() {
  *  La lecture étant complète, un ingrédient supprimé sur un autre appareil l'est aussi ici. */
 async function refreshIngredients(userId: string, recipeIds: string[]): Promise<void> {
   if (!getIsOnline()) return;
+  const marker = readMarker();
   try {
     const rows = await fetchAllRowsForIds<RecipeIngredient>(
       recipeIds,
@@ -83,6 +85,7 @@ async function refreshIngredients(userId: string, recipeIds: string[]): Promise<
       { label: "recipe_ingredients" },
     );
     await hydrateEntitiesFromServer("recipe_ingredients", userId, rows, {
+      marker,
       reconcileWithin: (row) => recipeIds.includes(row.recipe_id),
     });
   } catch (error) {
@@ -186,9 +189,10 @@ interface RecipeUpdatePatch {
 export async function ensureRecipeHydrated(id: string, userId: string): Promise<void> {
   const local = await recipesRepo.get(id);
   if (local || !getIsOnline()) return;
+  const marker = readMarker();
   const { data, error } = await supabase.from("recipes").select("*").eq("id", id).single();
   if (error || !data) return;
-  await hydrateEntitiesFromServer("recipes", userId, [data as Recipe]);
+  await hydrateEntitiesFromServer("recipes", userId, [data as Recipe], { marker });
 }
 
 /** Retire tous les ingrédients d'une recette. Après un import, ils n'existent encore que sur le

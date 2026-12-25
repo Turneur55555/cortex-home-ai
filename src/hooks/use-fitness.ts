@@ -6,6 +6,7 @@ import { chunkIds, fetchAllRows, type RangeableQuery } from "@/lib/supabase/page
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { getIsOnline } from "@/lib/offline/networkStatus";
+import { readMarker } from "@/lib/offline/confirmedWrites";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { createPendingIdResolver } from "@/lib/offline/pendingOptimisticId";
 import { logActivity } from "@/lib/activity";
@@ -32,6 +33,7 @@ import {
 } from "@/lib/fitness/sessionDuration";
 import type { ClosureDecision } from "@/lib/fitness/closureReview";
 import { summarizeExerciseSetsForHistory } from "@/lib/fitness/sets";
+import { indexExerciseHistory, startingSets } from "@/lib/fitness/startingSets";
 import { workoutsServerRefreshGate } from "@/lib/offline/workoutsRefreshWindow";
 import { requestSyncFlush } from "@/lib/offline/syncFlush";
 import { groupBy } from "@/lib/groupBy";
@@ -194,6 +196,9 @@ async function fetchChildRows<T>(
  *  réseau : c'est elle qui empêche la fenêtre de se refermer sur une donnée
  *  qui n'a jamais été lue. */
 async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
+  // Repère pris avant la PREMIÈRE lecture, valable pour les quatre : une série validée pendant
+  // l'aller-retour ne doit pas redevenir « à faire » (cf. `lib/offline/confirmedWrites.ts`).
+  const marker = readMarker();
   const {
     data: workouts,
     error,
@@ -232,7 +237,7 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
     "workouts",
     userId,
     workoutRows,
-    workoutsAreComplete ? { reconcileWithin: () => true } : undefined,
+    { marker, ...(workoutsAreComplete && { reconcileWithin: () => true }) },
   );
 
   // Périmètre des enfants : les séances hydratées PLUS celles qu'on vient de
@@ -255,9 +260,12 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
     "exercises",
     userId,
     exercises.rows,
-    exercises.complete
-      ? { reconcileWithin: (row) => parentWorkoutIds.has(row.workout_id) }
-      : undefined,
+    {
+      marker,
+      ...(exercises.complete && {
+        reconcileWithin: (row: ExerciseRow) => parentWorkoutIds.has(row.workout_id),
+      }),
+    },
   );
 
   // Même raisonnement d'un cran plus bas : `exercise_sets` ne porte pas de
@@ -283,9 +291,13 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
     // Les séries ne sont réconciliables que si LES DEUX niveaux au-dessus
     // sont prouvés complets : un exercice manquant faute de lecture
     // complète sortirait ses séries du périmètre sans qu'on puisse conclure.
-    sets.complete && exercises.complete
-      ? { reconcileWithin: (row) => parentExerciseIds.has(row.exercise_id) }
-      : undefined,
+    {
+      marker,
+      ...(sets.complete &&
+        exercises.complete && {
+          reconcileWithin: (row: ExerciseSetRow) => parentExerciseIds.has(row.exercise_id),
+        }),
+    },
   );
 
   const segments = await fetchChildRows<WorkoutSegmentRow>(parentWorkoutIds, (ids) =>
@@ -296,14 +308,12 @@ async function fetchWorkoutsIntoLocalStore(userId: string): Promise<void> {
       .in("workout_id", ids)
       .order("id"),
   );
-  await hydrateEntitiesFromServer<WorkoutSegmentRow>(
-    "workout_segments",
-    userId,
-    segments.rows,
-    segments.complete
-      ? { reconcileWithin: (row) => parentWorkoutIds.has(row.workout_id) }
-      : undefined,
-  );
+  await hydrateEntitiesFromServer<WorkoutSegmentRow>("workout_segments", userId, segments.rows, {
+    marker,
+    ...(segments.complete && {
+      reconcileWithin: (row: WorkoutSegmentRow) => parentWorkoutIds.has(row.workout_id),
+    }),
+  });
 }
 
 /** Contrainte "une seule séance active" (migration
@@ -497,6 +507,37 @@ export function refreshAfterCompletion(
 const WORKOUTS_KEY = ["fitness", "workouts"] as const;
 export const ACTIVE_KEY = ["fitness", "active_workout"] as const;
 
+/** Nombre de séances affichées par `useWorkouts`. */
+const WORKOUTS_SHOWN = 60;
+
+/** Les séances du store local avec leurs exercices et leurs séries, la plus récente d'abord. */
+export async function readWorkoutHistory(userId: string, limit?: number) {
+  const [workouts, exercises, sets] = await Promise.all([
+    workoutsRepo.list(userId),
+    exercisesRepo.list(userId),
+    exerciseSetsRepo.list(userId),
+  ]);
+  const setsByExercise = groupBy(sets, (row) => row.exercise_id);
+  const exercisesByWorkout = groupBy(exercises, (row) => row.workout_id);
+  return [...workouts]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, limit)
+    .map((w) => ({
+      ...w,
+      exercises: (exercisesByWorkout.get(w.id) ?? []).map((ex) => ({
+        ...ex,
+        exercise_sets: (setsByExercise.get(ex.id) ?? []).map((s) => ({
+          id: s.id,
+          set_number: s.set_number,
+          reps: s.reps,
+          weight: s.weight,
+          completed: s.completed,
+          rest_seconds: s.rest_seconds,
+        })),
+      })),
+    }));
+}
+
 export function useWorkouts() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -515,30 +556,7 @@ export function useWorkouts() {
     queryFn: async () => {
       if (!userId) return [];
       await refreshWorkoutsFromServer(userId);
-      const [workouts, exercises, sets] = await Promise.all([
-        workoutsRepo.list(userId),
-        exercisesRepo.list(userId),
-        exerciseSetsRepo.list(userId),
-      ]);
-      const setsByExercise = groupBy(sets, (row) => row.exercise_id);
-      const exercisesByWorkout = groupBy(exercises, (row) => row.workout_id);
-      return [...workouts]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .slice(0, 60)
-        .map((w) => ({
-          ...w,
-          exercises: (exercisesByWorkout.get(w.id) ?? []).map((ex) => ({
-            ...ex,
-            exercise_sets: (setsByExercise.get(ex.id) ?? []).map((s) => ({
-              id: s.id,
-              set_number: s.set_number,
-              reps: s.reps,
-              weight: s.weight,
-              completed: s.completed,
-              rest_seconds: s.rest_seconds,
-            })),
-          })),
-        }));
+      return readWorkoutHistory(userId, WORKOUTS_SHOWN);
     },
   });
 }
@@ -837,6 +855,7 @@ export type ActiveExercise = {
   /** Réordonnancement manuel (drag-and-drop) — voir useReorderActiveExercises.
    *  Migration `20260819090000_exercises_manual_reorder_position.sql`. */
   position: number;
+  created_at: string;
   exercise_sets: ActiveSet[];
 };
 
@@ -858,6 +877,7 @@ function toActiveExercise(ex: ExerciseRow, sets: ExerciseSetRow[]): ActiveExerci
     weight: ex.weight ?? null,
     exercise_reference_id: ex.exercise_reference_id ?? null,
     position: ex.position ?? 0,
+    created_at: ex.created_at,
     exercise_sets: [...sets]
       .sort((a, b) => a.set_number - b.set_number)
       .map((s) => ({
@@ -1365,26 +1385,37 @@ export function useStartWorkoutFromTemplate() {
         );
       }
     },
-    { success: "Séance relancée — bonnes séries 💪", invalidates: [ACTIVE_KEY] },
+    { invalidates: [ACTIVE_KEY] },
   );
 }
 
-/** Ajoute un exercice (vide) à la séance active. */
+/** Ajoute un exercice à la séance active, avec ses séries de la dernière fois (à faire), ou une
+ *  série vide s'il n'a jamais été fait (`lib/fitness/startingSets.ts`). */
 export function useAddExerciseToActiveWorkout() {
   const qc = useQueryClient();
   return useUserMutation(
     async (userId, { workoutId, name }: { workoutId: string; name: string }) => {
       const exerciseReferenceId = await tryResolveExerciseId("muscu", name);
       const cached = qc.getQueryData<ActiveWorkout | null>(ACTIVE_KEY);
-      await createExerciseWithSets(userId, {
-        workout_id: workoutId,
-        name,
-        exercise_reference_id: exerciseReferenceId,
-        position:
-          cached?.id === workoutId
-            ? Math.max(-1, ...cached.exercises.map((e) => e.position)) + 1
-            : await nextExercisePosition(userId, workoutId),
+      const known = startingSets({
+        exercise: { name, exercise_reference_id: exerciseReferenceId },
+        sessionName: cached?.id === workoutId ? cached.name : "",
+        history: indexExerciseHistory(await readWorkoutHistory(userId)),
       });
+      const sets = known.length > 0 ? known : [{ reps: null, weight: null }];
+      await createExerciseWithSets(
+        userId,
+        {
+          workout_id: workoutId,
+          name,
+          exercise_reference_id: exerciseReferenceId,
+          position:
+            cached?.id === workoutId
+              ? Math.max(-1, ...cached.exercises.map((e) => e.position)) + 1
+              : await nextExercisePosition(userId, workoutId),
+        },
+        sets.map((set) => ({ ...set, completed: false })),
+      );
     },
     { invalidates: [ACTIVE_KEY] },
   );

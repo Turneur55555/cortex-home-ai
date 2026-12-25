@@ -300,3 +300,53 @@ describe("useRestTimer — cycle de vie du timer module-level (MAJ-09)", () => {
     expect(clearIntervalSpy.mock.calls.length).toBeGreaterThan(0);
   });
 });
+
+describe("useRestTimer — prolonger, et retenir la durée d'un exercice (Pilote, 25/12/2026)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.localStorage.clear();
+    (window as unknown as { AudioContext: typeof FakeAudioContext }).AudioContext =
+      FakeAudioContext;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.localStorage.clear();
+  });
+
+  const savedState = () => JSON.parse(window.localStorage.getItem("rest-timer:state:v1") ?? "{}");
+
+  it("« + 15 s » rallonge le repos en cours sans changer la durée retenue", async () => {
+    const { restTimer } = await freshRestTimer();
+    restTimer.startForExercise("ligne-1", undefined, "id:tirage");
+    const before = savedState().endAt;
+    restTimer.extend(15);
+    expect(savedState()).toMatchObject({ endAt: before + 15_000, totalSec: 75 });
+    restTimer.stop();
+    restTimer.startForExercise("ligne-1", undefined, "id:tirage");
+    expect(savedState().totalSec).toBe(60);
+    restTimer.stop();
+  });
+
+  it("« + 15 s » en pause rallonge le temps restant, et ne fait rien sans repos", async () => {
+    const { restTimer } = await freshRestTimer();
+    restTimer.extend(15);
+    expect(savedState().endAt ?? null).toBeNull();
+    restTimer.start(60, "ligne-1");
+    restTimer.pause();
+    restTimer.extend(15);
+    expect(savedState()).toMatchObject({ pausedRemaining: 75, totalSec: 75 });
+    restTimer.stop();
+  });
+
+  it("une durée choisie est retrouvée à la séance suivante, où la ligne a un nouvel id", async () => {
+    const { restTimer } = await freshRestTimer();
+    restTimer.startForExercise("ligne-lundi", undefined, "id:tirage");
+    restTimer.start(90, "ligne-lundi"); // préréglage touché dans la carte : même exercice
+    restTimer.stop();
+    restTimer.startForExercise("ligne-jeudi", undefined, "id:tirage");
+    expect(savedState().totalSec).toBe(90);
+    restTimer.startForExercise("autre", undefined, "id:face-pull");
+    expect(savedState().totalSec).toBe(60);
+    restTimer.stop();
+  });
+});

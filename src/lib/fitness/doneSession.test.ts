@@ -171,8 +171,41 @@ describe("lastSameNamedWorkout", () => {
 describe("buildDoneSessionDraft — pré-remplir, jamais inventer", () => {
   const target = { date: TODAY, name: "Dos", templateId: "tpl-dos" };
 
-  it("priorité à la dernière séance du même nom : ses vraies séries, dans l'ordre", () => {
-    const draft = buildDoneSessionDraft({ target, workouts: [DOS_26], template: TEMPLATE });
+  it("priorité à la séance prévue, à ses charges du jour et dans son ordre", () => {
+    // Production 21/12/2026 : le tirage était passé à 80 kg le jeudi ; reprendre le lundi d'avant
+    // ramenait 75 kg, et une baisse qui n'a jamais eu lieu.
+    const template: SourceTemplate = {
+      ...TEMPLATE,
+      exercises: TEMPLATE.exercises.map((exercise) =>
+        exercise.name === "Tirage poitrine"
+          ? {
+              ...exercise,
+              exercise_reference_id: "ref-tirage",
+              planned_sets: [
+                { reps: 10, weight: 80 },
+                { reps: 10, weight: 80 },
+              ],
+            }
+          : exercise,
+      ),
+    };
+    const draft = buildDoneSessionDraft({ target, workouts: [DOS_26], template });
+    expect(draft?.source).toEqual({ kind: "template" });
+    expect(draft?.exercises.map((e) => [e.name, e.exerciseReferenceId, e.sets])).toEqual([
+      [
+        "Tirage poitrine",
+        "ref-tirage",
+        [
+          { reps: "10", weight: "80" },
+          { reps: "10", weight: "80" },
+        ],
+      ],
+      ["Rowing barre", null, Array.from({ length: 3 }, () => ({ reps: "10", weight: "50" }))],
+    ]);
+  });
+
+  it("sans modèle : la dernière séance du même nom, ses vraies séries, dans l'ordre", () => {
+    const draft = buildDoneSessionDraft({ target, workouts: [DOS_26], template: null });
     expect(draft?.source).toEqual({ kind: "last-session", date: "2026-10-26" });
     expect(draft?.exercises.map((e) => [e.name, e.sets.length, e.included])).toEqual([
       ["Tirage poitrine", 3, true],
@@ -246,7 +279,7 @@ describe("defaultDoneSessionDuration — une proposition tirée d'un fait", () =
     const express = workout("2026-10-26", "Dos", [], { duration_minutes: 1 });
     expect(defaultDoneSessionDuration([express, live], "Dos", TODAY)).toEqual({
       minutes: 50,
-      from: { kind: "same-name" },
+      from: { kind: "same-name", date: "2026-10-22" },
     });
   });
 
@@ -255,7 +288,7 @@ describe("defaultDoneSessionDuration — une proposition tirée d'un fait", () =
     const stuck = workout("2026-10-27", "Dos", [], { duration_minutes: 600 });
     expect(defaultDoneSessionDuration([pecs, stuck], "Dos", TODAY)).toEqual({
       minutes: 40,
-      from: { kind: "last-session" },
+      from: { kind: "last-session", date: "2026-10-28" },
     });
   });
 

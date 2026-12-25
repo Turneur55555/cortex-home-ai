@@ -155,6 +155,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 // Imports après le mock (obligatoire avec vi.mock hoisté).
 import { resetOfflineDbForTests } from "./db";
+import { readMarker } from "./confirmedWrites";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "./repository";
 import { listAllOperations } from "./syncQueue";
 import { listConflicts, processSyncQueue, REQUEST_TIMEOUT_MS } from "./syncEngine";
@@ -223,7 +224,7 @@ async function seedServerExercises(count: number): Promise<ExerciseRow[]> {
     serverRows.set(row.id, row);
     rows.push(row);
   }
-  await hydrateEntitiesFromServer("exercises", USER, rows);
+  await hydrateEntitiesFromServer("exercises", USER, rows, { marker: readMarker() });
   return rows;
 }
 

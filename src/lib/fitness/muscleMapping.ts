@@ -51,6 +51,7 @@ const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
     pattern: "tirage|rowing|row|pull.?down|lat.?pull|traction|chin.?up|pull.?up",
     muscles: ["dos", "biceps"],
   },
+  { pattern: "pull.?over", muscles: ["dos"] },
   { pattern: "deadlift|soulevé.?de.?terre", muscles: ["dos", "lombaires", "fessiers", "ischio"] },
 
   // Épaules
@@ -62,11 +63,17 @@ const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
   { pattern: "élévation.?frontale|front.?raise", muscles: ["epaules"] },
   { pattern: "oiseau|face.?pull|rear.?delt|reverse.?fly", muscles: ["epaules", "trapeze"] },
   { pattern: "shrug|haussement", muscles: ["trapeze"] },
+  // Avant « rotation » (obliques) : la coiffe des rotateurs n'est pas un exercice d'abdominaux.
+  { pattern: "rotation.*épaule", muscles: ["epaules"] },
 
-  // Bras
+  // Bras — les curls qui ne sont pas des biceps d'abord : la première règle qui répond l'emporte.
+  { pattern: "wrist|poignet|avant.?bras|forearm", muscles: ["avant-bras"] },
+  { pattern: "leg.?curl", muscles: ["ischio"] },
   { pattern: "curl|bicep|boucle", muscles: ["biceps", "avant-bras"] },
-  { pattern: "extension.?triceps?|skull.?crush|kick.?back|dips?", muscles: ["triceps"] },
-  { pattern: "wrist.?curl|avant.?bras|forearm", muscles: ["avant-bras"] },
+  {
+    pattern: "extension.?triceps?|push.?down|skull.?crush|kick.?back|dips?",
+    muscles: ["triceps"],
+  },
 
   // Jambes
   {
@@ -74,7 +81,7 @@ const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
     muscles: ["quadriceps", "fessiers"],
   },
   { pattern: "leg.?extension|extension.?jambe", muscles: ["quadriceps"] },
-  { pattern: "leg.?curl|ischio|hamstring", muscles: ["ischio"] },
+  { pattern: "ischio|hamstring", muscles: ["ischio"] },
   { pattern: "hip.?thrust|pont.?fessier|glute", muscles: ["fessiers"] },
   { pattern: "mollet|calf|raise.*mollet", muscles: ["mollets"] },
 

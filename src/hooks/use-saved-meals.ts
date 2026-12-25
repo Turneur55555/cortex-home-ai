@@ -4,6 +4,7 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import type { Tables, Json } from "@/integrations/supabase/types";
 import { getIsOnline } from "@/lib/offline/networkStatus";
+import { readMarker } from "@/lib/offline/confirmedWrites";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 
@@ -89,6 +90,7 @@ export function useSavedMeals() {
       if (!userId) return [];
 
       if (getIsOnline()) {
+        const marker = readMarker();
         try {
           const { data, error } = await supabase
             .from("saved_meals")
@@ -101,7 +103,9 @@ export function useSavedMeals() {
             const rows = (data as Array<SavedMeal & { saved_meal_items?: unknown }>).map(
               ({ saved_meal_items: _items, ...rest }) => rest,
             );
-            await hydrateEntitiesFromServer("saved_meals", userId, rows as SavedMealRow[]);
+            await hydrateEntitiesFromServer("saved_meals", userId, rows as SavedMealRow[], {
+              marker,
+            });
             return data as SavedMeal[];
           }
         } catch {
