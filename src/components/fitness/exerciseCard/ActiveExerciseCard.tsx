@@ -28,9 +28,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDown,
   ArrowRight,
-  ArrowUp,
   BarChart3,
   Check,
   ChevronDown,
@@ -38,7 +36,6 @@ import {
   ChevronUp,
   History,
   Loader2,
-  Minus,
   Plus,
   RotateCcw,
   Repeat,
@@ -73,11 +70,12 @@ import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import {
   bestMetricValue,
+  lastSessionInstances,
   primaryColumnsForInstances,
   SEGMENT_METRIC_CONFIG,
   type LabelGroup,
 } from "@/lib/fitness/segmentStats";
-import { useDisciplineSegmentHistory } from "@/hooks/useDisciplineSegmentHistory";
+import { useDisciplineSegmentHistory } from "@/hooks/useSegmentHistory";
 import {
   ActiveSegmentCard,
   inputUnit,
@@ -91,12 +89,15 @@ import { GhostDuelStrip } from "@/components/fitness/exerciseCard/GhostDuelStrip
 import {
   ExerciseCardConfirmDelete,
   ExerciseCardContainer,
+  ExerciseCardDoneButton,
   ExerciseCardHeader,
   ExerciseCardIconButton,
   ExerciseCardPillButton,
+  ExerciseCardRowDelete,
   ExerciseCardSetIndex,
   ExerciseCardSetRow,
   ExerciseCardStatField,
+  ExerciseCardTrend,
   ExercisePhotoTile,
 } from "./ExerciseCardPrimitives";
 
@@ -171,14 +172,6 @@ function compareToLast(
   if (cr > lr) return "up";
   if (cr < lr) return "down";
   return "equal";
-}
-
-function TrendIcon({ trend }: { trend: "up" | "down" | "equal" | null }) {
-  if (!trend) return null;
-  if (trend === "up") return <ArrowUp className="h-3 w-3 text-success" aria-label="Progression" />;
-  if (trend === "down")
-    return <ArrowDown className="h-3 w-3 text-destructive" aria-label="Régression" />;
-  return <Minus className="h-3 w-3 text-muted-foreground/50" aria-label="Identique" />;
 }
 
 /**
@@ -259,27 +252,11 @@ function SetRow({
 
   if (confirmDel) {
     return (
-      <li className="flex items-center justify-between gap-2 rounded-2xl bg-destructive/10 px-4 py-3 animate-in fade-in zoom-in-95 duration-150">
-        <span className="text-xs font-medium text-muted-foreground">
-          Supprimer la série {index} ?
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setConfirmDel(false)}
-            className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground"
-          >
-            Non
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="rounded-lg bg-destructive/20 px-2.5 py-1 text-xs font-bold text-destructive"
-          >
-            Oui
-          </button>
-        </div>
-      </li>
+      <ExerciseCardRowDelete
+        question={`Supprimer la série ${index} ?`}
+        onCancel={() => setConfirmDel(false)}
+        onConfirm={onDelete}
+      />
     );
   }
 
@@ -301,11 +278,7 @@ function SetRow({
             {Math.round(liveE1RM)}¹
           </span>
         )}
-        {trend && (
-          <span className="absolute -right-1 -top-1 rounded-full bg-background p-px">
-            <TrendIcon trend={trend} />
-          </span>
-        )}
+        <ExerciseCardTrend trend={trend} />
       </ExerciseCardSetIndex>
 
       <ExerciseCardStatField
@@ -327,21 +300,11 @@ function SetRow({
         ariaLabel={`Répétitions de la série ${index}`}
       />
 
-      <button
-        type="button"
-        onClick={() => onToggleDone(!done)}
-        aria-label={done ? "Série validée" : "Valider la série"}
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-90 ${
-          done
-            ? "bg-success text-success-foreground shadow-[0_0_0_4px_rgba(34,197,94,0.12)]"
-            : "bg-white/[0.06] text-muted-foreground/40 hover:text-muted-foreground"
-        }`}
-      >
-        <Check
-          className={`h-5 w-5 transition-transform duration-200 ${done ? "scale-100" : "scale-90"}`}
-          strokeWidth={done ? 3 : 2.5}
-        />
-      </button>
+      <ExerciseCardDoneButton
+        done={done}
+        label={done ? "Série validée" : "Valider la série"}
+        onToggle={() => onToggleDone(!done)}
+      />
 
       <button
         type="button"
@@ -734,30 +697,15 @@ function GenericExerciseCard({
   // Alimente le badge "Dernière fois", les placeholders/tendances des
   // lignes, et "Reprendre les valeurs précédentes" — pendant exact de
   // `lastSession` côté musculation, dans le vocabulaire de la discipline.
-  const lastSession = useMemo(() => {
-    const insts = historyInstances ?? [];
-    if (insts.length === 0) return null;
-    const byWorkout = new Map<string, { date: string; reps: typeof insts }>();
-    for (const inst of insts) {
-      const entry = byWorkout.get(inst.workoutId);
-      if (entry) entry.reps.push(inst);
-      else byWorkout.set(inst.workoutId, { date: inst.date, reps: [inst] });
-    }
-    let latest: { date: string; reps: typeof insts } | null = null;
-    for (const entry of byWorkout.values()) {
-      if (!latest || entry.date > latest.date) latest = entry;
-    }
-    return latest;
-  }, [historyInstances]);
+  const lastReps = useMemo(() => lastSessionInstances(historyInstances ?? []), [historyInstances]);
 
   const lastSummary = useMemo(() => {
-    if (!lastSession) return null;
-    const cols = primaryColumnsForInstances(lastSession.reps).slice(0, 2);
+    const cols = primaryColumnsForInstances(lastReps).slice(0, 2);
     const parts = cols
-      .map((col) => bestMetricValue(lastSession.reps, col.key)?.formatted)
+      .map((col) => bestMetricValue(lastReps, col.key)?.formatted)
       .filter((f): f is string => !!f);
-    return parts.length > 0 ? parts.join(" · ") : null;
-  }, [lastSession]);
+    return parts.join(" · ") || null;
+  }, [lastReps]);
 
   const isBusy = addSegment.isPending || updateSegment.isPending;
 
@@ -769,7 +717,7 @@ function GenericExerciseCard({
     // nouveau kilomètre", lot V4.1), sinon la répétition suivante de la
     // dernière séance passée, sinon champs vides — jamais inventé.
     const currentLast = group.instances[group.instances.length - 1];
-    const ref = lastSession?.reps[group.instances.length];
+    const ref = lastReps[group.instances.length];
     addSegment.mutate({
       workoutId,
       label: group.displayLabel,
@@ -789,18 +737,17 @@ function GenericExerciseCard({
   // recopie rang par rang les métriques de la dernière séance, crée les
   // répétitions manquantes. Mutations existantes uniquement.
   const handleRestoreLastSession = async () => {
-    if (isBusy || !lastSession) return;
-    const refs = lastSession.reps;
+    if (isBusy) return;
     group.instances.forEach((segment, i) => {
-      const ref = refs[i];
+      const ref = lastReps[i];
       if (!ref) return;
       updateSegment.mutate({ id: segment.id, metrics: { ...ref.metrics }, cacheKey });
     });
-    for (let i = group.instances.length; i < refs.length; i++) {
+    for (let i = group.instances.length; i < lastReps.length; i++) {
       await addSegment.mutateAsync({
         workoutId,
         label: group.displayLabel,
-        metrics: { ...refs[i].metrics },
+        metrics: { ...lastReps[i].metrics },
         position: nextPosition + (i - group.instances.length),
         discipline,
         cacheKey,
@@ -938,7 +885,7 @@ function GenericExerciseCard({
 
       {!collapsed && (
         <div className="mt-3 animate-in fade-in slide-in-from-top-1 duration-200">
-          {lastSession && lastSession.reps.length > 0 && (
+          {lastReps.length > 0 && (
             <button
               type="button"
               onClick={handleRestoreLastSession}
@@ -953,7 +900,7 @@ function GenericExerciseCard({
           {kmJourneyFlavor ? (
             <KmJourneyBody
               instances={group.instances}
-              lastReps={lastSession?.reps ?? []}
+              lastReps={lastReps}
               knownKeys={knownKeys}
               flavor={kmJourneyFlavor}
               onUpdateRep={handleUpdateRep}
@@ -986,7 +933,7 @@ function GenericExerciseCard({
                     segment={segment}
                     knownKeys={knownKeys}
                     index={i + 1}
-                    lastRepMetrics={lastSession?.reps[i]?.metrics ?? null}
+                    lastRepMetrics={lastReps[i]?.metrics ?? null}
                     isFirst={i === 0}
                     isLast={i === group.instances.length - 1}
                     onUpdate={(fields) => handleUpdateRep(segment, fields)}

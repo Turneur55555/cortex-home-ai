@@ -48,15 +48,7 @@ export interface SegmentInstance {
   label: string;
   metrics: Record<string, number | string>;
   completed: boolean;
-  /**
-   * Identité métier stable (Phase 3, Étape 4) — présente uniquement pour les
-   * sources capables de la fournir (`workout_segments.exercise_id`, voir
-   * useSegmentHistory.ts). Absente (undefined) pour les sources qui n'ont
-   * pas encore cette colonne (`workouts.metadata.segments`, voir
-   * useDisciplineSegmentHistory.ts — limitation connue, non résolue à cette
-   * étape). Champ additif, purement interne à la sélection par identité ;
-   * n'est pas utilisé par `computeSegmentStats`/`groupByExerciseLabel`.
-   */
+  /** Exercice du catalogue, quand il est connu ; sert à regrouper les occurrences (useSegmentHistory). */
   exerciseId?: string | null;
 }
 
@@ -299,6 +291,15 @@ export function groupByExerciseLabel<T extends { label: string }>(items: T[]): L
     const instances = byKey.get(key)!;
     return { key, displayLabel: segmentBaseLabel(instances[0].label), instances };
   });
+}
+
+/** Répétitions de la séance la plus récente. */
+export function lastSessionInstances(instances: SegmentInstance[]): SegmentInstance[] {
+  const last = instances.reduce<SegmentInstance | null>(
+    (latest, i) => (!latest || i.date > latest.date ? i : latest),
+    null,
+  );
+  return instances.filter((i) => i.workoutId === last?.workoutId);
 }
 
 export interface PrimaryColumn {

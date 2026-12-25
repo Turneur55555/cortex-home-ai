@@ -48,7 +48,7 @@ vi.mock("@/hooks/useGenericActiveSession", () => ({
   useReorderGenericSegment: emptyMutation,
   useUpdateGenericSegment: emptyMutation,
 }));
-vi.mock("@/hooks/useDisciplineSegmentHistory", () => ({
+vi.mock("@/hooks/useSegmentHistory", () => ({
   useDisciplineSegmentHistory: () => ({ data: undefined }),
 }));
 vi.mock("@/hooks/useRestTimer", () => ({

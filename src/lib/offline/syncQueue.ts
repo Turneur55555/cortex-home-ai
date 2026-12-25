@@ -249,46 +249,33 @@ const AWAITED_CREATE_STATUSES = new Set<SyncOpStatus>(["pending", "failed", "syn
  * infinie MAJ-01. Le moteur traite alors le cas comme ce qu'il est — un
  * conflit `server_row_deleted` à arbitrer.
  */
-export async function findAwaitedCreateForRecord(
-  userId: string,
-  table: string,
-  recordLocalId: string,
-): Promise<SyncOperation | undefined> {
-  const db = await getOfflineDb();
-  // MIN-01 (audit du 04/09/2026, chantier 6) — scopé par utilisateur comme le
-  // reste du module (`by-user`) : un `getAll` non scopé balaierait la file
-  // COMPLÈTE, celle de tous les utilisateurs ayant jamais utilisé cet
-  // appareil, avant de filtrer par `table`/`recordLocalId`. Sans effet
-  // observable en pratique (`recordLocalId` est un UUID v4 aléatoire, une
-  // collision entre deux comptes est infinitésimale), mais c'est un balayage
-  // hors périmètre que rien ne justifie — corrigé au même titre que
-  // `listPendingOperations`/`listAllOperations`, déjà scopées.
-  const all = await db.getAllFromIndex("syncQueue", "by-user", IDBKeyRange.only(userId));
-  return all.find(
-    (op) =>
-      op.table === table &&
-      op.recordLocalId === recordLocalId &&
-      op.opType === "create" &&
-      AWAITED_CREATE_STATUSES.has(op.status),
-  );
+export function findAwaitedCreateForRecord(userId: string, table: string, recordLocalId: string) {
+  return findCreate(userId, table, recordLocalId, AWAITED_CREATE_STATUSES);
 }
 
-export async function findPendingCreateForRecord(
+/** `blocked` compris : la ligne n'existe toujours pas côté serveur. */
+const MERGEABLE_CREATE_STATUSES = new Set<SyncOpStatus>(["pending", "failed", "blocked"]);
+
+/** `create` encore en file, dans lequel fusionner un `update` ou un `delete`. */
+export function findPendingCreateForRecord(userId: string, table: string, recordLocalId: string) {
+  return findCreate(userId, table, recordLocalId, MERGEABLE_CREATE_STATUSES);
+}
+
+async function findCreate(
   userId: string,
   table: string,
   recordLocalId: string,
+  statuses: ReadonlySet<SyncOpStatus>,
 ): Promise<SyncOperation | undefined> {
   const db = await getOfflineDb();
-  // MIN-01 — voir `findAwaitedCreateForRecord` juste au-dessus.
+  // MIN-01 — index `by-user` : la file contient celle de tous les comptes de l'appareil.
   const all = await db.getAllFromIndex("syncQueue", "by-user", IDBKeyRange.only(userId));
   return all.find(
     (op) =>
       op.table === table &&
       op.recordLocalId === recordLocalId &&
       op.opType === "create" &&
-      // `blocked` compris : la ligne n'existe toujours pas côté serveur, un
-      // `update`/`delete` séparé référencerait un id inconnu du serveur.
-      (op.status === "pending" || op.status === "failed" || op.status === "blocked"),
+      statuses.has(op.status),
   );
 }
 

@@ -43,7 +43,7 @@ import {
   type LabelGroup,
   type PrimaryColumn,
 } from "@/lib/fitness/segmentStats";
-import { useDisciplineSegmentHistory } from "@/hooks/useDisciplineSegmentHistory";
+import { useDisciplineSegmentHistory } from "@/hooks/useSegmentHistory";
 import { SessionStatChip } from "./SessionStatChip";
 import { SegmentAnalysisSheet } from "./SegmentAnalysisSheet";
 import { SessionRecordsBlock, type SessionRecordEntry } from "./SessionRecordsBlock";

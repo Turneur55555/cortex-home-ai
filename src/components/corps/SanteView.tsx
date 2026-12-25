@@ -365,23 +365,23 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
       measurementCount: adaptiveTdee.weight.measurementCount,
     });
 
-  const macroStrategy = computeMacroStrategy({
-    calories: calorieGoal,
-    bodyWeightKg: weight,
-    goal: strategyGoal,
-    lockedProteinsG: proteinLocked ? (nutritionGoals?.proteins ?? null) : null,
-    lockedCarbsG: carbsLocked ? (nutritionGoals?.carbs ?? null) : null,
-    lockedFatsG: fatLocked ? (nutritionGoals?.fats ?? null) : null,
-    proteinTargetOverrideG: rawLeanMassProteinTargetG,
-  });
-  const macroComparison = compareMacros(
-    {
-      proteins: nutritionGoals?.proteins ?? null,
-      carbs: nutritionGoals?.carbs ?? null,
-      fats: nutritionGoals?.fats ?? null,
-    },
-    macroStrategy,
-  );
+  const currentMacros = {
+    proteins: nutritionGoals?.proteins ?? null,
+    carbs: nutritionGoals?.carbs ?? null,
+    fats: nutritionGoals?.fats ?? null,
+  };
+  const macroStrategyFor = (calories: number | null, proteinTargetOverrideG: number | null) =>
+    computeMacroStrategy({
+      calories,
+      bodyWeightKg: weight,
+      goal: strategyGoal,
+      lockedProteinsG: proteinLocked ? currentMacros.proteins : null,
+      lockedCarbsG: carbsLocked ? currentMacros.carbs : null,
+      lockedFatsG: fatLocked ? currentMacros.fats : null,
+      proteinTargetOverrideG,
+    });
+  const macroStrategy = macroStrategyFor(calorieGoal, rawLeanMassProteinTargetG);
+  const macroComparison = compareMacros(currentMacros, macroStrategy);
 
   const autoAdjustment = evaluateAutoCalorieAdjustment({
     mode: strategyMode,
@@ -396,47 +396,31 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
     autoAdjustment.eligible &&
     autoAdjustment.proposedCalories != null;
 
-  // Recommandation macros À LA calorie PROPOSÉE par l'ajustement
-  // automatique calorique (utile uniquement si les deux modes sont
-  // automatiques ensemble — §21/§22 du brief Phase 5B, atomicité
-  // calories+macros dans la même RPC). Override AUTOMATIQUE (clampé/
-  // conditionné), jamais le brut réservé au manuel.
-  const macroStrategyAtProposedCalories = computeMacroStrategy({
-    calories: calorieAutoEligible ? autoAdjustment.proposedCalories : calorieGoal,
-    bodyWeightKg: weight,
-    goal: strategyGoal,
-    lockedProteinsG: proteinLocked ? (nutritionGoals?.proteins ?? null) : null,
-    lockedCarbsG: carbsLocked ? (nutritionGoals?.carbs ?? null) : null,
-    lockedFatsG: fatLocked ? (nutritionGoals?.fats ?? null) : null,
-    proteinTargetOverrideG: autoLeanMassProteinTargetG,
-  });
-  // Macros automatique SEUL (calories inchangées) — même override
-  // automatique que ci-dessus, distinct de `macroStrategy` (qui sert
-  // l'affichage/manuel et peut inclure une estimation photo non éligible
-  // à l'automatique).
-  const macroStrategyForAutoAtCurrentCalories = computeMacroStrategy({
-    calories: calorieGoal,
-    bodyWeightKg: weight,
-    goal: strategyGoal,
-    lockedProteinsG: proteinLocked ? (nutritionGoals?.proteins ?? null) : null,
-    lockedCarbsG: carbsLocked ? (nutritionGoals?.carbs ?? null) : null,
-    lockedFatsG: fatLocked ? (nutritionGoals?.fats ?? null) : null,
-    proteinTargetOverrideG: autoLeanMassProteinTargetG,
-  });
-  const autoMacroAdjustmentAtCurrentCalories = evaluateAutoMacroAdjustment({
-    mode: macroStrategyMode,
-    recommended: macroStrategyForAutoAtCurrentCalories,
-    currentProteinsG: nutritionGoals?.proteins ?? null,
-    currentCarbsG: nutritionGoals?.carbs ?? null,
-    currentFatsG: nutritionGoals?.fats ?? null,
-  });
-  const autoMacroAdjustmentAtProposedCalories = evaluateAutoMacroAdjustment({
-    mode: macroStrategyMode,
-    recommended: macroStrategyAtProposedCalories,
-    currentProteinsG: nutritionGoals?.proteins ?? null,
-    currentCarbsG: nutritionGoals?.carbs ?? null,
-    currentFatsG: nutritionGoals?.fats ?? null,
-  });
+  // Macros en automatique : à calories inchangées, et aux calories que l'ajustement automatique
+  // propose (§21/§22 du brief Phase 5B, calories et macros dans la même RPC). La cible de protéines
+  // automatique est plafonnée, à la différence de celle de `macroStrategy`, réservée au manuel.
+  const autoMacroAdjustmentFor = (recommended: ReturnType<typeof computeMacroStrategy>) =>
+    evaluateAutoMacroAdjustment({
+      mode: macroStrategyMode,
+      recommended,
+      currentProteinsG: currentMacros.proteins,
+      currentCarbsG: currentMacros.carbs,
+      currentFatsG: currentMacros.fats,
+    });
+  const macroStrategyForAutoAtCurrentCalories = macroStrategyFor(
+    calorieGoal,
+    autoLeanMassProteinTargetG,
+  );
+  const macroStrategyAtProposedCalories = macroStrategyFor(
+    calorieAutoEligible ? autoAdjustment.proposedCalories : calorieGoal,
+    autoLeanMassProteinTargetG,
+  );
+  const autoMacroAdjustmentAtCurrentCalories = autoMacroAdjustmentFor(
+    macroStrategyForAutoAtCurrentCalories,
+  );
+  const autoMacroAdjustmentAtProposedCalories = autoMacroAdjustmentFor(
+    macroStrategyAtProposedCalories,
+  );
 
   // Évaluation à un moment concret (chargement de la page) — pas de faux
   // scheduler d'arrière-plan (Cortex est une PWA, voir calorieStrategy.ts).
@@ -629,34 +613,36 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
   // existants, jamais un recalcul, jamais un dump Supabase brut, jamais de
   // donnée personnelle (§3/§8/§22 du brief).
   const nutritionHealthContext = buildNutritionHealthAnalysisContext({
-    bmrKcal: bmr,
-    neatKcal: dailyNEAT.kcal,
-    eatKcal: dailyEAT.kcal,
-    tefKcal: dailyTEF.totalKcal,
-    tdeeModeledKcal: dailyTDEE.totalKcal,
-    tdeeObservedKcal: adaptiveTdee.observedTdeeKcal,
-    tdeeObservedStatus: adaptiveTdee.status,
-    tdeeObservedConfidence: adaptiveTdee.confidence,
-    tdeeAdaptiveKcal: adaptiveTdeeCalibration.adaptiveTdeeKcal,
-    calibrationState: adaptiveTdeeCalibration.state,
-    divergenceSuspected: adaptiveTdeeCalibration.divergenceSuspected,
-
-    caloriesConsumedTodayKcal: totals.calories,
-    calorieGoalKcal: calorieGoal,
-    calorieRecommendationKcal: calorieStrategy.recommendedCalories,
-    calorieMode: strategyMode,
-    proteinsCurrentG: nutritionGoals?.proteins ?? null,
-    carbsCurrentG: nutritionGoals?.carbs ?? null,
-    fatsCurrentG: nutritionGoals?.fats ?? null,
-    proteinsRecommendedG: macroStrategy.proteinsG,
-    carbsRecommendedG: macroStrategy.carbsG,
-    fatsRecommendedG: macroStrategy.fatsG,
-    proteinBasis: macroStrategy.proteinBasis,
-    macroMode: macroStrategyMode,
-    proteinLocked,
-    carbsLocked,
-    fatLocked,
-
+    metabolism: {
+      bmrKcal: bmr,
+      neatKcal: dailyNEAT.kcal,
+      eatKcal: dailyEAT.kcal,
+      tefKcal: dailyTEF.totalKcal,
+      tdeeModeledKcal: dailyTDEE.totalKcal,
+      tdeeObservedKcal: adaptiveTdee.observedTdeeKcal,
+      tdeeObservedStatus: adaptiveTdee.status,
+      tdeeObservedConfidence: adaptiveTdee.confidence,
+      tdeeAdaptiveKcal: adaptiveTdeeCalibration.adaptiveTdeeKcal,
+      calibrationState: adaptiveTdeeCalibration.state,
+      divergenceSuspected: adaptiveTdeeCalibration.divergenceSuspected,
+    },
+    nutrition: {
+      caloriesConsumedTodayKcal: totals.calories,
+      calorieGoalKcal: calorieGoal,
+      calorieRecommendationKcal: calorieStrategy.recommendedCalories,
+      calorieMode: strategyMode,
+      proteinsCurrentG: currentMacros.proteins,
+      carbsCurrentG: currentMacros.carbs,
+      fatsCurrentG: currentMacros.fats,
+      proteinsRecommendedG: macroStrategy.proteinsG,
+      carbsRecommendedG: macroStrategy.carbsG,
+      fatsRecommendedG: macroStrategy.fatsG,
+      proteinBasis: macroStrategy.proteinBasis,
+      macroMode: macroStrategyMode,
+      proteinLocked,
+      carbsLocked,
+      fatLocked,
+    },
     bodyComposition: selectedBodyComposition
       ? {
           weightKg: weight,
@@ -1105,31 +1091,11 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
 
             {/* Mode de gestion */}
             <div className="mt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Mode de gestion
-              </p>
-              <div className="flex rounded-xl border border-border bg-card/50 p-0.5">
-                {(
-                  [
-                    { value: "manual", label: "Manuel" },
-                    { value: "automatic", label: "Automatique" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.value}
-                    type="button"
-                    onClick={() => handleModeSelect(m.value)}
-                    className={
-                      "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors " +
-                      (strategyMode === m.value
-                        ? "bg-gradient-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground")
-                    }
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+              <ModeSwitch
+                label="Mode de gestion"
+                value={strategyMode}
+                onChange={handleModeSelect}
+              />
               {/* §31 du brief Phase 9 : explication permanente, pas seulement
               après avoir basculé en automatique — le mode actif reste
               toujours compréhensible sans action supplémentaire. */}
@@ -1309,31 +1275,11 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
           <Section title="Répartition recommandée">
             {/* Mode de gestion des macros — préférence INDÉPENDANTE du mode calorique (§2 du brief Phase 5B) */}
             <div className="mb-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Gestion des macros
-              </p>
-              <div className="flex rounded-xl border border-border bg-card/50 p-0.5">
-                {(
-                  [
-                    { value: "manual", label: "Manuel" },
-                    { value: "automatic", label: "Automatique" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.value}
-                    type="button"
-                    onClick={() => handleMacroModeSelect(m.value)}
-                    className={
-                      "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors " +
-                      (macroStrategyMode === m.value
-                        ? "bg-gradient-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground")
-                    }
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+              <ModeSwitch
+                label="Gestion des macros"
+                value={macroStrategyMode}
+                onChange={handleMacroModeSelect}
+              />
               <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                 {macroStrategyMode === "manual"
                   ? "Cortex recommande, tu décides quand appliquer."
@@ -2064,6 +2010,41 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
 function pct(value: number, goal: number | null | undefined): number | null {
   if (goal == null || goal <= 0) return null;
   return Math.min(100, Math.max(0, Math.round((value / goal) * 100)));
+}
+
+function ModeSwitch({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: "manual" | "automatic";
+  onChange: (mode: "manual" | "automatic") => void;
+}) {
+  return (
+    <>
+      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <div className="flex rounded-xl border border-border bg-card/50 p-0.5">
+        {(["manual", "automatic"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => onChange(mode)}
+            className={
+              "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors " +
+              (value === mode
+                ? "bg-gradient-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground")
+            }
+          >
+            {mode === "manual" ? "Manuel" : "Automatique"}
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

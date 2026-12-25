@@ -1,12 +1,7 @@
 import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  fetchProfile,
-  upsertAvatarUrl,
-  upsertDisplayName,
-  type ProfileRow,
-} from "@/services/profile";
+import { fetchProfile, updateProfile, type ProfileRow } from "@/services/profile";
 
 // Clé incluant l'uid pour que chaque utilisateur ait son propre cache.
 // (vidée globalement au logout par queryClient.clear() dans use-auth.tsx)
@@ -30,54 +25,31 @@ export function useProfile(fallback: string) {
   const pseudo = row?.display_name?.trim() || fallback;
   const avatarUrl = row?.avatar_url ?? null;
 
-  const mutation = useMutation({
-    mutationFn: (next: string) => upsertDisplayName(user!.id, next),
-    onMutate: async (next) => {
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (patch: Partial<ProfileRow>) => updateProfile(user!.id, patch),
+    onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: qk });
       const prev = qc.getQueryData<ProfileRow | null>(qk);
       qc.setQueryData<ProfileRow | null>(qk, (old) => ({
         ...(old ?? { display_name: null, avatar_url: null }),
-        display_name: next.trim(),
+        ...patch,
       }));
       return { prev };
     },
-    onError: (_err, _next, ctx) => {
-      if (ctx !== undefined) {
-        qc.setQueryData<ProfileRow | null>(qk, ctx.prev ?? null);
-      }
+    onError: (_err, _patch, ctx) => {
+      if (ctx !== undefined) qc.setQueryData<ProfileRow | null>(qk, ctx.prev ?? null);
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: qk });
-    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: qk }),
   });
 
-  const avatarMutation = useMutation({
-    mutationFn: (url: string) => upsertAvatarUrl(user!.id, url),
-    onMutate: async (url) => {
-      await qc.cancelQueries({ queryKey: qk });
-      const prev = qc.getQueryData<ProfileRow | null>(qk);
-      qc.setQueryData<ProfileRow | null>(qk, (old) => ({
-        ...(old ?? { display_name: null, avatar_url: null }),
-        avatar_url: url,
-      }));
-      return { prev };
-    },
-    onError: (_err, _next, ctx) => {
-      if (ctx !== undefined) {
-        qc.setQueryData<ProfileRow | null>(qk, ctx.prev ?? null);
-      }
-    },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: qk });
-    },
-  });
-
-  const updatePseudo = useCallback((next: string) => mutation.mutateAsync(next), [mutation]);
-
+  const updatePseudo = useCallback(
+    (next: string) => mutateAsync({ display_name: next.trim() }),
+    [mutateAsync],
+  );
   const updateAvatar = useCallback(
-    (url: string) => avatarMutation.mutateAsync(url),
-    [avatarMutation],
+    (url: string) => mutateAsync({ avatar_url: url }),
+    [mutateAsync],
   );
 
-  return { pseudo, avatarUrl, updatePseudo, updateAvatar, isPending: mutation.isPending };
+  return { pseudo, avatarUrl, updatePseudo, updateAvatar, isPending };
 }

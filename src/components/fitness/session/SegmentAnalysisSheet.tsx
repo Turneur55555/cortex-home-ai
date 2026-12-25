@@ -2,8 +2,7 @@ import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { CalendarClock, Repeat, Sparkles, Target, TrendingUp, Trophy, X } from "lucide-react";
-import { useSegmentHistory } from "@/hooks/useSegmentHistory";
-import { useDisciplineSegmentHistory } from "@/hooks/useDisciplineSegmentHistory";
+import { useCourseSegmentHistory, useDisciplineSegmentHistory } from "@/hooks/useSegmentHistory";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import {
   SEGMENT_METRIC_CONFIG,
@@ -64,7 +63,7 @@ const SegmentMetricChart = lazyWithPreload(() =>
 // GÉNÉRALISATION PHASE 1 MULTI-DISCIPLINE (2026-07-11) : `discipline`
 // (nouveau prop, défaut "course" — AUCUN appelant existant n'a besoin de
 // changer) choisit la source d'historique : Course lit `workout_segments`
-// (useSegmentHistory, table dédiée, édition live), toute autre discipline
+// (useCourseSegmentHistory, table dédiée, édition live), toute autre discipline
 // lit `workouts.metadata.segments` (useDisciplineSegmentHistory, solution
 // TRANSITOIRE — voir en-tête de ce hook). Les deux renvoient le même
 // contrat `SegmentInstance[]`, donc `computeSegmentStats` et TOUT le
@@ -88,7 +87,7 @@ export function SegmentAnalysisSheet({
 }) {
   const displayLabel = segmentBaseLabel(rawLabel);
   const isCourse = discipline === "course";
-  const { data: courseInstances } = useSegmentHistory(isCourse ? rawLabel : undefined);
+  const { data: courseInstances } = useCourseSegmentHistory(isCourse ? rawLabel : undefined);
   const { data: otherInstances } = useDisciplineSegmentHistory(
     discipline,
     isCourse ? undefined : rawLabel,

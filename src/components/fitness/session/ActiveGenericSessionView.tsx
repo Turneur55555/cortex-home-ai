@@ -36,9 +36,10 @@ import {
   useUpdateGenericSegment,
 } from "@/hooks/useGenericActiveSession";
 import { useRecentSegmentLabels } from "@/hooks/useRecentSegmentLabels";
-import { useDisciplineSegmentHistory } from "@/hooks/useDisciplineSegmentHistory";
+import { useDisciplineSegmentHistory } from "@/hooks/useSegmentHistory";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import {
+  lastSessionInstances,
   groupByExerciseLabel,
   SEGMENT_METRIC_CONFIG,
   type LabelGroup,
@@ -622,21 +623,7 @@ function AtelierHero({
   // dernière séance passée de ce poste, même hook/cache que la carte
   // générique (GenericExerciseCard, lot V3) — aucune requête en plus.
   const { data: historyInstances } = useDisciplineSegmentHistory(discipline, group.displayLabel);
-  const lastReps = useMemo(() => {
-    const insts = historyInstances ?? [];
-    if (insts.length === 0) return null;
-    const byWorkout = new Map<string, { date: string; reps: typeof insts }>();
-    for (const inst of insts) {
-      const entry = byWorkout.get(inst.workoutId);
-      if (entry) entry.reps.push(inst);
-      else byWorkout.set(inst.workoutId, { date: inst.date, reps: [inst] });
-    }
-    let latest: { date: string; reps: typeof insts } | null = null;
-    for (const entry of byWorkout.values()) {
-      if (!latest || entry.date > latest.date) latest = entry;
-    }
-    return latest?.reps ?? null;
-  }, [historyInstances]);
+  const lastReps = useMemo(() => lastSessionInstances(historyInstances ?? []), [historyInstances]);
 
   const multi = group.instances.length > 1;
   // Champs du héros = modèle métier du poste ∪ clés déjà saisies — même
@@ -703,7 +690,7 @@ function AtelierHero({
                 wording={multi ? PASSAGE_WORDING : ATELIER_WORDING}
                 distanceInMeters
                 dismissable={dismissable}
-                lastMetrics={lastReps?.[k]?.metrics ?? null}
+                lastMetrics={lastReps[k]?.metrics ?? null}
                 primaryKeys={primaryKeys}
                 secondaryKeys={secondaryKeys}
                 isFirst={k === 0}

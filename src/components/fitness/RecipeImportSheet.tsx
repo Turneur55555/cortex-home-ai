@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { FullscreenSheet } from "@/components/shared/FormComponents";
+import { RecipeMacroGrid } from "@/components/fitness/RecipeMacroGrid";
 import { useUpdateRecipe } from "@/hooks/useRecipes";
 import {
   IMPORT_STAGES,
@@ -428,42 +429,11 @@ function RecipeResultCard({
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Par portion
           </p>
-          <div className="mt-2.5 grid grid-cols-5 gap-2">
-            <MacroCell
-              label="kcal"
-              value={recipe.perServing.calories}
-              editing={editing}
-              onChange={(v) => onPatch({ perServing: { ...recipe.perServing, calories: v } })}
-            />
-            <MacroCell
-              label="Prot."
-              value={recipe.perServing.proteins}
-              suffix="g"
-              editing={editing}
-              onChange={(v) => onPatch({ perServing: { ...recipe.perServing, proteins: v } })}
-            />
-            <MacroCell
-              label="Gluc."
-              value={recipe.perServing.carbs}
-              suffix="g"
-              editing={editing}
-              onChange={(v) => onPatch({ perServing: { ...recipe.perServing, carbs: v } })}
-            />
-            <MacroCell
-              label="Lip."
-              value={recipe.perServing.fats}
-              suffix="g"
-              editing={editing}
-              onChange={(v) => onPatch({ perServing: { ...recipe.perServing, fats: v } })}
-            />
-            <MacroCell
-              label="Fibres"
-              value={recipe.perServing.fiber}
-              suffix="g"
-              editing={editing}
-              onChange={(v) => onPatch({ perServing: { ...recipe.perServing, fiber: v } })}
-            />
-          </div>
+          <RecipeMacroGrid
+            macros={recipe.perServing}
+            editing={editing}
+            onChange={(patch) => onPatch({ perServing: { ...recipe.perServing, ...patch } })}
+          />
         </div>
 
         <div>
@@ -512,41 +482,6 @@ function RecipeResultCard({
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function MacroCell({
-  label,
-  value,
-  suffix,
-  editing,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  suffix?: string;
-  editing: boolean;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="rounded-xl border border-border/60 bg-surface px-2 py-2 text-center">
-      {editing ? (
-        <input
-          type="number"
-          min={0}
-          step={0.1}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value) || 0)}
-          className="w-full bg-transparent text-center text-sm font-bold tabular-nums outline-none"
-        />
-      ) : (
-        <p className="text-sm font-bold tabular-nums">
-          {value}
-          {suffix}
-        </p>
-      )}
-      <p className="mt-0.5 text-[10px] text-muted-foreground">{label}</p>
     </div>
   );
 }

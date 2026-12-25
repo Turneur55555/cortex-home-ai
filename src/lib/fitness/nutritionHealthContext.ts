@@ -17,18 +17,8 @@ import type { ProteinBasis } from "./macroStrategy";
 import type { BodyFatMethod, ConfidenceLevel } from "./bodyComposition";
 import type { GoalProgressState } from "./goalProgress";
 
-/**
- * Qualité d'une donnée — permet à l'IA de distinguer "absence de donnée"
- * de "valeur zéro" (§7/§62 du brief), sans jamais halluciner pour combler
- * un trou.
- */
-type DataQuality =
-  | "missing"
-  | "insufficient_data"
-  | "low_confidence"
-  | "medium_confidence"
-  | "high_confidence"
-  | "stale";
+/** Fiabilité d'une mesure, pour que l'IA ne prenne pas une estimation pour un fait (§7/§62 du brief). */
+type DataQuality = "low_confidence" | "medium_confidence" | "high_confidence";
 
 interface MetabolismFacts {
   bmrKcal: number | null;
@@ -88,124 +78,40 @@ interface PhysicalGoalFacts {
   estimatedDurationWeeks: number | null;
 }
 
-interface ProgressFacts {
-  state: GoalProgressState;
-}
-
-interface AutomationFacts {
-  calorieMode: "manual" | "automatic";
-  macroMode: "manual" | "automatic";
-}
-
-interface DataQualityFacts {
-  /** Étiquettes courtes signalant explicitement ce qui manque/est incertain — jamais deviné par l'IA (§7). */
-  flags: string[];
-}
-
-export interface NutritionHealthAnalysisContext {
+interface NutritionHealthFacts {
   metabolism: MetabolismFacts;
   nutrition: NutritionFacts;
   bodyComposition: BodyCompositionFacts | null;
   physicalGoal: PhysicalGoalFacts | null;
-  progress: ProgressFacts | null;
-  automation: AutomationFacts;
-  dataQuality: DataQualityFacts;
+  progress: { state: GoalProgressState } | null;
 }
 
-/**
- * Assemble le contexte déterministe à partir de valeurs DÉJÀ calculées
- * par les moteurs existants (aucun recalcul ici, §3 du brief). Le
- * paramètre `input` est volontairement large et nommé pour matcher
- * directement les variables déjà présentes dans `sante-nutritionnelle.tsx`.
- */
-export function buildNutritionHealthAnalysisContext(input: {
-  bmrKcal: number | null;
-  neatKcal: number | null;
-  eatKcal: number | null;
-  tefKcal: number | null;
-  tdeeModeledKcal: number | null;
-  tdeeObservedKcal: number | null;
-  tdeeObservedStatus: AdaptiveTdeeStatus;
-  tdeeObservedConfidence: AdaptiveTdeeConfidence | null;
-  tdeeAdaptiveKcal: number | null;
-  calibrationState: AdaptiveTdeeCalibrationState;
-  divergenceSuspected: boolean;
+export interface NutritionHealthAnalysisContext extends NutritionHealthFacts {
+  automation: Pick<NutritionFacts, "calorieMode" | "macroMode">;
+  /** Étiquettes courtes signalant explicitement ce qui manque/est incertain — jamais deviné par l'IA (§7). */
+  dataQuality: { flags: string[] };
+}
 
-  caloriesConsumedTodayKcal: number | null;
-  calorieGoalKcal: number | null;
-  calorieRecommendationKcal: number | null;
-  calorieMode: "manual" | "automatic";
-  proteinsCurrentG: number | null;
-  carbsCurrentG: number | null;
-  fatsCurrentG: number | null;
-  proteinsRecommendedG: number | null;
-  carbsRecommendedG: number | null;
-  fatsRecommendedG: number | null;
-  proteinBasis: ProteinBasis | null;
-  macroMode: "manual" | "automatic";
-  proteinLocked: boolean;
-  carbsLocked: boolean;
-  fatLocked: boolean;
-
-  bodyComposition: BodyCompositionFacts | null;
-  physicalGoal: PhysicalGoalFacts | null;
-  progress: ProgressFacts | null;
-}): NutritionHealthAnalysisContext {
-  const flags: string[] = [];
-  if (input.bmrKcal == null) flags.push("bmr_missing");
-  if (input.tdeeObservedStatus === "insufficient_data")
-    flags.push("tdee_observed_insufficient_data");
-  if (input.calibrationState === "model_only") flags.push("tdee_adaptive_not_calibrated");
-  if (input.divergenceSuspected) flags.push("tdee_divergence_suspected");
-  if (input.calorieGoalKcal == null) flags.push("calorie_goal_missing");
-  if (input.bodyComposition == null) flags.push("body_composition_missing");
-  else if (input.bodyComposition.dataQuality === "low_confidence") {
-    flags.push("body_composition_low_confidence");
-  } else if (input.bodyComposition.dataQuality === "stale") {
-    flags.push("body_composition_stale");
-  }
-  if (input.physicalGoal == null) flags.push("physical_goal_missing");
-  if (input.progress?.state === "insufficient_data") flags.push("progress_insufficient_data");
-
+/** Ajoute aux valeurs des moteurs les étiquettes de ce qui manque ou reste incertain. */
+export function buildNutritionHealthAnalysisContext(
+  facts: NutritionHealthFacts,
+): NutritionHealthAnalysisContext {
+  const { metabolism, nutrition, bodyComposition, physicalGoal, progress } = facts;
+  const checks: Array<[boolean, string]> = [
+    [metabolism.bmrKcal == null, "bmr_missing"],
+    [metabolism.tdeeObservedStatus === "insufficient_data", "tdee_observed_insufficient_data"],
+    [metabolism.calibrationState === "model_only", "tdee_adaptive_not_calibrated"],
+    [metabolism.divergenceSuspected, "tdee_divergence_suspected"],
+    [nutrition.calorieGoalKcal == null, "calorie_goal_missing"],
+    [bodyComposition == null, "body_composition_missing"],
+    [bodyComposition?.dataQuality === "low_confidence", "body_composition_low_confidence"],
+    [physicalGoal == null, "physical_goal_missing"],
+    [progress?.state === "insufficient_data", "progress_insufficient_data"],
+  ];
   return {
-    metabolism: {
-      bmrKcal: input.bmrKcal,
-      neatKcal: input.neatKcal,
-      eatKcal: input.eatKcal,
-      tefKcal: input.tefKcal,
-      tdeeModeledKcal: input.tdeeModeledKcal,
-      tdeeObservedKcal: input.tdeeObservedKcal,
-      tdeeObservedStatus: input.tdeeObservedStatus,
-      tdeeObservedConfidence: input.tdeeObservedConfidence,
-      tdeeAdaptiveKcal: input.tdeeAdaptiveKcal,
-      calibrationState: input.calibrationState,
-      divergenceSuspected: input.divergenceSuspected,
-    },
-    nutrition: {
-      caloriesConsumedTodayKcal: input.caloriesConsumedTodayKcal,
-      calorieGoalKcal: input.calorieGoalKcal,
-      calorieRecommendationKcal: input.calorieRecommendationKcal,
-      calorieMode: input.calorieMode,
-      proteinsCurrentG: input.proteinsCurrentG,
-      carbsCurrentG: input.carbsCurrentG,
-      fatsCurrentG: input.fatsCurrentG,
-      proteinsRecommendedG: input.proteinsRecommendedG,
-      carbsRecommendedG: input.carbsRecommendedG,
-      fatsRecommendedG: input.fatsRecommendedG,
-      proteinBasis: input.proteinBasis,
-      macroMode: input.macroMode,
-      proteinLocked: input.proteinLocked,
-      carbsLocked: input.carbsLocked,
-      fatLocked: input.fatLocked,
-    },
-    bodyComposition: input.bodyComposition,
-    physicalGoal: input.physicalGoal,
-    progress: input.progress,
-    automation: {
-      calorieMode: input.calorieMode,
-      macroMode: input.macroMode,
-    },
-    dataQuality: { flags },
+    ...facts,
+    automation: { calorieMode: nutrition.calorieMode, macroMode: nutrition.macroMode },
+    dataQuality: { flags: checks.filter(([applies]) => applies).map(([, flag]) => flag) },
   };
 }
 

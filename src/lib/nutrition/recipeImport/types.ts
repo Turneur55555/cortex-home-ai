@@ -66,7 +66,7 @@ interface ImportedIngredient {
   category: IngredientCategory | null;
 }
 
-interface ImportedMacros {
+export interface ImportedMacros {
   calories: number;
   proteins: number;
   carbs: number;

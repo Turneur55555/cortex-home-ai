@@ -25,12 +25,15 @@
 // ============================================================
 
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Minus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import { SEGMENT_METRIC_CONFIG } from "@/lib/fitness/segmentStats";
 import {
+  ExerciseCardDoneButton,
+  ExerciseCardRowDelete,
   ExerciseCardSetIndex,
   ExerciseCardStatField,
+  ExerciseCardTrend,
 } from "../exerciseCard/ExerciseCardPrimitives";
 
 const DISPLAY_TRANSFORMS: Record<
@@ -108,14 +111,6 @@ function compareToLast(
     return better ? "up" : "down";
   }
   return null;
-}
-
-function TrendIcon({ trend }: { trend: "up" | "down" | "equal" | null }) {
-  if (!trend) return null;
-  if (trend === "up") return <ArrowUp className="h-3 w-3 text-success" aria-label="Progression" />;
-  if (trend === "down")
-    return <ArrowDown className="h-3 w-3 text-destructive" aria-label="Régression" />;
-  return <Minus className="h-3 w-3 text-muted-foreground/50" aria-label="Identique" />;
 }
 
 export function ActiveSegmentCard({
@@ -206,29 +201,25 @@ export function ActiveSegmentCard({
 
   if (confirmDel) {
     return (
-      <li className="flex items-center justify-between gap-2 rounded-2xl bg-destructive/10 px-4 py-3 animate-in fade-in zoom-in-95 duration-150">
-        <span className="text-xs font-medium text-muted-foreground">
-          Supprimer la répétition {index} ?
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setConfirmDel(false)}
-            className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground"
-          >
-            Non
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="rounded-lg bg-destructive/20 px-2.5 py-1 text-xs font-bold text-destructive"
-          >
-            Oui
-          </button>
-        </div>
-      </li>
+      <ExerciseCardRowDelete
+        question={`Supprimer la répétition ${index} ?`}
+        onCancel={() => setConfirmDel(false)}
+        onConfirm={onDelete}
+      />
     );
   }
+
+  const labelInput = (className: string) => (
+    <input
+      value={label}
+      onChange={(e) => setLabel(e.target.value)}
+      onBlur={() => {
+        if (label.trim() && label.trim() !== segment.label) onUpdate({ label: label.trim() });
+      }}
+      className={className}
+      aria-label="Libellé de la répétition"
+    />
+  );
 
   return (
     <li
@@ -246,11 +237,7 @@ export function ActiveSegmentCard({
           >
             {index}
           </span>
-          {trend && (
-            <span className="absolute -right-1 -top-1 rounded-full bg-background p-px">
-              <TrendIcon trend={trend} />
-            </span>
-          )}
+          <ExerciseCardTrend trend={trend} />
         </ExerciseCardSetIndex>
 
         {primaryKeys.length > 0 ? (
@@ -267,34 +254,17 @@ export function ActiveSegmentCard({
           ))
         ) : (
           <div className="flex h-12 flex-1 items-center rounded-[14px] bg-white/[0.03] px-3">
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              onBlur={() => {
-                if (label.trim() && label.trim() !== segment.label)
-                  onUpdate({ label: label.trim() });
-              }}
-              className="w-full truncate bg-transparent text-sm font-semibold text-foreground outline-none"
-              aria-label="Libellé de la répétition"
-            />
+            {labelInput(
+              "w-full truncate bg-transparent text-sm font-semibold text-foreground outline-none",
+            )}
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => onUpdate({ completed: !done })}
-          aria-label={done ? "Répétition validée" : "Valider la répétition"}
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-90 ${
-            done
-              ? "bg-success text-success-foreground shadow-[0_0_0_4px_rgba(34,197,94,0.12)]"
-              : "bg-white/[0.06] text-muted-foreground/40 hover:text-muted-foreground"
-          }`}
-        >
-          <Check
-            className={`h-5 w-5 transition-transform duration-200 ${done ? "scale-100" : "scale-90"}`}
-            strokeWidth={done ? 3 : 2.5}
-          />
-        </button>
+        <ExerciseCardDoneButton
+          done={done}
+          label={done ? "Répétition validée" : "Valider la répétition"}
+          onToggle={() => onUpdate({ completed: !done })}
+        />
 
         <div className="flex shrink-0 flex-col items-center">
           <button
@@ -331,18 +301,10 @@ export function ActiveSegmentCard({
           occupent la ligne) + métriques secondaires + valeurs texte. */}
       {(primaryKeys.length > 0 || secondaryKeys.length > 0 || textOnlyEntries.length > 0) && (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-[46px] pr-1 pb-1">
-          {primaryKeys.length > 0 && (
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              onBlur={() => {
-                if (label.trim() && label.trim() !== segment.label)
-                  onUpdate({ label: label.trim() });
-              }}
-              className="min-w-0 flex-1 basis-24 truncate bg-transparent text-[11px] text-muted-foreground/70 outline-none focus:text-foreground focus:underline"
-              aria-label="Libellé de la répétition"
-            />
-          )}
+          {primaryKeys.length > 0 &&
+            labelInput(
+              "min-w-0 flex-1 basis-24 truncate bg-transparent text-[11px] text-muted-foreground/70 outline-none focus:text-foreground focus:underline",
+            )}
           {secondaryKeys.map((key) => (
             <label
               key={key}

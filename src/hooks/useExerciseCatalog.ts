@@ -187,16 +187,12 @@ async function currentUserId(): Promise<string> {
   return data.user.id;
 }
 
-export function useAddExercise(discipline: DisciplineId = "muscu") {
+type PersonalExercise = { name: string; category: string | null };
+
+function useCatalogMutation<T>(mutationFn: (input: T) => Promise<void>) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, category }: { name: string; category: string | null }) => {
-      const userId = await currentUserId();
-      const { error } = await supabase
-        .from(USER_CATALOG_TABLE)
-        .insert({ user_id: userId, name: name.trim(), category, discipline_id: discipline });
-      if (error) throw error;
-    },
+    mutationFn,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CACHE_KEY });
       qc.invalidateQueries({ queryKey: FULL_CACHE_KEY });
@@ -204,59 +200,42 @@ export function useAddExercise(discipline: DisciplineId = "muscu") {
   });
 }
 
+async function insertExercise({ name, category }: PersonalExercise, discipline: DisciplineId) {
+  const { error } = await supabase.from(USER_CATALOG_TABLE).insert({
+    user_id: await currentUserId(),
+    name: name.trim(),
+    category,
+    discipline_id: discipline,
+  });
+  if (error) throw error;
+}
+
+export function useAddExercise(discipline: DisciplineId = "muscu") {
+  return useCatalogMutation((exercise: PersonalExercise) => insertExercise(exercise, discipline));
+}
+
+/** Ajoute à son catalogue un exercice venu d'ailleurs ; déjà présent, rien ne change. */
+export function usePromoteExercise(discipline: DisciplineId = "muscu") {
+  return useCatalogMutation((exercise: PersonalExercise) =>
+    insertExercise(exercise, discipline).catch((error: { message: string }) => {
+      if (!error.message.includes("duplicate")) throw error;
+    }),
+  );
+}
+
 export function useDeleteExercise() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from(USER_CATALOG_TABLE).delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: CACHE_KEY });
-      qc.invalidateQueries({ queryKey: FULL_CACHE_KEY });
-    },
+  return useCatalogMutation(async (id: string) => {
+    const { error } = await supabase.from(USER_CATALOG_TABLE).delete().eq("id", id);
+    if (error) throw error;
   });
 }
 
 export function useUpdateExercise() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      name,
-      category,
-    }: {
-      id: string;
-      name: string;
-      category: string | null;
-    }) => {
-      const { error } = await supabase
-        .from(USER_CATALOG_TABLE)
-        .update({ name: name.trim(), category })
-        .eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: CACHE_KEY });
-      qc.invalidateQueries({ queryKey: FULL_CACHE_KEY });
-    },
-  });
-}
-
-// ── Ajouter un exercice hors catalogue à SON catalogue personnel ─────────────
-export function usePromoteExercise(discipline: DisciplineId = "muscu") {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ name, category }: { name: string; category: string | null }) => {
-      const userId = await currentUserId();
-      const { error } = await supabase
-        .from(USER_CATALOG_TABLE)
-        .insert({ user_id: userId, name: name.trim(), category, discipline_id: discipline });
-      if (error && !error.message.includes("duplicate")) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: CACHE_KEY });
-      qc.invalidateQueries({ queryKey: FULL_CACHE_KEY });
-    },
+  return useCatalogMutation(async ({ id, name, category }: PersonalExercise & { id: string }) => {
+    const { error } = await supabase
+      .from(USER_CATALOG_TABLE)
+      .update({ name: name.trim(), category })
+      .eq("id", id);
+    if (error) throw error;
   });
 }

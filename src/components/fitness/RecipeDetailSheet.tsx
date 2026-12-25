@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { FullscreenSheet } from "@/components/shared/FormComponents";
+import { RecipeMacroGrid } from "@/components/fitness/RecipeMacroGrid";
 import { MealSelect } from "@/components/fitness/MealSelect";
 import { AddToShoppingListSheet } from "@/components/fitness/AddToShoppingListSheet";
 import { RecipeVariantsSheet } from "@/components/fitness/RecipeVariantsSheet";
@@ -429,42 +430,19 @@ export function RecipeDetailSheet({
                   {Math.round(perS.calories * recipe.servings)} kcal au total
                 </p>
               </div>
-              <div className="mt-2.5 grid grid-cols-5 gap-2">
-                <MacroCell
-                  label="kcal"
-                  value={editing ? (draft?.calories ?? 0) : perS.calories}
-                  editing={editing}
-                  onChange={(v) => setDraft((d) => (d ? { ...d, calories: v } : d))}
-                />
-                <MacroCell
-                  label="Prot."
-                  value={editing ? (draft?.proteins ?? 0) : perS.protein}
-                  suffix="g"
-                  editing={editing}
-                  onChange={(v) => setDraft((d) => (d ? { ...d, proteins: v } : d))}
-                />
-                <MacroCell
-                  label="Gluc."
-                  value={editing ? (draft?.carbs ?? 0) : perS.carbs}
-                  suffix="g"
-                  editing={editing}
-                  onChange={(v) => setDraft((d) => (d ? { ...d, carbs: v } : d))}
-                />
-                <MacroCell
-                  label="Lip."
-                  value={editing ? (draft?.fats ?? 0) : perS.fat}
-                  suffix="g"
-                  editing={editing}
-                  onChange={(v) => setDraft((d) => (d ? { ...d, fats: v } : d))}
-                />
-                <MacroCell
-                  label="Fibres"
-                  value={editing ? (draft?.fiber ?? 0) : (recipe.per_serving_fiber ?? 0)}
-                  suffix="g"
-                  editing={editing}
-                  onChange={(v) => setDraft((d) => (d ? { ...d, fiber: v } : d))}
-                />
-              </div>
+              <RecipeMacroGrid
+                macros={
+                  (editing && draft) || {
+                    calories: perS.calories,
+                    proteins: perS.protein,
+                    carbs: perS.carbs,
+                    fats: perS.fat,
+                    fiber: recipe.per_serving_fiber ?? 0,
+                  }
+                }
+                editing={editing}
+                onChange={(patch) => setDraft((d) => d && { ...d, ...patch })}
+              />
               {(recipe.prep_minutes != null || recipe.cook_minutes != null) && (
                 <div className="mt-2.5 flex gap-2">
                   {recipe.prep_minutes != null && (
@@ -855,14 +833,14 @@ function ReanalysisComparison({
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Actuelle</p>
           <p className="mt-1 font-semibold">{Math.round(oldCalories)} kcal</p>
           <p className="text-muted-foreground">
-            Confiance {confidenceLabelInline(oldConfidence)} · {oldIngredientCount} ingr.
+            Confiance {confidenceLabel(oldConfidence)} · {oldIngredientCount} ingr.
           </p>
         </div>
         <div className="rounded-xl border border-primary/40 bg-card p-2.5">
           <p className="text-[10px] uppercase tracking-wide text-primary">Nouvelle</p>
           <p className="mt-1 font-semibold">{Math.round(freshCalories)} kcal</p>
           <p className="text-muted-foreground">
-            Confiance {confidenceLabelInline(fresh.confidence)} · {fresh.ingredients.length} ingr.
+            Confiance {confidenceLabel(fresh.confidence)} · {fresh.ingredients.length} ingr.
           </p>
         </div>
       </div>
@@ -884,47 +862,6 @@ function ReanalysisComparison({
           Mettre à jour la recette
         </button>
       </div>
-    </div>
-  );
-}
-
-function confidenceLabelInline(c: number): string {
-  if (c >= 0.8) return "Élevée";
-  if (c >= 0.55) return "Moyenne";
-  return "Faible";
-}
-
-function MacroCell({
-  label,
-  value,
-  suffix,
-  editing,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  suffix?: string;
-  editing: boolean;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="rounded-xl border border-border/60 bg-surface px-2 py-2 text-center">
-      {editing ? (
-        <input
-          type="number"
-          min={0}
-          step={0.1}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value) || 0)}
-          className="w-full bg-transparent text-center text-sm font-bold tabular-nums outline-none"
-        />
-      ) : (
-        <p className="text-sm font-bold tabular-nums">
-          {value}
-          {suffix}
-        </p>
-      )}
-      <p className="mt-0.5 text-[10px] text-muted-foreground">{label}</p>
     </div>
   );
 }

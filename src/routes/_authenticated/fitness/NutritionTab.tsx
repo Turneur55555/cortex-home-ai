@@ -130,6 +130,34 @@ const PRESS_LARGE = { scale: 0.985, transition: PRESS_SPRING };
 const PRESS_SMALL = { scale: 0.94, transition: PRESS_SPRING };
 const CARD = "rounded-3xl border border-border bg-card shadow-sm";
 
+type JournalEntry = NonNullable<ReturnType<typeof useNutrition>["data"]>[number];
+
+/** Valeurs et quantité d'une ligne du journal, complétées quand elle date d'avant les colonnes /100 g. */
+const portionOf = (m: JournalEntry) => ({
+  food_id: m.food_id,
+  calories: m.calories,
+  proteins: m.proteins,
+  carbs: m.carbs,
+  fats: m.fats,
+  base_calories: m.base_calories ?? m.calories,
+  base_proteins: m.base_proteins ?? m.proteins,
+  base_carbs: m.base_carbs ?? m.carbs,
+  base_fats: m.base_fats ?? m.fats,
+  serving_count: m.serving_count ?? 1,
+  consumed_quantity: m.consumed_quantity,
+  consumed_unit: m.consumed_unit,
+  consumed_grams_per_unit: m.consumed_grams_per_unit,
+});
+
+/** De quoi ajouter à nouveau une ligne du journal, à la date voulue. */
+const entryCopy = (m: JournalEntry) => ({
+  ...portionOf(m),
+  name: m.name ?? "",
+  meal: m.meal ?? "collation",
+  percentage_consumed: m.percentage_consumed ?? 100,
+  entry_source: m.entry_source,
+});
+
 export function NutritionTab() {
   const today = format(new Date(), "yyyy-MM-dd");
   const [date, setDate] = useState(today);
@@ -164,7 +192,7 @@ export function NutritionTab() {
     closed: closedDates.has(previousDate),
   });
 
-  const handleMoveMeal = (item: NonNullable<typeof data>[number], target: MealSlug) => {
+  const handleMoveMeal = (item: JournalEntry, target: MealSlug) => {
     if (item.meal === target) return;
     update.mutate({ id: item.id, patch: { meal: target }, date });
   };
@@ -202,7 +230,7 @@ export function NutritionTab() {
   const { totals, remaining } = useNutritionTotals(data, goals);
 
   const grouped = useMemo(() => {
-    type Meal = NonNullable<typeof data>[number];
+    type Meal = JournalEntry;
     const order = MEAL_SLUGS;
     const labels: Record<string, string> = MEAL_LABELS;
     const map = new Map<string, Meal[]>();
@@ -246,22 +274,7 @@ export function NutritionTab() {
       {
         name: saveGroupName.trim() || g.label,
         meal: mealSlug,
-        items: g.items.map((m) => ({
-          name: m.name ?? "Aliment",
-          calories: m.calories,
-          proteins: m.proteins ?? null,
-          carbs: m.carbs ?? null,
-          fats: m.fats ?? null,
-          base_calories: m.base_calories ?? m.calories,
-          base_proteins: m.base_proteins ?? m.proteins ?? null,
-          base_carbs: m.base_carbs ?? m.carbs ?? null,
-          base_fats: m.base_fats ?? m.fats ?? null,
-          serving_count: m.serving_count ?? 1,
-          consumed_quantity: m.consumed_quantity ?? null,
-          consumed_unit: m.consumed_unit ?? null,
-          consumed_grams_per_unit: m.consumed_grams_per_unit ?? null,
-          food_id: m.food_id ?? null,
-        })),
+        items: g.items.map((m) => ({ ...portionOf(m), name: m.name ?? "Aliment" })),
       },
       {
         onSuccess: () => {
@@ -272,33 +285,13 @@ export function NutritionTab() {
     );
   };
 
-  const handleDelete = (m: NonNullable<typeof data>[number]) => {
+  const handleDelete = (m: JournalEntry) => {
     del.mutate(m.id, {
       onSuccess: () => {
         toast("Aliment supprimé", {
           action: {
             label: "Annuler",
-            onClick: () =>
-              readd.mutate({
-                date: m.date,
-                name: m.name ?? "",
-                meal: m.meal ?? "collation",
-                calories: m.calories,
-                proteins: m.proteins,
-                carbs: m.carbs,
-                fats: m.fats,
-                base_calories: m.base_calories ?? m.calories,
-                base_proteins: m.base_proteins ?? m.proteins ?? null,
-                base_carbs: m.base_carbs ?? m.carbs ?? null,
-                base_fats: m.base_fats ?? m.fats ?? null,
-                serving_count: m.serving_count ?? 1,
-                percentage_consumed: m.percentage_consumed ?? 100,
-                consumed_quantity: m.consumed_quantity ?? null,
-                consumed_unit: m.consumed_unit ?? null,
-                consumed_grams_per_unit: m.consumed_grams_per_unit ?? null,
-                entry_source: m.entry_source ?? null,
-                food_id: m.food_id ?? null,
-              }),
+            onClick: () => readd.mutate({ ...entryCopy(m), date: m.date }),
           },
           duration: 6000,
         });
@@ -508,26 +501,7 @@ export function NutritionTab() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              readd.mutate({
-                                date,
-                                name: m.name ?? "",
-                                meal: m.meal ?? "collation",
-                                calories: m.calories,
-                                proteins: m.proteins,
-                                carbs: m.carbs,
-                                fats: m.fats,
-                                base_calories: m.base_calories ?? m.calories,
-                                base_proteins: m.base_proteins ?? m.proteins ?? null,
-                                base_carbs: m.base_carbs ?? m.carbs ?? null,
-                                base_fats: m.base_fats ?? m.fats ?? null,
-                                serving_count: m.serving_count ?? 1,
-                                percentage_consumed: 100,
-                                consumed_quantity: m.consumed_quantity ?? null,
-                                consumed_unit: m.consumed_unit ?? null,
-                                consumed_grams_per_unit: m.consumed_grams_per_unit ?? null,
-                                entry_source: m.entry_source ?? null,
-                                food_id: m.food_id ?? null,
-                              });
+                              readd.mutate({ ...entryCopy(m), date, percentage_consumed: 100 });
                             }}
                             disabled={readd.isPending}
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground active:bg-muted active:text-foreground disabled:opacity-60"
