@@ -40,8 +40,6 @@ vi.mock("@/hooks/useRecoveryMap", () => ({ useRecoveryMap: () => ({ data: null }
 const stub = vi.hoisted(() => (name: string) => ({
   [name]: () => <div data-testid={`stub-${name}`} />,
 }));
-vi.mock("@/components/fitness/SeancesHero", () => stub("SeancesHero"));
-vi.mock("@/components/fitness/ChoisirEpreuveCard", () => stub("ChoisirEpreuveCard"));
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
 vi.mock("@/components/fitness/WorkoutCard", () => ({ WorkoutCard: () => <div /> }));
 vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
@@ -55,7 +53,7 @@ vi.mock("@/components/fitness/session/SessionRecapScreen", () => stub("SessionRe
 vi.mock("@/components/fitness/session/ActiveGenericSessionView", () =>
   stub("ActiveGenericSessionView"),
 );
-vi.mock("@/components/fitness/plan/WeekPlanCard", () => stub("WeekPlanCard"));
+vi.mock("@/components/fitness/pilot/PilotDay", () => stub("PilotDay"));
 vi.mock("@/components/fitness/SeancesStageSwitch", () => stub("SeancesStageSwitch"));
 vi.mock("@/components/fitness/LastSessionRow", () => stub("LastSessionRow"));
 vi.mock("@/components/fitness/SectionReveal", () => ({
@@ -172,7 +170,7 @@ describe("SeancesTab — l'Arène, premier étage", () => {
   it("affiche le sélecteur d'étages et plus aucune carte d'entrée vers les Chroniques", () => {
     renderArene();
     expect(q("stub-SeancesStageSwitch")).not.toBeNull();
-    expect(q("stub-SeancesHero")).not.toBeNull();
+    expect(q("stub-PilotDay")).not.toBeNull();
     expect(q("chroniques-page")).toBeNull();
   });
 });
@@ -181,7 +179,7 @@ describe("SeancesTab — les Chroniques, second étage (route /chroniques)", () 
   it("affiche la page des Chroniques sur le module de l'URL, pas la vue Arène", () => {
     render({ module: "progression" });
     expect(q("chroniques-page")?.getAttribute("data-module")).toBe("progression");
-    expect(q("stub-SeancesHero")).toBeNull();
+    expect(q("stub-PilotDay")).toBeNull();
     expect(q("stub-BodyMap")).toBeNull();
   });
 

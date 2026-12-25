@@ -22,15 +22,21 @@ const PENDING_PREVIEW_LIMIT = 4;
  * La règle vit dans `lib/fitness/closureReview.ts` ; ce composant n'affiche et ne transmet
  * que des décisions. Le verrou de clôture reste INTERNE à la mutation (invariant 2.3) :
  * `busy` ne fait que le refléter, et `confirm` refuse lui aussi pendant une clôture en vol.
+ *
+ * `pendingMeans` : ce que veut dire une série non cochée. Dans la vue en liste, on a souvent
+ * oublié de la cocher ; dans le Pilote, où valider est le seul gros bouton, on ne l'a pas faite.
+ * Le joueur tranche dans les deux cas, seul le choix mis en avant change.
  */
 export function SessionClosureSheet({
   workout,
   busy,
+  pendingMeans = "forgotten",
   onConfirm,
   onClose,
 }: {
   workout: ActiveWorkout;
   busy: boolean;
+  pendingMeans?: "forgotten" | "not-done";
   onConfirm: (decision: ClosureDecision, durationMinutes: number | undefined) => void;
   onClose: () => void;
 }) {
@@ -56,6 +62,12 @@ export function SessionClosureSheet({
   const durationInvalid = parsed.kind === "invalid";
   const afterTheFact = looksLoggedAfterTheFact(previewMinutes, review.validatedSets);
   const pendingCount = review.pendingSets.length;
+
+  const notDone = pendingMeans === "not-done";
+  const drop = { choice: "drop", label: "Terminer sans elles" } as const;
+  const [main, other] = notDone
+    ? [drop, { choice: "count", label: "Je les ai faites, les compter" } as const]
+    : [{ choice: "count", label: "Les compter et terminer" } as const, drop];
 
   const confirm = (choice: PendingSetsChoice | null) => {
     if (busy || durationInvalid) return;
@@ -133,11 +145,15 @@ export function SessionClosureSheet({
               className="flex items-center gap-2 text-[15px] font-semibold text-warning"
             >
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              {pendingCount} série{pendingCount > 1 ? "s" : ""} saisie{pendingCount > 1 ? "s" : ""}{" "}
-              mais pas cochée{pendingCount > 1 ? "s" : ""}
+              {pendingCount} série{pendingCount > 1 ? "s" : ""}{" "}
+              {notDone
+                ? `pas faite${pendingCount > 1 ? "s" : ""}`
+                : `saisie${pendingCount > 1 ? "s" : ""} mais pas cochée${pendingCount > 1 ? "s" : ""}`}
             </p>
             <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
-              Une série non cochée ne compte ni pour tes records, ni pour ton rang.
+              {notDone
+                ? "Elles ne compteront ni pour tes records, ni pour ton rang."
+                : "Une série non cochée ne compte ni pour tes records, ni pour ton rang."}
             </p>
             <ul className="mt-2 flex flex-col gap-1">
               {review.pendingSets.slice(0, PENDING_PREVIEW_LIMIT).map((s) => (
@@ -172,20 +188,20 @@ export function SessionClosureSheet({
             <>
               <button
                 type="button"
-                onClick={() => confirm("count")}
+                onClick={() => confirm(main.choice)}
                 disabled={busy || durationInvalid}
                 className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-primary text-[15px] font-semibold text-primary-foreground shadow-glow disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                Les compter et terminer
+                {main.label}
               </button>
               <button
                 type="button"
-                onClick={() => confirm("drop")}
+                onClick={() => confirm(other.choice)}
                 disabled={busy || durationInvalid}
                 className="flex h-12 items-center justify-center rounded-2xl border border-border text-[15px] font-semibold disabled:opacity-50"
               >
-                Terminer sans elles
+                {other.label}
               </button>
             </>
           ) : (

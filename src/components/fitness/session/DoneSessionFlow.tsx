@@ -11,7 +11,7 @@ import type { DoneSessionTarget } from "@/lib/fitness/doneSession";
 import { buildSessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 
 /**
- * « Je l'ai faite », de bout en bout, depuis l'Accueil : la feuille de confirmation, puis
+ * « Déjà faite », de bout en bout, depuis l'Accueil ou Séances : la feuille de confirmation, puis
  * l'écran de récompense et la carte récap — LES MÊMES qu'à la clôture d'une séance en direct
  * (`SeancesTab`). Une séance saisie après coup méritait jusqu'ici un simple toast : c'était le
  * cas de six séances sur sept, et ce sera celui de la prochaine montée de grade.

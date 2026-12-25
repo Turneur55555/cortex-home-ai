@@ -68,9 +68,23 @@ vi.mock("@/hooks/useUserExercisePhotos", () => ({
   resolveCustomExerciseMuscles: async () => undefined,
 }));
 vi.mock("@/hooks/useExerciseCatalogEntry", () => ({ useExerciseMediaForExercises: emptyQuery }));
-vi.mock("@/hooks/useBodyTracking", () => ({ useBodyMeasurements: emptyQuery }));
+vi.mock("@/hooks/useBodyTracking", () => ({ useBodyweightKg: () => 75 }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u-1" } }) }));
 
+// Le Pilote a ses propres tests (`pilot/PilotView.test.tsx`) : ici, ses trois sorties.
+vi.mock("./pilot/PilotView", () => ({
+  PilotView: (props: {
+    onReduce: () => void;
+    onFinish: () => void;
+    onClose: (minutes: number) => void;
+  }) => (
+    <div data-testid="pilote">
+      <button onClick={props.onReduce}>vue en liste</button>
+      <button onClick={props.onFinish}>finir</button>
+      <button onClick={() => props.onClose(58)}>clore</button>
+    </div>
+  ),
+}));
 // Enfants lourds hors sujet — le flux de clôture ne dépend d'aucun d'eux.
 vi.mock("./exerciseCard/ActiveExerciseCard", () => ({ ActiveExerciseCard: () => <div /> }));
 vi.mock("./ExercisePickerSheet", () => ({ ExercisePickerSheet: () => null }));
@@ -257,7 +271,11 @@ function renderWith(workout: ActiveWorkout, onFinished: (w: ActiveWorkout) => vo
   });
 }
 
+const click = (text: string) => act(() => buttonByText(text)?.click());
+
+/** Une séance avec des séries s'ouvre dans le Pilote : ces tests portent sur la vue en liste. */
 function openReview() {
+  click("vue en liste");
   act(() => {
     finishButton()?.click();
   });
@@ -369,6 +387,75 @@ describe("ActiveWorkoutView — récap de clôture", () => {
         button?.click();
       });
     }
+    expect(mutations.finish).not.toHaveBeenCalled();
+  });
+});
+
+describe("ActiveWorkoutView — clore depuis le Pilote", () => {
+  const withSets = (...completed: boolean[]): ActiveWorkout => ({
+    ...WORKOUT_WITH_SETS,
+    exercises: [
+      {
+        ...WORKOUT_WITH_SETS.exercises[0],
+        exercise_sets: completed.map((done, i) => ({
+          id: `s-${i + 1}`,
+          set_number: i + 1,
+          reps: 10,
+          weight: 20,
+          completed: done,
+        })),
+      },
+    ],
+  });
+  const pilot = () => document.querySelector('[data-testid="pilote"]');
+
+  it("s'ouvre dès qu'il y a une série à faire, et on passe de l'un à l'autre", () => {
+    renderWith(WORKOUT);
+    expect(pilot()).toBeNull();
+    renderWith(withSets(false));
+    expect(pilot()).not.toBeNull();
+    click("vue en liste");
+    expect(pilot()).toBeNull();
+    click("Une série à la fois");
+    expect(pilot()).not.toBeNull();
+  });
+
+  it("« Finir » sans aucune série faite : rien à enregistrer, on propose d'annuler", () => {
+    renderWith(withSets(false, false));
+    click("finir");
+    expect(document.body.textContent).toContain("Annuler la séance ?");
+    expect(document.querySelector("#closure-duration")).toBeNull();
+  });
+
+  it("« Finir » en route : les séries non validées n'ont pas été faites, le récap le dit", async () => {
+    renderWith(withSets(true, false));
+    click("finir");
+    expect(document.body.textContent).toContain("1 série pas faite");
+    const labels = [...document.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(labels.indexOf("Terminer sans elles")).toBeLessThan(
+      labels.indexOf("Je les ai faites, les compter"),
+    );
+    await act(async () => buttonByText("Terminer sans elles")?.click());
+    expect(mutations.finish.mock.calls[0]?.[0]).toMatchObject({
+      closure: { validateSetIds: [], removeSetIds: ["s-2"] },
+    });
+  });
+
+  it("tout est validé : la clôture enregistre la durée que le Pilote a montrée", async () => {
+    const onFinished = vi.fn();
+    renderWith(withSets(true, true), onFinished);
+    await act(async () => buttonByText("clore")?.click());
+    expect(mutations.finish).toHaveBeenCalledTimes(1);
+    expect(mutations.finish.mock.calls[0]?.[0]).toMatchObject({
+      closure: { validateSetIds: [], removeSetIds: [], durationMinutes: 58 },
+    });
+    expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it("une clôture déjà en vol : le Pilote ne peut pas en lancer une seconde", async () => {
+    mutations.finishPending = true;
+    renderWith(withSets(true, true));
+    await act(async () => buttonByText("clore")?.click());
     expect(mutations.finish).not.toHaveBeenCalled();
   });
 });

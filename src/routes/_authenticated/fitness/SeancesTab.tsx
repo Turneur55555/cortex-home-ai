@@ -9,9 +9,7 @@ import {
 } from "react";
 import { DeferredPart } from "@/components/shared/DeferredPart";
 import { lazyWithPreload, preloadWhenIdle } from "@/components/shared/lazyWithPreload";
-import { Dumbbell, Loader2, AlertCircle } from "lucide-react";
-import { SeancesHero } from "@/components/fitness/SeancesHero";
-import { ChoisirEpreuveCard } from "@/components/fitness/ChoisirEpreuveCard";
+import { Loader2, AlertCircle } from "lucide-react";
 import { BodyMap } from "@/components/fitness/BodyMap";
 import { type WorkoutRow } from "@/components/fitness/WorkoutCard";
 import { LastSessionRow } from "@/components/fitness/LastSessionRow";
@@ -29,7 +27,7 @@ import { ChroniquesPage } from "@/components/fitness/chronique/ChroniquesPage";
 import type { ChroniquesRouting } from "@/lib/fitness/chroniquesRouting";
 import { SeancesStageSwitch } from "@/components/fitness/SeancesStageSwitch";
 import { SectionReveal } from "@/components/fitness/SectionReveal";
-import { WeekPlanCard } from "@/components/fitness/plan/WeekPlanCard";
+import { PilotDay } from "@/components/fitness/pilot/PilotDay";
 import {
   useExerciseImageUrls,
   useWorkouts,
@@ -312,9 +310,9 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // CHANTIER 9 (B3) — CE LOADER NE CONCERNE QUE LA SÉANCE ACTIVE.
   //
   // Il existe pour une seule raison : tant qu'on ignore s'il y a une séance
-  // en cours, afficher la vue historique (« Choisir une épreuve », les
-  // Chroniques…) serait un contresens, immédiatement remplacé par la séance
-  // active dès la réponse — l'écran clignote.
+  // en cours, afficher l'écran d'avant séance serait un contresens,
+  // immédiatement remplacé par la séance active dès la réponse — l'écran
+  // clignote.
   //
   // La condition était `(activeLoading || activeGenericLoading) && isLoading`
   // : elle exigeait que l'HISTORIQUE soit AUSSI en cours de chargement pour
@@ -324,8 +322,8 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // séance active n'était pas encore connue, et c'est précisément le
   // clignotement qu'il devait éviter.
   //
-  // L'historique, lui, a déjà son propre indicateur dans la vue (le bloc
-  // `isLoading` plus bas) : le sortir d'ici n'enlève aucun retour visuel.
+  // L'historique, lui, a déjà son propre indicateur dans la vue (le squelette
+  // de `PilotDay`) : le sortir d'ici n'enlève aucun retour visuel.
   if (activeLoading || activeGenericLoading) {
     return (
       <div
@@ -500,18 +498,10 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       {/* ── Les deux étages de Séances : Arène | Chroniques (E20) ─────── */}
       <SeancesStageSwitch active="arene" />
 
-      {/* ── Hero — respiration d'ambiance ───────────────────────────── */}
-      <SeancesHero />
+      {/* ── Le Pilote : la semaine, la séance du jour, un bouton ─────── */}
+      <PilotDay onChooseOther={() => setNewSessionSheetOpen(true)} />
 
-      {/* ── Nouvelle séance — porte d'entrée unique (Phase A, A.1) ───── */}
-      <ChoisirEpreuveCard onClick={() => setNewSessionSheetOpen(true)} />
-
-      {/* ── Dernière séance — l'Arène montre enfin une séance FAITE ──── */}
       <LastSessionRow workouts={data} />
-
-      {/* ── Mon rythme — le plan de la semaine (B06) : ce qui est prévu, ce
-          qui est fait, ce qui reste. Porte son propre éditeur. ─────────── */}
-      <WeekPlanCard />
 
       {error && !isLoading && (
         <div className="rounded-2xl border border-destructive/50 bg-destructive/10 p-4">
@@ -524,22 +514,6 @@ export function SeancesTab(props: SeancesTabProps = {}) {
               </p>
             </div>
           </div>
-        </div>
-      )}
-
-      {isLoading && (
-        <div className="flex h-32 items-center justify-center">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        </div>
-      )}
-
-      {data && data.length === 0 && !isLoading && (
-        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-8 text-center">
-          <Dumbbell className="mx-auto h-8 w-8 text-muted-foreground" />
-          <p className="mt-3 text-sm font-medium">Aucune séance</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Lance-toi, ta première légende t'attend.
-          </p>
         </div>
       )}
 

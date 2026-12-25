@@ -14,6 +14,13 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf-8
 
 const SESSION_PATH_FILES = [
   "src/components/fitness/ActiveWorkoutView.tsx",
+  "src/components/fitness/pilot/PilotDay.tsx",
+  "src/components/fitness/pilot/PilotView.tsx",
+  "src/components/fitness/pilot/PilotSet.tsx",
+  "src/components/fitness/pilot/PilotRest.tsx",
+  "src/components/fitness/pilot/PilotDone.tsx",
+  "src/components/fitness/pilot/PilotOverview.tsx",
+  "src/components/fitness/pilot/NumberPad.tsx",
   "src/components/fitness/session/ActiveGenericSessionView.tsx",
   "src/components/fitness/session/SessionClosureSheet.tsx",
   "src/components/fitness/exerciseCard/ActiveExerciseCard.tsx",
@@ -25,6 +32,7 @@ const SESSION_PATH_FILES = [
 
 /** Composants du parcours que SeancesTab doit importer statiquement. */
 const SEANCES_TAB_EAGER = [
+  "PilotDay",
   "ActiveWorkoutView",
   "ActiveGenericSessionView",
   "SessionRewardScreen",

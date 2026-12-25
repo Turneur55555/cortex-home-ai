@@ -37,7 +37,7 @@ function HomePage() {
       <TodayCard />
       <WeekReportTeaser />
       <div className="mb-4 empty:hidden">
-        <WeekPlanCard hideInvitation />
+        <WeekPlanCard />
       </div>
       <CourseWeekCard />
       <ProfileHeroCard />

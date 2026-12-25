@@ -329,3 +329,27 @@ export function ExerciseMuscleBodyMap({ muscles }: { muscles: MuscleContribution
     </div>
   );
 }
+
+// ─── Le Pilote — un exercice sans image ───────────────────────────────────────
+
+/** Le même corps, face et dos, à la hauteur de son cadre : les muscles travaillés, à la couleur du rang. */
+export function WorkedMuscles({ muscles }: { muscles: readonly MuscleId[] }) {
+  const data = [
+    { name: "worked", muscles: muscles.flatMap((id) => MUSCLE_TO_LIB_SLUG[id]) as Muscle[] },
+  ];
+  return (
+    <span aria-hidden className="pointer-events-none flex h-full justify-center gap-8 py-4">
+      {(["anterior", "posterior"] as const).map((type) => (
+        <Model
+          key={type}
+          type={type}
+          data={data}
+          bodyColor="rgb(255 255 255 / 0.13)"
+          highlightedColors={["var(--primary-bright)"]}
+          style={{ height: "100%" }}
+          svgStyle={{ height: "100%", width: "auto" }}
+        />
+      ))}
+    </span>
+  );
+}

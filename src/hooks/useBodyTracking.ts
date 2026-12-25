@@ -25,6 +25,15 @@ export function useBodyMeasurements() {
   });
 }
 
+/** Tant qu'aucune pesée n'existe : un poids plausible, pour le rang et la silhouette de séance. */
+export const DEFAULT_BODYWEIGHT_KG = 75;
+
+/** Le dernier poids connu, en kilos. */
+export function useBodyweightKg(): number {
+  const { data } = useBodyMeasurements();
+  return data?.find((m) => m.weight != null)?.weight ?? DEFAULT_BODYWEIGHT_KG;
+}
+
 export function useAddBodyMeasurement() {
   return useUserMutation(
     async (userId, input: Omit<BodyMeasurementInsert, "user_id">) => {

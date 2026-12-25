@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useExerciseSetHistory } from "@/hooks/useExerciseSetHistory";
-import { useBodyMeasurements } from "@/hooks/useBodyTracking";
+import { DEFAULT_BODYWEIGHT_KG, useBodyMeasurements } from "@/hooks/useBodyTracking";
 import { computeRankState } from "@/lib/fitness/rank/engine";
 import { computeSessionMetrics } from "../../supabase/functions/_shared/rankEngine.ts";
 import {
@@ -9,9 +9,6 @@ import {
   TOTAL_TIERS,
   type RankState,
 } from "@/lib/fitness/exerciseRanks";
-
-/** Poids de corps utilisé tant que l'utilisateur n'en a renseigné aucun. */
-const DEFAULT_BODYWEIGHT_KG = 75;
 
 export function toRankState(confirmedTierIndex: number, masteryPercent: number): RankState {
   const idx = Math.max(0, Math.min(TOTAL_TIERS - 1, confirmedTierIndex));

@@ -3,23 +3,19 @@ import { Copy, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Sheet } from "@/components/shared/FormComponents";
 import {
   useWorkoutTemplates,
-  useStartWorkoutFromSavedTemplate,
-  useLogCourseFromTemplate,
   useDeleteWorkoutTemplate,
   useDuplicateWorkoutTemplate,
   type WorkoutTemplateRow,
 } from "@/hooks/useWorkoutTemplates";
+import { useLaunchTemplate } from "@/hooks/useLaunchTemplate";
 import { TemplateEditorSheet } from "./TemplateEditorSheet";
 import { TemplateIcon, templateColorHex } from "./templateVisuals";
-import { toast } from "sonner";
 import { courseOfTemplate } from "@/lib/fitness/courses";
-import { useDeleteWorkout } from "@/hooks/use-fitness";
 import { MUSCLE_META } from "@/lib/fitness/muscleMapping";
 
 /**
- * Liste des modèles de séance sauvegardés — sélection démarre une séance
- * active avec la structure complète du modèle (voir
- * useStartWorkoutFromSavedTemplate). Gestion complète (créer/renommer/
+ * Liste des modèles de séance sauvegardés — toucher un modèle démarre sa
+ * séance, ou enregistre le cours (voir useLaunchTemplate). Gestion complète (créer/renommer/
  * modifier/dupliquer/supprimer) directement ici, nombre illimité de modèles.
  */
 export function SavedTemplatesSheet({
@@ -32,10 +28,7 @@ export function SavedTemplatesSheet({
   onStarted: () => void;
 }) {
   const { data: templates, isLoading } = useWorkoutTemplates();
-  const start = useStartWorkoutFromSavedTemplate();
-  const logCourse = useLogCourseFromTemplate();
-  const deleteWorkout = useDeleteWorkout();
-  const busy = start.isPending || logCourse.isPending;
+  const { launch, isPending: busy } = useLaunchTemplate();
   const del = useDeleteWorkoutTemplate();
   const duplicate = useDuplicateWorkoutTemplate();
 
@@ -52,19 +45,7 @@ export function SavedTemplatesSheet({
   }
 
   const handleStart = async (template: WorkoutTemplateRow) => {
-    // Un cours (Lagree) n'ouvre pas de séance : il est enregistré tel quel
-    // (50 min, aujourd'hui), avec « Annuler » si le toucher était involontaire.
-    const course = courseOfTemplate(template);
-    if (course) {
-      const { workoutId } = await logCourse.mutateAsync(template);
-      toast.success(`${course.name} enregistré · ${course.durationMinutes} min`, {
-        action: { label: "Annuler", onClick: () => deleteWorkout.mutate(workoutId) },
-      });
-      onStarted();
-      return;
-    }
-    await start.mutateAsync(template);
-    onStarted();
+    if (await launch(template)) onStarted();
   };
 
   return (

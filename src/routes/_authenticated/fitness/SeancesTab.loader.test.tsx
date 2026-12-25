@@ -61,8 +61,6 @@ vi.mock("@/hooks/useRecoveryMap", () => ({ useRecoveryMap: () => ({ data: null }
 const stub = vi.hoisted(() => (name: string) => ({
   [name]: () => <div data-testid={`stub-${name}`} />,
 }));
-vi.mock("@/components/fitness/SeancesHero", () => stub("SeancesHero"));
-vi.mock("@/components/fitness/ChoisirEpreuveCard", () => stub("ChoisirEpreuveCard"));
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
 vi.mock("@/components/fitness/WorkoutCard", () => ({ WorkoutCard: () => <div /> }));
 vi.mock("@/components/fitness/RepeatLiveConfirmDialog", () => stub("RepeatLiveConfirmDialog"));
@@ -86,9 +84,9 @@ vi.mock("@/components/fitness/chronique/ChroniquesPage", () => stub("ChroniquesP
 // décision d'affichage testée ici (voir SeancesStageSwitch.test.tsx).
 vi.mock("@/components/fitness/SeancesStageSwitch", () => stub("SeancesStageSwitch"));
 vi.mock("@/components/fitness/LastSessionRow", () => stub("LastSessionRow"));
-// B06 : la carte du plan de la semaine lit le plan, les séances et les modèles,
-// et exige un AuthProvider — sans rapport avec la décision d'affichage testée ici.
-vi.mock("@/components/fitness/plan/WeekPlanCard", () => stub("WeekPlanCard"));
+// L'écran d'avant séance lit le plan, les séances et les modèles, et exige un AuthProvider — sans
+// rapport avec la décision d'affichage testée ici (voir pilot/PilotDay.test.tsx).
+vi.mock("@/components/fitness/pilot/PilotDay", () => stub("PilotDay"));
 vi.mock("@/components/fitness/SectionReveal", () => ({
   SectionReveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -133,8 +131,7 @@ describe("SeancesTab — le loader couvre la séance active (AUD-09, test 1)", (
     expect(container.querySelector(LOADER)).not.toBeNull();
     // Rien d'autre n'est monté : pas de vue historique, donc pas de
     // clignotement possible.
-    expect(container.querySelector('[data-testid="stub-SeancesHero"]')).toBeNull();
-    expect(container.querySelector('[data-testid="stub-ChoisirEpreuveCard"]')).toBeNull();
+    expect(container.querySelector('[data-testid="stub-PilotDay"]')).toBeNull();
   });
 
   it("séance active GÉNÉRIQUE en cours de chargement → loader affiché", () => {
@@ -142,7 +139,7 @@ describe("SeancesTab — le loader couvre la séance active (AUD-09, test 1)", (
     render();
 
     expect(container.querySelector(LOADER)).not.toBeNull();
-    expect(container.querySelector('[data-testid="stub-SeancesHero"]')).toBeNull();
+    expect(container.querySelector('[data-testid="stub-PilotDay"]')).toBeNull();
   });
 
   it("les deux chargements terminés → le loader disparaît, la vue s'affiche", () => {
@@ -151,7 +148,7 @@ describe("SeancesTab — le loader couvre la séance active (AUD-09, test 1)", (
     render();
 
     expect(container.querySelector(LOADER)).toBeNull();
-    expect(container.querySelector('[data-testid="stub-SeancesHero"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="stub-PilotDay"]')).not.toBeNull();
   });
 
   it("séance active connue → la séance est rendue, jamais le loader", () => {
@@ -232,7 +229,7 @@ describe("SeancesTab — ouverture d'office de « Choisir une épreuve » (Carte
     state.active = { data: null, isLoading: false };
     render({ initialNewSession: true });
     expect(container.querySelector(SHEET)).toBeNull();
-    expect(container.querySelector('[data-testid="stub-SeancesHero"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="stub-PilotDay"]')).not.toBeNull();
   });
 
   it("séance GÉNÉRIQUE en cours → rien ne s'ouvre non plus", () => {
@@ -313,7 +310,7 @@ describe("SeancesTab — « Refaire » demandé par la Carte du jour (?refaire=<
     state.workouts = { data: [past], isLoading: false, error: null };
     render({ initialRepeatWorkoutId: "n-existe-pas" });
     expect(container.querySelector(DIALOG)).toBeNull();
-    expect(container.querySelector('[data-testid="stub-SeancesHero"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="stub-PilotDay"]')).not.toBeNull();
   });
 
   it("séance GÉNÉRIQUE en cours : rien ne s'ouvre non plus", () => {

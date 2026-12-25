@@ -19,6 +19,33 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-25 — Le Pilote : une série à la fois
+Demande de Nathan : refonte complète des Séances. Sur trois idées maquettées, il a choisi « le Pilote ».
+- **Avant** (`components/fitness/pilot/PilotDay.tsx`, règle pure `lib/fitness/pilotDay.ts`) : la
+  semaine, le jour choisi exercice par exercice avec ses vraies charges, un seul gros bouton.
+- **Pendant** (`PilotView.tsx`, règle pure `lib/fitness/pilot.ts`) : trois écrans plein écran qui
+  s'enchaînent seuls. La série (deux chiffres, « Série faite »), le repos (qui demande les
+  répétitions vraiment faites et repart à la fin du temps), la fin (clôture seule après 20 s quand il
+  ne reste rien à trancher, INVARIANTS §2.3 bis). La vue en liste reste à deux touchers ; elle s'ouvre
+  d'office pour une séance sans série. Une séance de 22 séries se fait en 23 touchers.
+- **Charges de départ** (`lib/fitness/startingSets.ts`, INVARIANTS §2.5) : 13 exercices du planning
+  sur 33 démarraient avec des valeurs périmées du modèle. « Déjà faite ? » utilise les mêmes.
+- **Défauts trouvés en jouant ses vraies données, corrigés** : une série validée pouvait redevenir
+  « à faire » quand une lecture serveur croisait son envoi (INVARIANTS §1.11) ; un exercice retiré
+  d'un modèle sur un appareil restait sur l'autre ; démarrer hors ligne prenait 8 s (0,4 s) ; la durée
+  de repos choisie était oubliée d'une séance à l'autre ; une charge pas notée passait pour du poids
+  du corps ; la carte des muscles rangeait « rotation d'épaule », « pushdown », « pull over » et les
+  poignets dans les abdos.
+- **Retirés de l'écran** : la bannière à citation (`SeancesHero`) et la carte rouge « Choisir une
+  épreuve » (`ChoisirEpreuveCard`) ; « Autre séance » ouvre le même choix. `DoneSessionFlow` a
+  déménagé dans `components/fitness/session/`, partagé par l'Accueil et le Pilote.
+- **À réutiliser** : `hooks/useLaunchTemplate.ts` (démarrer un modèle ou enregistrer un cours),
+  `hooks/useBodyScrollLock.ts` (verrous comptés), `useBodyweightKg`, `WorkedMuscles` (`BodyMap.tsx`),
+  `--primary-bright` (or clair lisible sur noir).
+- **Laissés tels quels** : les blocs (course, HYROX…) se font dans la vue en liste ; les photos
+  d'exercice ne sont pas gardées hors connexion ; trois anomalies de ses données (Pectoraux du 18/11
+  en double, séance du 23/12 enregistrée à 600 min, poignets des 23 et 24/12 sans charge).
+
 ## 2026-12-25 — Recettes : ingrédients visibles sur tous les appareils
 - Cause : la fiche ne lisait que IndexedDB, jamais `recipe_ingredients` côté serveur ; à l'enregistrement
   d'un import, les lignes créées par le serveur n'étaient pas connues, donc pas remplacées → doublons.

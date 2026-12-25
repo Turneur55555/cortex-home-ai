@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { ChevronLeft, Pencil, Plus, Star, Trash2, Zap } from "lucide-react";
 import { Portal } from "@/components/Portal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useExerciseAnalysis } from "@/hooks/useExerciseAnalysis";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { useExerciseCatalogEntry } from "@/hooks/useExerciseCatalogEntry";
@@ -178,13 +179,7 @@ export function ExerciseSheet({
   const dragX = useMotionValue(0);
   const overlayOpacity = useTransform(dragX, [0, 200], [0.35, 0]);
 
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useBodyScrollLock();
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.x > 120 || info.velocity.x > 500) onClose();

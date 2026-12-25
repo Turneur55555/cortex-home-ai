@@ -32,6 +32,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-glow: var(--primary-glow);
+  --color-primary-bright: var(--primary-bright);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
@@ -81,6 +82,8 @@
   --primary-glow: oklch(0.72 0.2 285);
   /* Variante translucide du halo du rang (halos ambiants, glows de boutons). */
   --primary-glow-soft: oklch(0.62 0.22 285 / 0.35);
+  /* Grandes surfaces du Pilote, texte sombre dessus : entre la couleur du rang et son éclat. */
+  --primary-bright: color-mix(in oklch, var(--primary) 45%, var(--primary-glow));
 
   /* Accent — cyan electric */
   --accent: oklch(0.75 0.15 200);

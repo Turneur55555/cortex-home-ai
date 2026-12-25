@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Check, Flame, History, Moon, Pencil, Swords } from "lucide-react";
 import { toast } from "sonner";
 import { WeeklyPlanSheet } from "@/components/fitness/plan/WeeklyPlanSheet";
-import { DoneSessionFlow } from "@/components/home/DoneSessionFlow";
+import { DoneSessionFlow } from "@/components/fitness/session/DoneSessionFlow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActivityStreak } from "@/hooks/useActivityStreak";
 import { useTodayCard } from "@/hooks/useTodayCard";

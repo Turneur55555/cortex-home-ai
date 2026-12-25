@@ -60,7 +60,7 @@ vi.mock("@/components/fitness/plan/WeeklyPlanSheet", () => ({
   ),
 }));
 
-vi.mock("@/components/home/DoneSessionFlow", () => ({
+vi.mock("@/components/fitness/session/DoneSessionFlow", () => ({
   DoneSessionFlow: ({
     target,
     onClose,

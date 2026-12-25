@@ -46,9 +46,17 @@ vi.mock("@/hooks/useUserExercisePhotos", () => ({
   resolveCustomExerciseMuscles: async () => undefined,
 }));
 vi.mock("@/hooks/useExerciseCatalogEntry", () => ({ useExerciseMediaForExercises: emptyQuery }));
-vi.mock("@/hooks/useBodyTracking", () => ({
-  useBodyMeasurements: () => ({ data: [{ weight: 80 }] }),
-}));
+vi.mock("@/hooks/useBodyTracking", () => ({ useBodyweightKg: () => 80 }));
+// Le fanion et la ligne « prochain grade » sont ceux de la vue en liste : le Pilote s'efface.
+vi.mock("./pilot/PilotView", async () => {
+  const { useEffect } = await import("react");
+  return {
+    PilotView: ({ onReduce }: { onReduce: () => void }) => {
+      useEffect(onReduce, [onReduce]);
+      return null;
+    },
+  };
+});
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u-live" } }) }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: vi.fn() } }));
 vi.mock("./exerciseCard/ActiveExerciseCard", () => ({

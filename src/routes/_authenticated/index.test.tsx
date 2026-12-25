@@ -20,9 +20,7 @@ vi.mock("@/components/week/WeekReportTeaser", () => ({
   WeekReportTeaser: () => <a data-testid="week-teaser" href="/semaine" />,
 }));
 vi.mock("@/components/fitness/plan/WeekPlanCard", () => ({
-  WeekPlanCard: ({ hideInvitation }: { hideInvitation?: boolean }) => (
-    <section data-testid="week-card" data-hide-invitation={String(hideInvitation === true)} />
-  ),
+  WeekPlanCard: () => <section data-testid="week-card" />,
 }));
 vi.mock("@/components/home/CourseWeekCard", () => ({
   CourseWeekCard: () => <section data-testid="course-week" />,
@@ -75,12 +73,5 @@ describe("Accueil — l'action d'abord, puis le Rang", () => {
       "corps-tile",
       "outfit-tile",
     ]);
-  });
-
-  it("la semaine n'y répète pas l'invitation à planifier (la Carte du jour s'en charge)", () => {
-    renderHome();
-    expect(
-      container.querySelector('[data-testid="week-card"]')?.getAttribute("data-hide-invitation"),
-    ).toBe("true");
   });
 });

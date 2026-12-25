@@ -195,6 +195,15 @@ joueur.
 → vérifié par `closureReview.test.ts`, `offline/sessionClosureOffline.test.ts` (« Récap de
 clôture »), `ActiveWorkoutView.closure.test.tsx` (« récap de clôture »)
 
+Le Pilote clôt **seul** une séance finie, sans récap, à une condition : il ne reste rien à trancher.
+Toutes les séries validées, aucun bloc en attente, une séance préparée d'avance (une séance
+construite en route n'a pas de fin connue), une durée plausible. La durée enregistrée est celle
+**affichée** pendant le compte à rebours, et un toucher le repousse. Dans tout autre cas,
+« Terminer » passe par le récap.
+→ `src/components/fitness/pilot/PilotDone.tsx`, `src/lib/fitness/pilot.ts` (`isPlannedSession`)
+→ vérifié par `components/fitness/pilot/PilotView.test.tsx` (« la fin »),
+`ActiveWorkoutView.closure.test.tsx` (« clore depuis le Pilote »)
+
 ### 2.4 Une saisie invalide n'atteint jamais la donnée métier
 
 Trois issues, jamais quatre : vide → `null` assumé ; valeur exploitable → écrite normalisée ;
