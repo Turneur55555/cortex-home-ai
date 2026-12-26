@@ -39,6 +39,15 @@ const EXERCISES: ReviewableExercise[] = [
 ];
 
 describe("reviewSessionBeforeClosure", () => {
+  it("une série au temps saisie mais pas cochée est en suspens, jamais retirée en silence", () => {
+    const held = { ...set("s7", 1, 1, 24, false), duration_seconds: 60 };
+    const review = reviewSessionBeforeClosure([
+      { id: "e4", name: "Farmer’s Carry", exercise_sets: [held] },
+    ]);
+    expect(review.emptySetIds).toEqual([]);
+    expect(review.pendingSets.map(formatPendingSet)).toEqual(["24 kg × 1 min"]);
+  });
+
   it("compte les séries cochées, isole celles en suspens et les séries vides", () => {
     const review = reviewSessionBeforeClosure(EXERCISES);
     expect(review.validatedSets).toBe(3);

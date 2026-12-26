@@ -46,6 +46,7 @@ import { lazyWithPreload } from "@/components/shared/lazyWithPreload";
 import { StatTileRow, type StatTileSpec } from "@/components/fitness/StatTileRow";
 import { DisciplineBadge } from "@/components/fitness/session/DisciplineIcon";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
+import { describeEffort } from "@/lib/fitness/timedSets";
 import { buildGroups, sessionMuscleActivation } from "@/lib/fitness/workoutGrouping";
 // Records tombés par séance : logique pure partagée avec le Livre des
 // Chroniques (LOT C2) — déplacée dans chronicles.ts, comportement identique.
@@ -215,13 +216,13 @@ export function ChroniquePage({
   const agg = useMemo(() => {
     const today = metricOf(workout, bodyWeightKg ?? null);
     let totalSeries = 0;
-    let bestSet: { name: string; weight: number; reps: number | null } | null = null;
+    let bestSet: { name: string; weight: number; effort: string | null } | null = null;
     let topVolume: { name: string; volume: number } | null = null;
     for (const g of groups) {
       totalSeries += g.totalSeries;
       for (const s of g.series) {
         if (s.weight != null && (bestSet == null || s.weight > bestSet.weight)) {
-          bestSet = { name: g.name, weight: s.weight, reps: s.reps };
+          bestSet = { name: g.name, weight: s.weight, effort: describeEffort(s) };
         }
       }
       if (g.volume > 0 && (topVolume == null || g.volume > topVolume.volume)) {
@@ -470,7 +471,7 @@ export function ChroniquePage({
                   name={agg.bestSet.name}
                   detail={
                     `${agg.bestSet.weight} kg` +
-                    (agg.bestSet.reps != null ? ` × ${agg.bestSet.reps}` : "")
+                    (agg.bestSet.effort ? ` × ${agg.bestSet.effort}` : "")
                   }
                 />
               )}

@@ -18,10 +18,10 @@
  */
 
 import { identityKey } from "./recentExercises";
+import { effortOf, type Effort } from "./timedSets";
 
-export interface LastSessionSet {
+export interface LastSessionSet extends Effort {
   set_number: number;
-  reps: number | null;
   weight: number | null;
 }
 
@@ -45,6 +45,7 @@ interface LastSessionSourceRows {
     set_number: number;
     reps: number | null;
     weight: number | null;
+    duration_seconds?: number | null;
     completed: boolean;
   }>;
 }
@@ -97,7 +98,7 @@ export function selectLastExerciseSessions(params: {
       byKeyWorkout.set(owner.key, workoutsForKey);
     }
     const list = workoutsForKey.get(owner.workoutId);
-    const row = { set_number: set.set_number, reps: set.reps, weight: set.weight };
+    const row = { set_number: set.set_number, ...effortOf(set), weight: set.weight };
     if (list) list.push(row);
     else workoutsForKey.set(owner.workoutId, [row]);
   }

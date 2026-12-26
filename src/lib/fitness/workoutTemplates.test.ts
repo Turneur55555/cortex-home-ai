@@ -142,6 +142,14 @@ describe("workoutToTemplateSeed", () => {
     ]);
   });
 
+  it("un exercice au temps garde son temps", () => {
+    const exercise_sets = [{ duration_seconds: 60 }, { duration_seconds: 45 }];
+    const [seed] = workoutToTemplateSeed([
+      { name: "Farmer’s Carry", sets: 2, reps: 1, weight: 24, exercise_sets },
+    ]);
+    expect(seed).toMatchObject({ default_reps: 1, default_duration_seconds: 45 });
+  });
+
   it("préserve l'ordre de première apparition entre exercices distincts", () => {
     const rows = [
       { name: "Squat", sets: 1, reps: 5, weight: 100, notes: null },

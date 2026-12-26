@@ -18,7 +18,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ExerciseRecordShareSheet } from "./ExerciseRecordShareSheet";
 
-const BEST = { weight: 122.5, reps: 5, oneRM: 140 };
+const BEST = { weight: 122.5, reps: 5, oneRM: 140, seconds: 0 };
 
 let container: HTMLDivElement;
 let root: Root;

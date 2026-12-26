@@ -18,6 +18,7 @@
 import { normalize, EXERCISE_CATALOG } from "@/lib/fitness/exerciseCatalog";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
 import { identityKey } from "@/lib/fitness/recentExercises";
+import { heldSeconds, type Effort } from "@/lib/fitness/timedSets";
 import { groupBy } from "@/lib/groupBy";
 
 type AutoLevel = "débutant" | "intermédiaire" | "avancé";
@@ -27,8 +28,7 @@ type ExercisePace = "rapide" | "normale";
 type MuscleTrainingStatus = "neglige" | "sous-entraine" | "equilibre" | "surentraine";
 type FatigueLevel = "faible" | "modérée" | "élevée";
 
-interface AutoProfileSet {
-  reps: number | null;
+interface AutoProfileSet extends Effort {
   weight: number | null;
   completed?: boolean | null;
   rest_seconds?: number | null;
@@ -264,7 +264,7 @@ interface Performance {
   date: string;
   week: string;
   muscles: MuscleId[];
-  sets: Array<{ reps: number; weight: number; rest: number }>;
+  sets: Array<{ reps: number; weight: number; rest: number; held: boolean }>;
   tonnage: number;
   topWeight: number;
 }
@@ -280,7 +280,12 @@ function readPerformance(date: string, ex: AutoProfileExercise): Performance {
       : ex.reps != null && ex.reps > 0
         ? Array<AutoProfileSet>(Math.max(1, ex.sets ?? 1)).fill({ ...summary, reps: ex.reps })
         : []
-  ).map((s) => ({ reps: s.reps!, weight: s.weight ?? 0, rest: s.rest_seconds ?? 0 }));
+  ).map((s) => ({
+    reps: s.reps!,
+    weight: s.weight ?? 0,
+    rest: s.rest_seconds ?? 0,
+    held: heldSeconds(s) !== null,
+  }));
   const loaded = sets.filter((s) => s.weight > 0);
   return {
     key: identityKey(ex),
@@ -293,6 +298,11 @@ function readPerformance(date: string, ex: AutoProfileExercise): Performance {
     topWeight: Math.max(0, ...loaded.map((s) => s.weight)),
   };
 }
+
+/** Une série au temps vaut une répétition (`timedSets.ts`) : dans la moyenne, elle ferait passer un
+ *  programme en 3 × 10 pour de la force. */
+const averageReps = (sets: Performance["sets"]) =>
+  average(sets.filter((s) => !s.held).map((s) => s.reps));
 
 type TrendResult = Pick<ExerciseProgress, "trend" | "pace" | "stagnantWeeks"> & {
   /** Rythme de progression en %/semaine — classe les progressions les plus rapides. */
@@ -602,7 +612,7 @@ export function inferSenseiAutoProfile(
 
   return {
     level: levelScore >= 6 ? "avancé" : levelScore >= 3 ? "intermédiaire" : "débutant",
-    goal: inferGoal(average(sets.map((s) => s.reps)), weeklyFrequency, tonnages),
+    goal: inferGoal(averageReps(sets), weeklyFrequency, tonnages),
     sessionsConsidered: sessions.length,
     weeklyFrequency: round(weeklyFrequency, 1),
     avgSessionDurationMinutes: durations.length > 0 ? round(average(durations)) : null,
@@ -626,7 +636,7 @@ export function inferSenseiAutoProfile(
       .map((s) => ({
         date: s.date,
         exerciseNames: s.exercises.map((p) => p.name),
-        avgReps: round(average(s.exercises.flatMap((p) => p.sets.map((set) => set.reps))), 1),
+        avgReps: round(averageReps(s.exercises.flatMap((p) => p.sets)), 1),
       })),
     bestProgressingExercises: topNames(
       tracked.filter((e) => e.progress.trend === "progression"),

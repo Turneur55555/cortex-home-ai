@@ -39,6 +39,7 @@ import {
   Plus,
   RotateCcw,
   Repeat,
+  Timer,
   Trash2,
   Trophy,
   X,
@@ -60,6 +61,14 @@ import type { MuscleRecovery } from "@/lib/fitness/recovery";
 import { estimate1RM } from "@/lib/fitness/strength";
 import { identityKey } from "@/lib/fitness/recentExercises";
 import { parseSetFieldInput } from "@/lib/fitness/sets";
+import {
+  effortChange,
+  effortOf,
+  heldFor,
+  heldSeconds,
+  isTimedSet,
+  type Effort,
+} from "@/lib/fitness/timedSets";
 import { vibrate } from "@/lib/haptics";
 import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
 import {
@@ -153,7 +162,7 @@ export function ActiveExerciseCard(props: MuscuCardProps | GenericCardProps) {
 // ─── Branche musculation ─────────────────────────────────────────────────────
 
 function compareToLast(
-  current: { reps: number | null; weight: number | null },
+  current: Effort & { weight: number | null },
   last: LastSessionSet | undefined,
 ): "up" | "down" | "equal" | null {
   if (!last) return null;
@@ -162,8 +171,8 @@ function compareToLast(
   const lw = last.weight ?? 0;
   if (cw > lw) return "up";
   if (cw < lw) return "down";
-  const cr = current.reps ?? 0;
-  const lr = last.reps ?? 0;
+  const cr = heldSeconds(current) ?? current.reps ?? 0;
+  const lr = heldSeconds(last) ?? last.reps ?? 0;
   if (cr > lr) return "up";
   if (cr < lr) return "down";
   return "equal";
@@ -182,6 +191,7 @@ function fieldText(value: number | null | undefined): string {
 
 function SetRow({
   set,
+  timed,
   index,
   isMax,
   lastSet,
@@ -190,25 +200,31 @@ function SetRow({
   onToggleDone,
 }: {
   set: ActiveSet;
+  /** L'exercice se fait au temps : le second champ se saisit en secondes. */
+  timed: boolean;
   index: number;
   isMax: boolean;
   lastSet: LastSessionSet | undefined;
   onDelete: () => void;
-  onUpdate: (field: "reps" | "weight", value: number | null) => void;
+  onUpdate: (change: Partial<Effort & { weight: number | null }>) => void;
   onToggleDone: (done: boolean) => void;
 }) {
-  const [reps, setReps] = useState(() => fieldText(set.reps));
+  // Dans l'autre unité, la valeur enregistrée ne veut rien dire : le champ est vide.
+  const inUnit = (from: Effort | undefined) =>
+    fieldText(timed ? heldSeconds(from) : heldSeconds(from) === null ? from?.reps : null);
+  const stored = inUnit(set);
+  const [effort, setEffort] = useState(stored);
   const [weight, setWeight] = useState(() => fieldText(set.weight));
   const [confirmDel, setConfirmDel] = useState(false);
 
   useEffect(() => {
-    setReps(fieldText(set.reps));
-  }, [set.reps]);
+    setEffort(stored);
+  }, [stored]);
   useEffect(() => {
     setWeight(fieldText(set.weight));
   }, [set.weight]);
 
-  const trend = compareToLast({ reps: set.reps, weight: set.weight }, lastSet);
+  const trend = compareToLast(set, lastSet);
   const done = set.completed;
 
   /**
@@ -223,27 +239,37 @@ function SetRow({
    *   effacerait une valeur valide, ni `NaN`, qui partait auparavant tel quel
    *   dans la donnée métier (cf. `lib/fitness/sets.ts`).
    */
-  const commitField = (field: "reps" | "weight", raw: string) => {
-    const stored = field === "reps" ? set.reps : set.weight;
-    const setLocal = field === "reps" ? setReps : setWeight;
-    const parsed = parseSetFieldInput(field, raw);
+  const commitWeight = (raw: string) => {
+    const parsed = parseSetFieldInput("weight", raw);
     if (parsed.kind === "invalid") {
-      setLocal(fieldText(stored));
+      setWeight(fieldText(set.weight));
       return;
     }
     const value = parsed.kind === "cleared" ? null : parsed.value;
-    setLocal(fieldText(value));
-    onUpdate(field, value);
+    setWeight(fieldText(value));
+    onUpdate({ weight: value });
+  };
+  const commitEffort = (raw: string) => {
+    const parsed = parseSetFieldInput(timed ? "duration_seconds" : "reps", raw);
+    // Un champ laissé vide après un changement d'unité n'efface pas ce qui était noté.
+    if (parsed.kind === "invalid" || (parsed.kind === "cleared" && stored === "")) {
+      setEffort(stored);
+      return;
+    }
+    const value = parsed.kind === "cleared" ? null : parsed.value;
+    setEffort(fieldText(value));
+    onUpdate(effortChange(set, timed && value ? heldFor(value) : { reps: timed ? null : value }));
   };
 
   const liveE1RM = useMemo(() => {
+    if (timed) return null;
     // Même lecture que la validation (virgule française comprise) : l'estimation
     // affichée ne peut pas diverger de la valeur qui sera enregistrée.
     const w = parseSetFieldInput("weight", weight);
-    const r = parseSetFieldInput("reps", reps);
+    const r = parseSetFieldInput("reps", effort);
     if (w.kind !== "value" || r.kind !== "value" || w.value <= 0 || r.value <= 0) return null;
     return estimate1RM(w.value, r.value);
-  }, [weight, reps]);
+  }, [timed, weight, effort]);
 
   if (confirmDel) {
     return (
@@ -255,7 +281,6 @@ function SetRow({
     );
   }
 
-  const repsPh = lastSet?.reps != null ? String(lastSet.reps) : "";
   const weightPh = lastSet?.weight != null ? String(lastSet.weight) : "";
 
   return (
@@ -279,7 +304,7 @@ function SetRow({
       <ExerciseCardStatField
         value={weight}
         onChange={setWeight}
-        onCommit={(v) => commitField("weight", v)}
+        onCommit={commitWeight}
         placeholder={weightPh}
         unit="kg"
         step="0.5"
@@ -287,12 +312,12 @@ function SetRow({
       />
 
       <ExerciseCardStatField
-        value={reps}
-        onChange={setReps}
-        onCommit={(v) => commitField("reps", v)}
-        placeholder={repsPh}
-        unit="reps"
-        ariaLabel={`Répétitions de la série ${index}`}
+        value={effort}
+        onChange={setEffort}
+        onCommit={commitEffort}
+        placeholder={inUnit(lastSet)}
+        unit={timed ? "sec" : "reps"}
+        ariaLabel={`${timed ? "Temps" : "Répétitions"} de la série ${index}${timed ? " en secondes" : ""}`}
       />
 
       <ExerciseCardDoneButton
@@ -347,6 +372,10 @@ function MuscuExerciseCard({
     (a, b) => a.set_number - b.set_number,
   );
 
+  // Au temps ou en répétitions : les séries le disent, sauf si le joueur vient de choisir.
+  const [chosenTimed, setChosenTimed] = useState<boolean | null>(null);
+  const timed = chosenTimed ?? sortedSets.some((s) => isTimedSet(s, exercise.name));
+
   const lastSetsByNumber = useMemo(() => {
     const m = new Map<number, LastSessionSet>();
     for (const s of lastSession?.sets ?? []) m.set(s.set_number, s);
@@ -375,7 +404,7 @@ function MuscuExerciseCard({
       await addSet.mutateAsync({
         exerciseId: exercise.id,
         setNumber: nextNumber,
-        reps: last?.reps ?? fallback?.reps ?? null,
+        ...effortOf((last?.reps == null ? fallback : last) ?? { reps: null }),
         weight: last?.weight ?? fallback?.weight ?? null,
       });
     } finally {
@@ -392,7 +421,7 @@ function MuscuExerciseCard({
       for (const s of sortedSets) {
         const ref = lastSetsByNumber.get(s.set_number);
         if (!ref) continue;
-        updateSet.mutate({ id: s.id, reps: ref.reps, weight: ref.weight });
+        updateSet.mutate({ id: s.id, ...effortChange(s, ref), weight: ref.weight });
       }
       const existingNumbers = new Set(sortedSets.map((s) => s.set_number));
       const toCreate = lastSets.filter((s) => !existingNumbers.has(s.set_number));
@@ -400,17 +429,13 @@ function MuscuExerciseCard({
         await addSet.mutateAsync({
           exerciseId: exercise.id,
           setNumber: ref.set_number,
-          reps: ref.reps,
+          ...effortOf(ref),
           weight: ref.weight,
         });
       }
     } finally {
       setIsBusy(false);
     }
-  };
-
-  const handleUpdate = (set: ActiveSet, field: "reps" | "weight", value: number | null) => {
-    updateSet.mutate({ id: set.id, [field]: value });
   };
 
   const handleToggleDone = (set: ActiveSet, done: boolean) => {
@@ -542,10 +567,11 @@ function MuscuExerciseCard({
                   <SetRow
                     key={s.id}
                     set={s}
+                    timed={timed}
                     index={idx + 1}
                     isMax={s.weight != null && s.weight === maxWeight && maxWeight != null}
                     lastSet={lastSetsByNumber.get(s.set_number) ?? lastSession?.sets[idx]}
-                    onUpdate={(field, value) => handleUpdate(s, field, value)}
+                    onUpdate={(change) => updateSet.mutate({ id: s.id, ...change })}
                     onToggleDone={(done) => handleToggleDone(s, done)}
                     onDelete={() => handleDeleteSet(s.id)}
                   />
@@ -558,6 +584,14 @@ function MuscuExerciseCard({
               onClick={handleAddSet}
               disabled={isBusy}
             />
+            <button
+              type="button"
+              onClick={() => setChosenTimed(!timed)}
+              className="mt-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-[12px] font-semibold text-muted-foreground"
+            >
+              <Timer aria-hidden className="h-3.5 w-3.5" />
+              {timed ? "Compter en répétitions" : "Compter en temps"}
+            </button>
           </div>
         </div>
       )}

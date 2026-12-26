@@ -33,6 +33,13 @@ import {
   MAX_PLAUSIBLE_SESSION_MINUTES,
   plausibleDurationMinutes,
 } from "@/lib/fitness/sessionDuration";
+import {
+  describeEffort,
+  effortOf,
+  heldFor,
+  heldSeconds,
+  type Effort,
+} from "@/lib/fitness/timedSets";
 import { isCountedWorkout, type WorkoutLike } from "@/lib/fitness/weeklyPlan";
 
 // ── Entrées ─────────────────────────────────────────────────────────────
@@ -52,6 +59,7 @@ interface SourceSet {
   set_number?: number | null;
   reps: number | null | undefined;
   weight: number | null | undefined;
+  duration_seconds?: number | null;
   completed?: boolean | null;
 }
 
@@ -85,6 +93,7 @@ export interface SourceTemplate {
     default_sets: number | null;
     default_reps: number | null;
     default_weight: number | null;
+    default_duration_seconds?: number | null;
     exercise_reference_id?: string | null;
     /** Les séries telles que « Commencer » les préparerait (`lib/fitness/startingSets.ts`). */
     planned_sets?: readonly PerformedSet[];
@@ -97,6 +106,8 @@ export interface SourceTemplate {
 interface DoneSetDraft {
   reps: string;
   weight: string;
+  /** Présent : la série se fait au temps (`timedSets.ts`), en secondes. */
+  seconds?: string;
 }
 
 export interface DoneExerciseDraft {
@@ -132,8 +143,7 @@ const toField = (value: number | null | undefined): string =>
   value == null || !Number.isFinite(value) ? "" : String(value).replace(".", ",");
 
 /** Une série faite, relue de l'historique. `weight: 0` = au poids du corps, `null` = inconnue. */
-export interface PerformedSet {
-  reps: number | null;
+export interface PerformedSet extends Effort {
   weight: number | null;
 }
 
@@ -160,7 +170,7 @@ export function performedSets(exercise: SourceExercise, unloaded: 0 | null = 0):
   if (chosen.length > 0) {
     // Une série non cochée garde sa charge inconnue.
     return chosen.map((s) => ({
-      reps: finiteOrNull(s.reps),
+      ...effortOf({ reps: finiteOrNull(s.reps), duration_seconds: s.duration_seconds }),
       weight: finiteOrNull(s.weight) ?? (s.completed === true ? unloaded : null),
     }));
   }
@@ -178,21 +188,32 @@ export function performedSets(exercise: SourceExercise, unloaded: 0 | null = 0):
 }
 
 /** Une série du brouillon, relue en chiffres. Un champ illisible vaut `null`. */
-export function readDoneSet(set: { reps: string; weight: string }): PerformedSet {
-  const reps = parseSetFieldInput("reps", set.reps);
+export function readDoneSet(set: DoneSetDraft): PerformedSet {
   const weight = parseSetFieldInput("weight", set.weight);
-  return {
-    reps: reps.kind === "value" ? reps.value : null,
-    weight: weight.kind === "value" ? weight.value : null,
-  };
+  return { ...readEffort(set), weight: weight.kind === "value" ? weight.value : null };
+}
+
+function readEffort({ reps, seconds }: DoneSetDraft): Effort {
+  const field =
+    seconds === undefined
+      ? parseSetFieldInput("reps", reps)
+      : parseSetFieldInput("duration_seconds", seconds);
+  if (field.kind !== "value") return { reps: null };
+  return seconds === undefined ? { reps: field.value } : heldFor(field.value);
 }
 
 /** Les mêmes séries, en texte, telles que le brouillon les met dans ses champs. */
 export function setsFromHistoryExercise(exercise: SourceExercise): DoneSetDraft[] {
-  return performedSets(exercise).map(({ reps, weight }) => ({
-    reps: toField(reps),
-    weight: toField(weight),
-  }));
+  return performedSets(exercise).map(toDraftSet);
+}
+
+function toDraftSet(set: PerformedSet): DoneSetDraft {
+  const seconds = heldSeconds(set);
+  return {
+    reps: toField(set.reps),
+    weight: toField(set.weight),
+    ...(seconds !== null && { seconds: toField(seconds) }),
+  };
 }
 
 /**
@@ -256,11 +277,9 @@ function draftFromTemplate(template: SourceTemplate): DoneExerciseDraft[] {
       Array.from({ length: Math.max(1, exercise.default_sets ?? 1) }, () => ({
         reps: exercise.default_reps,
         weight: exercise.default_weight,
+        duration_seconds: exercise.default_duration_seconds,
       }));
-    const sets = planned.map(({ reps, weight }) => ({
-      reps: toField(reps),
-      weight: toField(weight),
-    }));
+    const sets = planned.map(toDraftSet);
     const existing = byKey.get(key);
     if (existing) {
       existing.sets.push(...sets);
@@ -391,8 +410,14 @@ export interface DoneSessionPayload {
     name: string;
     imagePath: string | null;
     exerciseReferenceId: string | null;
-    sets: { reps: number; weight: number }[];
+    sets: DoneSet[];
   }[];
+}
+
+interface DoneSet {
+  reps: number;
+  weight: number;
+  duration_seconds?: number;
 }
 
 type DoneSessionValidation =
@@ -407,7 +432,7 @@ type DoneSessionValidation =
 /** Une série : vide (ignorée), exploitable, ou à corriger. */
 type ParsedDoneSet =
   | { kind: "empty" }
-  | { kind: "set"; reps: number; weight: number }
+  | ({ kind: "set" } & DoneSet)
   | { kind: "invalid" }
   | { kind: "missing-weight" };
 
@@ -415,15 +440,23 @@ type ParsedDoneSet =
  * Une ligne entièrement vide est ignorée (une série prévue qu'on n'a pas faite). Des
  * répétitions sans charge sont à compléter — la charge 0 se saisit (poids du corps), elle ne se
  * devine jamais. Une charge sans répétitions, ou des répétitions à 0, ne sont pas une série.
+ * Au temps, les secondes prennent la place des répétitions, avec les mêmes règles.
  */
 export function parseDoneSet(set: DoneSetDraft): ParsedDoneSet {
-  const reps = parseSetFieldInput("reps", set.reps);
+  const effort =
+    set.seconds === undefined
+      ? parseSetFieldInput("reps", set.reps)
+      : parseSetFieldInput("duration_seconds", set.seconds);
   const weight = parseSetFieldInput("weight", set.weight);
-  if (reps.kind === "cleared" && weight.kind === "cleared") return { kind: "empty" };
-  if (reps.kind === "invalid" || weight.kind === "invalid") return { kind: "invalid" };
-  if (reps.kind !== "value" || reps.value <= 0) return { kind: "invalid" };
+  if (effort.kind === "cleared" && weight.kind === "cleared") return { kind: "empty" };
+  if (effort.kind === "invalid" || weight.kind === "invalid") return { kind: "invalid" };
+  if (effort.kind !== "value" || effort.value <= 0) return { kind: "invalid" };
   if (weight.kind !== "value") return { kind: "missing-weight" };
-  return { kind: "set", reps: reps.value, weight: weight.value };
+  return {
+    kind: "set",
+    ...(set.seconds === undefined ? { reps: effort.value } : heldFor(effort.value)),
+    weight: weight.value,
+  };
 }
 
 /** Durée saisie → minutes entières entre 1 et la borne plausible, sinon `null`. */
@@ -445,7 +478,7 @@ export function validateDoneSession(
   const exercises: DoneSessionPayload["exercises"] = [];
   for (const exercise of draft.exercises) {
     if (!exercise.included) continue;
-    const sets: { reps: number; weight: number }[] = [];
+    const sets: DoneSet[] = [];
     for (const set of exercise.sets) {
       const parsed = parseDoneSet(set);
       if (parsed.kind === "empty") continue;
@@ -455,7 +488,8 @@ export function validateDoneSession(
       if (parsed.kind === "missing-weight") {
         return { ok: false, reason: "missing-weight", exerciseName: exercise.name };
       }
-      sets.push({ reps: parsed.reps, weight: parsed.weight });
+      const { kind: _, ...done } = parsed;
+      sets.push(done);
     }
     if (sets.length === 0) continue;
     exercises.push({
@@ -527,8 +561,9 @@ export function describeDoneExercise(sets: readonly DoneSetDraft[]): string {
   if (parsed.length === 0) return "Aucune série";
   const [first] = parsed;
   const load = (kg: number) => (kg > 0 ? `${formatSetWeight(kg)} kg` : "poids du corps");
-  if (parsed.every((s) => s.reps === first.reps && s.weight === first.weight)) {
-    return `${parsed.length} × ${first.reps} · ${load(first.weight)}`;
+  const effort = describeEffort(first);
+  if (parsed.every((s) => describeEffort(s) === effort && s.weight === first.weight)) {
+    return `${parsed.length} × ${effort} · ${load(first.weight)}`;
   }
   const heaviest = Math.max(...parsed.map((s) => s.weight));
   const count = `${parsed.length} série${parsed.length > 1 ? "s" : ""}`;

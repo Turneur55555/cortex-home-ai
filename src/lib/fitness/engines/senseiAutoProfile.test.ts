@@ -90,6 +90,18 @@ describe("inferSenseiAutoProfile — objectif", () => {
     expect(result.goal).toBe("hypertrophie");
   });
 
+  it("des séries au temps, notées 1 répétition, ne font pas passer pour un profil 'force'", () => {
+    const held = { ...set(1, 24), duration_seconds: 60 };
+    const result = inferSenseiAutoProfile([
+      workout("2026-12-26", [
+        { name: "Développé couché", exercise_sets: [set(10, 50), set(10, 50)] },
+        { name: "Farmer’s Carry", exercise_sets: [held, held, held] },
+      ]),
+    ]);
+    expect(result.goal).toBe("hypertrophie");
+    expect(result.recentSessions[0].avgReps).toBe(10);
+  });
+
   it("détecte 'perte de poids' pour un rythme fréquent à hautes répétitions sans surcharge de volume", () => {
     const workouts: AutoProfileWorkout[] = [];
     const dates = [

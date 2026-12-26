@@ -1,4 +1,5 @@
 import { estimate1RM } from "./strength";
+import { MAX_HOLD } from "./timedSets";
 export interface WorkingSet {
   reps: number | null | undefined;
   weight: number | null | undefined;
@@ -98,19 +99,21 @@ export function summarizeSets(sets: ReadonlyArray<WorkingSet> | null | undefined
 //                qui effacerait une valeur valide saisie auparavant.
 // ============================================================
 
-type SetFieldName = "reps" | "weight";
+type SetFieldName = "reps" | "weight" | "duration_seconds";
 
 /**
  * Bornes RÉELLES des colonnes, vérifiées en base (`information_schema.columns`,
  * projet `bcwfvpwxzlmkxobvbtzp`) :
  * - `reps`   : `smallint`       → entier, max 32767 ;
  * - `weight` : `numeric(6,2)`   → 4 chiffres avant la virgule, 2 après.
- * Le minimum est 0 dans les deux cas : le poids de corps se saisit à 0 kg
+ * - `duration_seconds` : `smallint`, borné à une heure (`timedSets.ts`).
+ * Le minimum est 0 dans tous les cas : le poids de corps se saisit à 0 kg
  * (20 séries en production), une valeur NÉGATIVE n'a en revanche aucun sens.
  */
 export const SET_FIELD_LIMITS: Record<SetFieldName, { max: number; decimals: number }> = {
   reps: { max: 32767, decimals: 0 },
   weight: { max: 9999.99, decimals: 2 },
+  duration_seconds: { max: MAX_HOLD, decimals: 0 },
 };
 
 type ParsedSetField = { kind: "cleared" } | { kind: "value"; value: number } | { kind: "invalid" };

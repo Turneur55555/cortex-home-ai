@@ -23,6 +23,7 @@ import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
 import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
 import { formatTonnage, workoutTonnage } from "@/lib/fitness/strength";
+import { describeEffort, heldSeconds } from "@/lib/fitness/timedSets";
 import { buildGroups, type ExerciseGroup } from "@/lib/fitness/workoutGrouping";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { AddExerciseModal } from "./AddExerciseModal";
@@ -274,7 +275,9 @@ export function WorkoutCard({
                     <div className="mx-3 mb-3 overflow-hidden rounded-xl border border-white/5 bg-black/20">
                       <div className="grid grid-cols-[56px_1fr_1fr] border-b border-white/5 bg-white/[0.02] py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
                         <div className="text-center">Série</div>
-                        <div className="text-center">Reps</div>
+                        <div className="text-center">
+                          {g.series.every((s) => heldSeconds(s) !== null) ? "Temps" : "Reps"}
+                        </div>
                         <div className="text-center">Kg</div>
                       </div>
                       <ul className="divide-y divide-white/5">
@@ -290,7 +293,9 @@ export function WorkoutCard({
                                   {s.index}
                                 </span>
                               </div>
-                              <div className="text-center font-semibold">{s.reps ?? "—"}</div>
+                              <div className="text-center font-semibold">
+                                {describeEffort(s) ?? "—"}
+                              </div>
                               <div className="flex items-center justify-center gap-1 text-center font-semibold">
                                 {s.weight ?? "—"}
                                 {isMax && <Trophy className="h-3 w-3 text-warning" />}

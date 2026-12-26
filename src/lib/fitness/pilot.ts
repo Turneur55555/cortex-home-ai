@@ -19,14 +19,20 @@
 import type { PerformedSet } from "@/lib/fitness/doneSession";
 import { bestSet, setPoints } from "@/lib/fitness/rpg/playerCard";
 import { lastKnownLoad, type PastPerformance } from "@/lib/fitness/startingSets";
+import {
+  HOLD_STEP,
+  describeSeconds,
+  effortOf,
+  heldSeconds,
+  type Effort,
+} from "@/lib/fitness/timedSets";
 import { DAY_NAMES, isoDayOf } from "@/lib/fitness/weeklyPlan";
 
 // ── Le déroulé ──────────────────────────────────────────────────────────
 
-interface PilotSet {
+interface PilotSet extends Effort {
   id: string;
   set_number: number;
-  reps: number | null;
   weight: number | null;
   completed: boolean;
 }
@@ -113,6 +119,7 @@ export function isPlannedSession(exercises: ReadonlyArray<{ created_at: string }
  * Ce que l'écran propose pour cette série. Les valeurs préparées (la dernière fois), sauf si la
  * charge vient de changer : passé de 80 à 82,5 sur la première série, la deuxième propose 82,5 —
  * à condition que les deux aient été prévues à la même charge (une pyramide reste une pyramide).
+ * Passé au temps (ou aux répétitions) sur une série, l'exercice y reste sur les suivantes.
  */
 export function proposedValues<E extends PilotExercise>(
   { exercise, set, setIndex }: PilotStep<E>,
@@ -120,10 +127,11 @@ export function proposedValues<E extends PilotExercise>(
 ): PerformedSet {
   const planned = set.weight ?? lastKnownLoad(past, setIndex);
   const previous = setIndex > 0 ? setsInOrder(exercise.exercise_sets)[setIndex - 1] : null;
-  if (!previous?.completed) return { reps: set.reps, weight: planned };
+  if (!previous?.completed) return { ...effortOf(set), weight: planned };
   const follows = planned === null || lastKnownLoad(past, setIndex - 1) === planned;
+  const sameKind = (heldSeconds(set) === null) === (heldSeconds(previous) === null);
   return {
-    reps: set.reps ?? previous.reps,
+    ...effortOf(set.reps === null || !sameKind ? previous : set),
     weight: follows ? (previous.weight ?? planned) : planned,
   };
 }
@@ -154,11 +162,14 @@ export function formatWeight(kg: number): string {
   return kg.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 }
 
-/** « 80 kg × 10 », « 10 au poids du corps », « 15 reps » (charge pas notée) — ou `null`. */
-export function describeSet({ weight, reps }: PerformedSet): string | null {
+/** « 80 kg × 10 », « 24 kg × 1 min », « 10 au poids du corps », « 15 reps » (charge pas notée). */
+export function describeSet(set: PerformedSet): string | null {
+  const { weight, reps } = set;
   if (reps === null) return null;
-  if (weight === null) return `${reps} reps`;
-  return weight > 0 ? `${formatWeight(weight)} kg × ${reps}` : `${reps} au poids du corps`;
+  const seconds = heldSeconds(set);
+  const effort = seconds === null ? String(reps) : describeSeconds(seconds);
+  if (weight === null) return seconds === null ? `${reps} reps` : effort;
+  return weight > 0 ? `${formatWeight(weight)} kg × ${effort}` : `${effort} au poids du corps`;
 }
 
 const DAY_MS = 86_400_000;
@@ -187,10 +198,20 @@ export interface CoachLine {
 /** Au-delà, à charge plus légère, rattraper en répétitions n'est plus un pas : c'est un autre effort. */
 const MAX_EXTRA_REPS = 5;
 
-/** Le plus petit nombre de répétitions qui bat `best` à cette charge, s'il reste raisonnable. */
-function repsToBeat(best: { points: number; reps: number }, weight: number | null): number | null {
-  for (let reps = 1; reps <= best.reps + MAX_EXTRA_REPS; reps += 1) {
-    if ((setPoints(weight, reps) ?? 0) > best.points) return reps;
+/** Le plus petit effort qui bat `best` à cette charge, s'il reste raisonnable : 11 (reps), 65 (s). */
+function effortToBeat(
+  best: { points: number; reps: number; duration_seconds?: number | null },
+  weight: number | null,
+): number | null {
+  const seconds = heldSeconds(best);
+  const step = seconds === null ? 1 : HOLD_STEP;
+  for (
+    let effort = step;
+    effort <= (seconds ?? best.reps) + MAX_EXTRA_REPS * step;
+    effort += step
+  ) {
+    const points = setPoints(weight, effort, seconds === null ? null : effort);
+    if ((points ?? 0) > best.points) return effort;
   }
   return null;
 }
@@ -203,7 +224,11 @@ export function plateau(past: readonly Performance[]): number {
   const reference = best[0];
   if (!reference) return 0;
   const broken = best.findIndex(
-    (b) => b === null || b.reps !== reference.reps || b.weight !== reference.weight,
+    (b) =>
+      b === null ||
+      b.reps !== reference.reps ||
+      b.weight !== reference.weight ||
+      heldSeconds(b) !== heldSeconds(reference),
   );
   return broken < 0 ? best.length : broken;
 }
@@ -214,25 +239,43 @@ export const PLATEAU_SHOWN = 3;
 /**
  * La phrase sous les chiffres. `past` : les séances passées de l'exercice, la plus récente
  * d'abord ; `today` : ses séries déjà validées dans la séance en cours. Une séance dont aucune
- * charge n'a été notée ne se compare à rien : on remonte à la précédente.
+ * charge n'a été notée ne se compare à rien : on remonte à la précédente. Des secondes ne se
+ * comparent pas non plus à des répétitions.
  */
 export function coachLine(input: {
   draft: PerformedSet;
   past: readonly Performance[];
   today: readonly PerformedSet[];
+  /** Cette série se fait au temps (`isTimedSet`). */
+  timed?: boolean;
 }): CoachLine {
-  const { draft, today } = input;
-  const past = input.past.filter(({ sets }) => sets.some((set) => set.weight !== null));
-  if (draft.reps === null) return { text: "Indique tes répétitions.", tone: "hint" };
+  const { draft, timed = heldSeconds(draft) !== null } = input;
+  const sameKind = (set: PerformedSet) => (heldSeconds(set) !== null) === timed;
+  const today = input.today.filter(sameKind);
+  const past = input.past
+    .map(({ sets }) => ({ sets: sets.filter(sameKind) }))
+    .filter(({ sets }) => sets.some((set) => set.weight !== null));
+  if (draft.reps === null) {
+    return {
+      text: timed ? "Démarre : le chrono compte pour toi." : "Indique tes répétitions.",
+      tone: "hint",
+    };
+  }
 
   const last = past.length > 0 ? bestSet(past[0].sets, { requireCompleted: false }) : null;
   if (!last) {
     return draft.weight === null
       ? { text: "Première fois. Trouve ta charge.", tone: "hint" }
-      : { text: "Première fois sur cet exercice.", tone: "hint" };
+      : {
+          text:
+            timed && input.past.length > 0
+              ? "Première fois au temps."
+              : "Première fois sur cet exercice.",
+          tone: "hint",
+        };
   }
 
-  const points = setPoints(draft.weight, draft.reps) ?? 0;
+  const points = setPoints(draft.weight, draft.reps, heldSeconds(draft)) ?? 0;
   const record = Math.max(
     ...past.map((p) => bestSet(p.sets, { requireCompleted: false })?.points ?? 0),
   );
@@ -244,15 +287,18 @@ export function coachLine(input: {
   }
   if (done > last.points) return { text: "Déjà mieux que la dernière fois.", tone: "beaten" };
 
-  const target = repsToBeat(last, draft.weight);
+  const target = effortToBeat(last, draft.weight);
   if (target === null) return { text: "Ajoute du poids pour faire mieux.", tone: "goal" };
   const streak = plateau(past);
   if (streak >= PLATEAU_SHOWN && (draft.weight ?? 0) === (last.weight ?? 0)) {
-    const mark =
-      last.weight === null ? `${last.reps} reps` : `${formatWeight(last.weight)} × ${last.reps}`;
-    return { text: `${streak} séances à ${mark}. Vise ${target}.`, tone: "goal" };
+    const reps = timed ? describeSeconds(heldSeconds(last) ?? 0) : last.reps;
+    const unit = timed ? "" : " reps";
+    const mark = last.weight === null ? `${reps}${unit}` : `${formatWeight(last.weight)} × ${reps}`;
+    const aim = timed ? describeSeconds(target) : target;
+    return { text: `${streak} séances à ${mark}. Vise ${aim}.`, tone: "goal" };
   }
-  return { text: `Vise ${target} reps pour faire mieux.`, tone: "goal" };
+  const aim = timed ? describeSeconds(target) : `${target} reps`;
+  return { text: `Vise ${aim} pour faire mieux.`, tone: "goal" };
 }
 
 // ── Le profil de la séance ──────────────────────────────────────────────
@@ -277,8 +323,13 @@ export function setProfile(
   );
 }
 
-/** « 3 × 10 », « 3 × 8 à 12 », « 3 séries » — les séries d'un exercice, en trois mots. */
-export function describeSets(sets: ReadonlyArray<{ reps: number | null }>): string {
+/** « 3 × 10 », « 3 × 8 à 12 », « 3 × 1 min », « 3 séries » — les séries d'un exercice, en trois mots. */
+export function describeSets(sets: ReadonlyArray<Effort>): string {
+  const times = sets.map(heldSeconds).filter((s): s is number => s !== null);
+  if (times.length > 0 && times.length === sets.length) {
+    const [short, long] = [Math.min(...times), Math.max(...times)].map(describeSeconds);
+    return `${sets.length} × ${short === long ? short : `${short} à ${long}`}`;
+  }
   const reps = sets.map((s) => s.reps).filter((r): r is number => r !== null);
   if (reps.length === 0) return `${sets.length} série${sets.length > 1 ? "s" : ""}`;
   const low = Math.min(...reps);

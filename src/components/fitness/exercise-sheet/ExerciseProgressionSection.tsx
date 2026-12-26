@@ -14,6 +14,7 @@ import {
 import { useExerciseSetHistory } from "@/hooks/useExerciseSetHistory";
 import { buildSessionStats, currentBests } from "@/lib/fitness/progression";
 import { formatTonnage } from "@/lib/fitness/strength";
+import { describeEffort, heldSeconds } from "@/lib/fitness/timedSets";
 import { SectionCard, StatTileMini, TrendIcon } from "../ExerciseAnalysisPrimitives";
 import type { ExerciseAnalysis } from "@/lib/fitness/analysis";
 
@@ -23,7 +24,7 @@ import type { ExerciseAnalysis } from "@/lib/fitness/analysis";
 // affiché dans le Hero de la fiche ; cette section montre le détail.
 // ============================================================
 
-type Tab = "weight" | "volume" | "1rm";
+type Tab = "weight" | "volume" | "1rm" | "time";
 
 export function ExerciseProgressionSection({
   exerciseName,
@@ -52,7 +53,17 @@ export function ExerciseProgressionSection({
       ),
     [history],
   );
-  const hasReal = stats.some((s) => s.setCount > 0 && s.best1RM != null);
+  // Exercice au temps : ni 1RM ni volume, la progression se lit dans les secondes tenues.
+  const timeSeries = useMemo(
+    () =>
+      (history ?? []).flatMap(({ date, sets }) => {
+        const held = Math.max(0, ...sets.map((s) => heldSeconds(s) ?? 0));
+        return held > 0 ? [{ date, value: held }] : [];
+      }),
+    [history],
+  );
+  const timed = timeSeries.length > 0 && timeSeries.length === history?.length;
+  const hasReal = timed || stats.some((s) => s.setCount > 0 && s.best1RM != null);
   const bests = useMemo(() => currentBests(stats), [stats]);
 
   const realSeries = useMemo(
@@ -83,13 +94,15 @@ export function ExerciseProgressionSection({
         ? volumeSeries.length > 0
           ? volumeSeries
           : volumeHistory.map((p) => ({ date: p.date, value: p.volume }))
-        : realSeries;
+        : tab === "time"
+          ? timeSeries
+          : realSeries;
 
   const chartData = rawData.map((p) => ({
     date: format(parseISO(p.date), "d MMM", { locale: fr }),
     value: p.value,
   }));
-  const unit = tab === "volume" ? "vol." : "kg";
+  const unit = tab === "volume" ? "vol." : tab === "time" ? "s" : "kg";
   const cutoff30 = subDays(new Date(), 30);
   const last30 = rawData.filter((p) => parseISO(p.date) >= cutoff30);
   const avg30 = last30.length > 0 ? last30.reduce((s, p) => s + p.value, 0) / last30.length : null;
@@ -98,11 +111,16 @@ export function ExerciseProgressionSection({
   const progression =
     rawData.length >= 2 && firstVal > 0 ? ((lastVal - firstVal) / firstVal) * 100 : null;
 
-  const tabs: Tab[] = hasReal ? ["weight", "volume", "1rm"] : ["weight", "volume"];
+  const tabs: Tab[] = timed
+    ? ["weight", "time"]
+    : hasReal
+      ? ["weight", "volume", "1rm"]
+      : ["weight", "volume"];
   const tabLabel: Record<Tab, string> = {
     weight: "Poids (kg)",
     volume: "Volume",
     "1rm": "1RM est.",
+    time: "Temps (s)",
   };
   const sessionsDesc = useMemo(() => [...stats].reverse(), [stats]);
 
@@ -124,7 +142,7 @@ export function ExerciseProgressionSection({
 
       {chartData.length > 0 ? (
         <ResponsiveContainer width="100%" height={160}>
-          <LineChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+          <LineChart data={chartData} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
             <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="date"
@@ -148,7 +166,7 @@ export function ExerciseProgressionSection({
               }}
               formatter={(v: number) => [
                 `${v} ${unit}`,
-                tab === "weight" ? "Poids" : tab === "volume" ? "Volume" : "1RM est.",
+                { weight: "Poids", volume: "Volume", "1rm": "1RM est.", time: "Temps" }[tab],
               ]}
             />
             <Line
@@ -267,12 +285,14 @@ export function ExerciseProgressionSection({
                       {format(parseISO(s.date), "EEE d MMM yyyy", { locale: fr })}
                     </span>
                     <span className="flex items-center gap-1.5">
-                      {s.best1RM != null && (
+                      {s.best1RM != null && !timed && (
                         <span className="text-[10px] font-medium text-muted-foreground">
                           1RM {s.best1RM} kg
                         </span>
                       )}
-                      {s.isPR1RM && <Trophy className="h-3 w-3 text-warning" aria-label="Record" />}
+                      {s.isPR1RM && !timed && (
+                        <Trophy className="h-3 w-3 text-warning" aria-label="Record" />
+                      )}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -281,14 +301,16 @@ export function ExerciseProgressionSection({
                         key={idx}
                         className="rounded-lg bg-card px-2 py-1 text-[10px] font-medium text-foreground/80"
                       >
-                        {row.reps ?? "—"}×{row.weight ?? "—"}
+                        {describeEffort(row) ?? "—"}×{row.weight ?? "—"}
                         <span className="text-muted-foreground/70"> kg</span>
                       </span>
                     ))}
                   </div>
-                  <div className="mt-1.5 text-[9px] uppercase tracking-wider text-muted-foreground/60">
-                    Tonnage {formatTonnage(s.tonnage)}
-                  </div>
+                  {!timed && (
+                    <div className="mt-1.5 text-[9px] uppercase tracking-wider text-muted-foreground/60">
+                      Tonnage {formatTonnage(s.tonnage)}
+                    </div>
+                  )}
                 </div>
               );
             })}

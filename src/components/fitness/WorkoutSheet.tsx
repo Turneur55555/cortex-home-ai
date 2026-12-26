@@ -11,7 +11,7 @@ import {
   type PickedExercise,
   type RecentExercise,
 } from "./ExercisePickerSheet";
-import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
+import { computeRecentExercises, describeRecent, identityKey } from "@/lib/fitness/recentExercises";
 import { resolveExerciseIds } from "@/services/exerciseResolution";
 import { summarizeSets, type WorkingSet } from "@/lib/fitness/sets";
 import { formatTonnage } from "@/lib/fitness/strength";
@@ -393,14 +393,7 @@ export function WorkoutSheet({
                       <p className="mt-1.5 text-[10px] text-muted-foreground">
                         Dernière séance :{" "}
                         <span className="font-medium text-foreground/70">
-                          {[
-                            recent.lastSets && recent.lastReps
-                              ? `${recent.lastSets}×${recent.lastReps}`
-                              : null,
-                            recent.lastWeight ? `${recent.lastWeight} kg` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
+                          {describeRecent(recent)}
                         </span>
                       </p>
                     )}

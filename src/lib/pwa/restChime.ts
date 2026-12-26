@@ -63,13 +63,22 @@ export function primeRestChime(): void {
   }
 }
 
-/** Deux bips (la, ré). Renvoie `true` si le son a pu être programmé. */
-export function playRestChime(): boolean {
+/** Deux bips (la, ré) : c'est fini. Renvoie `true` si le son a pu être programmé. */
+export const playRestChime = () =>
+  playBeeps([
+    [0, 880],
+    [0.35, 1175],
+  ]);
+
+/** Un seul bip : c'est parti (chrono d'une série au temps, `PilotHold`). */
+export const playStartBeep = () => playBeeps([[0, 880]]);
+
+function playBeeps(beeps: ReadonlyArray<[when: number, frequency: number]>): boolean {
   try {
     const ctx = sharedContext();
     if (!ctx) return false;
     resumeIfNeeded(ctx);
-    const beep = (when: number, frequency: number) => {
+    for (const [when, frequency] of beeps) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
@@ -80,9 +89,7 @@ export function playRestChime(): boolean {
       osc.connect(gain).connect(ctx.destination);
       osc.start(ctx.currentTime + when);
       osc.stop(ctx.currentTime + when + 0.35);
-    };
-    beep(0, 880);
-    beep(0.35, 1175);
+    }
     return true;
   } catch {
     return false;

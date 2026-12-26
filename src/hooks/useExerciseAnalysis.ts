@@ -5,6 +5,7 @@ import { useWorkouts } from "@/hooks/use-fitness";
 import { useBodyMeasurements } from "@/hooks/useBodyTracking";
 import { useTrainingObjective } from "@/hooks/useTrainingObjective";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
+import { heldSeconds } from "@/lib/fitness/timedSets";
 import { analyzeExercise, type ExerciseAnalysis } from "@/lib/fitness/analysis";
 
 interface ExerciseAnalysisResult {
@@ -84,10 +85,14 @@ export function useExerciseAnalysis(
 
   const analysis = useMemo(() => {
     if (!exerciseName) return null;
+    // L'analyse raisonne en répétitions et en 1RM : une série au temps n'a rien à lui dire.
     const sessions = (history ?? []).map((s) => ({
       date: s.date,
-      sets: s.sets.map((x) => ({ reps: x.reps, weight: x.weight })),
+      sets: s.sets
+        .filter((x) => heldSeconds(x) === null)
+        .map((x) => ({ reps: x.reps, weight: x.weight })),
     }));
+    if (sessions.length > 0 && sessions.every((s) => s.sets.length === 0)) return null;
     return analyzeExercise({
       exerciseName,
       sessions,

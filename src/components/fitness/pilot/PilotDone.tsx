@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { CornerButtons, PilotPanel, RepsQuestion } from "@/components/fitness/pilot/PilotPanel";
+import { CornerButtons, EffortQuestion, PilotPanel } from "@/components/fitness/pilot/PilotPanel";
 import { useClosureDurationPreview, type ActiveWorkout } from "@/hooks/use-fitness";
 import { looksLoggedAfterTheFact } from "@/lib/fitness/closureReview";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
+import type { Effort } from "@/lib/fitness/timedSets";
 import { describeMinutes } from "@/lib/fitness/weeklyReport";
 
 const AUTO_CLOSE_SECONDS = 20;
@@ -41,12 +42,12 @@ function useAutoClose(enabled: boolean, touches: number, onClose: () => void): n
 export function PilotDone({
   workout,
   sets,
-  reps,
+  effort,
   autoClose,
   note,
   busy,
-  onReps,
-  onOtherReps,
+  onEffort,
+  onOtherEffort,
   onUndo,
   onOverview,
   onClose,
@@ -56,13 +57,13 @@ export function PilotDone({
   workout: ActiveWorkout;
   sets: number;
   /** La dernière série validée. */
-  reps: { planned: number; done: number } | null;
+  effort: { planned: Effort; done: Effort } | null;
   autoClose: boolean;
   /** Ce qu'il reste à faire ailleurs (des blocs), à la place du compte à rebours. */
   note: string | null;
   busy: boolean;
-  onReps: (reps: number) => void;
-  onOtherReps: () => void;
+  onEffort: (effort: Effort) => void;
+  onOtherEffort: () => void;
   onUndo: () => void;
   onOverview: () => void;
   onClose: (durationMinutes: number) => void;
@@ -103,12 +104,12 @@ export function PilotDone({
       </div>
 
       <PilotPanel>
-        {reps && (
-          <RepsQuestion
-            planned={reps.planned}
-            done={reps.done}
-            onChoose={onReps}
-            onOther={onOtherReps}
+        {effort && (
+          <EffortQuestion
+            planned={effort.planned}
+            done={effort.done}
+            onChoose={onEffort}
+            onOther={onOtherEffort}
           />
         )}
         <p

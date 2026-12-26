@@ -23,12 +23,14 @@
  */
 
 import { MAX_PLAUSIBLE_SESSION_MINUTES } from "@/lib/fitness/sessionDuration";
+import { describeSeconds, effortOf, heldSeconds } from "@/lib/fitness/timedSets";
 
 interface ReviewableSet {
   id: string;
   set_number: number;
   reps: number | null;
   weight: number | null;
+  duration_seconds?: number | null;
   completed: boolean | null;
 }
 
@@ -46,6 +48,7 @@ interface PendingSet {
   position: number;
   reps: number;
   weight: number | null;
+  duration_seconds?: number | null;
 }
 
 interface ClosureReview {
@@ -89,6 +92,7 @@ export function reviewSessionBeforeClosure(
           setId: set.id,
           exerciseName: exercise.name,
           position: index + 1,
+          ...effortOf(set),
           reps: set.reps,
           weight: typeof set.weight === "number" && Number.isFinite(set.weight) ? set.weight : null,
         });
@@ -177,11 +181,15 @@ export function durationFieldText(previewMinutes: number | null | undefined): st
   return String(Math.round(previewMinutes));
 }
 
-/** « 17,5 kg × 10 » — ou « 12 reps » au poids du corps. Virgule française, jamais d'arrondi. */
-export function formatPendingSet(set: Pick<PendingSet, "reps" | "weight">): string {
-  if (set.weight === null || set.weight <= 0) return `${set.reps} reps`;
+/** « 17,5 kg × 10 », « 24 kg × 1 min » — ou « 12 reps » au poids du corps. Jamais d'arrondi. */
+export function formatPendingSet(
+  set: Pick<PendingSet, "reps" | "weight" | "duration_seconds">,
+): string {
+  const seconds = heldSeconds(set);
+  const time = seconds === null ? null : describeSeconds(seconds);
+  if (set.weight === null || set.weight <= 0) return time ?? `${set.reps} reps`;
   const kg = set.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-  return `${kg} kg × ${set.reps}`;
+  return `${kg} kg × ${time ?? set.reps}`;
 }
 
 /** Une durée de 1-2 minutes pour une séance qui porte des séries : typiquement saisie après coup. */

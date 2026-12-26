@@ -55,7 +55,9 @@ vi.mock("@/services/exerciseResolution", () => ({
 import {
   useActiveWorkout,
   useAddExerciseToActiveWorkout,
+  useFinishWorkout,
   useLogDoneWorkout,
+  useUpdateExerciseSet,
 } from "@/hooks/use-fitness";
 import {
   useCreateWorkoutTemplate,
@@ -77,6 +79,8 @@ function useApp() {
     logDone: useLogDoneWorkout(),
     start: useStartWorkoutFromSavedTemplate(),
     addExercise: useAddExerciseToActiveWorkout(),
+    updateSet: useUpdateExerciseSet(),
+    finish: useFinishWorkout(),
   };
 }
 
@@ -196,6 +200,42 @@ describe("Démarrer un modèle, hors connexion", () => {
     );
     await run(() => app.start.mutateAsync(app.templates.data![0]));
     expect(activeSets()).toEqual([["Tirage horizontal", ["85x8", "85x8", "85x8", "85x8"]]]);
+  });
+
+  it("un exercice au temps garde son temps : modèle, séance, clôture, séance suivante", async () => {
+    const samedi = () => app.templates.data!.find((t) => t.name === "Samedi")!;
+    const held = () =>
+      app.active.data!.exercises[0].exercise_sets.map((s) => [
+        s.weight,
+        s.reps,
+        s.duration_seconds,
+      ]);
+    await run(() =>
+      app.create.mutateAsync({
+        name: "Samedi",
+        icon: "Dumbbell",
+        color: "primary",
+        items: [{ ...exercise("Farmer’s Carry", 2, 1, 24), default_duration_seconds: 45 }],
+      }),
+    );
+    await run(() => app.start.mutateAsync(samedi()));
+    expect(held()).toEqual([
+      [24, 1, 45],
+      [24, 1, 45],
+    ]);
+
+    for (const { id } of app.active.data!.exercises[0].exercise_sets) {
+      await run(() => app.updateSet.mutateAsync({ id, completed: true, duration_seconds: 60 }));
+    }
+    await run(() => app.finish.mutateAsync(app.active.data!));
+    expect(app.active.data).toBeNull();
+    expect(samedi().exercises[0]).toMatchObject({ default_reps: 1, default_duration_seconds: 60 });
+
+    await run(() => app.start.mutateAsync(samedi()));
+    expect(held()).toEqual([
+      [24, 1, 60],
+      [24, 1, 60],
+    ]);
   });
 
   it("un exercice ajouté pendant la séance arrive avec ses séries, un inconnu avec une série vide", async () => {

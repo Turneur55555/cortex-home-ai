@@ -3,10 +3,17 @@ import { Menu, Minus, Plus } from "lucide-react";
 import { ExerciseStage, type ExercisePicture } from "@/components/fitness/pilot/ExerciseStage";
 import type { PerformedSet } from "@/lib/fitness/doneSession";
 import { formatWeight, stepReps, stepWeight, type CoachLine } from "@/lib/fitness/pilot";
+import {
+  describeSeconds,
+  formatClock,
+  heldFor,
+  heldSeconds,
+  stepHold,
+} from "@/lib/fitness/timedSets";
 import { cn } from "@/lib/utils";
 
 /** Largeur des caractères de la police des chiffres, en em : elle cale leur taille. */
-const NARROW: Record<string, number> = { ",": 0.23, "1": 0.3 };
+const NARROW: Record<string, number> = { ",": 0.23, ":": 0.25, "1": 0.3 };
 const textWidth = (text: string) =>
   [...text].reduce((total, char) => total + (NARROW[char] ?? 0.47), 0);
 
@@ -17,12 +24,14 @@ export function PilotSet({
   subtitle,
   coach,
   draft,
+  timed,
   isBodyweight,
   better,
   picture,
   profile,
   onChange,
   onEdit,
+  onStart,
   onValidate,
   onOverview,
   onFinish,
@@ -35,20 +44,25 @@ export function PilotSet({
   /** `null` tant que l'historique n'est pas lu. */
   coach: CoachLine | null;
   draft: PerformedSet;
+  /** La série se compte en secondes (`lib/fitness/timedSets.ts`). */
+  timed: boolean;
   /** L'exercice se fait au poids du corps : la charge est celle qu'on y ajoute. */
   isBodyweight: boolean;
   /** Ce qui dépasse la dernière fois se voit sur le chiffre. */
-  better: { weight: boolean; reps: boolean };
+  better: { weight: boolean; effort: boolean };
   picture: ExercisePicture | null;
   profile: ReactNode;
   onChange: (draft: PerformedSet) => void;
-  onEdit: (field: "weight" | "reps") => void;
+  onEdit: (field: "weight" | "reps" | "time") => void;
+  /** Lance le chrono d'une série au temps. */
+  onStart: () => void;
   onValidate: () => void;
   onOverview: () => void;
   onFinish: () => void;
   onOpenStats: () => void;
 }) {
   const { weight, reps } = draft;
+  const held = heldSeconds(draft);
   const load = weight === null ? "?" : `${isBodyweight ? "+" : ""}${formatWeight(weight)}`;
   return (
     <div
@@ -108,17 +122,29 @@ export function PilotSet({
           highlighted={better.weight}
           onEdit={() => onEdit("weight")}
           stepLabels={["Moins lourd", "Plus lourd"]}
-          onStep={(direction) => onChange({ weight: stepWeight(weight, direction), reps })}
+          onStep={(direction) => onChange({ ...draft, weight: stepWeight(weight, direction) })}
         />
-        <Dial
-          text={reps === null ? "?" : String(reps)}
-          unit="reps"
-          label={`Répétitions : ${reps ?? "à indiquer"}. Modifier`}
-          highlighted={better.reps}
-          onEdit={() => onEdit("reps")}
-          stepLabels={["Une répétition de moins", "Une répétition de plus"]}
-          onStep={(direction) => onChange({ weight, reps: stepReps(reps, direction) })}
-        />
+        {timed ? (
+          <Dial
+            text={held === null ? "?" : formatClock(held)}
+            unit="min"
+            label={`Temps : ${held === null ? "à indiquer" : describeSeconds(held)}. Modifier`}
+            highlighted={better.effort}
+            onEdit={() => onEdit("time")}
+            stepLabels={["Cinq secondes de moins", "Cinq secondes de plus"]}
+            onStep={(direction) => onChange({ weight, ...heldFor(stepHold(held, direction)) })}
+          />
+        ) : (
+          <Dial
+            text={reps === null ? "?" : String(reps)}
+            unit="reps"
+            label={`Répétitions : ${reps ?? "à indiquer"}. Modifier`}
+            highlighted={better.effort}
+            onEdit={() => onEdit("reps")}
+            stepLabels={["Une répétition de moins", "Une répétition de plus"]}
+            onStep={(direction) => onChange({ weight, reps: stepReps(reps, direction) })}
+          />
+        )}
       </div>
 
       <p
@@ -129,13 +155,24 @@ export function PilotSet({
       >
         {coach?.text}
       </p>
-      <button
-        type="button"
-        onClick={onValidate}
-        className="mt-3.5 h-[clamp(76px,12dvh,104px)] shrink-0 rounded-[34px] bg-primary-bright font-card text-[40px] font-extrabold text-background active:scale-[0.98]"
-      >
-        Série faite
-      </button>
+      <div className="mt-3.5 flex h-[clamp(76px,12dvh,104px)] shrink-0 gap-2">
+        <button
+          type="button"
+          onClick={timed ? onStart : onValidate}
+          className="flex-1 rounded-[34px] bg-primary-bright font-card text-[40px] font-extrabold text-background active:scale-[0.98]"
+        >
+          {timed ? "Démarrer" : "Série faite"}
+        </button>
+        {timed && (
+          <button
+            type="button"
+            onClick={onValidate}
+            className="w-28 rounded-[34px] border border-white/15 bg-secondary px-2 text-[15px] font-semibold leading-[19px] active:scale-[0.98]"
+          >
+            Série faite
+          </button>
+        )}
+      </div>
     </div>
   );
 }

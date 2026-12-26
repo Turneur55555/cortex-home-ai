@@ -29,13 +29,18 @@ vi.mock("@/hooks/use-fitness", () => ({
 }));
 vi.mock("@/hooks/useLocalToday", () => ({ useLocalToday: () => "2026-12-28" }));
 vi.mock("@/components/fitness/pilot/ExerciseStage", () => ({ ExerciseStage: () => null }));
-vi.mock("@/lib/pwa/restChime", () => ({ playRestChime: vi.fn(), primeRestChime: vi.fn() }));
+vi.mock("@/lib/pwa/restChime", () => ({
+  playRestChime: vi.fn(),
+  playStartBeep: vi.fn(),
+  primeRestChime: vi.fn(),
+}));
 
 import { PilotView } from "./PilotView";
 import type { ActiveExercise, ActiveWorkout } from "@/hooks/use-fitness";
 import { restTimer } from "@/hooks/useRestTimer";
 import type { SourceWorkout } from "@/lib/fitness/doneSession";
 import { indexExerciseHistory } from "@/lib/fitness/startingSets";
+import { playRestChime, playStartBeep, primeRestChime } from "@/lib/pwa/restChime";
 
 type Row = [weight: number | null, reps: number | null, done?: boolean];
 
@@ -120,6 +125,12 @@ const tap = (label: string) => {
   if (!target) throw new Error(`« ${label} » introuvable dans : ${screenText()}`);
   act(() => target.click());
 };
+/** Au clavier : sous le pavé, les quatre choix du repos portent les mêmes chiffres. */
+const type = (digits: string) => {
+  for (const key of [...digits, "Enter"]) {
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key })));
+  }
+};
 const wait = (seconds: number) => act(() => vi.advanceTimersByTime(seconds * 1000));
 
 const TWO_EXERCISES = () => [
@@ -137,6 +148,7 @@ beforeEach(() => {
   h.updates = [];
   h.added = [];
   h.minutes = 58;
+  vi.clearAllMocks();
   onClose.mockClear();
   onFinish.mockClear();
   container = document.createElement("div");
@@ -242,6 +254,157 @@ describe("PilotView — le repos", () => {
     expect(screenText()).toContain("Exercice 2 sur 2");
     tap("Série faite");
     expect(screenText()).toContain("Repos, puis exercice 1");
+  });
+});
+
+describe("PilotView — un exercice au temps", () => {
+  const held = (seconds: number) => ({ reps: 1, duration_seconds: seconds });
+  const timed = (name: string, count: number, seconds: number, weight: number) => {
+    const carry = exercise(
+      name,
+      Array.from({ length: count }, (): Row => [weight, 1]),
+    );
+    for (const set of carry.exercise_sets) Object.assign(set, held(seconds));
+    return carry;
+  };
+
+  it("montre un temps, avance de cinq secondes, et demande le temps vraiment tenu", () => {
+    start([timed("Farmer’s Carry", 2, 60, 24)]);
+    expect(button("Temps : 1 min. Modifier")?.textContent).toBe("1:00min");
+    tap("Cinq secondes de plus");
+    tap("Série faite");
+    expect(h.updates).toEqual([{ id: "Farmer’s Carry-1", completed: true, duration_seconds: 65 }]);
+    expect(screenText()).toContain("Combien, en vrai ?");
+    tap("1 min 10");
+    expect(h.updates.at(-1)).toEqual({ id: "Farmer’s Carry-1", duration_seconds: 70 });
+    // Les quatre choix ne bougent pas.
+    expect(button("1 min")).toBeDefined();
+    expect(button("1 min 10")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("une chaise jamais faite se demande au temps", () => {
+    start([exercise("Chaise", [[20, null]])]);
+    expect(screenText()).toContain("Démarre : le chrono compte pour toi.");
+    tap("Série faite");
+    expect(h.updates).toEqual([]);
+    expect(screenText()).toContain("Combien de temps ?");
+    tap("4");
+    tap("5");
+    tap("OK");
+    tap("Série faite");
+    expect(h.updates).toEqual([{ id: "Chaise-1", completed: true, ...held(45) }]);
+  });
+
+  it("n'importe quel exercice passe au temps depuis le pavé, et y reste", () => {
+    start([
+      exercise("Hack squat", [
+        [60, 10],
+        [60, 10],
+      ]),
+    ]);
+    tap("Répétitions : 10. Modifier");
+    tap("Temps");
+    tap("3");
+    tap("0");
+    tap("OK");
+    tap("Série faite");
+    expect(h.updates).toEqual([{ id: "Hack squat-1", completed: true, ...held(30) }]);
+    tap("Je repars");
+    expect(button("Temps : 30 s. Modifier")).toBeDefined();
+  });
+
+  it("noté en répétitions par erreur : se corrige pendant le repos, dans les deux sens", () => {
+    start([exercise("Chaise", [[20, 1]]), exercise("Face pull", [[27.5, 10]])]);
+    tap("Série faite");
+    tap("Autre");
+    tap("Temps");
+    type("45");
+    expect(h.updates.at(-1)).toEqual({ id: "Chaise-1", duration_seconds: 45 });
+    expect(button("45 s")?.getAttribute("aria-pressed")).toBe("true");
+    tap("Autre");
+    tap("Répétitions");
+    type("12");
+    expect(h.updates.at(-1)).toEqual({ id: "Chaise-1", reps: 12, duration_seconds: null });
+  });
+});
+
+describe("PilotView — le chrono d'une série au temps", () => {
+  const chaise = (seconds: number | null): ActiveExercise[] => {
+    const exercises = [
+      exercise("Chaise", [[20, seconds && 1]]),
+      exercise("Face pull", [[27.5, 10]]),
+    ];
+    if (seconds) Object.assign(exercises[0].exercise_sets[0], { duration_seconds: seconds });
+    return exercises;
+  };
+
+  it("les mains prises : départ, fin et repos s'enchaînent sans toucher l'écran", () => {
+    start(chaise(45));
+    tap("Démarrer");
+    expect(primeRestChime).toHaveBeenCalledTimes(1);
+    expect(screenText()).toContain("Mets-toi en place");
+    wait(9);
+    expect(playStartBeep).not.toHaveBeenCalled();
+    wait(2);
+    expect(playStartBeep).toHaveBeenCalledTimes(1);
+    expect(screenText()).toContain("Tiens bon");
+    expect(h.updates).toEqual([]);
+    wait(45);
+    expect(playRestChime).toHaveBeenCalledTimes(1);
+    expect(h.updates).toEqual([{ id: "Chaise-1", completed: true }]);
+    expect(screenText()).toContain("Repos, puis exercice 2");
+    expect(button("45 s")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("lâcher avant la fin enregistre le temps tenu, et le repos propose toujours l'objectif", () => {
+    start(chaise(45));
+    tap("Démarrer");
+    wait(1);
+    tap("Je suis prêt");
+    wait(32.5);
+    tap("J'ai lâché");
+    expect(h.updates).toEqual([{ id: "Chaise-1", completed: true, duration_seconds: 32 }]);
+    expect(screenText()).toContain("Autre : 0:32");
+    expect(button("45 s")).toBeDefined();
+  });
+
+  it("première fois, aucun temps prévu : le chrono compte jusqu'à ce qu'on lâche", () => {
+    start(chaise(null));
+    tap("Démarrer");
+    wait(1);
+    tap("Je suis prêt");
+    wait(200);
+    expect(h.updates).toEqual([]);
+    tap("J'ai lâché");
+    expect(h.updates).toEqual([
+      { id: "Chaise-1", completed: true, reps: 1, duration_seconds: 200 },
+    ]);
+  });
+
+  it("« Annuler » ramène à la série, rien n'est écrit", () => {
+    start(chaise(45));
+    tap("Démarrer");
+    wait(1);
+    tap("Annuler");
+    wait(120);
+    expect(h.updates).toEqual([]);
+    expect(button("Temps : 45 s. Modifier")).toBeDefined();
+  });
+
+  it("l'écran figé pendant la série ne fausse pas le temps", () => {
+    start(chaise(45));
+    tap("Démarrer");
+    wait(11);
+    act(() => {
+      vi.setSystemTime(Date.now() + 600_000);
+      vi.advanceTimersByTime(300);
+    });
+    expect(h.updates).toEqual([{ id: "Chaise-1", completed: true }]);
+  });
+
+  it("un exercice en répétitions n'a pas de chrono", () => {
+    start(TWO_EXERCISES());
+    expect(button("Démarrer")).toBeUndefined();
   });
 });
 

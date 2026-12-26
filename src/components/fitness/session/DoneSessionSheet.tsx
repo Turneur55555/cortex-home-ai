@@ -23,6 +23,7 @@ import {
 import { formatWeight } from "@/lib/fitness/pilot";
 import { sessionMarks, type SessionMark } from "@/lib/fitness/sessionMarks";
 import { indexExerciseHistory } from "@/lib/fitness/startingSets";
+import { HOLD_STEP } from "@/lib/fitness/timedSets";
 import { cn } from "@/lib/utils";
 
 export interface LoggedDoneSession {
@@ -402,14 +403,14 @@ function ExerciseRow({
                 Série {index + 1}
               </span>
               <SetField
-                label={`Répétitions, série ${index + 1}`}
-                unit="rép."
+                label={`${set.seconds === undefined ? "Répétitions" : "Secondes"}, série ${index + 1}`}
+                unit={set.seconds === undefined ? "rép." : "s"}
                 inputMode="numeric"
-                value={set.reps}
+                value={set.seconds ?? set.reps}
                 onChange={(v) =>
                   onChange((e) => ({
                     ...e,
-                    sets: e.sets.map((s, i) => (i === index ? { ...s, reps: v } : s)),
+                    sets: e.sets.map((s, i) => (i === index ? withEffort(s, v) : s)),
                   }))
                 }
               />
@@ -429,19 +430,17 @@ function ExerciseRow({
                   identique à la précédente et le combat contre le fantôme finit toujours nul. */}
               <button
                 type="button"
-                aria-label={`Une répétition de plus, série ${index + 1}`}
+                aria-label={`${set.seconds === undefined ? "Une répétition" : `${HOLD_STEP} secondes`} de plus, série ${index + 1}`}
                 onClick={() =>
                   onChange((e) => ({
                     ...e,
                     included: true,
-                    sets: e.sets.map((s, i) =>
-                      i === index ? { ...s, reps: plusOneRep(s.reps) } : s,
-                    ),
+                    sets: e.sets.map((s, i) => (i === index ? pushed(s) : s)),
                   }))
                 }
                 className="font-card flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-[16px] font-bold text-emerald-300 active:scale-95"
               >
-                +1
+                +{set.seconds === undefined ? 1 : HOLD_STEP}
               </button>
               <button
                 type="button"
@@ -478,10 +477,17 @@ function ExerciseRow({
   );
 }
 
-/** « 10 » → « 11 » ; vide ou illisible → « 1 ». */
-function plusOneRep(reps: string): string {
-  const n = Number.parseInt(reps.trim(), 10);
-  return String(Number.isFinite(n) && n >= 0 ? n + 1 : 1);
+type DraftSet = DoneExerciseDraft["sets"][number];
+
+/** Le champ de l'effort : les répétitions, ou les secondes d'une série au temps. */
+const withEffort = (set: DraftSet, value: string): DraftSet =>
+  set.seconds === undefined ? { ...set, reps: value } : { ...set, seconds: value };
+
+/** « 10 » → « 11 », ou cinq secondes de plus ; vide ou illisible repart de zéro. */
+function pushed(set: DraftSet): DraftSet {
+  const n = Number.parseInt((set.seconds ?? set.reps).trim(), 10);
+  const step = set.seconds === undefined ? 1 : HOLD_STEP;
+  return withEffort(set, String(Number.isFinite(n) && n >= 0 ? n + step : step));
 }
 
 function SetField({

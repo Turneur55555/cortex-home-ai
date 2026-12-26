@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "./muscleMapping";
+import { catalogGroupOf, exerciseToMuscles, MUSCLE_META, type MuscleId } from "./muscleMapping";
 
 describe("exerciseToMuscles", () => {
   it("mappe 'bench press' vers pectoraux, triceps, épaules", () => {
@@ -76,6 +76,13 @@ describe("exerciseToMuscles", () => {
     expect(exerciseToMuscles("Curl poignet inversé haltères")).toEqual(["avant-bras"]);
     expect(exerciseToMuscles("Leg curl assis machine")).toEqual(["ischio"]);
     expect(exerciseToMuscles("Bayesian Curl")).toEqual(["biceps", "avant-bras"]);
+  });
+
+  it("les exercices au temps travaillent aussi un muscle (26/12/2026)", () => {
+    expect(exerciseToMuscles("Farmer’s Carry")[0]).toBe("avant-bras");
+    expect(exerciseToMuscles("Chaise")).toEqual(["quadriceps"]);
+    expect(exerciseToMuscles("Relevé de jambes chaise romaine")).not.toContain("quadriceps");
+    expect(catalogGroupOf("Chaise")).toBe("Jambes");
   });
 
   it("retourne un tableau vide pour un exercice inconnu", () => {

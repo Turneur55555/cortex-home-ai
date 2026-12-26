@@ -91,3 +91,27 @@ describe("sessionMuscleActivation", () => {
     expect(activation.map((a) => a.id)).toEqual(["biceps"]);
   });
 });
+
+describe("séries au temps", () => {
+  it("gardent leur temps, et ne s'ajoutent pas aux répétitions", () => {
+    const [group] = buildGroups([
+      {
+        id: "c1",
+        name: "Chaise",
+        weight: 20,
+        sets: 2,
+        reps: 1,
+        exercise_sets: [1, 2].map((set_number) => ({
+          id: `s${set_number}`,
+          set_number,
+          reps: 1,
+          weight: 20,
+          duration_seconds: 45,
+          completed: true,
+        })),
+      },
+    ]);
+    expect(group.series.map((s) => s.duration_seconds)).toEqual([45, 45]);
+    expect(group).toMatchObject({ totalSeries: 2, totalReps: 0, maxWeight: 20 });
+  });
+});

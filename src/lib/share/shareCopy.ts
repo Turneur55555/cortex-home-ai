@@ -10,6 +10,7 @@
  */
 
 import { BRAND_NAME } from "@/lib/brand";
+import { describeSeconds } from "@/lib/fitness/timedSets";
 import { formatKg } from "@/lib/fitness/todayCard";
 
 interface ShareCopy {
@@ -60,9 +61,11 @@ export function recordShareCopy(input: {
   exerciseName: string;
   weight: number;
   reps: number;
+  /** Le temps tenu, pour un exercice au temps. */
+  seconds?: number;
 }): ShareCopy {
   const kg = input.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-  const mark = `${kg} kg × ${input.reps}`;
+  const mark = `${kg} kg × ${input.seconds ? describeSeconds(input.seconds) : input.reps}`;
   return {
     title: `Record battu — ${BRAND_NAME}`,
     text: `${input.exerciseName} : ${mark} 💪`,

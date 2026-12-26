@@ -35,6 +35,7 @@ import {
   type SourceWorkout,
 } from "@/lib/fitness/doneSession";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
+import { effortOf, heldSeconds, type Effort } from "@/lib/fitness/timedSets";
 import { isCountedWorkout } from "@/lib/fitness/weeklyPlan";
 
 /** Une série à faire. `weight: 0` = au poids du corps, `null` = charge inconnue. */
@@ -50,6 +51,8 @@ export interface TemplateExerciseLike extends ExerciseIdentity {
   default_sets: number | null;
   default_reps: number | null;
   default_weight: number | null;
+  /** Rempli : l'exercice se fait au temps (`timedSets.ts`). */
+  default_duration_seconds?: number | null;
   /** L'éditeur recrée les lignes à chaque enregistrement : c'est la date du dernier réglage. */
   created_at?: string | null;
 }
@@ -164,6 +167,17 @@ export function lastKnownLoad(past: readonly PastPerformance[], index: number): 
   return null;
 }
 
+const NO_EFFORT: Effort = { reps: null };
+
+/** Les répétitions, ou le temps, réglés dans le modèle ; `null` s'il n'en dit rien. */
+function templateEffort(template: TemplateExerciseLike | null | undefined): Effort | null {
+  if (template?.default_reps == null) return null;
+  return effortOf({
+    reps: template.default_reps,
+    duration_seconds: template.default_duration_seconds,
+  });
+}
+
 /** Au-delà, ce n'est plus un nombre de séries mais une saisie aberrante. */
 const MAX_STARTING_SETS = 20;
 
@@ -203,22 +217,23 @@ export function startingSets(input: {
     const load = lastKnownLoad(past, index);
     return templateDecides
       ? {
-          reps: template?.default_reps ?? last?.reps ?? null,
+          ...(templateEffort(template) ?? effortOf(last ?? NO_EFFORT)),
           weight: template?.default_weight ?? load,
         }
       : {
-          reps: last?.reps ?? null,
+          ...effortOf(last ?? NO_EFFORT),
           weight: last?.weight ?? load ?? template?.default_weight ?? null,
         };
   });
 }
 
-/** La série de référence d'un exercice : la plus lourde, puis celle qui a le plus de répétitions. */
+/** La série de référence d'un exercice : la plus lourde, puis la plus longue (répétitions ou temps). */
 function heaviestSet(sets: readonly StartingSet[]): StartingSet | null {
+  const length = (set: StartingSet) => heldSeconds(set) ?? set.reps ?? 0;
   return sets.reduce<StartingSet | null>((best, set) => {
     if (best === null) return set;
     const delta = (set.weight ?? 0) - (best.weight ?? 0);
-    return delta > 0 || (delta === 0 && (set.reps ?? 0) > (best.reps ?? 0)) ? set : best;
+    return delta > 0 || (delta === 0 && length(set) > length(best)) ? set : best;
   }, null);
 }
 
@@ -248,5 +263,8 @@ export function livingTemplateExercise<E extends TemplateExerciseLike>(
     default_sets: planned.length > 0 ? planned.length : exercise.default_sets,
     default_reps: reference?.reps ?? exercise.default_reps,
     default_weight: reference?.weight ?? exercise.default_weight,
+    default_duration_seconds: reference
+      ? heldSeconds(reference)
+      : (exercise.default_duration_seconds ?? null),
   };
 }

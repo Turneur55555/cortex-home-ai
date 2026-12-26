@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeRecentExercises } from "./recentExercises";
+import { computeRecentExercises, describeRecent } from "./recentExercises";
 
 describe("computeRecentExercises", () => {
   it("retourne un tableau vide sans historique", () => {
@@ -15,6 +15,22 @@ describe("computeRecentExercises", () => {
     expect(result).toEqual([
       { name: "Développé couché", lastSets: 4, lastReps: 8, lastWeight: 80 },
     ]);
+  });
+
+  it("dit la dernière fois en une ligne, au temps comme en répétitions", () => {
+    const exercise_sets = [{ duration_seconds: 45 }, { duration_seconds: 60 }];
+    const [bench, carry, never] = computeRecentExercises([
+      {
+        exercises: [
+          { name: "Développé couché", sets: 4, reps: 8, weight: 80 },
+          { name: "Farmer’s Carry", sets: 2, reps: 1, weight: 24, exercise_sets },
+          { name: "Dips", sets: null, reps: null, weight: null },
+        ],
+      },
+    ]);
+    expect(describeRecent(bench)).toBe("4×8 · 80 kg");
+    expect(describeRecent(carry)).toBe("2×1 min · 24 kg");
+    expect(describeRecent(never)).toBe("");
   });
 
   it("ignore les noms vides", () => {

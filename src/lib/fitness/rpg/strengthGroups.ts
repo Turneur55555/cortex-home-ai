@@ -40,9 +40,15 @@ const NAME_KEYWORDS: ReadonlyArray<[StrengthGroup, readonly string[]]> = [
       "quadriceps",
       "hip thrust",
       "souleve",
+      "chaise",
+      "wall sit",
     ],
   ],
-  ["bras", ["curl", "triceps", "biceps", "pushdown", "extension", "wrist", "marteau"]],
+  // Farmer's Carry : la prise (avant-bras) lâche la première.
+  [
+    "bras",
+    ["curl", "triceps", "biceps", "pushdown", "extension", "wrist", "marteau", "farmer", "carry"],
+  ],
   ["pec", ["pec", "chest", "dips", "ecarte", "developpe couche", "developpe incline", "pompe"]],
   ["epaules", ["epaule", "shoulder", "elevation", "face pull", "oiseau", "militaire"]],
   ["dos", ["tirage", "rowing", "traction", "pull", "dos", "lat "]],

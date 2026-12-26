@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Share2 } from "lucide-react";
 import { ExerciseRecordShareSheet } from "./ExerciseRecordShareSheet";
 import { useExerciseBest } from "@/hooks/useExerciseBest";
+import { formatClock } from "@/lib/fitness/timedSets";
 import { cn } from "@/lib/utils";
 
-/** Le record d'un exercice, visible dès l'ouverture de la fiche : la charge, les reps, le 1RM estimé. */
+/** Le record d'un exercice, visible dès l'ouverture de la fiche : la charge, les reps (ou le temps
+ *  tenu), le 1RM estimé. */
 export function ExerciseRecordCard({ exerciseName }: { exerciseName: string }) {
   const { best, sessionCount, isLoading } = useExerciseBest(exerciseName);
   const [shareOpen, setShareOpen] = useState(false);
@@ -29,8 +31,12 @@ export function ExerciseRecordCard({ exerciseName }: { exerciseName: string }) {
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
         {best.weight > 0 && <Mark value={formatKg(best.weight)} label="kg" main />}
-        <Mark value={best.reps > 0 ? `×${best.reps}` : "—"} label="reps" />
-        {best.weight > 0 && best.oneRM > 0 && (
+        {best.seconds > 0 ? (
+          <Mark value={formatClock(best.seconds)} label="min" />
+        ) : (
+          <Mark value={best.reps > 0 ? `×${best.reps}` : "—"} label="reps" />
+        )}
+        {best.weight > 0 && best.oneRM > 0 && best.seconds === 0 && (
           <Mark value={String(Math.round(best.oneRM))} label="kg, 1RM estimé" />
         )}
       </dl>

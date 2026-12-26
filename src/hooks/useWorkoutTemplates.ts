@@ -96,6 +96,8 @@ interface TemplateExerciseInput {
   default_sets?: number | null;
   default_reps?: number | null;
   default_weight?: number | null;
+  /** Rempli : l'exercice se fait au temps (`lib/fitness/timedSets.ts`). */
+  default_duration_seconds?: number | null;
   notes?: string | null;
 }
 
@@ -136,6 +138,7 @@ export function orderedTemplateItems(template: WorkoutTemplateRow): TemplateItem
           default_sets: item.default_sets,
           default_reps: item.default_reps,
           default_weight: item.default_weight,
+          default_duration_seconds: item.default_duration_seconds,
           notes: item.notes,
         }
       : {
@@ -291,6 +294,7 @@ async function replaceTemplateItems(
         default_sets: item.default_sets ?? null,
         default_reps: item.default_reps ?? null,
         default_weight: item.default_weight ?? null,
+        default_duration_seconds: item.default_duration_seconds ?? null,
         notes: item.notes ?? null,
       });
     } else {

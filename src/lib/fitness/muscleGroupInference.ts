@@ -33,6 +33,7 @@ const PRE_OVERRIDES: Array<{ pattern: RegExp; label: string }> = [
     label: "Épaules",
   },
   { pattern: /developpe(?!.?militaire)/i, label: "Pectoraux" },
+  { pattern: /farmer|carry/i, label: "Polyarticulaire" },
 ];
 
 // Mouvements sans muscle unique dominant — jamais mappés par
@@ -49,7 +50,7 @@ const NON_MUSCLE_BUCKETS: Array<{ pattern: RegExp; label: string }> = [
   },
   {
     pattern:
-      /full.?body|farmer|wall.?ball|circuit|flow|complex|carry|haut du corps.*stabilite|haut du corps.*gainage/i,
+      /full.?body|wall.?ball|circuit|flow|complex|haut du corps.*stabilite|haut du corps.*gainage/i,
     label: "Polyarticulaire",
   },
 ];

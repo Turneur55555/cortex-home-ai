@@ -11,11 +11,11 @@
 
 import { identityKey } from "./recentExercises";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "./muscleMapping";
+import { effortOf, heldSeconds, type Effort } from "./timedSets";
 import { groupBy } from "@/lib/groupBy";
 
-type SerieView = {
+type SerieView = Effort & {
   index: number;
-  reps: number | null;
   weight: number | null;
   sourceId: string;
 };
@@ -26,6 +26,7 @@ export type ExerciseGroup = {
   imagePath: string | null;
   series: SerieView[];
   totalSeries: number;
+  /** Hors séries au temps, qui ne se comptent pas en répétitions. */
   totalReps: number;
   maxWeight: number | null;
   volume: number;
@@ -39,6 +40,7 @@ type DetailedSetRow = {
   set_number: number | null;
   reps: number | null;
   weight: number | string | null;
+  duration_seconds?: number | null;
   completed?: boolean | null;
 };
 
@@ -65,7 +67,7 @@ function rowToSeries(r: ExerciseLike): SerieView[] {
       .sort((a, b) => (a.set_number ?? 0) - (b.set_number ?? 0))
       .map((sset, i) => ({
         index: i + 1,
-        reps: sset.reps,
+        ...effortOf(sset),
         weight: sset.weight == null ? null : Number(sset.weight),
         sourceId: r.id,
       }));
@@ -91,7 +93,7 @@ export function buildGroups(rows: ExerciseLike[]): ExerciseGroup[] {
     let volume = 0;
     let maxWeight: number | null = null;
     for (const s of series) {
-      if (s.reps != null) totalReps += s.reps;
+      if (s.reps != null && heldSeconds(s) === null) totalReps += s.reps;
       if (s.weight != null) {
         maxWeight = maxWeight == null ? s.weight : Math.max(maxWeight, s.weight);
         volume += (s.reps ?? 0) * s.weight;

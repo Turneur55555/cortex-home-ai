@@ -10,6 +10,9 @@
  * Points d'une série = 1RM estimé (Epley, `estimate1RM`) × 10. 60 kg × 10 → 800 pts ;
  * 60 kg × 11 → 820 pts. Au poids du corps (charge vide) : répétitions × 10. Les points ne se
  * comparent QU'au sein d'un même exercice (un round), jamais entre deux exercices.
+ * Une série au temps (`timedSets.ts`) convertit ses secondes en répétitions, au rythme du moteur de
+ * calories. Des secondes ne se comparent pas à des répétitions : un exercice fait des deux façons a
+ * deux marques.
  *
  * ── La jauge et les paliers (règle « ça monte, mais ça se mérite », choix de Nathan, 26/12/2026) ──
  * Chaque groupe (PEC, DOS, ÉPA, BRA, JAM, ABS) part de `BASE_STAT` à la première séance retenue
@@ -27,9 +30,18 @@
  * score de points. Plus de rounds gagnés que perdus = victoire ; l'inverse = défaite ; sinon nul.
  */
 
+import { CONSERVATIVE_SECONDS_PER_REP } from "@/lib/fitness/calories";
 import { estimate1RM } from "@/lib/fitness/strength";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 import { identityKey } from "@/lib/fitness/recentExercises";
+import {
+  HOLD_STEP,
+  describeSeconds,
+  effortOf,
+  heldFor,
+  heldSeconds,
+  type Effort,
+} from "@/lib/fitness/timedSets";
 import { addDaysYMD, localWeekStartYMD } from "@/lib/dates";
 import {
   STRENGTH_FLOOR_DATE,
@@ -80,6 +92,7 @@ const ABS_KEYWORDS = [
   "releve de jambes",
   "releves de jambes",
   "leg raise",
+  "chaise romaine",
   "rollout",
   "roll out",
   "russian twist",
@@ -146,8 +159,10 @@ export function gaugeNeed(value: number): number {
 /** Points d'une série ; `null` si elle n'est pas exploitable. */
 export function setPoints(
   weight: number | null | undefined,
-  reps: number | null | undefined,
+  effort: number | null | undefined,
+  seconds: number | null = null,
 ): number | null {
+  const reps = seconds === null ? effort : seconds / CONSERVATIVE_SECONDS_PER_REP;
   if (typeof reps !== "number" || !Number.isFinite(reps) || reps <= 0) return null;
   if (typeof weight === "number" && Number.isFinite(weight) && weight > 0) {
     const orm = estimate1RM(weight, reps);
@@ -160,28 +175,36 @@ interface BestSet {
   points: number;
   weight: number | null;
   reps: number;
+  /** Une série au temps : les secondes tenues. */
+  duration_seconds?: number | null;
 }
 
 /** Meilleure série validée (le plus de points ; à égalité, la plus lourde). */
 export function bestSet(
-  sets: ReadonlyArray<{ reps: number | null; weight: number | null; completed?: boolean | null }>,
+  sets: ReadonlyArray<Effort & { weight: number | null; completed?: boolean | null }>,
   { requireCompleted = true }: { requireCompleted?: boolean } = {},
 ): BestSet | null {
   let best: BestSet | null = null;
   for (const s of sets) {
     if (requireCompleted && s.completed !== true) continue;
-    const p = setPoints(s.weight, s.reps);
+    const p = setPoints(s.weight, s.reps, heldSeconds(s));
     if (p === null) continue;
     const w = typeof s.weight === "number" && s.weight > 0 ? s.weight : null;
     if (!best || p > best.points || (p === best.points && (w ?? 0) > (best.weight ?? 0))) {
-      best = { points: p, weight: w, reps: s.reps as number };
+      best = { points: p, weight: w, ...effortOf(s), reps: s.reps ?? 1 };
     }
   }
   return best;
 }
 
-/** La marque à battre : même charge, une répétition de plus. */
+/** La marque à battre : même charge, une répétition (ou cinq secondes) de plus. */
 export function nextTarget(best: BestSet): BestSet {
+  const held = heldSeconds(best);
+  if (held !== null) {
+    const seconds = held + HOLD_STEP;
+    const points = setPoints(best.weight, 1, seconds) ?? best.points + 10;
+    return { weight: best.weight, ...heldFor(seconds), points };
+  }
   const reps = best.reps + 1;
   return { weight: best.weight, reps, points: setPoints(best.weight, reps) ?? best.points + 10 };
 }
@@ -212,6 +235,7 @@ export interface PlayerSet {
   set_number?: number | null;
   reps: number | null;
   weight: number | null;
+  duration_seconds?: number | null;
   completed: boolean | null;
 }
 
@@ -287,15 +311,17 @@ function prepare(input: PlayerCardInput, extraIds: ReadonlySet<string> = new Set
     const sets = (setsByExercise.get(ex.id) ?? [])
       .filter((s) => s.completed === true && typeof s.reps === "number" && s.reps > 0)
       .sort((a, b) => (a.set_number ?? 0) - (b.set_number ?? 0));
-    const key = identityKey({ name: ex.name, exercise_reference_id: refId });
+    const best = bestSet(sets);
+    const identity = identityKey({ name: ex.name, exercise_reference_id: refId });
+    const key = heldSeconds(best) === null ? identity : `${identity}|temps`;
     const entry: SessionExercise = {
       key,
       name: ex.name.trim(),
       group: playerGroupFor(ex.name, refId ? input.categoryByReferenceId.get(refId) : null),
       position: ex.position ?? 0,
       sets: sets.length,
-      best: bestSet(sets),
-      signature: `${key}:${sets.map((s) => `${s.weight ?? 0}x${s.reps}`).join(",")}`,
+      best,
+      signature: `${key}:${sets.map((s) => `${s.weight ?? 0}x${heldSeconds(s) ?? s.reps}`).join(",")}`,
     };
     const list = exByWorkout.get(w.id);
     if (list) list.push(entry);
@@ -673,9 +699,12 @@ export function formatPoints(points: number): string {
   return points.toLocaleString("fr-FR");
 }
 
-export function formatKgRepsFr(set: { weight: number | null; reps: number }): string {
-  if (set.weight === null) return `${set.reps} reps`;
-  return `${set.weight.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg × ${set.reps}`;
+export function formatKgRepsFr(set: Pick<BestSet, "weight" | "reps" | "duration_seconds">): string {
+  const seconds = heldSeconds(set);
+  const time = seconds === null ? null : describeSeconds(seconds);
+  if (set.weight === null) return time ?? `${set.reps} reps`;
+  const kg = set.weight.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  return `${kg} kg × ${time ?? set.reps}`;
 }
 
 export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
@@ -838,13 +867,14 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
 /**
  * L'exercice chargé bloqué depuis le plus de séances, parmi ceux encore pratiqués. Exercice par
  * exercice, pas séance par séance : une seule série en moins rendait la séance « différente » et
- * cachait 16 séances de tirage vertical à 70 kg × 10. À égalité, le plus lourd.
+ * cachait 16 séances de tirage vertical à 70 kg × 10. À égalité, le plus lourd. Le conseil qui en
+ * découle parle de répétitions : un exercice au temps n'y entre pas (le Pilote donne sa marque).
  */
 function mostStalled(sessions: readonly Session[], since: string): PlayerCardModel["stalled"] {
   const runs = new Map<string, { name: string; count: number; best: BestSet; last: string }>();
   for (const { exercises, workout } of sessions) {
     for (const { key, name, best } of exercises) {
-      if (!best || best.weight === null) continue;
+      if (!best || best.weight === null || heldSeconds(best) !== null) continue;
       const run = runs.get(key);
       const same = run && run.best.weight === best.weight && run.best.reps === best.reps;
       runs.set(key, { name, best, last: workout.date, count: same ? run.count + 1 : 1 });
@@ -908,10 +938,12 @@ function weekly(
 
 /** Score de la séance en cours sur un exercice, face à son fantôme (affichage en direct). */
 export function liveDuel(
-  current: ReadonlyArray<{ reps: number | null; weight: number | null; completed: boolean | null }>,
-  ghostSets: ReadonlyArray<{ reps: number | null; weight: number | null }>,
+  current: ReadonlyArray<Effort & { weight: number | null; completed: boolean | null }>,
+  ghostSets: ReadonlyArray<Effort & { weight: number | null }>,
 ): { me: BestSet | null; ghost: BestSet; target: BestSet; result: RoundResult | null } | null {
-  const ghost = bestSet(ghostSets, { requireCompleted: false });
+  const timed = current.some((set) => heldSeconds(set) !== null);
+  const comparable = ghostSets.filter((set) => (heldSeconds(set) !== null) === timed);
+  const ghost = bestSet(comparable, { requireCompleted: false });
   if (!ghost) return null;
   const me = bestSet(current);
   const result: RoundResult | null = me

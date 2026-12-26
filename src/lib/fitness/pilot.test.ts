@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PerformedSet } from "@/lib/fitness/doneSession";
+import { heldFor } from "@/lib/fitness/timedSets";
 import {
   coachLine,
   describeLoad,
@@ -278,5 +279,50 @@ describe("setProfile — la silhouette de la séance", () => {
   it("aucune charge connue : une silhouette plate, jamais une division par zéro", () => {
     expect(setProfile([{ sets: [{ weight: null }] }], 0)).toEqual([[0.16]]);
     expect(setProfile([], 73)).toEqual([]);
+  });
+});
+
+describe("un exercice au temps", () => {
+  const held = (count: number, seconds: number, weight: number | null): PerformedSet[] =>
+    Array.from({ length: count }, () => ({ ...heldFor(seconds), weight }));
+  const coach = (
+    draft: PerformedSet,
+    past: PerformedSet[][],
+    today: PerformedSet[] = [],
+    timed?: boolean,
+  ) => coachLine({ draft, past: past.map((sets) => ({ sets })), today, timed }).text;
+
+  it("se dit en minutes et en secondes", () => {
+    expect(describeSet({ ...heldFor(60), weight: 24 })).toBe("24 kg × 1 min");
+    expect(describeSet({ ...heldFor(45), weight: 0 })).toBe("45 s au poids du corps");
+    expect(describeSet({ ...heldFor(45), weight: null })).toBe("45 s");
+    expect(describeSets(held(3, 60, 24))).toBe("3 × 1 min");
+    expect(describeSets([...held(1, 45, 20), ...held(1, 60, 20)])).toBe("2 × 45 s à 1 min");
+  });
+
+  it("vise cinq secondes de plus", () => {
+    expect(coach(held(1, 60, 24)[0], [held(3, 60, 24)])).toBe("Vise 1 min 05 pour faire mieux.");
+    const stuck = [held(3, 60, 24), held(3, 60, 24), held(3, 60, 24)];
+    expect(coach(held(1, 60, 24)[0], stuck)).toBe("3 séances à 24 × 1 min. Vise 1 min 05.");
+    expect(coach(held(1, 65, 24)[0], stuck)).toBe("Record si tu la valides.");
+    // Plus lourd, il faut tenir un peu moins longtemps pour faire mieux.
+    expect(coach(held(1, 40, 26)[0], [held(3, 60, 24)])).toBe("Vise 50 s pour faire mieux.");
+  });
+
+  it("ne compare jamais des secondes à des répétitions", () => {
+    expect(coach(held(1, 60, 24)[0], [times(3, 10, 25)])).toBe("Première fois au temps.");
+    expect(coach({ reps: 10, weight: 25 }, [held(3, 60, 24)])).toBe(
+      "Première fois sur cet exercice.",
+    );
+    expect(coach({ reps: null, weight: 20 }, [], [], true)).toBe(
+      "Démarre : le chrono compte pour toi.",
+    );
+  });
+
+  it("passé au temps sur une série, il y reste sur les suivantes", () => {
+    const chaise = exercise("chaise", [{ reps: 10, weight: 20, done: true }, { weight: 20 }]);
+    Object.assign(chaise.exercise_sets[0], heldFor(45));
+    const step = nextStep([chaise])!;
+    expect(proposedValues(step, [])).toStrictEqual({ ...heldFor(45), weight: 20 });
   });
 });

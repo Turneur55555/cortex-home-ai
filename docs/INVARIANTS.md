@@ -251,6 +251,16 @@ la répétition de plus. L'app ne suppose jamais un record.
 → `src/lib/fitness/sessionMarks.ts`, `DoneSessionSheet.tsx` (`MarksQuestion`)
 → vérifié par `sessionMarks.test.ts`, `DoneSessionSheet.test.tsx`
 
+### 2.7 Une série au temps est UNE répétition, tenue
+
+Farmer's Carry, chaise, planche : `duration_seconds` porte les secondes et `reps` vaut toujours 1.
+Un tonnage, une jauge ou une clôture qui ignore le temps reste donc juste ; une charge n'est jamais
+multipliée par des secondes. Copier une série, c'est copier son temps (`effortOf`) : recopier
+seulement `reps` et `weight` en ferait une répétition. Des secondes ne se comparent pas à des
+répétitions, et rien n'impose l'unité : le premier temps saisi suffit, l'exercice y reste.
+→ `src/lib/fitness/timedSets.ts`
+→ vérifié par `timedSets.test.ts`, `offline/startingSetsOffline.test.tsx` (« garde son temps »)
+
 ---
 
 ## 3. Récompense et progression (RPG)

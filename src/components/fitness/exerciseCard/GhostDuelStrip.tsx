@@ -1,4 +1,5 @@
 import { formatKgRepsFr, formatPoints, liveDuel } from "@/lib/fitness/rpg/playerCard";
+import type { Effort } from "@/lib/fitness/timedSets";
 
 function fr(ymd: string) {
   const [, m, d] = ymd.split("-");
@@ -21,8 +22,8 @@ export function GhostDuelStrip({
   ghostSets,
   ghostDate,
 }: {
-  current: ReadonlyArray<{ reps: number | null; weight: number | null; completed: boolean | null }>;
-  ghostSets: ReadonlyArray<{ reps: number | null; weight: number | null }>;
+  current: ReadonlyArray<Effort & { weight: number | null; completed: boolean | null }>;
+  ghostSets: ReadonlyArray<Effort & { weight: number | null }>;
   ghostDate: string;
 }) {
   const duel = liveDuel(current, ghostSets);

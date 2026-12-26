@@ -204,3 +204,32 @@ describe("ActiveExerciseCard — saisie d'une série (AUD-09, test 3)", () => {
     expect(updateSet).toHaveBeenCalledWith({ id: "set-1", weight: 85 });
   });
 });
+
+describe("Saisie d'une série au temps", () => {
+  const TIME = "Temps de la série 1 en secondes";
+  const press = (label: string) =>
+    act(() =>
+      [...container.querySelectorAll("button")].find((b) => b.textContent === label)?.click(),
+    );
+
+  it("« Compter en temps » : des secondes, écrites comme une répétition tenue", () => {
+    renderExpanded();
+    press("Compter en temps");
+    expect(field(TIME).value).toBe("");
+    // Changer d'unité sans rien saisir n'efface pas les 10 répétitions notées.
+    typeAndCommit(field(TIME), "");
+    expect(updateSet).not.toHaveBeenCalled();
+    typeAndCommit(field(TIME), "45");
+    expect(updateSet).toHaveBeenLastCalledWith({ id: "set-1", reps: 1, duration_seconds: 45 });
+    press("Compter en répétitions");
+    expect(field(REPS).value).toBe("10");
+  });
+
+  it("plus d'une heure est une faute de frappe : rien n'est écrit", () => {
+    renderExpanded();
+    press("Compter en temps");
+    typeAndCommit(field(TIME), "4500");
+    expect(updateSet).not.toHaveBeenCalled();
+    expect(field(TIME).value).toBe("");
+  });
+});

@@ -83,7 +83,12 @@ const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
     muscles: ["triceps"],
   },
 
+  // Porter une charge en marchant : la prise et les trapèzes lâchent les premiers.
+  { pattern: "farmer|carry", muscles: ["avant-bras", "trapeze", "fessiers"] },
+
   // Jambes
+  // La chaise contre un mur, pas la chaise romaine (relevés de jambes).
+  { pattern: "chaise(?!.?romaine)|wall.?sit", muscles: ["quadriceps"] },
   {
     pattern: "squat|presse.?cuisse|leg.?press|fente|lunge|hack",
     muscles: ["quadriceps", "fessiers"],

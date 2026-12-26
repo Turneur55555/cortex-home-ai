@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SourceWorkout } from "@/lib/fitness/doneSession";
+import { heldFor } from "@/lib/fitness/timedSets";
 import {
   indexExerciseHistory,
   livingTemplateExercise,
@@ -393,5 +394,38 @@ describe("livingTemplateExercise — le modèle montre ce qui démarrera", () =>
     expect(living.exercise_reference_id).toBe("ref-face-pull");
     const unknown = livingTemplateExercise(template("Hack squat", [3, 10, 100]), "Dos", history);
     expect(unknown.exercise_reference_id).toBeNull();
+  });
+});
+
+describe("un exercice au temps", () => {
+  const carry = session("2026-12-26", "Samedi", {
+    "Farmer’s Carry": [
+      [1, 24],
+      [1, 24],
+    ],
+  });
+  for (const set of carry.exercises![0].exercise_sets!) Object.assign(set, heldFor(60));
+  const minute = { ...heldFor(60), weight: 24 };
+
+  it("repart du temps de la dernière fois", () => {
+    const planned = template("Farmer’s Carry", [2, 10, 25]);
+    expect(start(planned, "Samedi", [carry])).toStrictEqual([minute, minute]);
+    expect(livingTemplateExercise(planned, "Samedi", indexExerciseHistory([carry]))).toMatchObject({
+      default_reps: 1,
+      default_weight: 24,
+      default_duration_seconds: 60,
+    });
+  });
+
+  it("réglé depuis dans le modèle : son temps, ou ses répétitions", () => {
+    const later = "2026-12-27T08:00:00Z";
+    const timed = {
+      ...template("Farmer’s Carry", [2, 1, 24], later),
+      default_duration_seconds: 75,
+    };
+    const reps = template("Farmer’s Carry", [2, 12, 24], later);
+    const longer = { ...heldFor(75), weight: 24 };
+    expect(start(timed, "Samedi", [carry])).toStrictEqual([longer, longer]);
+    expect(start(reps, "Samedi", [carry])).toStrictEqual(sets(2, 12, 24));
   });
 });

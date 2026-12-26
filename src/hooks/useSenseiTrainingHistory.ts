@@ -31,7 +31,7 @@ export function useSenseiTrainingHistory() {
       const { data, error } = await supabase
         .from("workouts")
         .select(
-          "date, discipline, duration_minutes, exercises(name, reps, weight, sets, exercise_reference_id, exercise_sets(reps, weight, completed, rest_seconds))",
+          "date, discipline, duration_minutes, exercises(name, reps, weight, sets, exercise_reference_id, exercise_sets(reps, duration_seconds, weight, completed, rest_seconds))",
         )
         .order("date", { ascending: false })
         .limit(500);

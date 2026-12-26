@@ -12,6 +12,8 @@ import {
 } from "@/hooks/useWorkoutTemplates";
 import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
 import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
+import { parseSetFieldInput } from "@/lib/fitness/sets";
+import { heldFor, heldSeconds } from "@/lib/fitness/timedSets";
 import { computeSupersetGroups, type TemplateSeedExercise } from "@/lib/fitness/workoutTemplates";
 import { BLOCK_ENGINES } from "@/lib/fitness/engines/registry";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
@@ -41,6 +43,27 @@ type EditableItem =
   | ({ kind: "exercise" } & EditableTemplateExercise)
   | { kind: "segment"; key: string; label: string; discipline: DisciplineId };
 
+const secondsField = (exercise: { default_duration_seconds?: number | null }): string | null => {
+  const seconds = heldSeconds({ duration_seconds: exercise.default_duration_seconds });
+  return seconds === null ? null : String(seconds);
+};
+
+/** Les répétitions, ou le temps, tels que le modèle les enregistre. */
+function defaultEffort({ default_reps, default_seconds }: EditableTemplateExercise) {
+  if (default_seconds !== null) {
+    const seconds = parseSetFieldInput("duration_seconds", default_seconds);
+    if (seconds.kind === "value" && seconds.value > 0) {
+      const { reps, duration_seconds } = heldFor(seconds.value);
+      return { default_reps: reps, default_duration_seconds: duration_seconds };
+    }
+    return { default_reps: null, default_duration_seconds: null };
+  }
+  return {
+    default_reps: default_reps.trim() === "" ? null : Math.round(Number(default_reps)),
+    default_duration_seconds: null,
+  };
+}
+
 function toEditable(template: WorkoutTemplateRow): EditableItem[] {
   const ordered = orderedTemplateItems(template);
   return ordered.map((item, i) => {
@@ -69,6 +92,7 @@ function toEditable(template: WorkoutTemplateRow): EditableItem[] {
       default_sets: item.default_sets != null ? String(item.default_sets) : "",
       default_reps: item.default_reps != null ? String(item.default_reps) : "",
       default_weight: item.default_weight != null ? String(item.default_weight) : "",
+      default_seconds: secondsField(item),
       notes: item.notes ?? "",
     };
   });
@@ -88,6 +112,7 @@ function toEditableFromSeed(seed: TemplateSeedExercise[]): EditableItem[] {
     default_sets: e.default_sets != null ? String(e.default_sets) : "3",
     default_reps: e.default_reps != null ? String(e.default_reps) : "10",
     default_weight: e.default_weight != null ? String(e.default_weight) : "",
+    default_seconds: secondsField(e),
     notes: e.notes ?? "",
   }));
 }
@@ -172,6 +197,7 @@ export function TemplateEditorSheet({
           sets: picked.sets,
           reps: picked.reps,
           weight: picked.weight,
+          seconds: picked.seconds,
         }),
       },
     ]);
@@ -212,7 +238,7 @@ export function TemplateEditorSheet({
         name: r.name.trim(),
         superset_group: groups[groupIndex],
         default_sets: r.default_sets.trim() === "" ? null : Math.round(Number(r.default_sets)),
-        default_reps: r.default_reps.trim() === "" ? null : Math.round(Number(r.default_reps)),
+        ...defaultEffort(r),
         default_weight: r.default_weight.trim() === "" ? null : Number(r.default_weight),
         notes: r.notes.trim() === "" ? null : r.notes.trim(),
       };

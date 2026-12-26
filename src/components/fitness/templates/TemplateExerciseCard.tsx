@@ -10,8 +10,9 @@
 // ============================================================
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Link2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Link2, Timer, Trash2 } from "lucide-react";
 import { useUpsertExercisePhoto } from "@/hooks/useUserExercisePhotos";
+import { isHeldExercise } from "@/lib/fitness/timedSets";
 import {
   ExerciseCardConfirmDelete,
   ExerciseCardContainer,
@@ -31,14 +32,19 @@ export interface EditableTemplateExercise {
   default_sets: string;
   default_reps: string;
   default_weight: string;
+  /** `null` : l'exercice se compte en répétitions ; sinon, en secondes (`timedSets.ts`). */
+  default_seconds: string | null;
   notes: string;
 }
+
+const DEFAULT_SECONDS = "45";
 
 export function emptyTemplateExercise(seed?: {
   name: string;
   sets?: string;
   reps?: string;
   weight?: string;
+  seconds?: string;
 }): EditableTemplateExercise {
   return {
     key: crypto.randomUUID(),
@@ -47,6 +53,7 @@ export function emptyTemplateExercise(seed?: {
     default_sets: seed?.sets && seed.sets.trim() !== "" ? seed.sets : "3",
     default_reps: seed?.reps && seed.reps.trim() !== "" ? seed.reps : "10",
     default_weight: seed?.weight ?? "",
+    default_seconds: seed?.seconds ?? (isHeldExercise(seed?.name ?? "") ? DEFAULT_SECONDS : null),
     notes: "",
   };
 }
@@ -77,6 +84,9 @@ export function TemplateExerciseCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const setCount = Math.max(1, Math.round(Number(row.default_sets)) || 1);
+  const timed = row.default_seconds !== null;
+  const effort = row.default_seconds ?? row.default_reps;
+  const setEffort = (v: string) => onChange(timed ? { default_seconds: v } : { default_reps: v });
 
   const handlePhotoFile = (file: File) => {
     if (!row.name.trim()) return;
@@ -92,10 +102,12 @@ export function TemplateExerciseCard({
       <span className="tabular-nums">
         {setCount} série{setCount > 1 ? "s" : ""}
       </span>
-      {row.default_reps.trim() !== "" && (
+      {effort.trim() !== "" && (
         <>
           <span className="text-muted-foreground/30">•</span>
-          <span className="tabular-nums">{row.default_reps} reps</span>
+          <span className="tabular-nums">
+            {effort} {timed ? "s" : "reps"}
+          </span>
         </>
       )}
       {row.default_weight.trim() !== "" && (
@@ -202,11 +214,11 @@ export function TemplateExerciseCard({
                   />
 
                   <ExerciseCardStatField
-                    value={row.default_reps}
-                    onChange={(v) => onChange({ default_reps: v })}
-                    onCommit={(v) => onChange({ default_reps: v })}
+                    value={effort}
+                    onChange={setEffort}
+                    onCommit={setEffort}
                     placeholder=""
-                    unit="reps"
+                    unit={timed ? "sec" : "reps"}
                   />
 
                   <button
@@ -227,6 +239,14 @@ export function TemplateExerciseCard({
               onClick={() => changeSetCount(setCount + 1)}
               disabled={setCount >= MAX_SETS}
             />
+            <button
+              type="button"
+              onClick={() => onChange({ default_seconds: timed ? null : DEFAULT_SECONDS })}
+              className="mt-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-[12px] font-semibold text-muted-foreground"
+            >
+              <Timer aria-hidden className="h-3.5 w-3.5" />
+              {timed ? "Compter en répétitions" : "Compter en temps"}
+            </button>
           </div>
 
           <input

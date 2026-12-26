@@ -4,6 +4,8 @@
 // pas un moteur d'analyse.
 // ============================================================
 
+import { heldSeconds } from "./timedSets";
+
 interface SupersetGroupable {
   supersetWithPrevious: boolean;
 }
@@ -15,6 +17,8 @@ interface PastWorkoutExerciseLike {
   reps: number | null;
   weight: number | null;
   notes?: string | null;
+  /** Séries détaillées : elles seules disent si l'exercice se fait au temps (`timedSets.ts`). */
+  exercise_sets?: ReadonlyArray<{ duration_seconds?: number | null }> | null;
 }
 
 /** Valeurs par défaut dérivées pour un exercice de modèle. */
@@ -23,6 +27,7 @@ export interface TemplateSeedExercise {
   default_sets: number | null;
   default_reps: number | null;
   default_weight: number | null;
+  default_duration_seconds?: number | null;
   notes: string | null;
 }
 
@@ -60,12 +65,14 @@ export function workoutToTemplateSeed(
     let maxWeight: number | null = null;
     let lastReps: number | null = null;
     let notes: string | null = null;
+    let seconds: number | null = null;
     for (const r of group) {
       sets += 1;
       if (r.weight != null) {
         maxWeight = maxWeight == null ? r.weight : Math.max(maxWeight, r.weight);
       }
       if (r.reps != null) lastReps = r.reps;
+      for (const set of r.exercise_sets ?? []) seconds = heldSeconds(set) ?? seconds;
       if (!notes && r.notes) notes = r.notes;
     }
     return {
@@ -73,6 +80,7 @@ export function workoutToTemplateSeed(
       default_sets: sets > 0 ? sets : null,
       default_reps: lastReps,
       default_weight: maxWeight,
+      ...(seconds !== null && { default_duration_seconds: seconds }),
       notes,
     };
   });
@@ -96,6 +104,7 @@ interface OrderedExerciseItem {
   default_sets: number | null;
   default_reps: number | null;
   default_weight: number | null;
+  default_duration_seconds?: number | null;
   notes: string | null;
 }
 
@@ -120,6 +129,7 @@ export function orderedTemplateItems<
     default_sets: number | null;
     default_reps: number | null;
     default_weight: number | null;
+    default_duration_seconds?: number | null;
     notes: string | null;
   },
   S extends {
@@ -137,6 +147,7 @@ export function orderedTemplateItems<
     default_sets: e.default_sets,
     default_reps: e.default_reps,
     default_weight: e.default_weight,
+    default_duration_seconds: e.default_duration_seconds,
     notes: e.notes,
   }));
   const segmentItems: OrderedTemplateItem[] = template.segments.map((s) => ({

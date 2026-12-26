@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows, fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
 import { useAuth } from "@/hooks/use-auth";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
+import { effortOf, type Effort } from "@/lib/fitness/timedSets";
 
 /**
  * Historique des séries détaillées (exercise_sets) d'un exercice, agrégé par séance.
@@ -24,9 +25,8 @@ import { normalize } from "@/lib/fitness/exerciseCatalog";
  * série-par-série dans ExerciseAnalysisSheet.
  */
 
-interface ExerciseSessionSet {
+interface ExerciseSessionSet extends Effort {
   set_number: number;
-  reps: number | null;
   weight: number | null;
 }
 
@@ -175,12 +175,13 @@ export async function fetchExerciseSessions(
     set_number: number;
     reps: number | null;
     weight: number | null;
+    duration_seconds: number | null;
   }>(
     exIds,
     (idChunk) =>
       supabase
         .from("exercise_sets")
-        .select("exercise_id, set_number, reps, weight", { count: "exact" })
+        .select("exercise_id, set_number, reps, weight, duration_seconds", { count: "exact" })
         .in("exercise_id", idChunk)
         .eq("completed", true)
         .order("set_number", { ascending: true })
@@ -211,7 +212,7 @@ export async function fetchExerciseSessions(
     const list = byWorkout.get(wid) ?? [];
     list.push({
       set_number: s.set_number,
-      reps: s.reps,
+      ...effortOf(s),
       weight: s.weight,
     });
     byWorkout.set(wid, list);

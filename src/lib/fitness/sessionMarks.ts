@@ -12,6 +12,7 @@
  *   séances. Ce qui progresse déjà n'a pas besoin d'une consigne ;
  * - le plus petit pas : une répétition de plus, à la même charge, sur UNE série. Jamais une charge
  *   plus lourde : c'est au joueur de la décider ;
+ * - un exercice au temps n'en a pas : la question posée parle de répétitions ;
  * - trois marques au plus. D'abord les exercices chargés, dans l'ordre de la séance (les gros
  *   mouvements ouvrent la séance) ; le poids du corps complète s'il reste de la place ;
  * - une marque n'est jamais préremplie : les séries préparées restent celles de la dernière fois,
@@ -22,6 +23,7 @@ import type { PerformedSet } from "@/lib/fitness/doneSession";
 import { PLATEAU_SHOWN, plateau } from "@/lib/fitness/pilot";
 import { bestSet, nextTarget } from "@/lib/fitness/rpg/playerCard";
 import { pastPerformances, type ExerciseHistory } from "@/lib/fitness/startingSets";
+import { heldSeconds } from "@/lib/fitness/timedSets";
 
 /** Au-delà, ce n'est plus une consigne, c'est une liste. */
 const MAX_MARKS = 3;
@@ -54,7 +56,7 @@ function markOf(exercise: PlannedExercise, history: ExerciseHistory): SessionMar
   const streak = plateau(past);
   if (streak < PLATEAU_SHOWN) return null;
   const last = bestSet(past[0].sets, { requireCompleted: false });
-  if (!last) return null;
+  if (!last || heldSeconds(last) !== null) return null;
   // La série prévue doit être celle qui stagne : un modèle réglé plus haut est déjà un objectif.
   const setIndex = exercise.sets.findIndex(
     (set) => set.reps === last.reps && (set.weight ?? 0) === (last.weight ?? 0),

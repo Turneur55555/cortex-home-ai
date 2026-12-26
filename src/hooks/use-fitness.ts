@@ -34,6 +34,7 @@ import {
 import type { ClosureDecision } from "@/lib/fitness/closureReview";
 import { summarizeExerciseSetsForHistory } from "@/lib/fitness/sets";
 import { indexExerciseHistory, pastPerformances, startingSets } from "@/lib/fitness/startingSets";
+import { effortOf, type Effort } from "@/lib/fitness/timedSets";
 import { workoutsServerRefreshGate } from "@/lib/offline/workoutsRefreshWindow";
 import { requestSyncFlush } from "@/lib/offline/syncFlush";
 import { groupBy } from "@/lib/groupBy";
@@ -443,7 +444,7 @@ export function startActiveWorkout(
 export async function createExerciseWithSets(
   userId: string,
   exercise: Pick<ExerciseRow, "workout_id" | "name" | "position"> & Partial<NewRow<ExerciseRow>>,
-  sets: ReadonlyArray<Pick<ExerciseSetRow, "reps" | "weight" | "completed">> = [],
+  sets: ReadonlyArray<Effort & Pick<ExerciseSetRow, "weight" | "completed">> = [],
 ): Promise<void> {
   const created = await exercisesRepo.create(userId, {
     sets: null,
@@ -463,9 +464,15 @@ export async function createExerciseWithSets(
 
 function createExerciseSet(
   userId: string,
-  set: Pick<ExerciseSetRow, "exercise_id" | "set_number" | "reps" | "weight" | "completed">,
+  set: Effort & Pick<ExerciseSetRow, "exercise_id" | "set_number" | "weight" | "completed">,
 ): Promise<ExerciseSetRow> {
-  return exerciseSetsRepo.create(userId, { rest_seconds: null, notes: null, tempo: null, ...set });
+  return exerciseSetsRepo.create(userId, {
+    rest_seconds: null,
+    notes: null,
+    tempo: null,
+    duration_seconds: null,
+    ...set,
+  });
 }
 
 /** Écrit les blocs métriques d'une séance, dans l'ordre reçu, rattachés à leur exercice. */
@@ -581,6 +588,7 @@ export async function readWorkoutHistory(userId: string, limit?: number) {
               set_number: s.set_number,
               reps: s.reps,
               weight: s.weight,
+              duration_seconds: s.duration_seconds,
               completed: s.completed,
               rest_seconds: s.rest_seconds,
             })),
@@ -902,10 +910,10 @@ export function useAddExerciseToWorkout() {
 }
 
 // ---------- Active Workout types ----------
-export type ActiveSet = {
+/** `duration_seconds` : la série se fait au temps (`lib/fitness/timedSets.ts`). */
+export type ActiveSet = Effort & {
   id: string;
   set_number: number;
-  reps: number | null;
   weight: number | null;
   completed: boolean;
 };
@@ -952,6 +960,7 @@ function toActiveExercise(ex: ExerciseRow, sets: ExerciseSetRow[]): ActiveExerci
       .map((s) => ({
         id: s.id,
         set_number: s.set_number,
+        ...effortOf(s),
         reps: s.reps ?? null,
         weight: s.weight ?? null,
         completed: s.completed ?? false,
@@ -1275,7 +1284,7 @@ export function useLogDoneWorkout() {
           name: string;
           imagePath: string | null;
           exerciseReferenceId: string | null;
-          sets: Array<{ reps: number; weight: number }>;
+          sets: Array<{ reps: number; weight: number; duration_seconds?: number }>;
         }>;
       },
     ): Promise<{ workoutId: string }> => {
@@ -1297,7 +1306,7 @@ export function useLogDoneWorkout() {
         exercises.map((e) => e.exerciseReferenceId ?? tryResolveExerciseId("muscu", e.name)),
       );
       for (const [position, e] of exercises.entries()) {
-        const sets = e.sets.map(({ reps, weight }) => ({ reps, weight, completed: true }));
+        const sets = e.sets.map((set) => ({ ...set, completed: true }));
         await createExerciseWithSets(
           userId,
           {
@@ -1370,6 +1379,7 @@ type RepeatSourceWorkout = {
       set_number: number | null;
       reps: number | null;
       weight: number | null;
+      duration_seconds?: number | null;
     }> | null;
   }> | null;
 };
@@ -1396,7 +1406,7 @@ export function useStartWorkoutFromTemplate() {
           name: string;
           image_path: string | null;
           exerciseReferenceId: string | null;
-          setRows: Array<{ reps: number | null; weight: number | null }>;
+          setRows: Array<Effort & { weight: number | null }>;
         }
       >();
       for (const ex of source.exercises ?? []) {
@@ -1419,7 +1429,7 @@ export function useStartWorkoutFromTemplate() {
           (a, b) => (a.set_number ?? 0) - (b.set_number ?? 0),
         );
         if (detailed.length > 0) {
-          for (const d of detailed) g.setRows.push({ reps: d.reps, weight: d.weight });
+          for (const d of detailed) g.setRows.push({ ...effortOf(d), weight: d.weight });
         } else if (ex.weight != null) {
           const n = Math.max(1, ex.sets ?? 1);
           for (let i = 0; i < n; i++) g.setRows.push({ reps: ex.reps ?? null, weight: ex.weight });
@@ -1549,10 +1559,9 @@ export function useReorderActiveExercises() {
  *  le cache React Query. */
 const setIdResolver = createPendingIdResolver();
 
-type AddExerciseSetInput = {
+type AddExerciseSetInput = Effort & {
   exerciseId: string;
   setNumber: number;
-  reps: number | null;
   weight: number | null;
 };
 
@@ -1581,9 +1590,9 @@ export function useAddExerciseSet() {
     mutationFn: async ({
       exerciseId,
       setNumber,
-      reps,
       weight,
       tmpId,
+      ...effort
     }: AddExerciseSetInput & { tmpId: string }) => {
       if (!user) throw new Error("Non authentifié");
       const created = await allocateSetNumber(exerciseId, async () => {
@@ -1593,7 +1602,7 @@ export function useAddExerciseSet() {
         return createExerciseSet(user.id, {
           exercise_id: exerciseId,
           set_number: nextSetNumber({ existing: localSets, fallback: setNumber }),
-          reps,
+          ...effortOf(effort),
           weight,
           completed: false,
         });
@@ -1601,13 +1610,16 @@ export function useAddExerciseSet() {
       setIdResolver.settle(tmpId, { ok: true, id: created.id });
       return created;
     },
-    onMutate: async ({ exerciseId, setNumber, reps, weight, tmpId }) => {
+    onMutate: async ({ exerciseId, setNumber, weight, tmpId, ...effort }) => {
       setIdResolver.register(tmpId);
       await qc.cancelQueries({ queryKey: ACTIVE_KEY });
       const prev = patchActiveCache(qc, (w) =>
         patchSets(
           w,
-          (sets) => [...sets, { id: tmpId, set_number: setNumber, reps, weight, completed: false }],
+          (sets) => [
+            ...sets,
+            { id: tmpId, set_number: setNumber, ...effortOf(effort), weight, completed: false },
+          ],
           exerciseId,
         ),
       );
@@ -1642,7 +1654,7 @@ export function useAddExerciseSet() {
   };
 }
 
-/** Met à jour reps / weight / completed d'une série. Si `id` est encore un
+/** Met à jour reps / duration_seconds / weight / completed d'une série. Si `id` est encore un
  *  id optimiste (`tmp-*`, création offline pas encore résolue), attend
  *  cette résolution au lieu d'ignorer l'action (voir `setIdResolver.resolve`
  *  ci-dessus — corrige le bug tmp-*). */
@@ -1656,6 +1668,7 @@ export function useUpdateExerciseSet() {
       }: {
         id: string;
         reps?: number | null;
+        duration_seconds?: number | null;
         weight?: number | null;
         completed?: boolean;
       },

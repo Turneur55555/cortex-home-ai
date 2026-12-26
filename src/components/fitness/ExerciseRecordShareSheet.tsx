@@ -12,6 +12,7 @@ import type { ExerciseBest } from "@/hooks/useExerciseBest";
 import { Portal } from "@/components/Portal";
 import { ShareWordmark } from "@/components/share/ShareSignature";
 import { useShareImage } from "@/components/share/useShareImage";
+import { formatClock } from "@/lib/fitness/timedSets";
 import { recordShareCopy } from "@/lib/share/shareCopy";
 
 /**
@@ -37,7 +38,7 @@ export function ExerciseRecordShareSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const copy = recordShareCopy({ exerciseName, weight: best.weight, reps: best.reps });
+  const copy = recordShareCopy({ exerciseName, ...best });
   const handleShare = () => void run({ ...copy, cacheBust: true });
   const handleDownload = () => void run({ ...copy, cacheBust: true, mode: "download" });
 
@@ -216,19 +217,23 @@ export function ExerciseRecordShareSheet({
                         ×
                       </span>
                       <span
-                        className="font-serif text-[74px] font-extrabold leading-none"
+                        className={`font-serif font-extrabold leading-none ${best.seconds > 0 ? "text-[56px]" : "text-[74px]"}`}
                         style={{
                           color: colors.secondary,
                           textShadow: textGlow(colors.glow, 26, "0 4px 20px rgba(0,0,0,0.6)"),
                         }}
                       >
-                        {best.reps > 0 ? best.reps : "—"}
+                        {best.seconds > 0
+                          ? formatClock(best.seconds)
+                          : best.reps > 0
+                            ? best.reps
+                            : "—"}
                       </span>
                       <span
                         className="ml-1 text-[11px] font-bold uppercase tracking-wide"
                         style={{ color: `${colors.secondary}90` }}
                       >
-                        reps
+                        {best.seconds > 0 ? "min" : "reps"}
                       </span>
                     </div>
                   </div>

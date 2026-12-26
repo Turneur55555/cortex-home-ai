@@ -222,6 +222,7 @@ const FIELD_LABELS_FR: Record<string, string> = {
   notes: "Notes",
   position: "Position",
   reps: "Répétitions",
+  duration_seconds: "Temps (s)",
   sets: "Séries",
   weight: "Poids",
   superset_group: "Groupe superset",

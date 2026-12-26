@@ -14,9 +14,21 @@ const onClose = vi.fn();
 let container: HTMLDivElement;
 let root: Root;
 
-const open = (field: "weight" | "reps", value: number | null) =>
+const open = (
+  field: "weight" | "reps" | "time",
+  value: number | null,
+  onField?: (field: "reps" | "time") => void,
+) =>
   act(() =>
-    root.render(<NumberPad field={field} value={value} onSubmit={onSubmit} onClose={onClose} />),
+    root.render(
+      <NumberPad
+        field={field}
+        value={value}
+        onField={onField}
+        onSubmit={onSubmit}
+        onClose={onClose}
+      />,
+    ),
   );
 const button = (label: string) =>
   [...document.querySelectorAll("button")].find(
@@ -83,6 +95,29 @@ describe("NumberPad", () => {
     open("weight", 20);
     tap("Au poids du corps");
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it("un temps se tape comme sur un minuteur, et part en secondes", () => {
+    open("time", 45);
+    expect(shown()).toBe("0:45min");
+    tap("1");
+    expect(shown()).toBe("0:01min");
+    tap("3", "0");
+    expect(shown()).toBe("1:30min");
+    tap("OK");
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith(90);
+    tap("Effacer", "Effacer", "Effacer", "0");
+    expect(button("OK").disabled).toBe(true);
+  });
+
+  it("l'effort se compte en répétitions ou au temps, la charge jamais", () => {
+    const onField = vi.fn();
+    open("reps", 10, onField);
+    expect(button("Répétitions").getAttribute("aria-pressed")).toBe("true");
+    tap("Temps");
+    expect(onField).toHaveBeenCalledExactlyOnceWith("time");
+    open("weight", 24);
+    expect(button("Temps")).toBeUndefined();
   });
 
   it("un vrai clavier marche aussi", () => {

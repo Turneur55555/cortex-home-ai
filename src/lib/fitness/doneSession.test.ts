@@ -14,6 +14,7 @@ import {
   type SourceTemplate,
   type SourceWorkout,
 } from "./doneSession";
+import { heldFor } from "./timedSets";
 
 const TODAY = "2026-10-29";
 
@@ -457,5 +458,32 @@ describe("describeDoneExercise", () => {
     expect(describeDoneExercise([{ reps: "8", weight: "62.5" }])).toBe("1 × 8 · 62,5 kg");
     expect(describeDoneExercise([{ reps: "12", weight: "0" }])).toBe("1 × 12 · poids du corps");
     expect(describeDoneExercise([{ reps: "", weight: "" }])).toBe("Aucune série");
+  });
+});
+
+describe("un exercice au temps, après coup", () => {
+  const minute = { ...heldFor(60), weight: 24 };
+  const carry = workout("2026-10-24", "Samedi", [
+    {
+      name: "Farmer’s Carry",
+      exercise_sets: [1, 2].map((set_number) => ({ set_number, ...minute, completed: true })),
+    },
+  ]);
+  const target = { date: TODAY, name: "Samedi", templateId: null };
+  const draft = buildDoneSessionDraft({ target, workouts: [carry], template: null })!;
+
+  it("se pré-remplit en secondes, et s'enregistre tel quel", () => {
+    expect(draft.exercises[0].sets[0]).toEqual({ reps: "1", weight: "24", seconds: "60" });
+    expect(describeDoneExercise(draft.exercises[0].sets)).toBe("2 × 1 min · 24 kg");
+    const validation = validateDoneSession(draft, "45", TODAY);
+    expect(validation.ok && validation.payload.exercises[0].sets).toStrictEqual([minute, minute]);
+  });
+
+  it("les secondes suivent les mêmes règles que les répétitions", () => {
+    expect(parseDoneSet({ reps: "1", weight: "", seconds: "" })).toEqual({ kind: "empty" });
+    expect(parseDoneSet({ reps: "1", weight: "24", seconds: "0" })).toEqual({ kind: "invalid" });
+    expect(parseDoneSet({ reps: "1", weight: "", seconds: "45" })).toEqual({
+      kind: "missing-weight",
+    });
   });
 });

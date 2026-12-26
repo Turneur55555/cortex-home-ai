@@ -19,6 +19,27 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — Des séries au temps, avec leur chrono
+Demande de Nathan : Farmer's Carry 1 min à 2 × 24 kg et chaise 45 s à 20 kg ne se notaient qu'en
+répétitions. « Tout dans musculation, pas un module supplémentaire, et que ce soit intelligent. »
+- **Règle** (INVARIANTS §2.7, `lib/fitness/timedSets.ts`) : une série au temps est une répétition tenue
+  `duration_seconds` secondes. Colonnes facultatives sur `exercise_sets` et `workout_template_exercises`
+  (migration `20261226130000`).
+- **Pilote** : le second chiffre devient un temps (± 5 s), l'objectif vise 5 s de plus. Le pavé porte
+  « Répétitions / Temps » : c'est là que se change un exercice, et il y reste.
+- **Chrono** (`PilotHold.tsx`, `GoldClock.tsx` partagé avec le repos) : 10 s pour prendre la charge, un bip, l'or se
+  vide, deux bips : la série se valide et le repos démarre, mains prises. « J'ai lâché » note le temps tenu. Sans
+  temps prévu, il compte vers le haut.
+- **Reconnus d'office** la première fois : carry, chaise, planche, gainage, isométrique… (`isHeldExercise`).
+  Ensuite, l'historique décide.
+- **Aussi** : vue en liste et modèles (« Compter en temps »), « Déjà faite ? », historique, fiche (courbe en
+  secondes), carte joueur (points au rythme du moteur de calories, 2,5 s la répétition), profil du coach (hors de
+  la moyenne des répétitions, sinon il conclut à un programme de force).
+- **Muscles** : Farmer's Carry et chaise n'étaient rangés nulle part, donc absents de la carte. Ils comptent dans
+  Bras et Jambes, comme leurs séries passées : BRA 71 → 72 (rejoué sur ses séances réelles).
+- **Laissés en répétitions** : le formulaire « Enregistrer comme séance passée » et l'ajout d'un exercice à une
+  séance terminée (saisie en résumé, sans séries), les marques d'avant séance.
+
 ## 2026-12-26 — La jauge : « ça monte, mais ça se mérite »
 Demande de Nathan : refaire entièrement la règle de la jauge. Choix sur maquettes : règle 1 avec paliers.
 - **Règle** (INVARIANTS §3.6) : série, cours (10 séries) et marque battue (+1) font monter ; six paliers

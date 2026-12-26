@@ -43,7 +43,7 @@ import {
 import { ExerciseListBrowser, type BrowserExercise } from "./ExerciseListBrowser";
 import { ExerciseActionsMenu, type ExerciseMenuAction } from "./ExerciseActionsMenu";
 import { ExerciseSheet, type ExerciseSheetActions } from "./ExerciseSheet";
-import type { RecentExercise } from "@/lib/fitness/recentExercises";
+import { describeRecent, type RecentExercise } from "@/lib/fitness/recentExercises";
 import { identityKey } from "@/lib/fitness/recentExercises";
 
 export type { RecentExercise };
@@ -53,6 +53,8 @@ export type PickedExercise = {
   sets: string;
   reps: string;
   weight: string;
+  /** Le temps de la dernière fois, pour un exercice au temps. */
+  seconds?: string;
 };
 
 type Suggestion = {
@@ -285,6 +287,7 @@ export function ExerciseExplorerSheet({
         name,
         sets: recent?.lastSets != null ? String(recent.lastSets) : "",
         reps: recent?.lastReps != null ? String(recent.lastReps) : "",
+        seconds: recent?.lastSeconds ? String(recent.lastSeconds) : undefined,
         weight: recent?.lastWeight != null ? String(recent.lastWeight) : "",
       });
       return;
@@ -631,18 +634,9 @@ export function ExerciseExplorerSheet({
                                 className="flex w-full items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 text-left transition-colors active:bg-surface/60"
                               >
                                 <span className="text-sm font-medium">{r.name}</span>
-                                {(r.lastSets || r.lastReps || r.lastWeight) && (
-                                  <span className="ml-3 shrink-0 text-[11px] text-muted-foreground">
-                                    {[
-                                      r.lastSets && r.lastReps
-                                        ? `${r.lastSets}×${r.lastReps}`
-                                        : null,
-                                      r.lastWeight ? `${r.lastWeight} kg` : null,
-                                    ]
-                                      .filter(Boolean)
-                                      .join(" · ")}
-                                  </span>
-                                )}
+                                <span className="ml-3 shrink-0 text-[11px] text-muted-foreground">
+                                  {describeRecent(r)}
+                                </span>
                               </button>
                             </li>
                           ))}

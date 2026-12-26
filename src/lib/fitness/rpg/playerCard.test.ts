@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDaysYMD } from "@/lib/dates";
+import { heldFor } from "@/lib/fitness/timedSets";
 import {
   BASE_STAT,
   bestSet,
@@ -108,6 +109,12 @@ describe("groupes", () => {
     expect(playerGroupFor("Wheel rollout", "Abdominaux")).toBe("abdos");
     expect(playerGroupFor("Relevé de jambes suspendu", null)).toBe("abdos");
     expect(playerGroupFor("Shoulder press", "Épaules")).toBe("epaules");
+  });
+
+  it("Farmer's Carry et chaise comptent, alors qu'aucune catégorie ne les range", () => {
+    expect(playerGroupFor("Farmer’s Carry", "Polyarticulaire")).toBe("bras");
+    expect(playerGroupFor("Chaise", null)).toBe("jambes");
+    expect(playerGroupFor("Chaise romaine", null)).toBe("abdos");
   });
 });
 
@@ -323,5 +330,51 @@ describe("cours sans zones", () => {
     const card = buildPlayerCard(input);
     expect(card.stats.jambes.value).toBe(41); // 10 séries : 5,6 (40→41) + 5 (41→42)
     expect(card.stats.abdos.value).toBe(41);
+  });
+});
+
+describe("exercices au temps", () => {
+  /** Une planche lestée par semaine, tenue tant de secondes (`null` : comptée en répétitions). */
+  const planks = (seconds: Array<number | null>, weight = 10) => {
+    const b = builder();
+    seconds.forEach((held, week) => {
+      b.muscu(addDaysYMD("2026-11-02", week * 7), "Tronc", [["Planche", three(weight, 1)]]);
+      for (const set of b.input().sets.slice(-3)) Object.assign(set, held ? heldFor(held) : {});
+    });
+    return b.input();
+  };
+  const abdos = (input: PlayerCardInput) => buildPlayerCard(input).stats.abdos;
+
+  it("les secondes font les points : plus long, ou plus lourd, vaut plus", () => {
+    const minute = setPoints(24, 1, 60)!;
+    expect(minute).toBe(432);
+    expect(setPoints(24, 1, 65)!).toBeGreaterThan(minute);
+    expect(setPoints(26, 1, 60)!).toBeGreaterThan(minute);
+    expect(setPoints(null, 1, 45)).toBe(180);
+    expect(nextTarget(bestSet([{ ...heldFor(60), weight: 24, completed: true }])!)).toMatchObject({
+      ...heldFor(65),
+      weight: 24,
+    });
+  });
+
+  it("chaque série remplit la jauge, tenir plus longtemps est une marque", () => {
+    const same = abdos(planks([45, 45]));
+    expect(same.gauge + (same.value - BASE_STAT) * gaugeNeed(BASE_STAT)).toBeCloseTo(6);
+    expect(same.palier?.marks).toBe(0);
+    expect(abdos(planks([45, 50])).palier?.marks).toBe(1);
+  });
+
+  it("passer des répétitions au temps n'est pas une marque battue", () => {
+    expect(abdos(planks([null, 60])).palier?.marks).toBe(0);
+    const input = planks([null, 60]);
+    expect(buildFight(input, "w2")).toBeNull();
+    expect(
+      liveDuel([{ ...heldFor(60), weight: 10, completed: true }], [{ reps: 10, weight: 10 }]),
+    ).toBeNull();
+  });
+
+  it("le conseil de Progrès parle de répétitions : un exercice au temps n'y entre pas", () => {
+    expect(buildPlayerCard(planks([null, null, null, null, null, null])).stalled?.count).toBe(6);
+    expect(buildPlayerCard(planks([45, 45, 45, 45, 45, 45])).stalled).toBeNull();
   });
 });
