@@ -1,8 +1,6 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { Lock } from "lucide-react";
 
-import { PlayerRadar } from "@/components/rpg/playerCard/PlayerRadar";
 import { EASE_OUT } from "@/components/rpg/premium/tokens";
 import { APP_THEME as theme, metallicGradient, textGlow } from "@/components/rpg/appTheme";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,9 +9,6 @@ import { usePlayerCard } from "@/hooks/usePlayerCard";
 import { useProfile } from "@/hooks/useProfile";
 import {
   PLAYER_GROUP_CODES,
-  formatKgRepsFr,
-  formatPoints,
-  type NextUp,
   type PlayerGroup,
   type PlayerStat,
 } from "@/lib/fitness/rpg/playerCard";
@@ -27,9 +22,9 @@ const RIGHT: PlayerGroup[] = ["bras", "jambes", "abdos"];
 /**
  * TA CARTE — la carte joueur de l'Accueil (choix de Nathan, 15/12/2026, variante « Ultimate »).
  *
- * Ta photo, ta note globale, tes 6 stats avec leur jauge, le radar contre toi-même il y a 30 jours,
- * et la marque exacte à battre pour chaque +1. Toute la règle (farm, paliers, points) vit dans
- * `lib/fitness/rpg/playerCard.ts`. C'est la SEULE progression affichée par l'app : ni rang, ni grade,
+ * Ta photo, ta note globale, tes 6 stats avec leur jauge, et RIEN d'autre (26/12/2026) : ni condition,
+ * ni consigne. Ce qui manque pour un palier se lit dans Progrès (`PaliersSection`). Toute la règle
+ * vit dans `lib/fitness/rpg/playerCard.ts`. C'est la SEULE progression affichée par l'app : ni rang, ni grade,
  * ni XP (retirés le 25/12/2026).
  *
  * Toucher la carte ouvre la fiche complète (page Progression).
@@ -194,46 +189,22 @@ export function ProfileHeroCard() {
         </svg>
       </motion.div>
 
-      {empty ? (
+      {empty && (
         <p className="mt-4 px-2 text-center text-[12px] leading-snug text-white/60">
           Ta carte démarre à 40 partout. Chaque série que tu valides remplit la jauge de son groupe.
         </p>
-      ) : (
-        <>
-          <div className="mt-3 flex items-start gap-1">
-            <div className="shrink-0">
-              <PlayerRadar
-                stats={card.stats}
-                stroke={theme.secondary}
-                fill={`color-mix(in oklch, ${theme.secondary} 22%, transparent)`}
-              />
-            </div>
-            <div className="min-w-0 flex-1 pt-2.5">
-              <h3 className="mb-1.5 text-[13px] font-bold text-foreground">Prochain +1</h3>
-              <ul>
-                {card.nextUps.map((n) => (
-                  <NextUpRow key={n.group} next={n} accent={theme.secondary} />
-                ))}
-              </ul>
-            </div>
-          </div>
-          <p className="mt-1 px-1 text-[11px] leading-snug text-muted-foreground">
-            <b className="font-semibold text-foreground/85">Chaque série remplit sa jauge.</b> Tous
-            les 10 points, un palier&#8239;: il cède dès que tu bats une marque, 1 rep ou 1 cran de
-            plus.
-          </p>
-        </>
       )}
     </section>
   );
 }
 
 function StatCell({ stat, accent }: { stat: PlayerStat; accent: string }) {
-  const pct = Math.round((Math.min(stat.gauge, stat.need) / stat.need) * 100);
+  // Au palier, la jauge est pleine et dorée.
+  const pct = stat.locked ? 100 : Math.round((stat.gauge / stat.need) * 100);
   return (
     <div
       className="flex h-[33px] flex-col justify-center overflow-hidden"
-      aria-label={`${PLAYER_GROUP_CODES[stat.group]} ${stat.value}${stat.locked ? ", palier à percer" : ""}`}
+      aria-label={`${PLAYER_GROUP_CODES[stat.group]} ${stat.value}`}
     >
       <div className="flex h-[20px] items-baseline gap-1.5">
         <b className="font-card w-[30px] text-[27px] font-extrabold leading-none text-white">
@@ -246,7 +217,7 @@ function StatCell({ stat, accent }: { stat: PlayerStat; accent: string }) {
           {PLAYER_GROUP_CODES[stat.group]}
         </em>
       </div>
-      <div className="mt-[3px] flex h-[10px] items-center gap-1.5">
+      <div className="mt-[3px] flex h-[10px] items-center">
         <span className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/10">
           <span
             className="block h-full rounded-full"
@@ -258,71 +229,7 @@ function StatCell({ stat, accent }: { stat: PlayerStat; accent: string }) {
             }}
           />
         </span>
-        {stat.locked ? (
-          <Lock className="h-2.5 w-2.5" style={{ color: accent }} aria-hidden />
-        ) : (
-          <span className="font-card text-[9px] font-bold tracking-wide text-emerald-400">
-            {stat.gauge}/{stat.need}
-          </span>
-        )}
       </div>
     </div>
-  );
-}
-
-function NextUpRow({ next, accent }: { next: NextUp; accent: string }) {
-  const code = PLAYER_GROUP_CODES[next.group];
-  if (next.kind === "farm") {
-    return (
-      <li className="grid h-[31px] grid-cols-[38px_1fr] items-center">
-        <span className="font-card text-[14px] font-bold tracking-wide text-emerald-400">
-          {code}
-        </span>
-        <span className="leading-tight">
-          <span className="block text-[10.5px] text-muted-foreground">Jauge libre</span>
-          <span className="block text-[12.5px] font-bold text-white">
-            {next.setsLeft} série{(next.setsLeft ?? 0) > 1 ? "s" : ""}
-          </span>
-        </span>
-      </li>
-    );
-  }
-  if (next.kind === "unmeasured") {
-    return (
-      <li className="grid h-[31px] grid-cols-[38px_1fr] items-center">
-        <span
-          className="font-card flex items-center gap-0.5 text-[14px] font-bold tracking-wide"
-          style={{ color: accent }}
-        >
-          <Lock className="h-2.5 w-2.5" aria-hidden />
-          {code}
-        </span>
-        <span className="text-[10.5px] leading-tight text-muted-foreground">
-          Aucune marque mesurée&#8239;: ajoute un exercice chargé
-        </span>
-      </li>
-    );
-  }
-  return (
-    <li className="grid h-[31px] grid-cols-[38px_1fr] items-center">
-      <span
-        className="font-card flex items-center gap-0.5 text-[14px] font-bold tracking-wide"
-        style={{ color: accent }}
-      >
-        <Lock className="h-2.5 w-2.5" aria-hidden />
-        {code}
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="block truncate text-[10.5px] text-muted-foreground">
-          {next.exerciseName}
-        </span>
-        <span className="block text-[12.5px] font-bold text-white">
-          {formatPoints(next.target!.points)} pts{" "}
-          <span className="text-[10.5px] font-medium text-muted-foreground">
-            {formatKgRepsFr(next.target!)}
-          </span>
-        </span>
-      </span>
-    </li>
   );
 }

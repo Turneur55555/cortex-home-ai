@@ -19,6 +19,14 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — La jauge : « ça monte, mais ça se mérite »
+Demande de Nathan : refaire entièrement la règle de la jauge. Choix sur maquettes : règle 1 avec paliers.
+- **Règle** (INVARIANTS §3.6) : série, cours (10 séries) et marque battue (+1) font monter ; six paliers
+  demandent des semaines travaillées et des marques battues ; réserve de 3 points pendant l'attente.
+- **Accueil** : la carte et ses jauges, rien dessous. « Prochain +1 » supprimé, radar déplacé dans « Ta fiche ».
+- **Progrès** : « Tes paliers » déplie ce qui manque à chaque muscle et la table des conditions.
+- **Seuils** réglés sur six mois de séances, à revoir au printemps 2027 : tout est dans `PALIERS`.
+
 ## 2026-12-26 — Marques à battre, et les dix défauts de la deuxième analyse
 Demande de Nathan : construire la première proposition et corriger tout ce que l'analyse signalait.
 - **Marques à battre** (INVARIANTS §2.6, `lib/fitness/sessionMarks.ts`) : carte avant la séance (`MarksCard`),

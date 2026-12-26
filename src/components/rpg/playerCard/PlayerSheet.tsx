@@ -1,4 +1,5 @@
 import { Lock } from "lucide-react";
+import { PlayerRadar } from "@/components/rpg/playerCard/PlayerRadar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { APP_THEME as theme, ringOutset } from "@/components/rpg/appTheme";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,8 +13,8 @@ import {
 
 /**
  * LA FICHE — façon fiche de joueur d'un jeu de manager (choix de Nathan, 15/12/2026).
- * Attributs sur 20 (corps et entraînement), courbe de la note depuis le départ de la carte, et
- * rapport de l'entraîneur. Tout vient de `lib/fitness/rpg/playerCard.ts`.
+ * Attributs sur 20 (corps et entraînement), radar contre toi-même il y a 30 jours,
+ * courbe de la note depuis le départ de la carte, et rapport de l'entraîneur. Tout vient de `lib/fitness/rpg/playerCard.ts`.
  */
 export function PlayerSheet() {
   const { user } = useAuth();
@@ -108,6 +109,15 @@ export function PlayerSheet() {
         </div>
       </div>
 
+      <div className="flex justify-center">
+        <PlayerRadar
+          stats={card.stats}
+          stroke={theme.secondary}
+          fill={`color-mix(in oklch, ${theme.secondary} 22%, transparent)`}
+          size={240}
+        />
+      </div>
+
       <OverallChart card={card} stroke={theme.secondary} />
 
       {card.report.length > 0 && (
@@ -198,7 +208,7 @@ function AttrRow({
     >
       <span className="flex items-center gap-1 truncate">
         {label}
-        {locked && <Lock className="h-2.5 w-2.5 text-amber-300/80" aria-label="palier à percer" />}
+        {locked && <Lock className="h-2.5 w-2.5 text-amber-300/80" aria-label="au palier" />}
       </span>
       <span
         className={`text-center text-[9px] ${arrow === "up" ? "text-emerald-400" : "text-rose-400"}`}

@@ -315,14 +315,16 @@ Même chemin pour un cours enregistré d'un toucher (« J'y étais », `useLogCo
 
 ### 3.6 La carte joueur ne monte pas sans progrès réel
 
-Les stats de la carte (`lib/fitness/rpg/playerCard.ts`) se remplissent avec les séries, mais à
-chaque palier (50, 60, 70…) le +1 suivant exige une **marque battue** dans le groupe (meilleur score
-de points d'un exercice). Un cours ne perce jamais un palier ; une stat ne baisse jamais. Sans cette
-règle, la carte récompenserait les séances recopiées. La carte est un calcul client : elle ne
-verse jamais d'XP (§3.1).
+Les stats de la carte se remplissent avec les séries, les cours et les marques battues, mais à chaque
+**palier** (60, 70, 80, 85, 90, 95 : table `PALIERS`) un muscle attend d'avoir assez de semaines
+travaillées ET assez de marques battues. Sans cette règle, 99 s'obtiendrait par simple présence. Huit
+cours valent une marque, trois au plus : le Lagree seul s'arrête à 80. Le travail fait pendant
+l'attente va en réserve (3 points au plus) et n'est pas perdu. Une stat ne baisse jamais, et la carte,
+calcul client, ne verse jamais d'XP (§3.1).
+L'**Accueil** montre la carte et ses jauges, sans aucune condition ; elles se lisent dans Progrès,
+« Tes paliers » (`components/progress/PaliersSection.tsx`).
 → `src/lib/fitness/rpg/playerCard.ts`
-→ vérifié par `playerCard.test.ts` (« au palier, seules les marques battues font monter », « un
-cours remplit ses zones mais ne perce jamais un palier »)
+→ vérifié par `playerCard.test.ts` (« jauge et paliers ») et `ProfileHeroCard.test.tsx`
 
 ### 3.7 Une statistique se calcule sur tout l'historique
 

@@ -178,11 +178,11 @@ export function StatChanges({ changes }: { changes: StatChange[] }) {
           {c.after > c.before ? (
             <>
               {c.before} → {c.after}
-              {c.broke && <span className="text-[10.5px] font-semibold">palier percé</span>}
+              {c.broke && <span className="text-[10.5px] font-semibold">palier passé</span>}
             </>
           ) : c.lockedAfter ? (
             <>
-              {c.after} <Lock className="h-2.5 w-2.5" aria-label="palier à percer" />
+              {c.after} <Lock className="h-2.5 w-2.5" aria-label="au palier" />
             </>
           ) : (
             <>

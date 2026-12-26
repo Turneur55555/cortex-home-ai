@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { PaliersSection } from "@/components/progress/PaliersSection";
 import { SheetSection } from "@/components/progress/SheetSection";
 import { KICKER, NOTE_CARD, PLAIN_CARD, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/fitness/progress";
 import {
   PLAYER_GROUP_NAMES,
+  missingForPalier,
   type PlayerCardModel,
   type PlayerGroup,
 } from "@/lib/fitness/rpg/playerCard";
@@ -87,7 +89,12 @@ export function ProgressView({
       <Fold title="Exercices à relancer" detail="Oubliés, ou bloqués à la même charge">
         <ToRevive sessions={data ?? []} />
       </Fold>
-      <Fold title="Ta fiche" detail="Attributs, courbe, rapport de l'entraîneur">
+      {card?.startDate && (
+        <Fold title="Tes paliers" detail="Ce qu'il manque à chaque muscle">
+          <PaliersSection card={card} groups={GROUPS} />
+        </Fold>
+      )}
+      <Fold title="Ta fiche" detail="Attributs, radar, courbe, rapport de l'entraîneur">
         <SheetSection minutes={progress.minutes} />
       </Fold>
       <Row to="/semaine" title="Tes semaines" detail="Le bilan de chaque semaine" />
@@ -142,24 +149,29 @@ function Muscles({ card }: { card: PlayerCardModel }) {
   );
 }
 
-/** Une seule consigne : débloquer l'exercice qui stagne le plus, sinon débloquer un muscle au palier. */
+/** Une seule consigne : débloquer l'exercice qui stagne le plus, sinon le muscle arrêté au palier. */
 function Advice({ card }: { card: PlayerCardModel }) {
   const { stalled } = card;
-  const blocked = card.nextUps.find((next) => next.kind === "beat" && next.target);
-  const target = stalled?.target ?? blocked?.target;
-  if (!target) return null;
+  const waiting = GROUPS.map((group) => card.stats[group]).find((stat) => stat.locked);
+  if (!stalled && !waiting?.palier) return null;
   const kg = (weight: number | null) =>
     `${(weight ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg`;
-  const load = target.weight === null ? "au poids du corps" : `à ${kg(target.weight)}`;
   return (
     <p className={`mt-2.5 border-t border-white/[0.09] pt-2.5 ${SOFT_TEXT}`}>
-      <b className="text-foreground">
-        {stalled
-          ? `${stalled.exerciseName} : ${stalled.count} séances à ${kg(stalled.best.weight)} × ${stalled.best.reps}.`
-          : `${PLAYER_GROUP_NAMES[blocked!.group]} : il manque un record pour monter.`}
-      </b>{" "}
-      Essaie {plural(target.reps, "répétition")} {load}
-      {stalled ? "" : ` sur ${blocked!.exerciseName}`}.
+      {stalled ? (
+        <>
+          <b className="text-foreground">
+            {stalled.exerciseName} : {stalled.count} séances à {kg(stalled.best.weight)} ×{" "}
+            {stalled.best.reps}.
+          </b>{" "}
+          Essaie {plural(stalled.target.reps, "répétition")} à {kg(stalled.target.weight)}.
+        </>
+      ) : (
+        <>
+          <b className="text-foreground">{PLAYER_GROUP_NAMES[waiting!.group]} au palier :</b>{" "}
+          {missingForPalier(waiting!.palier!)}.
+        </>
+      )}
     </p>
   );
 }

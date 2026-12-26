@@ -67,10 +67,10 @@ describe("GhostFightPanel", () => {
     expect(text()).toContain("6e nul d'affilée");
     expect(text()).toContain("800");
     expect(text()).toContain("60 kg × 10");
-    expect(container.querySelector('[aria-label="palier à percer"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="au palier"]')).not.toBeNull();
   });
 
-  it("une victoire perce le palier et le dit", () => {
+  it("une victoire passe le palier et le dit", () => {
     act(() =>
       root.render(
         <GhostFightPanel
@@ -106,7 +106,7 @@ describe("GhostFightPanel", () => {
     );
     expect(text()).toContain("VICTOIRE");
     expect(text()).toContain("70 → 71");
-    expect(text()).toContain("palier percé");
+    expect(text()).toContain("palier passé");
   });
 });
 

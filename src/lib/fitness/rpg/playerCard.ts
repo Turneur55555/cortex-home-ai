@@ -2,8 +2,8 @@
  * LA CARTE JOUEUR — LA RÈGLE, EN PUR (choix de Nathan, 15/12/2026).
  *
  * Logique PURE (zéro React, zéro Supabase, zéro couleur). Trois écrans la lisent :
- *  - la carte de l'Accueil (note globale, 6 stats, radar, « Prochain +1 ») ;
- *  - la fiche de la page Progression (attributs sur 20, courbe, rapport de l'entraîneur) ;
+ *  - la carte de l'Accueil (note globale, 6 stats et leur jauge, rien d'autre) ;
+ *  - la page Progrès (paliers, attributs sur 20, radar, courbe, rapport de l'entraîneur) ;
  *  - le combat contre le fantôme en fin de séance (et le fantôme affiché pendant la séance).
  *
  * ── Les points ──
@@ -11,13 +11,15 @@
  * 60 kg × 11 → 820 pts. Au poids du corps (charge vide) : répétitions × 10. Les points ne se
  * comparent QU'au sein d'un même exercice (un round), jamais entre deux exercices.
  *
- * ── Le farm et les paliers ──
+ * ── La jauge et les paliers (règle « ça monte, mais ça se mérite », choix de Nathan, 26/12/2026) ──
  * Chaque groupe (PEC, DOS, ÉPA, BRA, JAM, ABS) part de `BASE_STAT` à la première séance retenue
  * (jamais avant le 01/02/2026). Chaque série validée remplit la jauge de son groupe ; un cours
- * (Lagree…) remplit `COURSE_GAUGE_POINTS` dans chaque groupe de ses zones. Jauge pleine = +1.
- * Tous les 10 points (50, 60, 70…), un PALIER : le +1 suivant n'arrive qu'à la séance où l'on bat
- * une marque du groupe (le meilleur score de points d'un exercice de ce groupe). Un cours ne
- * mesure rien : il remplit, il ne perce jamais. Une stat ne baisse jamais.
+ * (Lagree…) compte `COURSE_GAUGE_POINTS` séries dans chaque groupe de ses zones. Jauge pleine = +1.
+ * Une marque battue vaut une jauge pleine, tout de suite. Une stat ne baisse jamais.
+ * À chaque PALIER (`PALIERS`), le groupe attend d'avoir assez de semaines travaillées ET assez de
+ * marques battues depuis le départ. Pendant l'attente, le travail va en réserve (`MAX_RESERVE`
+ * points au plus) et tombe d'un coup quand le palier passe. `COURSES_PER_MARK` cours valent une
+ * marque, `MAX_COURSE_MARKS` au plus : le Lagree seul mène à 80, pas au-delà.
  *
  * ── Le combat ──
  * Une séance de musculation affronte la précédente séance terminée du MÊME nom (son fantôme).
@@ -28,7 +30,7 @@
 import { estimate1RM } from "@/lib/fitness/strength";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 import { identityKey } from "@/lib/fitness/recentExercises";
-import { addDaysYMD } from "@/lib/dates";
+import { addDaysYMD, localWeekStartYMD } from "@/lib/dates";
 import {
   STRENGTH_FLOOR_DATE,
   groupForCategory,
@@ -119,16 +121,24 @@ const ZONE_GROUPS: Record<string, PlayerGroup> = {
 
 export const BASE_STAT = 40;
 const MAX_STAT = 99;
-const PALIER_EVERY = 10;
 const COURSE_GAUGE_POINTS = 10;
+const MAX_RESERVE = 3;
+export const COURSES_PER_MARK = 8;
+export const MAX_COURSE_MARKS = 3;
+
+/** Ce qu'il faut avoir fait, muscle par muscle, pour dépasser chaque palier. */
+export const PALIERS = [
+  { at: 60, weeks: 6, marks: 1 },
+  { at: 70, weeks: 10, marks: 3 },
+  { at: 80, weeks: 16, marks: 8 },
+  { at: 85, weeks: 24, marks: 12 },
+  { at: 90, weeks: 36, marks: 18 },
+  { at: 95, weeks: 52, marks: 26 },
+] as const;
 
 /** Séries nécessaires pour passer de `value` à `value + 1`. */
 export function gaugeNeed(value: number): number {
-  return Math.max(1, Math.ceil(4 + (value - BASE_STAT) * 0.35));
-}
-
-function isPalier(value: number): boolean {
-  return value % PALIER_EVERY === 0 && value < MAX_STAT;
+  return Math.ceil(4 + (value - BASE_STAT) * 0.35) * 1.4;
 }
 
 // ── Points ──────────────────────────────────────────────────────────────
@@ -314,14 +324,40 @@ export interface PlayerStat {
   value30: number;
   gauge: number;
   need: number;
-  /** Jauge pleine, en attente d'une marque battue. */
+  /** Arrêté au palier : il manque des semaines ou des marques. */
   locked: boolean;
+  /** Points gagnés pendant l'attente, versés quand le palier passe. */
+  reserve: number;
+  /** Le palier en cours ou le prochain ; `null` une fois le dernier passé. */
+  palier: PalierProgress | null;
+}
+
+export interface PalierProgress {
+  at: number;
+  weeks: number;
+  weeksNeeded: number;
+  marks: number;
+  marksNeeded: number;
+}
+
+/** « encore 2 semaines et 1 marque », ou `null` quand toutes les conditions sont remplies. */
+export function missingForPalier(palier: PalierProgress): string | null {
+  const count = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  const weeks = Math.max(0, palier.weeksNeeded - palier.weeks);
+  const marks = Math.max(0, palier.marksNeeded - palier.marks);
+  const parts = [weeks > 0 && count(weeks, "semaine"), marks > 0 && count(marks, "marque")];
+  const text = parts.filter(Boolean).join(" et ");
+  return text ? `encore ${text}` : null;
 }
 
 interface SimStat {
   value: number;
   gauge: number;
   locked: boolean;
+  reserve: number;
+  weeks: Set<string>;
+  records: number;
+  courses: number;
 }
 
 interface SimResult {
@@ -344,7 +380,18 @@ interface SimResult {
 
 function emptyStats(): Record<PlayerGroup, SimStat> {
   return Object.fromEntries(
-    PLAYER_GROUPS.map((g) => [g, { value: BASE_STAT, gauge: 0, locked: false }]),
+    PLAYER_GROUPS.map((g) => [
+      g,
+      {
+        value: BASE_STAT,
+        gauge: 0,
+        locked: false,
+        reserve: 0,
+        weeks: new Set<string>(),
+        records: 0,
+        courses: 0,
+      },
+    ]),
   ) as Record<PlayerGroup, SimStat>;
 }
 
@@ -353,21 +400,56 @@ function overallOf(values: readonly number[]): number {
   return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 }
 
-function feed(stat: SimStat, points: number) {
-  if (stat.locked || stat.value >= MAX_STAT) {
-    stat.gauge = gaugeNeed(stat.value);
+const marksOf = (stat: SimStat) =>
+  stat.records + Math.min(MAX_COURSE_MARKS, Math.floor(stat.courses / COURSES_PER_MARK));
+
+function canPass(stat: SimStat): boolean {
+  const palier = PALIERS.find((p) => p.at === stat.value);
+  return !palier || (stat.weeks.size >= palier.weeks && marksOf(stat) >= palier.marks);
+}
+
+/** Verse `series` dans la jauge ; au palier fermé, dans la réserve. */
+function feed(stat: SimStat, series: number) {
+  if (stat.locked) {
+    stat.reserve = Math.min(MAX_RESERVE, stat.reserve + series / gaugeNeed(stat.value));
     return;
   }
-  stat.gauge += points;
-  while (!stat.locked && stat.value < MAX_STAT && stat.gauge >= gaugeNeed(stat.value)) {
+  stat.gauge += series;
+  while (stat.value < MAX_STAT && stat.gauge >= gaugeNeed(stat.value)) {
     stat.gauge -= gaugeNeed(stat.value);
     stat.value += 1;
-    if (isPalier(stat.value)) {
+    if (!canPass(stat)) {
+      const rest = stat.gauge;
+      stat.gauge = 0;
       stat.locked = true;
-      stat.gauge = gaugeNeed(stat.value);
+      feed(stat, rest);
+      return;
     }
   }
   if (stat.value >= MAX_STAT) stat.gauge = 0;
+}
+
+/** Le palier s'ouvre dès que ses conditions sont remplies : la réserve tombe d'un coup. */
+function openPalier(stat: SimStat) {
+  if (!stat.locked || !canPass(stat)) return;
+  const points = Math.floor(stat.reserve);
+  const rest = stat.reserve - points;
+  stat.locked = false;
+  stat.reserve = 0;
+  stat.value += points;
+  stat.gauge = rest * gaugeNeed(stat.value);
+}
+
+function palierOf(stat: SimStat): PalierProgress | null {
+  const next = PALIERS.find((p) => p.at > stat.value || (p.at === stat.value && stat.locked));
+  if (!next) return null;
+  return {
+    at: next.at,
+    weeks: stat.weeks.size,
+    weeksNeeded: next.weeks,
+    marks: marksOf(stat),
+    marksNeeded: next.marks,
+  };
 }
 
 function simulate(sessions: readonly Session[], stopBeforeId?: string): SimResult {
@@ -409,16 +491,16 @@ function simulate(sessions: readonly Session[], stopBeforeId?: string): SimResul
     if (fedPoints.size === 0) continue;
     startDate ??= date;
 
-    // La marque battue perce d'abord le palier, puis les séries remplissent.
-    for (const g of recordGroups) {
+    const week = localWeekStartYMD(new Date(`${date}T12:00:00`));
+    for (const [g, series] of fedPoints) {
       const st = stats[g];
-      if (st.locked) {
-        st.locked = false;
-        st.value += 1;
-        st.gauge = 0;
-      }
+      st.weeks.add(week);
+      if (!s.muscu) st.courses += 1;
+      if (recordGroups.has(g)) st.records += 1;
+      openPalier(st);
+      if (recordGroups.has(g)) feed(st, gaugeNeed(st.value));
+      feed(st, series);
     }
-    for (const [g, pts] of fedPoints) feed(stats[g], pts);
     history.push({
       date,
       overall:
@@ -517,7 +599,7 @@ export interface StatChange {
   group: PlayerGroup;
   before: number;
   after: number;
-  /** Palier percé pendant cette séance. */
+  /** Palier passé pendant cette séance. */
   broke: boolean;
   gaugeAfter: number;
   needAfter: number;
@@ -541,21 +623,13 @@ export function statChangesForWorkout(input: PlayerCardInput, workoutId: string)
     before: before[g].value,
     after: after[g].value,
     broke: before[g].locked && after[g].value > before[g].value,
-    gaugeAfter: after[g].gauge,
-    needAfter: gaugeNeed(after[g].value),
+    gaugeAfter: Math.floor(after[g].gauge),
+    needAfter: Math.ceil(gaugeNeed(after[g].value)),
     lockedAfter: after[g].locked,
   }));
 }
 
 // ── La carte complète ───────────────────────────────────────────────────
-
-export interface NextUp {
-  group: PlayerGroup;
-  kind: "beat" | "farm" | "unmeasured";
-  exerciseName?: string;
-  target?: BestSet;
-  setsLeft?: number;
-}
 
 interface Attribute {
   key: "regularite" | "volume" | "progression" | "endurance";
@@ -576,7 +650,6 @@ export interface PlayerCardModel {
   overall30: number;
   startDate: string | null;
   history: Array<{ date: string; overall: number }>;
-  nextUps: NextUp[];
   attributes: Attribute[];
   report: ReportLine[];
   strongest: PlayerGroup | null;
@@ -623,40 +696,14 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
           gauge: s.gauge,
           need: gaugeNeed(s.value),
           locked: s.locked,
+          reserve: Math.floor(s.reserve),
+          palier: palierOf(s),
         } satisfies PlayerStat,
       ];
     }),
   ) as Record<PlayerGroup, PlayerStat>;
 
-  // Prochain +1 : la marque de l'exercice le plus pratiqué du groupe sur 60 jours.
   const day60 = addDaysYMD(input.todayDate, -60);
-  const nextUps: NextUp[] = PLAYER_GROUPS.map((g): NextUp => {
-    const st = stats[g];
-    if (!st.locked) return { group: g, kind: "farm", setsLeft: Math.max(0, st.need - st.gauge) };
-    let pick: { name: string; best: BestSet; count: number; lastDate: string } | null = null;
-    // Le plus pratiqué sur 60 jours ; à défaut, le plus récent du groupe.
-    const score = (b: { count: number; lastDate: string }) =>
-      b.lastDate >= day60 ? 1e6 + b.count : 0;
-    for (const b of sim.bestByKey.values()) {
-      if (b.group !== g) continue;
-      if (
-        !pick ||
-        score(b) > score(pick) ||
-        (score(b) === score(pick) &&
-          (b.lastDate > pick.lastDate || (b.lastDate === pick.lastDate && b.count > pick.count)))
-      ) {
-        pick = b;
-      }
-    }
-    if (!pick) return { group: g, kind: "unmeasured" };
-    return {
-      group: g,
-      kind: "beat",
-      exerciseName: pick.name,
-      target: nextTarget(pick.best),
-    };
-  });
-
   // Attributs sur 20.
   const day56 = addDaysYMD(input.todayDate, -56);
   const day28 = addDaysYMD(input.todayDate, -28);
@@ -781,7 +828,6 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
     overall30: overallOf(PLAYER_GROUPS.map((g) => stats[g].value30)),
     startDate: sim.startDate,
     history,
-    nextUps,
     attributes,
     report,
     strongest,

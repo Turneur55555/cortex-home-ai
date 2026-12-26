@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addDaysYMD } from "@/lib/dates";
 import {
   BASE_STAT,
   bestSet,
@@ -110,63 +111,85 @@ describe("groupes", () => {
   });
 });
 
-describe("farm et paliers", () => {
+describe("jauge et paliers", () => {
+  const six = (w: number, r: number) => [...three(w, r), ...three(w, r)];
+  /** `count` séances d'épaule à partir du 02/03/2026, `every` jours d'écart. */
+  const shoulders = (
+    b: ReturnType<typeof builder>,
+    count: number,
+    every: number,
+    weight: (i: number) => number,
+  ) => {
+    for (let i = 0; i < count; i++)
+      b.muscu(addDaysYMD("2026-03-02", i * every), "Épaule", [
+        ["Shoulder press", six(weight(i), 10)],
+      ]);
+  };
+
   it("chaque série remplit la jauge, jauge pleine = +1", () => {
     const b = builder();
     b.muscu("2026-12-01", "Épaule", [["Shoulder press", three(60, 10)]]);
     b.muscu("2026-12-08", "Épaule", [["Shoulder press", three(60, 10)]]);
-    const card = buildPlayerCard(b.input());
-    // 6 séries : 40 → 41 coûte 4, il reste 2 sur 5 (41 → 42).
-    expect(card.stats.epaules.value).toBe(BASE_STAT + 1);
-    expect(card.stats.epaules.gauge).toBe(2);
-    expect(card.stats.epaules.need).toBe(gaugeNeed(41));
-    expect(card.stats.pec.value).toBe(BASE_STAT);
+    const { epaules, pec } = buildPlayerCard(b.input()).stats;
+    expect(epaules.value).toBe(BASE_STAT + 1);
+    expect(epaules.gauge).toBeCloseTo(6 - gaugeNeed(BASE_STAT));
+    expect(epaules.need).toBe(gaugeNeed(41));
+    expect(pec.value).toBe(BASE_STAT);
   });
 
-  it("au palier, seules les marques battues font monter", () => {
+  it("une marque battue vaut une jauge pleine", () => {
+    const same = builder();
+    same.muscu("2026-12-01", "Épaule", [["Shoulder press", six(60, 10)]]);
+    same.muscu("2026-12-08", "Épaule", [["Shoulder press", six(60, 10)]]);
+    const better = builder();
+    better.muscu("2026-12-01", "Épaule", [["Shoulder press", six(60, 10)]]);
+    better.muscu("2026-12-08", "Épaule", [["Shoulder press", six(60, 11)]]);
+    expect(buildPlayerCard(better.input()).stats.epaules.value).toBe(
+      buildPlayerCard(same.input()).stats.epaules.value + 1,
+    );
+  });
+
+  it("les séances recopiées s'arrêtent à 60, le travail attend en réserve puis tombe d'un coup", () => {
     const b = builder();
-    // Assez de séries pour atteindre 50 sans jamais progresser.
-    for (let i = 0; i < 12; i++) {
-      b.muscu(`2026-10-${String(i + 1).padStart(2, "0")}`, "Épaule", [
-        ["Shoulder press", [...three(60, 10), ...three(60, 10)]],
-      ]);
-    }
-    let card = buildPlayerCard(b.input());
-    expect(card.stats.epaules.value).toBe(50);
-    expect(card.stats.epaules.locked).toBe(true);
-    expect(card.nextUps.find((n) => n.group === "epaules")).toMatchObject({
-      kind: "beat",
-      exerciseName: "Shoulder press",
-      target: { weight: 60, reps: 11, points: 820 },
+    shoulders(b, 60, 3, () => 60);
+    const before = buildPlayerCard(b.input()).stats.epaules;
+    expect(before).toMatchObject({ value: 60, locked: true, reserve: 3 });
+    expect(before.palier).toMatchObject({ at: 60, marks: 0, marksNeeded: 1 });
+    // Une rep de plus : le palier passe, la réserve (3) et la marque (1) tombent ensemble.
+    const id = b.muscu("2026-11-08", "Épaule", [["Shoulder press", [[60, 11]]]]);
+    const after = buildPlayerCard(b.input()).stats.epaules;
+    expect(after).toMatchObject({ value: 64, locked: false, reserve: 0 });
+    expect(after.palier?.at).toBe(70);
+    expect(statChangesForWorkout(b.input(), id)[0]).toMatchObject({
+      before: 60,
+      after: 64,
+      broke: true,
     });
-    // Une séance recopiée de plus : rien ne bouge.
-    b.muscu("2026-11-01", "Épaule", [["Shoulder press", three(60, 10)]]);
-    expect(buildPlayerCard(b.input()).stats.epaules.value).toBe(50);
-    // Une rep de plus : le palier cède.
-    b.muscu("2026-11-08", "Épaule", [
-      [
-        "Shoulder press",
-        [
-          [60, 11],
-          [60, 10],
-          [60, 10],
-        ],
-      ],
-    ]);
-    card = buildPlayerCard(b.input());
-    expect(card.stats.epaules.value).toBeGreaterThan(50);
-    expect(card.stats.epaules.locked).toBe(false);
   });
 
-  it("un cours remplit ses zones mais ne perce jamais un palier", () => {
+  it("les marques ne suffisent pas : il faut aussi les semaines", () => {
     const b = builder();
-    for (let i = 0; i < 20; i++)
-      b.course(`2026-11-${String(i + 1).padStart(2, "0")}`, ["abdos", "fessiers"]);
-    const card = buildPlayerCard(b.input());
-    expect(card.stats.abdos.value).toBe(50);
-    expect(card.stats.abdos.locked).toBe(true);
-    expect(card.stats.jambes.value).toBe(50);
-    expect(card.nextUps.find((n) => n.group === "abdos")?.kind).toBe("unmeasured");
+    // Une marque battue par jour pendant 28 jours : 4 ou 5 semaines seulement.
+    shoulders(b, 28, 1, (i) => 40 + i);
+    const { epaules } = buildPlayerCard(b.input()).stats;
+    expect(epaules).toMatchObject({ value: 60, locked: true });
+    expect(epaules.palier).toMatchObject({ at: 60, weeks: 4, weeksNeeded: 6 });
+  });
+
+  it("le Lagree seul mène à 80, jamais au-delà", () => {
+    const b = builder();
+    for (let i = 0; i < 280; i++) b.course(addDaysYMD("2026-02-02", i), ["abdos", "fessiers"]);
+    const { abdos, jambes } = buildPlayerCard(b.input()).stats;
+    expect(abdos).toMatchObject({ value: 80, locked: true });
+    expect(abdos.palier).toMatchObject({ marks: 3, marksNeeded: 8 });
+    expect(jambes.value).toBe(80);
+  });
+
+  it("une stat ne baisse jamais, même après une longue pause", () => {
+    const b = builder();
+    shoulders(b, 20, 3, () => 60);
+    const { value, value30 } = buildPlayerCard(b.input()).stats.epaules;
+    expect(value).toBe(value30);
   });
 
   it("rien d'antérieur au 01/02/2026", () => {
@@ -232,7 +255,6 @@ describe("combat contre le fantôme", () => {
     const b = builder();
     b.muscu("2026-12-01", "Épaule", [["Shoulder press", three(60, 10)]]);
     const id = b.muscu("2026-12-08", "Épaule", [["Shoulder press", three(62.5, 10)]]);
-    const card = buildPlayerCard(b.input());
     const changes = statChangesForWorkout(b.input(), id);
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ group: "epaules", before: 40, after: 41 });
@@ -299,7 +321,7 @@ describe("cours sans zones", () => {
       todayDate: TODAY,
     };
     const card = buildPlayerCard(input);
-    expect(card.stats.jambes.value).toBe(42); // 10 points : 4 (40→41) + 5 (41→42)
-    expect(card.stats.abdos.value).toBe(42);
+    expect(card.stats.jambes.value).toBe(41); // 10 séries : 5,6 (40→41) + 5 (41→42)
+    expect(card.stats.abdos.value).toBe(41);
   });
 });
