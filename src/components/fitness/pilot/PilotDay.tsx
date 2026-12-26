@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarDays, Loader2, Plus } from "lucide-react";
+import { MarksCard } from "@/components/fitness/pilot/MarksCard";
 import { SessionProfile } from "@/components/fitness/pilot/SessionProfile";
 import { WeekRail } from "@/components/fitness/pilot/WeekRail";
 import { WeeklyPlanSheet } from "@/components/fitness/plan/WeeklyPlanSheet";
@@ -9,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBodyweightKg } from "@/hooks/useBodyTracking";
 import { useLaunchTemplate } from "@/hooks/useLaunchTemplate";
 import { useWeekPlanView } from "@/hooks/useWeekPlanView";
-import { useWorkouts } from "@/hooks/use-fitness";
+import { useTrainingHistory } from "@/hooks/use-fitness";
 import { useWorkoutTemplates } from "@/hooks/useWorkoutTemplates";
 import type { DoneSessionTarget } from "@/lib/fitness/doneSession";
 import { describeLoad, describeSets, setProfile } from "@/lib/fitness/pilot";
@@ -46,7 +47,7 @@ function useFloating(): [floating: boolean, marker: (node: HTMLElement | null) =
 export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
   const view = useWeekPlanView();
   const { data: templates } = useWorkoutTemplates();
-  const { data: workouts } = useWorkouts();
+  const { data: workouts } = useTrainingHistory();
   const bodyweightKg = useBodyweightKg();
   const { launch, isPending } = useLaunchTemplate();
   const navigate = useNavigate();
@@ -72,6 +73,9 @@ export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
         workouts,
       });
   const busy = isPending || launched;
+  // Un exercice à marque est déjà dans la carte : la liste ne le répète pas.
+  const marked = new Set(content?.marks.map((mark) => mark.key));
+  const rest = content?.rows.filter((row) => !marked.has(row.key)) ?? [];
 
   const run = async (action: PilotDayAction) => {
     if (busy) return;
@@ -135,8 +139,14 @@ export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
                   content.preview ? "bg-white/20" : "bg-gradient-to-b from-primary-glow to-primary"
                 }
               />
+              <MarksCard marks={content.marks} />
+              {content.marks.length > 0 && rest.length > 0 && (
+                <h2 className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#c9c9d4]">
+                  Comme d'habitude
+                </h2>
+              )}
               <ul className="mt-3">
-                {content.rows.map((row) => (
+                {rest.map((row) => (
                   <ExerciseLine key={row.key} row={row} />
                 ))}
               </ul>

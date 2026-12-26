@@ -10,37 +10,37 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as Char91indexChar93RouteImport } from './routes/[index]'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedSupplementsRouteImport } from './routes/_authenticated/supplements'
-import { Route as AuthenticatedSeancesRouteImport } from './routes/_authenticated/seances'
-import { Route as AuthenticatedSanteNutritionnelleRouteImport } from './routes/_authenticated/sante-nutritionnelle'
-import { Route as AuthenticatedRlsStatusRouteImport } from './routes/_authenticated/rls-status'
-import { Route as AuthenticatedProgressionRouteImport } from './routes/_authenticated/progression'
-import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
-import { Route as AuthenticatedPreferencesAlimentairesRouteImport } from './routes/_authenticated/preferences-alimentaires'
-import { Route as AuthenticatedNutritionRouteImport } from './routes/_authenticated/nutrition'
-import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
-import { Route as AuthenticatedCorpsRouteImport } from './routes/_authenticated/corps'
 import { Route as AuthenticatedChroniquesRouteImport } from './routes/_authenticated/chroniques'
-import { Route as AuthenticatedSemaineIndexRouteImport } from './routes/_authenticated/semaine/index'
-import { Route as AuthenticatedLivresIndexRouteImport } from './routes/_authenticated/livres/index'
-import { Route as AuthenticatedFitnessIndexRouteImport } from './routes/_authenticated/fitness/index'
-import { Route as AuthenticatedDressingIndexRouteImport } from './routes/_authenticated/dressing/index'
-import { Route as AuthenticatedSemaineWeekStartRouteImport } from './routes/_authenticated/semaine/$weekStart'
-import { Route as AuthenticatedLivresAjouterRouteImport } from './routes/_authenticated/livres/ajouter'
-import { Route as AuthenticatedDressingVestiaireRouteImport } from './routes/_authenticated/dressing/vestiaire'
-import { Route as AuthenticatedDressingSemaineRouteImport } from './routes/_authenticated/dressing/semaine'
-import { Route as AuthenticatedDressingRemiseANiveauRouteImport } from './routes/_authenticated/dressing/remise-a-niveau'
-import { Route as AuthenticatedDressingImportRouteImport } from './routes/_authenticated/dressing/import'
-import { Route as AuthenticatedDressingHistoriqueRouteImport } from './routes/_authenticated/dressing/historique'
-import { Route as AuthenticatedDressingGenererRouteImport } from './routes/_authenticated/dressing/generer'
-import { Route as AuthenticatedDressingAjouterRouteImport } from './routes/_authenticated/dressing/ajouter'
-import { Route as AuthenticatedDressingItemIdRouteImport } from './routes/_authenticated/dressing/$itemId'
+import { Route as AuthenticatedCorpsRouteImport } from './routes/_authenticated/corps'
+import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
+import { Route as AuthenticatedNutritionRouteImport } from './routes/_authenticated/nutrition'
+import { Route as AuthenticatedPreferencesAlimentairesRouteImport } from './routes/_authenticated/preferences-alimentaires'
+import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
+import { Route as AuthenticatedProgressionRouteImport } from './routes/_authenticated/progression'
+import { Route as AuthenticatedRlsStatusRouteImport } from './routes/_authenticated/rls-status'
+import { Route as AuthenticatedSanteNutritionnelleRouteImport } from './routes/_authenticated/sante-nutritionnelle'
+import { Route as AuthenticatedSeancesRouteImport } from './routes/_authenticated/seances'
+import { Route as AuthenticatedSupplementsRouteImport } from './routes/_authenticated/supplements'
 import { Route as AuthenticatedAdminExercisesRouteImport } from './routes/_authenticated/admin/exercises'
+import { Route as AuthenticatedDressingIndexRouteImport } from './routes/_authenticated/dressing/index'
+import { Route as AuthenticatedDressingItemIdRouteImport } from './routes/_authenticated/dressing/$itemId'
+import { Route as AuthenticatedDressingAjouterRouteImport } from './routes/_authenticated/dressing/ajouter'
+import { Route as AuthenticatedDressingGenererRouteImport } from './routes/_authenticated/dressing/generer'
+import { Route as AuthenticatedDressingHistoriqueRouteImport } from './routes/_authenticated/dressing/historique'
+import { Route as AuthenticatedDressingImportRouteImport } from './routes/_authenticated/dressing/import'
+import { Route as AuthenticatedDressingRemiseANiveauRouteImport } from './routes/_authenticated/dressing/remise-a-niveau'
+import { Route as AuthenticatedDressingSemaineRouteImport } from './routes/_authenticated/dressing/semaine'
+import { Route as AuthenticatedDressingVestiaireRouteImport } from './routes/_authenticated/dressing/vestiaire'
+import { Route as AuthenticatedFitnessIndexRouteImport } from './routes/_authenticated/fitness/index'
+import { Route as AuthenticatedLivresIndexRouteImport } from './routes/_authenticated/livres/index'
+import { Route as AuthenticatedLivresAjouterRouteImport } from './routes/_authenticated/livres/ajouter'
+import { Route as AuthenticatedSemaineIndexRouteImport } from './routes/_authenticated/semaine/index'
+import { Route as AuthenticatedSemaineWeekStartRouteImport } from './routes/_authenticated/semaine/$weekStart'
 import { Route as AuthenticatedLivresIdIndexRouteImport } from './routes/_authenticated/livres/$id/index'
 import { Route as AuthenticatedLivresIdModifierRouteImport } from './routes/_authenticated/livres/$id/modifier'
 
@@ -49,14 +49,8 @@ const Char91indexChar93Route = Char91indexChar93RouteImport.update({
   path: '/index',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
@@ -64,8 +58,14 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
   path: '/confidentialite',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -73,37 +73,24 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedSupplementsRoute =
-  AuthenticatedSupplementsRouteImport.update({
-    id: '/supplements',
-    path: '/supplements',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedSeancesRoute = AuthenticatedSeancesRouteImport.update({
-  id: '/seances',
-  path: '/seances',
+const AuthenticatedChroniquesRoute = AuthenticatedChroniquesRouteImport.update({
+  id: '/chroniques',
+  path: '/chroniques',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedSanteNutritionnelleRoute =
-  AuthenticatedSanteNutritionnelleRouteImport.update({
-    id: '/sante-nutritionnelle',
-    path: '/sante-nutritionnelle',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedRlsStatusRoute = AuthenticatedRlsStatusRouteImport.update({
-  id: '/rls-status',
-  path: '/rls-status',
+const AuthenticatedCorpsRoute = AuthenticatedCorpsRouteImport.update({
+  id: '/corps',
+  path: '/corps',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedProgressionRoute =
-  AuthenticatedProgressionRouteImport.update({
-    id: '/progression',
-    path: '/progression',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedProfilRoute = AuthenticatedProfilRouteImport.update({
-  id: '/profil',
-  path: '/profil',
+const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedNutritionRoute = AuthenticatedNutritionRouteImport.update({
+  id: '/nutrition',
+  path: '/nutrition',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedPreferencesAlimentairesRoute =
@@ -112,42 +99,43 @@ const AuthenticatedPreferencesAlimentairesRoute =
     path: '/preferences-alimentaires',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedNutritionRoute = AuthenticatedNutritionRouteImport.update({
-  id: '/nutrition',
-  path: '/nutrition',
+const AuthenticatedProfilRoute = AuthenticatedProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
-  id: '/documents',
-  path: '/documents',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedCorpsRoute = AuthenticatedCorpsRouteImport.update({
-  id: '/corps',
-  path: '/corps',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedChroniquesRoute = AuthenticatedChroniquesRouteImport.update({
-  id: '/chroniques',
-  path: '/chroniques',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedSemaineIndexRoute =
-  AuthenticatedSemaineIndexRouteImport.update({
-    id: '/semaine/',
-    path: '/semaine/',
+const AuthenticatedProgressionRoute =
+  AuthenticatedProgressionRouteImport.update({
+    id: '/progression',
+    path: '/progression',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedLivresIndexRoute =
-  AuthenticatedLivresIndexRouteImport.update({
-    id: '/livres/',
-    path: '/livres/',
+const AuthenticatedRlsStatusRoute = AuthenticatedRlsStatusRouteImport.update({
+  id: '/rls-status',
+  path: '/rls-status',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSanteNutritionnelleRoute =
+  AuthenticatedSanteNutritionnelleRouteImport.update({
+    id: '/sante-nutritionnelle',
+    path: '/sante-nutritionnelle',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedFitnessIndexRoute =
-  AuthenticatedFitnessIndexRouteImport.update({
-    id: '/fitness/',
-    path: '/fitness/',
+const AuthenticatedSeancesRoute = AuthenticatedSeancesRouteImport.update({
+  id: '/seances',
+  path: '/seances',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSupplementsRoute =
+  AuthenticatedSupplementsRouteImport.update({
+    id: '/supplements',
+    path: '/supplements',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAdminExercisesRoute =
+  AuthenticatedAdminExercisesRouteImport.update({
+    id: '/admin/exercises',
+    path: '/admin/exercises',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedDressingIndexRoute =
@@ -156,52 +144,10 @@ const AuthenticatedDressingIndexRoute =
     path: '/dressing/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedSemaineWeekStartRoute =
-  AuthenticatedSemaineWeekStartRouteImport.update({
-    id: '/semaine/$weekStart',
-    path: '/semaine/$weekStart',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedLivresAjouterRoute =
-  AuthenticatedLivresAjouterRouteImport.update({
-    id: '/livres/ajouter',
-    path: '/livres/ajouter',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingVestiaireRoute =
-  AuthenticatedDressingVestiaireRouteImport.update({
-    id: '/dressing/vestiaire',
-    path: '/dressing/vestiaire',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingSemaineRoute =
-  AuthenticatedDressingSemaineRouteImport.update({
-    id: '/dressing/semaine',
-    path: '/dressing/semaine',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingRemiseANiveauRoute =
-  AuthenticatedDressingRemiseANiveauRouteImport.update({
-    id: '/dressing/remise-a-niveau',
-    path: '/dressing/remise-a-niveau',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingImportRoute =
-  AuthenticatedDressingImportRouteImport.update({
-    id: '/dressing/import',
-    path: '/dressing/import',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingHistoriqueRoute =
-  AuthenticatedDressingHistoriqueRouteImport.update({
-    id: '/dressing/historique',
-    path: '/dressing/historique',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingGenererRoute =
-  AuthenticatedDressingGenererRouteImport.update({
-    id: '/dressing/generer',
-    path: '/dressing/generer',
+const AuthenticatedDressingItemIdRoute =
+  AuthenticatedDressingItemIdRouteImport.update({
+    id: '/dressing/$itemId',
+    path: '/dressing/$itemId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedDressingAjouterRoute =
@@ -210,16 +156,70 @@ const AuthenticatedDressingAjouterRoute =
     path: '/dressing/ajouter',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedDressingItemIdRoute =
-  AuthenticatedDressingItemIdRouteImport.update({
-    id: '/dressing/$itemId',
-    path: '/dressing/$itemId',
+const AuthenticatedDressingGenererRoute =
+  AuthenticatedDressingGenererRouteImport.update({
+    id: '/dressing/generer',
+    path: '/dressing/generer',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminExercisesRoute =
-  AuthenticatedAdminExercisesRouteImport.update({
-    id: '/admin/exercises',
-    path: '/admin/exercises',
+const AuthenticatedDressingHistoriqueRoute =
+  AuthenticatedDressingHistoriqueRouteImport.update({
+    id: '/dressing/historique',
+    path: '/dressing/historique',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedDressingImportRoute =
+  AuthenticatedDressingImportRouteImport.update({
+    id: '/dressing/import',
+    path: '/dressing/import',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedDressingRemiseANiveauRoute =
+  AuthenticatedDressingRemiseANiveauRouteImport.update({
+    id: '/dressing/remise-a-niveau',
+    path: '/dressing/remise-a-niveau',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedDressingSemaineRoute =
+  AuthenticatedDressingSemaineRouteImport.update({
+    id: '/dressing/semaine',
+    path: '/dressing/semaine',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedDressingVestiaireRoute =
+  AuthenticatedDressingVestiaireRouteImport.update({
+    id: '/dressing/vestiaire',
+    path: '/dressing/vestiaire',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedFitnessIndexRoute =
+  AuthenticatedFitnessIndexRouteImport.update({
+    id: '/fitness/',
+    path: '/fitness/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedLivresIndexRoute =
+  AuthenticatedLivresIndexRouteImport.update({
+    id: '/livres/',
+    path: '/livres/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedLivresAjouterRoute =
+  AuthenticatedLivresAjouterRouteImport.update({
+    id: '/livres/ajouter',
+    path: '/livres/ajouter',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSemaineIndexRoute =
+  AuthenticatedSemaineIndexRouteImport.update({
+    id: '/semaine/',
+    path: '/semaine/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSemaineWeekStartRoute =
+  AuthenticatedSemaineWeekStartRouteImport.update({
+    id: '/semaine/$weekStart',
+    path: '/semaine/$weekStart',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedLivresIdIndexRoute =
@@ -468,18 +468,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91indexChar93RouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/confidentialite': {
@@ -489,11 +482,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfidentialiteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -503,67 +503,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/supplements': {
-      id: '/_authenticated/supplements'
-      path: '/supplements'
-      fullPath: '/supplements'
-      preLoaderRoute: typeof AuthenticatedSupplementsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/seances': {
-      id: '/_authenticated/seances'
-      path: '/seances'
-      fullPath: '/seances'
-      preLoaderRoute: typeof AuthenticatedSeancesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/sante-nutritionnelle': {
-      id: '/_authenticated/sante-nutritionnelle'
-      path: '/sante-nutritionnelle'
-      fullPath: '/sante-nutritionnelle'
-      preLoaderRoute: typeof AuthenticatedSanteNutritionnelleRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/rls-status': {
-      id: '/_authenticated/rls-status'
-      path: '/rls-status'
-      fullPath: '/rls-status'
-      preLoaderRoute: typeof AuthenticatedRlsStatusRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/progression': {
-      id: '/_authenticated/progression'
-      path: '/progression'
-      fullPath: '/progression'
-      preLoaderRoute: typeof AuthenticatedProgressionRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/profil': {
-      id: '/_authenticated/profil'
-      path: '/profil'
-      fullPath: '/profil'
-      preLoaderRoute: typeof AuthenticatedProfilRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/preferences-alimentaires': {
-      id: '/_authenticated/preferences-alimentaires'
-      path: '/preferences-alimentaires'
-      fullPath: '/preferences-alimentaires'
-      preLoaderRoute: typeof AuthenticatedPreferencesAlimentairesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/nutrition': {
-      id: '/_authenticated/nutrition'
-      path: '/nutrition'
-      fullPath: '/nutrition'
-      preLoaderRoute: typeof AuthenticatedNutritionRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/documents': {
-      id: '/_authenticated/documents'
-      path: '/documents'
-      fullPath: '/documents'
-      preLoaderRoute: typeof AuthenticatedDocumentsRouteImport
+    '/_authenticated/chroniques': {
+      id: '/_authenticated/chroniques'
+      path: '/chroniques'
+      fullPath: '/chroniques'
+      preLoaderRoute: typeof AuthenticatedChroniquesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/corps': {
@@ -573,32 +517,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCorpsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/chroniques': {
-      id: '/_authenticated/chroniques'
-      path: '/chroniques'
-      fullPath: '/chroniques'
-      preLoaderRoute: typeof AuthenticatedChroniquesRouteImport
+    '/_authenticated/documents': {
+      id: '/_authenticated/documents'
+      path: '/documents'
+      fullPath: '/documents'
+      preLoaderRoute: typeof AuthenticatedDocumentsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/semaine/': {
-      id: '/_authenticated/semaine/'
-      path: '/semaine'
-      fullPath: '/semaine/'
-      preLoaderRoute: typeof AuthenticatedSemaineIndexRouteImport
+    '/_authenticated/nutrition': {
+      id: '/_authenticated/nutrition'
+      path: '/nutrition'
+      fullPath: '/nutrition'
+      preLoaderRoute: typeof AuthenticatedNutritionRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/livres/': {
-      id: '/_authenticated/livres/'
-      path: '/livres'
-      fullPath: '/livres/'
-      preLoaderRoute: typeof AuthenticatedLivresIndexRouteImport
+    '/_authenticated/preferences-alimentaires': {
+      id: '/_authenticated/preferences-alimentaires'
+      path: '/preferences-alimentaires'
+      fullPath: '/preferences-alimentaires'
+      preLoaderRoute: typeof AuthenticatedPreferencesAlimentairesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/fitness/': {
-      id: '/_authenticated/fitness/'
-      path: '/fitness'
-      fullPath: '/fitness/'
-      preLoaderRoute: typeof AuthenticatedFitnessIndexRouteImport
+    '/_authenticated/profil': {
+      id: '/_authenticated/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof AuthenticatedProfilRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/progression': {
+      id: '/_authenticated/progression'
+      path: '/progression'
+      fullPath: '/progression'
+      preLoaderRoute: typeof AuthenticatedProgressionRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/rls-status': {
+      id: '/_authenticated/rls-status'
+      path: '/rls-status'
+      fullPath: '/rls-status'
+      preLoaderRoute: typeof AuthenticatedRlsStatusRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/sante-nutritionnelle': {
+      id: '/_authenticated/sante-nutritionnelle'
+      path: '/sante-nutritionnelle'
+      fullPath: '/sante-nutritionnelle'
+      preLoaderRoute: typeof AuthenticatedSanteNutritionnelleRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/seances': {
+      id: '/_authenticated/seances'
+      path: '/seances'
+      fullPath: '/seances'
+      preLoaderRoute: typeof AuthenticatedSeancesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/supplements': {
+      id: '/_authenticated/supplements'
+      path: '/supplements'
+      fullPath: '/supplements'
+      preLoaderRoute: typeof AuthenticatedSupplementsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin/exercises': {
+      id: '/_authenticated/admin/exercises'
+      path: '/admin/exercises'
+      fullPath: '/admin/exercises'
+      preLoaderRoute: typeof AuthenticatedAdminExercisesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/dressing/': {
@@ -608,60 +594,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDressingIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/semaine/$weekStart': {
-      id: '/_authenticated/semaine/$weekStart'
-      path: '/semaine/$weekStart'
-      fullPath: '/semaine/$weekStart'
-      preLoaderRoute: typeof AuthenticatedSemaineWeekStartRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/livres/ajouter': {
-      id: '/_authenticated/livres/ajouter'
-      path: '/livres/ajouter'
-      fullPath: '/livres/ajouter'
-      preLoaderRoute: typeof AuthenticatedLivresAjouterRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/vestiaire': {
-      id: '/_authenticated/dressing/vestiaire'
-      path: '/dressing/vestiaire'
-      fullPath: '/dressing/vestiaire'
-      preLoaderRoute: typeof AuthenticatedDressingVestiaireRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/semaine': {
-      id: '/_authenticated/dressing/semaine'
-      path: '/dressing/semaine'
-      fullPath: '/dressing/semaine'
-      preLoaderRoute: typeof AuthenticatedDressingSemaineRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/remise-a-niveau': {
-      id: '/_authenticated/dressing/remise-a-niveau'
-      path: '/dressing/remise-a-niveau'
-      fullPath: '/dressing/remise-a-niveau'
-      preLoaderRoute: typeof AuthenticatedDressingRemiseANiveauRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/import': {
-      id: '/_authenticated/dressing/import'
-      path: '/dressing/import'
-      fullPath: '/dressing/import'
-      preLoaderRoute: typeof AuthenticatedDressingImportRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/historique': {
-      id: '/_authenticated/dressing/historique'
-      path: '/dressing/historique'
-      fullPath: '/dressing/historique'
-      preLoaderRoute: typeof AuthenticatedDressingHistoriqueRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/generer': {
-      id: '/_authenticated/dressing/generer'
-      path: '/dressing/generer'
-      fullPath: '/dressing/generer'
-      preLoaderRoute: typeof AuthenticatedDressingGenererRouteImport
+    '/_authenticated/dressing/$itemId': {
+      id: '/_authenticated/dressing/$itemId'
+      path: '/dressing/$itemId'
+      fullPath: '/dressing/$itemId'
+      preLoaderRoute: typeof AuthenticatedDressingItemIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/dressing/ajouter': {
@@ -671,18 +608,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDressingAjouterRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/dressing/$itemId': {
-      id: '/_authenticated/dressing/$itemId'
-      path: '/dressing/$itemId'
-      fullPath: '/dressing/$itemId'
-      preLoaderRoute: typeof AuthenticatedDressingItemIdRouteImport
+    '/_authenticated/dressing/generer': {
+      id: '/_authenticated/dressing/generer'
+      path: '/dressing/generer'
+      fullPath: '/dressing/generer'
+      preLoaderRoute: typeof AuthenticatedDressingGenererRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/exercises': {
-      id: '/_authenticated/admin/exercises'
-      path: '/admin/exercises'
-      fullPath: '/admin/exercises'
-      preLoaderRoute: typeof AuthenticatedAdminExercisesRouteImport
+    '/_authenticated/dressing/historique': {
+      id: '/_authenticated/dressing/historique'
+      path: '/dressing/historique'
+      fullPath: '/dressing/historique'
+      preLoaderRoute: typeof AuthenticatedDressingHistoriqueRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/dressing/import': {
+      id: '/_authenticated/dressing/import'
+      path: '/dressing/import'
+      fullPath: '/dressing/import'
+      preLoaderRoute: typeof AuthenticatedDressingImportRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/dressing/remise-a-niveau': {
+      id: '/_authenticated/dressing/remise-a-niveau'
+      path: '/dressing/remise-a-niveau'
+      fullPath: '/dressing/remise-a-niveau'
+      preLoaderRoute: typeof AuthenticatedDressingRemiseANiveauRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/dressing/semaine': {
+      id: '/_authenticated/dressing/semaine'
+      path: '/dressing/semaine'
+      fullPath: '/dressing/semaine'
+      preLoaderRoute: typeof AuthenticatedDressingSemaineRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/dressing/vestiaire': {
+      id: '/_authenticated/dressing/vestiaire'
+      path: '/dressing/vestiaire'
+      fullPath: '/dressing/vestiaire'
+      preLoaderRoute: typeof AuthenticatedDressingVestiaireRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/fitness/': {
+      id: '/_authenticated/fitness/'
+      path: '/fitness'
+      fullPath: '/fitness/'
+      preLoaderRoute: typeof AuthenticatedFitnessIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/livres/': {
+      id: '/_authenticated/livres/'
+      path: '/livres'
+      fullPath: '/livres/'
+      preLoaderRoute: typeof AuthenticatedLivresIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/livres/ajouter': {
+      id: '/_authenticated/livres/ajouter'
+      path: '/livres/ajouter'
+      fullPath: '/livres/ajouter'
+      preLoaderRoute: typeof AuthenticatedLivresAjouterRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/semaine/': {
+      id: '/_authenticated/semaine/'
+      path: '/semaine'
+      fullPath: '/semaine/'
+      preLoaderRoute: typeof AuthenticatedSemaineIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/semaine/$weekStart': {
+      id: '/_authenticated/semaine/$weekStart'
+      path: '/semaine/$weekStart'
+      fullPath: '/semaine/$weekStart'
+      preLoaderRoute: typeof AuthenticatedSemaineWeekStartRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/livres/$id/': {

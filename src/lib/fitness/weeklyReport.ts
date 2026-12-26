@@ -83,6 +83,8 @@ export interface WeeklyReport {
   /** « Ta meilleure semaine », « Ta meilleure semaine depuis juin », « Ta première semaine », « Ta semaine ». */
   headline: string;
   sessions: number;
+  /** « 2 Lagree » : les cours et autres séances terminés, à côté de la musculation. `null` sans. */
+  others: string | null;
   /** Jours d'entraînement prévus — `null` si la comparaison n'est pas vérifiable (voir l'en-tête). */
   plannedSessions: number | null;
   sets: number;
@@ -103,6 +105,7 @@ export interface WeeklyReportSummary {
   weekStart: string;
   label: string;
   sessions: number;
+  others: string | null;
   volumeKg: number;
   recordCount: number;
 }
@@ -161,6 +164,11 @@ export function weekRangeLabel(weekStart: string): string {
   return `${dayMonth(weekStart, !sameMonth)} → ${dayMonth(end, true)}`;
 }
 
+/** L'année où tombe la fin de la semaine : celle qu'on lit après « 27 décembre ». */
+export function weekYear(weekStart: string): number {
+  return toDate(weekEndOf(weekStart)).getFullYear();
+}
+
 export function weekLabel(weekStart: string): string {
   return `Semaine ${isoWeekNumber(weekStart)} · ${weekRangeLabel(weekStart)}`;
 }
@@ -178,6 +186,8 @@ function monthWithYear(weekStart: string, referenceWeekStart: string): string {
 interface WeekTotals {
   weekStart: string;
   workouts: ReportWorkout[];
+  /** Les noms des séances terminées hors musculation (cours, course…). */
+  others: string[];
   sets: number;
   volumeKg: number;
   minutes: number | null;
@@ -195,6 +205,20 @@ interface History {
   records: Map<string, SessionRecord[]>;
 }
 
+function addMinutes(week: WeekTotals, workout: ReportWorkout): void {
+  const minutes = workout.duration_minutes;
+  if (typeof minutes !== "number" || !Number.isFinite(minutes) || minutes <= 0) return;
+  if (plausibleDurationMinutes(minutes) === null) week.hasUnknownDuration = true;
+  else week.minutes = (week.minutes ?? 0) + minutes;
+}
+
+/** « 2 Lagree » quand elles portent le même nom, sinon « 3 autres ». */
+function describeOthers(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  const same = names.every((name) => name === names[0]);
+  return same ? `${names.length} ${names[0]}` : `${names.length} autres`;
+}
+
 function prepareHistory(workouts: readonly ReportWorkout[]): History {
   const counted = workouts.filter(isCountedWorkout);
   const byWeek = new Map<string, WeekTotals>();
@@ -205,6 +229,7 @@ function prepareHistory(workouts: readonly ReportWorkout[]): History {
       week = {
         weekStart: start,
         workouts: [],
+        others: [],
         sets: 0,
         volumeKg: 0,
         minutes: null,
@@ -216,11 +241,16 @@ function prepareHistory(workouts: readonly ReportWorkout[]): History {
     week.workouts.push(workout);
     week.sets += recap.totalSets;
     week.volumeKg += recap.totalVolumeKg;
-    const minutes = workout.duration_minutes;
-    if (typeof minutes === "number" && Number.isFinite(minutes) && minutes > 0) {
-      if (plausibleDurationMinutes(minutes) === null) week.hasUnknownDuration = true;
-      else week.minutes = (week.minutes ?? 0) + minutes;
-    }
+    addMinutes(week, workout);
+  }
+  // Un cours ne fait pas une semaine à lui seul (le bilan reste celui de la musculation), mais il
+  // compte dans le temps passé et il est nommé : la semaine 51 en oubliait deux (26/12/2026).
+  for (const workout of workouts) {
+    if (workout.status !== "completed" || isCountedWorkout(workout)) continue;
+    const week = byWeek.get(weekStartOf(workout.date));
+    if (!week) continue;
+    week.others.push(workout.name?.trim() || "autre séance");
+    addMinutes(week, workout);
   }
   return { byWeek, records: computeRecordsBySession(counted) };
 }
@@ -371,6 +401,7 @@ function reportFrom(
     label: weekLabel(weekStart),
     headline: headlineFor(weekStart, week.volumeKg, earlier),
     sessions: week.workouts.length,
+    others: describeOthers(week.others),
     ...base,
     sets: week.sets,
     volumeKg: week.volumeKg,
@@ -410,6 +441,7 @@ export function listWeeklyReports(input: {
       weekStart: report.weekStart,
       label: report.label,
       sessions: report.sessions,
+      others: report.others,
       volumeKg: report.volumeKg,
       recordCount: report.records.length,
     }));

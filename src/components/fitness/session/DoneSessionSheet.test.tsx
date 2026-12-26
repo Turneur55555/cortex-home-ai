@@ -21,7 +21,7 @@ const holder = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/use-fitness", () => ({
-  useWorkouts: () => ({ data: holder.workouts, isLoading: false }),
+  useTrainingHistory: () => ({ data: holder.workouts, isLoading: false }),
   useLogDoneWorkout: () => ({ mutateAsync: holder.mutateAsync, isPending: holder.isPending }),
 }));
 vi.mock("@/hooks/useWorkoutTemplates", () => ({
@@ -230,5 +230,25 @@ describe("DoneSessionSheet", () => {
     await click(buttonByText("Valider la séance"));
     expect(onLogged).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("demande si la marque est passée, et n'écrit la répétition de plus que sur « Passée »", async () => {
+    const past = ["2026-10-12", "2026-10-19", "2026-10-26"];
+    holder.workouts = [...past.map((date) => ({ ...DOS, id: date, date })), PECS_LIVE];
+    await render();
+    const answer = (label: string) =>
+      document.body.querySelector<HTMLButtonElement>(`[aria-label="Tirage poitrine : ${label}"]`)!;
+    expect(answer("pas encore").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => answer("passée").click());
+    expect(answer("passée").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => buttonByText("Valider la séance")!.click());
+    const [payload] = mutateAsync.mock.calls[0] as [
+      { exercises: { sets: { reps: number; weight: number }[] }[] },
+    ];
+    expect(payload.exercises[0].sets).toEqual([
+      { reps: 11, weight: 60 },
+      { reps: 10, weight: 60 },
+    ]);
+    expect(payload.exercises[1].sets).toEqual([{ reps: 10, weight: 50 }]);
   });
 });

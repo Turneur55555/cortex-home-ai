@@ -1,12 +1,16 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWeekReportList } from "@/hooks/useWeekReport";
 import { formatKg } from "@/lib/fitness/todayCard";
-import type { WeeklyReportSummary } from "@/lib/fitness/weeklyReport";
+import { groupBy } from "@/lib/groupBy";
+import { weekYear, type WeeklyReportSummary } from "@/lib/fitness/weeklyReport";
+import { cn } from "@/lib/utils";
 
 function describe(week: WeeklyReportSummary): string {
   const parts = [`${week.sessions} séance${week.sessions > 1 ? "s" : ""}`];
+  if (week.others) parts[0] += ` + ${week.others}`;
   if (week.volumeKg > 0) parts.push(`${formatKg(week.volumeKg)} kg`);
   if (week.recordCount > 0) {
     parts.push(`${week.recordCount} record${week.recordCount > 1 ? "s" : ""}`);
@@ -21,6 +25,7 @@ function describe(week: WeeklyReportSummary): string {
  */
 export function WeekReportList() {
   const { isLoading, weeks } = useWeekReportList();
+  const years = [...groupBy(weeks, (week) => weekYear(week.weekStart))];
 
   return (
     <main className="flex flex-1 flex-col px-5 pb-8 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.375rem))]">
@@ -50,6 +55,43 @@ export function WeekReportList() {
           </p>
         </section>
       ) : (
+        years.map(([year, list], index) => (
+          <Year key={year} year={year} weeks={list} initiallyOpen={index === 0} />
+        ))
+      )}
+    </main>
+  );
+}
+
+/** Une année, repliée sauf la plus récente : neuf ans à plat faisaient douze écrans. */
+function Year({
+  year,
+  weeks,
+  initiallyOpen,
+}: {
+  year: number;
+  weeks: WeeklyReportSummary[];
+  initiallyOpen: boolean;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  return (
+    <section aria-label={String(year)} className="mb-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-[48px] w-full items-center justify-between px-1 text-left"
+      >
+        <span className="text-lg font-extrabold tabular-nums">{year}</span>
+        <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          {weeks.length} semaine{weeks.length > 1 ? "s" : ""}
+          <ChevronDown
+            aria-hidden
+            className={cn("h-4 w-4 transition-transform", open && "rotate-180")}
+          />
+        </span>
+      </button>
+      {open && (
         <ul className="flex flex-col gap-2.5">
           {weeks.map((week) => (
             <li key={week.weekStart}>
@@ -70,6 +112,6 @@ export function WeekReportList() {
           ))}
         </ul>
       )}
-    </main>
+    </section>
   );
 }

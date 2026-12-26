@@ -142,25 +142,24 @@ function Muscles({ card }: { card: PlayerCardModel }) {
   );
 }
 
-/** Une seule consigne : sortir d'une séance recopiée, sinon débloquer un muscle au palier. */
+/** Une seule consigne : débloquer l'exercice qui stagne le plus, sinon débloquer un muscle au palier. */
 function Advice({ card }: { card: PlayerCardModel }) {
-  const { repeated } = card;
+  const { stalled } = card;
   const blocked = card.nextUps.find((next) => next.kind === "beat" && next.target);
-  const target = repeated?.target ?? blocked?.target;
+  const target = stalled?.target ?? blocked?.target;
   if (!target) return null;
-  const load =
-    target.weight === null
-      ? "au poids du corps"
-      : `à ${target.weight.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg`;
+  const kg = (weight: number | null) =>
+    `${(weight ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg`;
+  const load = target.weight === null ? "au poids du corps" : `à ${kg(target.weight)}`;
   return (
     <p className={`mt-2.5 border-t border-white/[0.09] pt-2.5 ${SOFT_TEXT}`}>
       <b className="text-foreground">
-        {repeated
-          ? `${repeated.name} : ${repeated.count} fois la même séance.`
+        {stalled
+          ? `${stalled.exerciseName} : ${stalled.count} séances à ${kg(stalled.best.weight)} × ${stalled.best.reps}.`
           : `${PLAYER_GROUP_NAMES[blocked!.group]} : il manque un record pour monter.`}
       </b>{" "}
-      Essaie {plural(target.reps, "répétition")} {load} sur{" "}
-      {repeated?.exerciseName ?? blocked!.exerciseName}.
+      Essaie {plural(target.reps, "répétition")} {load}
+      {stalled ? "" : ` sur ${blocked!.exerciseName}`}.
     </p>
   );
 }

@@ -250,6 +250,26 @@ describe("rapport de l'entraîneur", () => {
   });
 });
 
+describe("l'exercice qui stagne", () => {
+  it("se compte exercice par exercice, même si la séance change autour", () => {
+    const b = builder();
+    ["2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15"].forEach((d, i) => {
+      b.muscu(d, "Dos", [
+        ["Tirage vertical", three(70, 10)],
+        ["Face pull", three(20 + i, 10)],
+      ]);
+    });
+    const card = buildPlayerCard(b.input());
+    expect(card.report.some((r) => r.title.includes("à l'identique"))).toBe(false);
+    expect(card.stalled).toMatchObject({
+      exerciseName: "Tirage vertical",
+      count: 4,
+      best: { weight: 70, reps: 10 },
+      target: { weight: 70, reps: 11 },
+    });
+  });
+});
+
 describe("duel en direct", () => {
   it("compare la séance en cours à la dernière fois", () => {
     const duel = liveDuel([{ weight: 60, reps: 11, completed: true }], [{ weight: 60, reps: 10 }])!;

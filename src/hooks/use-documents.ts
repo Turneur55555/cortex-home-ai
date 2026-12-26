@@ -84,6 +84,25 @@ export function useDocuments() {
   });
 }
 
+/**
+ * Le lien vers le fichier d'origine, préparé AVANT le toucher : Safari bloque un onglet ouvert après
+ * une attente réseau. Signé pour une heure (le bucket est privé), relu avant qu'il n'expire.
+ */
+export function useDocumentUrl(storagePath: string) {
+  return useQuery({
+    queryKey: ["documents", "url", storagePath],
+    staleTime: 45 * 60_000,
+    refetchInterval: 45 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage
+        .from("pdf-documents")
+        .createSignedUrl(storagePath, 60 * 60);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+}
+
 const ACCEPTED_IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/jpg",

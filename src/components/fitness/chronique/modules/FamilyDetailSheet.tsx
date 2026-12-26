@@ -1,7 +1,7 @@
 // ============================================================
 // LES CHRONIQUES — détail d'une famille musculaire (Les Légendes) : le total soulevé et les exercices
 // construits sur la durée, avec leur record. Les exercices viennent de computeLegends(), filtrés par la
-// même taxonomie muscle → famille que la carte mère (SPECIALIZATION_GROUPS).
+// même règle que la carte mère (legendFamilyOf).
 // ============================================================
 
 import { useMemo, useState } from "react";
@@ -10,13 +10,8 @@ import type { WorkoutRow } from "@/components/fitness/WorkoutCard";
 import { ExerciseRecordStrip } from "@/components/fitness/ExerciseRecordStrip";
 import { ExerciseSheet } from "@/components/fitness/ExerciseSheet";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
-import { exerciseToMuscles } from "@/lib/fitness/muscleMapping";
 import { formatTonnage } from "@/lib/fitness/strength";
-import {
-  computeLegends,
-  SPECIALIZATION_GROUPS,
-  type Specialization,
-} from "@/lib/fitness/chronicles";
+import { computeLegends, legendFamilyOf, type Specialization } from "@/lib/fitness/chronicles";
 
 export function FamilyDetailSheet({
   family,
@@ -30,10 +25,8 @@ export function FamilyDetailSheet({
   onClose: () => void;
 }) {
   const records = useMemo(() => {
-    const group = SPECIALIZATION_GROUPS.find((g) => g.id === family.id);
-    if (!group) return [];
     return computeLegends(workouts, 999)
-      .filter((card) => exerciseToMuscles(card.name).some((m) => group.muscles.includes(m)))
+      .filter((card) => legendFamilyOf(card.name) === family.id)
       .slice(0, 12);
   }, [family.id, workouts]);
 

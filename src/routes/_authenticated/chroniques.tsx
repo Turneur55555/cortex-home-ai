@@ -26,7 +26,7 @@ function ChroniquesRoute() {
   const routing = createChroniquesRouting({
     search,
     setSearch: (patch, { replace }) =>
-      void navigate({ search: (previous) => ({ ...previous, ...patch }), replace }),
+      void navigate({ search: (previous: typeof search) => ({ ...previous, ...patch }), replace }),
     canGoBack: () => router.history.canGoBack(),
     goBack: () => router.history.back(),
   });

@@ -52,6 +52,11 @@ export function WeekShareCard({ report }: { report: WeeklyReport }) {
               / {report.plannedSessions} prévues
             </small>
           )}
+          {report.others && (
+            <small className="ml-1.5 text-[13px] font-semibold text-white/50">
+              + {report.others}
+            </small>
+          )}
         </Stat>
         <Stat label="Volume">
           {report.volumeKg > 0 ? (

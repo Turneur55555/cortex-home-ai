@@ -177,6 +177,16 @@ export function performedSets(exercise: SourceExercise, unloaded: 0 | null = 0):
   return [];
 }
 
+/** Une série du brouillon, relue en chiffres. Un champ illisible vaut `null`. */
+export function readDoneSet(set: { reps: string; weight: string }): PerformedSet {
+  const reps = parseSetFieldInput("reps", set.reps);
+  const weight = parseSetFieldInput("weight", set.weight);
+  return {
+    reps: reps.kind === "value" ? reps.value : null,
+    weight: weight.kind === "value" ? weight.value : null,
+  };
+}
+
 /** Les mêmes séries, en texte, telles que le brouillon les met dans ses champs. */
 export function setsFromHistoryExercise(exercise: SourceExercise): DoneSetDraft[] {
   return performedSets(exercise).map(({ reps, weight }) => ({

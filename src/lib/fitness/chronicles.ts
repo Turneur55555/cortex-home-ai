@@ -3,7 +3,8 @@
 
 import { buildGroups, sessionMuscleActivation } from "./workoutGrouping";
 import type { ExerciseLike } from "./workoutGrouping";
-import { type MuscleId } from "./muscleMapping";
+import { exerciseToMuscles, type MuscleId } from "./muscleMapping";
+import { workoutTonnage } from "./strength";
 
 /** Forme minimale d'une séance consommée par ce module (sur-ensemble
  *  structurel de WorkoutRow — seuls ces champs sont lus). */
@@ -189,33 +190,39 @@ export const SPECIALIZATION_GROUPS: Array<{ id: string; title: string; muscles: 
   { id: "tronc", title: "Bastion du Tronc", muscles: ["abdos", "obliques"] },
 ];
 
+/**
+ * LA famille d'un exercice : celle de son muscle principal, le premier de `exerciseToMuscles`. Une
+ * série ne compte qu'une fois. Compter chaque muscle travaillé donnait 1 118 t dans Les Légendes
+ * pour 532 t soulevées, un curl comptant deux fois dans « Bras » (26/12/2026).
+ */
+export function legendFamilyOf(name: string, muscleGroups?: readonly string[] | null) {
+  const [main = muscleGroups?.[0]] = exerciseToMuscles(name) as string[];
+  return SPECIALIZATION_GROUPS.find((g) => (g.muscles as string[]).includes(main ?? ""))?.id;
+}
+
 // ─── Les Légendes — volume par groupe musculaire (module Chroniques) ─────────
 //
 // Ne filtre JAMAIS une famille : les 6 familles anatomiques sont une constante du domaine, donc
 // toujours affichées ; seul leur volume (0 si jamais entraînée) reflète les vraies séances.
 
 export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[] {
-  const totals = new Map<MuscleId, { volume: number; sets: number }>();
+  const totals = new Map<string, { volume: number; sets: number }>();
   for (const w of workouts.filter(isMuscu)) {
-    for (const a of sessionMuscleActivation(w.exercises ?? [])) {
-      const entry = totals.get(a.id) ?? { volume: 0, sets: 0 };
-      entry.volume += a.volume;
-      entry.sets += a.sets;
-      totals.set(a.id, entry);
+    for (const row of w.exercises ?? []) {
+      const family = legendFamilyOf(row.name, row.muscle_groups);
+      if (!family) continue;
+      const entry = totals.get(family) ?? { volume: 0, sets: 0 };
+      // Le même calcul que Progrès : les deux écrans annoncent le même total.
+      entry.volume += workoutTonnage([row]);
+      const detailed = (row.exercise_sets ?? []).filter((set) => set.completed !== false).length;
+      entry.sets += row.exercise_sets?.length ? detailed : Math.max(1, row.sets ?? 1);
+      totals.set(family, entry);
     }
   }
 
-  const cards = SPECIALIZATION_GROUPS.map((grp) => {
-    let volume = 0;
-    let sets = 0;
-    for (const m of grp.muscles) {
-      const t = totals.get(m);
-      if (t) {
-        volume += t.volume;
-        sets += t.sets;
-      }
-    }
-    return { id: grp.id, title: grp.title, volume: Math.round(volume), sets };
+  const cards = SPECIALIZATION_GROUPS.map(({ id, title }) => {
+    const { volume, sets } = totals.get(id) ?? { volume: 0, sets: 0 };
+    return { id, title, volume: Math.round(volume), sets };
   });
   return cards.sort((a, b) => b.volume - a.volume);
 }

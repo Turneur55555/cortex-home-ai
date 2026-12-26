@@ -9,7 +9,9 @@
 //
 // Règle : une journée compte dans les moyennes si elle est COMPLÈTE, c'est-à-
 // dire si le joueur l'a bouclée (« j'ai fini pour aujourd'hui », table
-// `nutrition_day_closures`) OU si son dîner est saisi. Une journée seulement
+// `nutrition_day_closures`) OU si son déjeuner ET son dîner sont saisis (le dîner
+// seul suffisait jusqu'au 26/12/2026, et une journée sans déjeuner entrait
+// dans la moyenne). Une journée seulement
 // entamée est une absence de donnée — jamais une sous-consommation.
 //
 // L'état n'est jamais stocké : il se dérive à la lecture du journal et des
@@ -17,32 +19,36 @@
 
 import type { MealSlug } from "./meals";
 
-/** Le repas dont la présence suffit à considérer la journée complète. */
-export const DAY_COMPLETING_MEAL: MealSlug = "diner";
+/** Les repas dont la présence, ensemble, suffit à considérer la journée complète. */
+export const DAY_COMPLETING_MEALS: readonly MealSlug[] = ["dejeuner", "diner"];
+
+export function hasMainMeals(meals: ReadonlySet<string | null>): boolean {
+  return DAY_COMPLETING_MEALS.every((meal) => meals.has(meal));
+}
 
 export type DayCompletion =
   /** Aucun aliment saisi. */
   | "empty"
   /** Bouclée explicitement par le joueur. */
   | "closed"
-  /** Non bouclée, mais le dîner est saisi : complète. */
-  | "dinner"
-  /** Entamée, ni bouclée ni dîner : exclue des moyennes. */
+  /** Non bouclée, mais déjeuner et dîner sont saisis : complète. */
+  | "meals"
+  /** Entamée, ni bouclée ni déjeuner + dîner : exclue des moyennes. */
   | "open";
 
 export function dayCompletion(input: {
   hasEntries: boolean;
-  hasDinner: boolean;
+  hasMainMeals: boolean;
   closed: boolean;
 }): DayCompletion {
   if (!input.hasEntries) return "empty";
   if (input.closed) return "closed";
-  if (input.hasDinner) return "dinner";
+  if (input.hasMainMeals) return "meals";
   return "open";
 }
 
 export function isCompleteDay(c: DayCompletion): boolean {
-  return c === "closed" || c === "dinner";
+  return c === "closed" || c === "meals";
 }
 
 /**
@@ -54,17 +60,17 @@ export function completeDates(
   rows: ReadonlyArray<{ date: string; meal: string | null }>,
   closedDates: ReadonlySet<string>,
 ): Set<string> {
-  const withEntries = new Set<string>();
-  const withDinner = new Set<string>();
-  for (const r of rows) {
-    withEntries.add(r.date);
-    if (r.meal === DAY_COMPLETING_MEAL) withDinner.add(r.date);
+  const mealsByDate = new Map<string, Set<string | null>>();
+  for (const { date, meal } of rows) {
+    const meals = mealsByDate.get(date);
+    if (meals) meals.add(meal);
+    else mealsByDate.set(date, new Set([meal]));
   }
   const out = new Set<string>();
-  for (const date of withEntries) {
+  for (const [date, meals] of mealsByDate) {
     const c = dayCompletion({
       hasEntries: true,
-      hasDinner: withDinner.has(date),
+      hasMainMeals: hasMainMeals(meals),
       closed: closedDates.has(date),
     });
     if (isCompleteDay(c)) out.add(date);
@@ -74,17 +80,17 @@ export function completeDates(
 
 /**
  * Même règle que `completeDates`, à partir d'une série déjà agrégée par jour
- * (historique : un jour = ses totaux + « dîner saisi »).
+ * (historique : un jour = ses totaux + « déjeuner et dîner saisis »).
  */
 export function completeDatesFromSeries(
-  series: ReadonlyArray<{ date: string; calories: number; hasDinner: boolean }>,
+  series: ReadonlyArray<{ date: string; calories: number; hasMainMeals: boolean }>,
   closedDates: ReadonlySet<string>,
 ): Set<string> {
   const out = new Set<string>();
   for (const d of series) {
     const c = dayCompletion({
       hasEntries: d.calories > 0,
-      hasDinner: d.hasDinner,
+      hasMainMeals: d.hasMainMeals,
       closed: closedDates.has(d.date),
     });
     if (isCompleteDay(c)) out.add(d.date);

@@ -21,6 +21,7 @@ const REPORT: WeeklyReport = {
   label: "Semaine 39 · 21 → 27 septembre",
   headline: "Ta meilleure semaine",
   sessions: 5,
+  others: null,
   plannedSessions: null,
   sets: 68,
   volumeKg: 18420,

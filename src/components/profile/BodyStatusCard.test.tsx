@@ -93,6 +93,15 @@ describe("BodyStatusCard — la porte unique de Corps, dans Profil", () => {
       expect(text()).toContain("78,4 kg · pesée il y a 5 jours");
     });
 
+    it("une pesée de plus de deux semaines : le poids et sa date, aucun progrès affiché", () => {
+      holder.measures.data = weights(["2026-09-10", 78.4]);
+      show();
+      expect(text()).toContain("78,4kg");
+      expect(text()).toContain("pèse-toi pour voir ta progression");
+      expect(text()).not.toContain("−4,2");
+      expect(bar()).toBeNull();
+    });
+
     it("jamais de projection : ni « dans la cible », ni durée restante, ni estimation", () => {
       show();
       expect(text()).not.toMatch(/cible|restantes|estim|conforme|avance/i);

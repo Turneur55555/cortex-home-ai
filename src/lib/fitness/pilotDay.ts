@@ -20,6 +20,7 @@ import {
   type SourceWorkout,
 } from "@/lib/fitness/doneSession";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
+import { sessionMarks, type SessionMark } from "@/lib/fitness/sessionMarks";
 import { indexExerciseHistory, pastPerformances } from "@/lib/fitness/startingSets";
 import { daysBetweenYMD, nextTrainingAfter } from "@/lib/fitness/todayCard";
 import {
@@ -36,7 +37,13 @@ export interface PilotTemplate {
   id: string;
   name: string;
   course_key: string | null;
-  exercises: { id: string; name: string; position: number; planned_sets: PerformedSet[] }[];
+  exercises: {
+    id: string;
+    name: string;
+    position: number;
+    exercise_reference_id?: string | null;
+    planned_sets: PerformedSet[];
+  }[];
   segments: { id: string; label: string; position: number }[];
 }
 
@@ -67,6 +74,8 @@ interface PilotDayView {
   /** Au-dessus des lignes quand elles sont celles d'un AUTRE jour (« Lundi, Dos + Avant-bras »). */
   preview: string | null;
   rows: PilotDayRow[];
+  /** Les marques à battre de la séance à venir (`sessionMarks.ts`), trois au plus. */
+  marks: SessionMark[];
   primary: PilotDayButton | null;
   secondary: PilotDayButton | null;
   /** Vrai seulement quand la séance est pour aujourd'hui : un repos n'appelle pas à s'entraîner. */
@@ -78,6 +87,7 @@ const EMPTY: PilotDayView = {
   detail: "",
   preview: null,
   rows: [],
+  marks: [],
   primary: null,
   secondary: null,
   isDue: false,
@@ -111,6 +121,19 @@ function templateRows(template: PilotTemplate): PilotDayRow[] {
   ]
     .sort((a, b) => a.at - b.at)
     .map(({ key, name, sets }) => ({ key, name, sets }));
+}
+
+function templateMarks(template: PilotTemplate, workouts: readonly SourceWorkout[]): SessionMark[] {
+  const exercises = [...template.exercises].sort((a, b) => a.position - b.position);
+  return sessionMarks(
+    exercises.map((e) => ({
+      key: e.id,
+      name: e.name,
+      exerciseReferenceId: e.exercise_reference_id,
+      sets: e.planned_sets,
+    })),
+    indexExerciseHistory(workouts),
+  );
 }
 
 /** « 22 séries, environ 1 h comme jeudi dernier » — la durée seulement si elle a été vécue. */
@@ -231,6 +254,7 @@ function trainingDay(
     title: template.name,
     detail: describeLoad(rows, template.name, workouts, today),
     rows,
+    marks: templateMarks(template, workouts),
     primary: {
       label: day.isToday ? "Commencer" : "La faire aujourd'hui",
       action: { type: "start", templateId: template.id },
@@ -254,6 +278,7 @@ function restDay(
   day: WeekDayView,
   week: readonly WeekDayView[],
   templates: readonly PilotTemplate[],
+  workouts: readonly SourceWorkout[],
 ): PilotDayView {
   const title = day.plan === null ? "Libre" : "Repos";
   const next = nextTrainingAfter(week, day.date);
@@ -270,6 +295,7 @@ function restDay(
     detail: `Prochaine séance ${when}${rows.length > 0 ? "" : `, ${name}`}`,
     preview: rows.length > 0 ? name : null,
     rows,
+    marks: rows.length > 0 && template ? templateMarks(template, workouts) : [],
     primary:
       template && rows.length > 0
         ? { label: "La faire aujourd'hui", action: { type: "start", templateId: template.id } }
@@ -313,6 +339,6 @@ export function describePilotDay(input: {
     };
   }
   return day.plan === null || day.plan.kind === "rest"
-    ? restDay(day, week, templates)
+    ? restDay(day, week, templates, workouts)
     : trainingDay(day, day.plan, template, workouts, today);
 }

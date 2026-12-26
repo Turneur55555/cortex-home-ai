@@ -3,7 +3,7 @@
 // IMPORTANT : tendances indicatives, PAS un diagnostic. Toujours HTTP 200. IA = GEMINI_API_KEY (API Google directe).
 //
 // Révision du 01/12/2026 (calcul pur dans analysis.ts) :
-//   - seules les journées COMPLÈTES comptent (bouclée ou dîner saisi, INVARIANTS §6.1) ;
+//   - seules les journées COMPLÈTES comptent (bouclée, ou déjeuner et dîner saisis, INVARIANTS §6.1) ;
 //     avant, l'apport était divisé par tous les jours de la période → « carences » fictives ;
 //   - le catalogue `foods` (5 824 lignes) est lu EN ENTIER, page par page, complétude
 //     prouvée par `count: exact` ; avant, une seule requête tronquée en silence à
@@ -372,7 +372,7 @@ serve(
 
     let aiSummary: string | null = null;
     if (summary.completeDays > 0) {
-      const prompt = `Tu es un assistant nutrition prudent et honnête (FR). Données : ${summary.completeDays} journée(s) COMPLÈTE(S) sur ${days} jours (les journées sans dîner saisi ni clôture sont exclues, ce ne sont pas des journées « à zéro »), couverture ${coveragePct}%, dont ${aiEstimatedCount} aliment(s) estimé(s) par IA.\nApports moyens par journée complète vs recommandés :\n${summary.nutrients.map((n) => `- ${n.label}: ${n.intake} ${n.unit} (${n.pct}%, ${n.status})`).join("\n")}\nCompléments dosés: ${supplementsConsidered.map((s) => `${s.name} ${s.daily}${s.unit}`).join(", ") || "aucun"}. Compléments à dose inconnue (ne conclus JAMAIS à un manque pour ces nutriments): ${supplementsUnquantified.map((s) => `${s.name} (${s.nutrient})`).join(", ") || "aucun"}.\nConsignes: parle de TENDANCES/SIGNAUX (jamais de diagnostic); si peu de journées complètes ou couverture faible, dis-le; 3-5 phrases; propose 1-2 aliments pour les signaux bas; rappelle qu'une carence se confirme par prise de sang.`;
+      const prompt = `Tu es un assistant nutrition prudent et honnête (FR). Données : ${summary.completeDays} journée(s) COMPLÈTE(S) sur ${days} jours (les journées sans déjeuner ou sans dîner, non bouclées, sont exclues, ce ne sont pas des journées « à zéro »), couverture ${coveragePct}%, dont ${aiEstimatedCount} aliment(s) estimé(s) par IA.\nApports moyens par journée complète vs recommandés :\n${summary.nutrients.map((n) => `- ${n.label}: ${n.intake} ${n.unit} (${n.pct}%, ${n.status})`).join("\n")}\nCompléments dosés: ${supplementsConsidered.map((s) => `${s.name} ${s.daily}${s.unit}`).join(", ") || "aucun"}. Compléments à dose inconnue (ne conclus JAMAIS à un manque pour ces nutriments): ${supplementsUnquantified.map((s) => `${s.name} (${s.nutrient})`).join(", ") || "aucun"}.\nConsignes: parle de TENDANCES/SIGNAUX (jamais de diagnostic); si peu de journées complètes ou couverture faible, dis-le; 3-5 phrases; propose 1-2 aliments pour les signaux bas; rappelle qu'une carence se confirme par prise de sang.`;
       // Sans l'IA, l'analyse chiffrée reste entière.
       const answer = await askGemini({
         messages: [{ role: "user", content: prompt }],
@@ -396,7 +396,7 @@ serve(
       supplements_unquantified: supplementsUnquantified,
       ai_summary: aiSummary,
       disclaimer:
-        "Analyse indicative basée sur tes journées complètes (dîner saisi ou journée bouclée) et tes compléments — certains aliments sont estimés par IA. Ce n'est pas un diagnostic : une carence se confirme par une prise de sang.",
+        "Analyse indicative basée sur tes journées complètes (déjeuner et dîner saisis, ou journée bouclée) et tes compléments — certains aliments sont estimés par IA. Ce n'est pas un diagnostic : une carence se confirme par une prise de sang.",
     };
   },
 );

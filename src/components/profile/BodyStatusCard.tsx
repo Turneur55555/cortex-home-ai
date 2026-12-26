@@ -5,8 +5,11 @@ import { useLocalToday } from "@/hooks/useLocalToday";
 import { usePhysicalGoal } from "@/hooks/usePhysicalGoal";
 import { detectPlateau, findLatestValue, findPreviousValue } from "@/lib/fitness/body";
 import { formatSignedKg, formatWeightKg, summarizeGoal } from "@/lib/fitness/physicalGoalSummary";
-import { relativeDaysLabel } from "@/lib/fitness/todayCard";
+import { daysBetweenYMD, relativeDaysLabel } from "@/lib/fitness/todayCard";
 import { Skeleton } from "@/components/ui/skeleton";
+
+/** Au-delà, un écart de poids n'est plus une progression en cours. */
+const STALE_WEIGHT_DAYS = 14;
 
 /**
  * L'entrée de Corps dans Profil — la porte unique (E19 : Corps reste rangé dans Profil, aucun onglet
@@ -54,6 +57,10 @@ export function BodyStatusCard() {
       })
     : null;
 
+  // Une pesée ancienne ne dit rien d'aujourd'hui : « −0,5 kg » s'affichait 50 jours après la dernière
+  // pesée, comme un progrès en cours. Passé ce délai, on montre le poids et sa date, rien d'autre.
+  const isStale = latestDate !== undefined && daysBetweenYMD(latestDate, today) > STALE_WEIGHT_DAYS;
+
   const weighedLine = latestDate
     ? `pesée ${relativeDaysLabel(latestDate, today)}${plateau ? " · plateau détecté" : ""}`
     : "Aucune mesure récente";
@@ -79,6 +86,16 @@ export function BodyStatusCard() {
             </p>
             {isError ? (
               <p className="mt-1.5 text-xs text-muted-foreground">Voir mes mesures</p>
+            ) : isStale && latestWeight != null ? (
+              <>
+                <p className="mt-1.5 text-[28px] font-extrabold leading-none tracking-tight tabular-nums">
+                  {formatWeightKg(latestWeight)}
+                  <span className="ml-1.5 text-xs font-bold text-primary">kg</span>
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Pesée {relativeDaysLabel(latestDate!, today)} : pèse-toi pour voir ta progression
+                </p>
+              </>
             ) : (
               <>
                 <div className="mt-1.5 flex items-baseline gap-1.5">

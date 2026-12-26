@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   Check,
+  ExternalLink,
   FileImage,
   Files,
   FileText,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
   useDocuments,
+  useDocumentUrl,
   useDeposeDocument,
   useDeleteDocument,
   MODULE_LABELS,
@@ -417,6 +419,7 @@ function DocCard({ doc, onDelete }: { doc: Tables<"documents">; onDelete: () => 
   const [open, setOpen] = useState(false);
   const detected = doc.module as DocModule;
   const isImageDoc = isImageName(doc.storage_path);
+  const file = useDocumentUrl(doc.storage_path);
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-3.5">
@@ -465,7 +468,21 @@ function DocCard({ doc, onDelete }: { doc: Tables<"documents">; onDelete: () => 
       )}
 
       <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-2">
+          {file.data ? (
+            <a
+              href={file.data}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-md px-3 text-sm font-medium text-primary hover:bg-primary/10"
+            >
+              <ExternalLink className="h-4 w-4" /> Ouvrir
+            </a>
+          ) : (
+            <span className="px-3 text-xs text-muted-foreground">
+              {file.isLoading ? "Préparation…" : "Fichier introuvable"}
+            </span>
+          )}
           <Button
             type="button"
             size="sm"

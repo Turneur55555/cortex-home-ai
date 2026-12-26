@@ -1,17 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { format, subDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
-import { DAY_COMPLETING_MEAL, type DayTotals } from "@/lib/nutrition/dayCompletion";
+import { groupBy } from "@/lib/groupBy";
+import { hasMainMeals, type DayTotals } from "@/lib/nutrition/dayCompletion";
 
 // Historique nutritionnel agrégé par jour (pour tendances & moyennes).
 // Les moyennes ne comptent que les journées COMPLÈTES : voir
 // `lib/nutrition/dayCompletion.ts::averageOverCompleteDays`.
 type DayNutrition = DayTotals & {
-  /** Au moins un aliment saisi au dîner ce jour-là (journée complète d'office). */
-  hasDinner: boolean;
+  /** Déjeuner et dîner saisis ce jour-là (journée complète d'office). */
+  hasMainMeals: boolean;
 };
 
-const ZERO = { calories: 0, proteins: 0, carbs: 0, fats: 0, hasDinner: false };
+const ZERO = { calories: 0, proteins: 0, carbs: 0, fats: 0, hasMainMeals: false };
 
 /**
  * Renvoie une série continue des `days` derniers jours calendaires
@@ -31,14 +32,18 @@ export function useNutritionHistory(days = 30) {
       if (error) throw error;
 
       const map = new Map<string, DayNutrition>();
+      const meals = groupBy(data, (row) => row.date);
       for (const row of data) {
         const day = map.get(row.date) ?? { date: row.date, ...ZERO };
         day.calories += row.calories ?? 0;
         day.proteins += row.proteins ?? 0;
         day.carbs += row.carbs ?? 0;
         day.fats += row.fats ?? 0;
-        if (row.meal === DAY_COMPLETING_MEAL) day.hasDinner = true;
         map.set(row.date, day);
+      }
+
+      for (const [date, day] of map) {
+        day.hasMainMeals = hasMainMeals(new Set(meals.get(date)!.map((row) => row.meal)));
       }
 
       return Array.from({ length: days }, (_, i) => {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BackLink } from "@/components/shared/BackLink";
-import { Check, Loader2, Pencil, Pill, Plus, Trash2 } from "lucide-react";
+import { Check, Loader2, Pause, Pencil, Pill, Play, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
@@ -36,6 +36,7 @@ function SupplementsPage() {
   const { data: allList, isLoading: loadingAll } = useAllSupplements();
   const toggle = useToggleSupplementLog(today);
   const del = useDeleteSupplement();
+  const update = useUpdateSupplement();
 
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<Supplement | null>(null);
@@ -150,18 +151,33 @@ function SupplementsPage() {
                 key={s.id}
                 className="flex items-center gap-2 rounded-xl border border-border bg-card p-3"
               >
-                <div className="min-w-0 flex-1">
+                <div className={`min-w-0 flex-1 ${s.is_active ? "" : "opacity-55"}`}>
                   <p className="truncate text-sm font-medium">{s.name}</p>
-                  {(s.dosage || s.unit) && (
+                  {(s.dosage || s.unit || !s.is_active) && (
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {[s.dosage, s.unit].filter(Boolean).join(" ")}
+                      {[
+                        s.is_active ? null : "En pause",
+                        [s.dosage, s.unit].filter(Boolean).join(" "),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                   )}
                 </div>
                 <button
                   type="button"
+                  disabled={update.isPending}
+                  onClick={() => update.mutate({ id: s.id, patch: { is_active: !s.is_active } })}
+                  className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+                  aria-label={`${s.is_active ? "Mettre en pause" : "Reprendre"} ${s.name}`}
+                >
+                  {s.is_active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                  {s.is_active ? "Pause" : "Reprendre"}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setEditing(s)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                   aria-label="Modifier"
                 >
                   <Pencil className="h-4 w-4" />
@@ -169,7 +185,7 @@ function SupplementsPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmDel(s)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   aria-label="Supprimer"
                 >
                   <Trash2 className="h-4 w-4" />

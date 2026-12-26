@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DAY_COMPLETING_MEAL } from "./dayCompletion";
 import { MEAL_SLUGS } from "./meals";
 import { shouldOfferQuickAi } from "./quickAiOffer";
 
 const today = "2026-12-01";
-const dinner = DAY_COMPLETING_MEAL;
+const dinner = "diner";
 
 describe("shouldOfferQuickAi — le dîner en un geste", () => {
   it("le dîner du jour, à partir de 18 h seulement", () => {

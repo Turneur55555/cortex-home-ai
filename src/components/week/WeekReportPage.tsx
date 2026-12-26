@@ -8,6 +8,7 @@ import {
   describeMinutes,
   isWeekStart,
   weekRangeLabel,
+  weekYear,
   type WeeklyReport,
 } from "@/lib/fitness/weeklyReport";
 
@@ -172,7 +173,7 @@ export function WeekReportPage({ weekStart }: { weekStart: string }) {
         <article className="flex flex-col gap-4" data-week={report.weekStart}>
           <header className="text-center">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
-              {report.label}
+              {report.label} {weekYear(report.weekStart)}
             </p>
             <h1 className="mt-2 font-serif text-[30px] font-semibold italic leading-[1.1] tracking-wide">
               {report.headline}
@@ -185,6 +186,11 @@ export function WeekReportPage({ weekStart }: { weekStart: string }) {
               {report.plannedSessions !== null && (
                 <small className="ml-1 text-[12px] font-semibold text-muted-foreground">
                   / {report.plannedSessions} prévues
+                </small>
+              )}
+              {report.others && (
+                <small className="ml-1.5 text-[12px] font-semibold text-muted-foreground">
+                  + {report.others}
                 </small>
               )}
             </Tile>

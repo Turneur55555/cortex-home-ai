@@ -19,6 +19,23 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — Marques à battre, et les dix défauts de la deuxième analyse
+Demande de Nathan : construire la première proposition et corriger tout ce que l'analyse signalait.
+- **Marques à battre** (INVARIANTS §2.6, `lib/fitness/sessionMarks.ts`) : carte avant la séance (`MarksCard`),
+  question « Tes marques, passées ? » dans « Déjà faite ? ». Pendant la séance, le Pilote le disait déjà.
+- **Légendes** : une série compte une fois, dans la famille de son muscle principal (`legendFamilyOf`), avec le
+  calcul de tonnage de Progrès. Motifs corrigés : deadlift roumain, reverse butterfly, rotations d'épaule.
+- **Progrès** : le conseil suit l'exercice le plus bloqué (`stalled`), plus la séance recopiée à l'identique.
+- **Tes semaines** : cours nommés et comptés dans le temps, rangées par année, année sur le bilan.
+- **Nutrition** (INVARIANTS §6.1) : une journée est complète avec déjeuner ET dîner, client et serveur.
+- **Compléments** : Pause / Reprendre (`is_active`). **Profil** : une pesée de plus de 14 jours n'affiche plus de
+  progrès. **Documents** : « Ouvrir » le fichier d'origine (lien signé une heure).
+- **Pages d'erreur** en français. **Dépendances** : `html2canvas` et `jspdf` retirés, TanStack Start 1.168.61 et
+  Vite 7.3.8, 7 alertes critiques → 0. `@tanstack/react-router` est épinglé à la version exacte que demande
+  `react-start` : un cran d'écart installe deux routeurs. Restent 9 alertes hautes (outils de build, Nitro, zod 4).
+- **Widget iPhone** : la fonction réessaie quand le jeton est en avance sur l'horloge de la base. Son code n'est PAS
+  dans ce dépôt : il est public, et l'adresse suffit à la lire.
+
 ## 2026-12-25 — Exercices perso, valeurs pour 100 g, trois pages retirées
 - **Exercices perso** : depuis le 29/08, chaque exercice inconnu tentait d'entrer dans le catalogue commun,
   refus silencieux de la base. Il va maintenant dans `user_exercise_reference`, avec son groupe déduit du nom

@@ -7,7 +7,9 @@
 // Le dîner change tous les soirs : aucune habitude ne le devine, la photo et
 // la voix sont son vrai chemin. On les met donc à un appui, là où on regarde.
 
-import { DAY_COMPLETING_MEAL } from "./dayCompletion";
+import type { MealSlug } from "./meals";
+
+const DINNER: MealSlug = "diner";
 
 /** À partir de cette heure, le dîner du jour se saisit plutôt en photo. */
 const QUICK_AI_EVENING_HOUR = 18;
@@ -25,7 +27,7 @@ export function shouldOfferQuickAi(input: {
   today: string;
   hour: number;
 }): boolean {
-  if (input.meal !== DAY_COMPLETING_MEAL) return false;
+  if (input.meal !== DINNER) return false;
   if (input.date > input.today) return false;
   if (input.date < input.today) return true;
   return input.hour >= QUICK_AI_EVENING_HOUR;

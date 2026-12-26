@@ -45,7 +45,7 @@ vi.mock("@/hooks/useWeekPlanView", () => ({ useWeekPlanView: () => h.view }));
 vi.mock("@/hooks/useWorkoutTemplates", () => ({
   useWorkoutTemplates: () => ({ data: [BACK, LAGREE] }),
 }));
-vi.mock("@/hooks/use-fitness", () => ({ useWorkouts: () => ({ data: h.workouts }) }));
+vi.mock("@/hooks/use-fitness", () => ({ useTrainingHistory: () => ({ data: h.workouts }) }));
 vi.mock("@/hooks/useBodyTracking", () => ({ useBodyweightKg: () => 73 }));
 vi.mock("@/hooks/useLaunchTemplate", () => ({
   useLaunchTemplate: () => ({ launch: h.launch, isPending: false }),

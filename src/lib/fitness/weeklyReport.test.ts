@@ -249,6 +249,19 @@ describe("buildWeeklyReport — les chiffres", () => {
     });
   });
 
+  it("les cours de la semaine sont nommés et comptent dans le temps, pas dans les séances", () => {
+    const course = (date: string, name = "Lagree") =>
+      session(date, [], { discipline: "guided", name, duration_minutes: 50, exercises: [] });
+    const muscu = withVolume(day(1, 0), 500, { duration_minutes: 60 });
+    const r = report(monday(1), [muscu, course(day(1, 0)), course(day(1, 4))])!;
+    expect(r).toMatchObject({ sessions: 1, others: "2 Lagree", minutes: 160 });
+    expect(report(monday(1), [muscu, course(day(1, 1)), course(day(1, 2), "Course")])!.others).toBe(
+      "2 autres",
+    );
+    // Un cours seul ne fait pas un bilan de musculation.
+    expect(report(monday(1), [course(day(1, 1))])).toBeNull();
+  });
+
   it("une séance en dehors de la semaine (la veille, le lendemain) n'est pas comptée", () => {
     const r = report(monday(1), [
       withVolume(day(2, 6), 9999), // dimanche d'avant
@@ -509,6 +522,7 @@ describe("listWeeklyReports — les semaines passées", () => {
       weekStart: monday(1),
       label: "Semaine 39 · 21 → 27 septembre",
       sessions: 2,
+      others: null,
       volumeKg: 550 + 1000,
       recordCount: 1,
     });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { AppSheet } from "@/components/profile/AppSheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLogDoneWorkout, useWorkouts } from "@/hooks/use-fitness";
+import { useLogDoneWorkout, useTrainingHistory } from "@/hooks/use-fitness";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useWorkoutTemplates } from "@/hooks/useWorkoutTemplates";
 import { formatKg, longDayLabel, relativeDaysLabel } from "@/lib/fitness/todayCard";
@@ -13,12 +13,16 @@ import {
   describeDoneExercise,
   describeDoneSessionError,
   parseDoneDuration,
+  readDoneSet,
   validateDoneSession,
   type DoneExerciseDraft,
   type DoneSessionDraft,
   type DoneSessionPayload,
   type DoneSessionTarget,
 } from "@/lib/fitness/doneSession";
+import { formatWeight } from "@/lib/fitness/pilot";
+import { sessionMarks, type SessionMark } from "@/lib/fitness/sessionMarks";
+import { indexExerciseHistory } from "@/lib/fitness/startingSets";
 import { cn } from "@/lib/utils";
 
 export interface LoggedDoneSession {
@@ -47,7 +51,7 @@ export function DoneSessionSheet({
   onClose: () => void;
   onLogged: (logged: LoggedDoneSession) => void;
 }) {
-  const workoutsQuery = useWorkouts();
+  const workoutsQuery = useTrainingHistory();
   const templatesQuery = useWorkoutTemplates();
   const today = useLocalToday();
   const logDone = useLogDoneWorkout();
@@ -56,6 +60,7 @@ export function DoneSessionSheet({
   const [draft, setDraft] = useState<DoneSessionDraft | null>(null);
   const [duration, setDuration] = useState("");
   const [initialized, setInitialized] = useState(false);
+  const [marks, setMarks] = useState<SessionMark[]>([]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +78,17 @@ export function DoneSessionSheet({
       target.templateId !== null
         ? ((templatesQuery.data ?? []).find((t) => t.id === target.templateId) ?? null)
         : null;
-    setDraft(buildDoneSessionDraft({ target, workouts: workoutsQuery.data ?? [], template }));
+    const workouts = workoutsQuery.data ?? [];
+    const built = buildDoneSessionDraft({ target, workouts, template });
+    setDraft(built);
+    // Seulement les séances d'avant : on peut noter après coup un jour passé.
+    const before = workouts.filter((w) => w.date < target.date);
+    setMarks(
+      sessionMarks(
+        (built?.exercises ?? []).map((e) => ({ ...e, sets: e.sets.map(readDoneSet) })),
+        indexExerciseHistory(before),
+      ),
+    );
     if (suggestion) setDuration(String(suggestion.minutes));
     setInitialized(true);
   }, [ready, initialized, target, templatesQuery.data, workoutsQuery.data, suggestion]);
@@ -137,6 +152,22 @@ export function DoneSessionSheet({
               ? `Comme ta séance du ${longDayLabel(draft.source.date).toLocaleLowerCase("fr-FR")} — corrige seulement ce qui a changé.`
               : "Avec tes dernières charges — corrige seulement ce qui a changé."}
           </p>
+
+          <MarksQuestion
+            marks={marks}
+            exercises={draft.exercises}
+            onAnswer={(mark, passed) =>
+              updateExercise(mark.key, (e) => ({
+                ...e,
+                included: true,
+                sets: e.sets.map((set, i) =>
+                  i === mark.setIndex
+                    ? { ...set, reps: String(passed ? mark.toReps : mark.fromReps) }
+                    : set,
+                ),
+              }))
+            }
+          />
 
           <ul className="mt-4 space-y-2">
             {draft.exercises.map((exercise) => (
@@ -230,6 +261,69 @@ export function DoneSessionSheet({
         </div>
       )}
     </AppSheet>
+  );
+}
+
+/**
+ * « As-tu passé tes marques ? » La réponse écrit la série, rien d'autre : sans réponse, la séance
+ * garde les répétitions de la dernière fois. L'app ne suppose jamais une marque passée.
+ */
+function MarksQuestion({
+  marks,
+  exercises,
+  onAnswer,
+}: {
+  marks: readonly SessionMark[];
+  exercises: readonly DoneExerciseDraft[];
+  onAnswer: (mark: SessionMark, passed: boolean) => void;
+}) {
+  const asked = marks.filter((mark) =>
+    exercises.some((e) => e.key === mark.key && e.included && e.sets[mark.setIndex]),
+  );
+  if (asked.length === 0) return null;
+  return (
+    <section
+      aria-label="Tes marques"
+      className="mt-4 rounded-[22px] border border-primary-bright/45 bg-[#17130a] px-4 pb-1.5 pt-4"
+    >
+      <h4 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary-bright">
+        Tes marques, passées ?
+      </h4>
+      {asked.map((mark) => {
+        const set = exercises.find((e) => e.key === mark.key)!.sets[mark.setIndex];
+        const passed = (readDoneSet(set).reps ?? 0) >= mark.toReps;
+        return (
+          <div key={mark.key} className="border-t border-white/10 py-3">
+            <p className="text-[14px] font-bold leading-tight">{mark.name}</p>
+            <p className="mt-0.5 text-[13px] text-[#c9c9d4]">
+              {mark.toReps} répétitions{" "}
+              {(mark.weight ?? 0) > 0 ? `à ${formatWeight(mark.weight!)} kg` : "au poids du corps"}
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              {[true, false].map((answer) => (
+                <button
+                  key={String(answer)}
+                  type="button"
+                  aria-pressed={passed === answer}
+                  aria-label={`${mark.name} : ${answer ? "passée" : "pas encore"}`}
+                  onClick={() => onAnswer(mark, answer)}
+                  className={cn(
+                    "min-h-[44px] flex-1 rounded-2xl text-[14px] font-bold active:scale-95",
+                    passed === answer
+                      ? answer
+                        ? "bg-primary-bright text-background"
+                        : "bg-white/20 text-foreground"
+                      : "bg-white/[0.06] text-[#c9c9d4]",
+                  )}
+                >
+                  {answer ? "Passée" : "Pas encore"}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

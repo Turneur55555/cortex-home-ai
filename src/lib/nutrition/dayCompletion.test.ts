@@ -6,7 +6,7 @@ import {
   completeDates,
   completeDatesFromSeries,
   dayCompletion,
-  DAY_COMPLETING_MEAL,
+  DAY_COMPLETING_MEALS,
   isCompleteDay,
   shouldWarnBeforeCopying,
   type DayTotals,
@@ -14,52 +14,52 @@ import {
 
 describe("dayCompletion", () => {
   it("aucun aliment → empty, même bouclée (une journée vide n'est jamais « 0 kcal »)", () => {
-    expect(dayCompletion({ hasEntries: false, hasDinner: false, closed: true })).toBe("empty");
+    expect(dayCompletion({ hasEntries: false, hasMainMeals: false, closed: true })).toBe("empty");
   });
 
   it("bouclée → closed, avec ou sans dîner", () => {
-    expect(dayCompletion({ hasEntries: true, hasDinner: false, closed: true })).toBe("closed");
-    expect(dayCompletion({ hasEntries: true, hasDinner: true, closed: true })).toBe("closed");
+    expect(dayCompletion({ hasEntries: true, hasMainMeals: false, closed: true })).toBe("closed");
+    expect(dayCompletion({ hasEntries: true, hasMainMeals: true, closed: true })).toBe("closed");
   });
 
-  it("dîner saisi sans clôture → dinner (complète)", () => {
-    expect(dayCompletion({ hasEntries: true, hasDinner: true, closed: false })).toBe("dinner");
+  it("déjeuner et dîner saisis sans clôture → meals (complète)", () => {
+    expect(dayCompletion({ hasEntries: true, hasMainMeals: true, closed: false })).toBe("meals");
   });
 
   it("entamée, ni dîner ni clôture → open (exclue des moyennes)", () => {
-    expect(dayCompletion({ hasEntries: true, hasDinner: false, closed: false })).toBe("open");
+    expect(dayCompletion({ hasEntries: true, hasMainMeals: false, closed: false })).toBe("open");
   });
 
   it("seules closed et dinner sont complètes", () => {
     expect(isCompleteDay("closed")).toBe(true);
-    expect(isCompleteDay("dinner")).toBe(true);
+    expect(isCompleteDay("meals")).toBe(true);
     expect(isCompleteDay("open")).toBe(false);
     expect(isCompleteDay("empty")).toBe(false);
   });
 
-  it("le repas qui complète une journée est le dîner", () => {
-    expect(DAY_COMPLETING_MEAL).toBe("diner");
+  it("les repas qui complètent une journée sont le déjeuner et le dîner", () => {
+    expect(DAY_COMPLETING_MEALS).toEqual(["dejeuner", "diner"]);
   });
 
   it("on ne prévient avant de copier QUE pour une journée entamée et incomplète", () => {
     expect(shouldWarnBeforeCopying("open")).toBe(true);
     expect(shouldWarnBeforeCopying("closed")).toBe(false);
-    expect(shouldWarnBeforeCopying("dinner")).toBe(false);
+    expect(shouldWarnBeforeCopying("meals")).toBe(false);
     expect(shouldWarnBeforeCopying("empty")).toBe(false);
   });
 });
 
 describe("completeDates", () => {
-  // Un seul slug « ordinaire » suffit : seule la présence du dîner compte.
+  // Il faut les deux : le 28 n'a que le déjeuner, le 27 que le dîner.
   const rows = [
-    { date: "2026-10-28", meal: "dejeuner" },
+    { date: "2026-10-27", meal: "diner" },
     { date: "2026-10-28", meal: "dejeuner" },
     { date: "2026-10-29", meal: "dejeuner" },
-    { date: "2026-10-29", meal: DAY_COMPLETING_MEAL },
+    { date: "2026-10-29", meal: "diner" },
     { date: "2026-10-30", meal: "dejeuner" },
   ];
 
-  it("dîner saisi OU journée bouclée ; une journée entamée sans les deux est exclue", () => {
+  it("déjeuner et dîner saisis, OU journée bouclée ; une journée entamée sans les deux est exclue", () => {
     const closed = new Set(["2026-10-30"]);
     expect([...completeDates(rows, closed)].sort()).toEqual(["2026-10-29", "2026-10-30"]);
   });
@@ -70,10 +70,10 @@ describe("completeDates", () => {
 
   it("completeDatesFromSeries applique exactement la même règle sur une série agrégée", () => {
     const series = [
-      { date: "2026-10-28", calories: 900, hasDinner: false },
-      { date: "2026-10-29", calories: 1750, hasDinner: true },
-      { date: "2026-10-30", calories: 700, hasDinner: false },
-      { date: "2026-10-31", calories: 0, hasDinner: false },
+      { date: "2026-10-28", calories: 900, hasMainMeals: false },
+      { date: "2026-10-29", calories: 1750, hasMainMeals: true },
+      { date: "2026-10-30", calories: 700, hasMainMeals: false },
+      { date: "2026-10-31", calories: 0, hasMainMeals: false },
     ];
     const closed = new Set(["2026-10-30", "2026-10-31"]);
     expect([...completeDatesFromSeries(series, closed)].sort()).toEqual([

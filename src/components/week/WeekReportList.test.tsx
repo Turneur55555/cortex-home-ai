@@ -35,6 +35,7 @@ const week = (over: Partial<WeeklyReportSummary> = {}): WeeklyReportSummary => (
   weekStart: "2026-09-21",
   label: "Semaine 39 · 21 → 27 septembre",
   sessions: 5,
+  others: null,
   volumeKg: 18420,
   recordCount: 3,
   ...over,
@@ -93,6 +94,20 @@ describe("WeekReportList", () => {
     // Une semaine sans charge ni record ne fabrique ni « 0 kg » ni « 0 record ».
     expect(items[1].textContent).toContain("1 séance");
     expect(items[1].textContent).not.toMatch(/kg|record/);
+  });
+
+  it("les cours sont dits à côté des séances", () => {
+    show([week({ others: "2 Lagree" })]);
+    expect(container.textContent).toContain("5 séances + 2 Lagree · ");
+  });
+
+  it("rangées par année ; seule la plus récente est dépliée", () => {
+    show([week(), week({ weekStart: "2025-09-22" }), week({ weekStart: "2025-09-15" })]);
+    const years = Array.from(container.querySelectorAll("button"));
+    expect(years.map((b) => b.textContent)).toEqual(["20261 semaine", "20252 semaines"]);
+    expect(container.querySelectorAll("li")).toHaveLength(1);
+    act(() => years[1].click());
+    expect(container.querySelectorAll("li")).toHaveLength(3);
   });
 
   it("singulier : 1 séance, 1 record", () => {

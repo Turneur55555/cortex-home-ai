@@ -38,6 +38,9 @@ export const MUSCLE_META: Record<MuscleId, { label: string; recoveryHours: numbe
 // en `RegExp` directement (littéral `/développé/i`) — un accent littéral ne
 // matchera plus jamais rien une fois comparé à une chaîne désaccentuée.
 const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
+  // L'élan arrière des épaules (« reverse butterfly ») n'est pas un écarté de pectoraux.
+  { pattern: "reverse.?(butterfly|fly)", muscles: ["epaules", "trapeze"] },
+
   // Pectoraux
   {
     pattern: "bench press|développé.?couché|pompes?|push.?up|dips?.*pec|écarté|butterfly|chest",
@@ -52,26 +55,31 @@ const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
     muscles: ["dos", "biceps"],
   },
   { pattern: "pull.?over", muscles: ["dos"] },
+  // Jambes tendues : l'arrière des cuisses mène, le dos stabilise.
+  {
+    pattern: "romanian|roumain|\\brdl\\b|jambes?.?tendues?",
+    muscles: ["ischio", "fessiers", "lombaires"],
+  },
   { pattern: "deadlift|soulevé.?de.?terre", muscles: ["dos", "lombaires", "fessiers", "ischio"] },
 
   // Épaules
   {
-    pattern: "développé.?militaire|overhead.?press|shoulder.?press|press.?épaule",
+    pattern: "développé.?militaire|overhead.?press|shoulder.?press|push.?press|press.?épaule",
     muscles: ["epaules", "triceps"],
   },
   { pattern: "élévation.?latérale|lateral.?raise", muscles: ["epaules"] },
   { pattern: "élévation.?frontale|front.?raise", muscles: ["epaules"] },
-  { pattern: "oiseau|face.?pull|rear.?delt|reverse.?fly", muscles: ["epaules", "trapeze"] },
+  { pattern: "oiseau|face.?pull|rear.?delt|y.?raise", muscles: ["epaules", "trapeze"] },
   { pattern: "shrug|haussement", muscles: ["trapeze"] },
   // Avant « rotation » (obliques) : la coiffe des rotateurs n'est pas un exercice d'abdominaux.
-  { pattern: "rotation.*épaule", muscles: ["epaules"] },
+  { pattern: "rotation.*épaule|rotation.?(interne|externe)", muscles: ["epaules"] },
 
   // Bras — les curls qui ne sont pas des biceps d'abord : la première règle qui répond l'emporte.
   { pattern: "wrist|poignet|avant.?bras|forearm", muscles: ["avant-bras"] },
   { pattern: "leg.?curl", muscles: ["ischio"] },
   { pattern: "curl|bicep|boucle", muscles: ["biceps", "avant-bras"] },
   {
-    pattern: "extension.?triceps?|push.?down|skull.?crush|kick.?back|dips?",
+    pattern: "extension.*triceps?|push.?down|skull.?crush|kick.?back|dips?",
     muscles: ["triceps"],
   },
 
@@ -107,7 +115,7 @@ const COMPILED_RULES: Array<{ regex: RegExp; muscles: MuscleId[] }> = EXERCISE_T
 );
 
 export function exerciseToMuscles(exerciseName: string): MuscleId[] {
-  const name = stripDiacritics(exerciseName.toLowerCase());
+  const name = stripDiacritics(exerciseName.toLowerCase()).replace(/\s+/g, " ");
 
   for (const rule of COMPILED_RULES) {
     if (rule.regex.test(name)) return rule.muscles;

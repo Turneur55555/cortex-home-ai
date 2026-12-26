@@ -583,8 +583,8 @@ export interface PlayerCardModel {
   weakest: PlayerGroup | null;
   /** Séances retenues depuis le départ de la carte (musculation et cours). */
   sessionsCount: number;
-  /** Une séance recopiée au moins 3 fois de suite, et la marque à viser pour en sortir. */
-  repeated: { name: string; count: number; exerciseName: string; target: BestSet } | null;
+  /** L'exercice encore pratiqué bloqué depuis le plus de séances (3 au moins), et la marque à viser. */
+  stalled: { exerciseName: string; count: number; best: BestSet; target: BestSet } | null;
   /** Plus longue stagnation de la note globale (≥ 6 semaines, gain ≤ 1,5). */
   plateau: { from: string; to: string; gain: number } | null;
 }
@@ -723,10 +723,7 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
     );
   }
   // Séances recopiées : la plus longue série en cours de séances identiques du même nom.
-  const streaks = new Map<
-    string,
-    { name: string; count: number; last: string; sig: string; exercises: SessionExercise[] }
-  >();
+  const streaks = new Map<string, { name: string; count: number; last: string; sig: string }>();
   for (const s of sessions) {
     if (!s.muscu || s.exercises.length === 0) continue;
     const k = normalize(s.workout.name ?? "");
@@ -740,15 +737,12 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
         count: 1,
         last: s.workout.date,
         sig,
-        exercises: s.exercises,
       });
     streaks.get(k)!.last = s.workout.date;
   }
   const worst = [...streaks.values()]
     .filter((x) => x.count >= 3)
     .sort((a, b) => b.count - a.count)[0];
-  // La marque à battre : le premier exercice de cette séance qui a une charge.
-  const lever = worst?.exercises.find((e) => e.best && e.best.weight !== null);
   if (worst) {
     report.push({
       tone: "warn",
@@ -781,15 +775,7 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
   return {
     stats,
     sessionsCount: sessions.filter((x) => x.workout.date >= (sim.startDate ?? "9999")).length,
-    repeated:
-      worst && lever?.best
-        ? {
-            name: worst.name,
-            count: worst.count,
-            exerciseName: lever.name,
-            target: nextTarget(lever.best),
-          }
-        : null,
+    stalled: mostStalled(sessions, day28),
     plateau: longestPlateau(history),
     overall: overallOf(PLAYER_GROUPS.map((g) => stats[g].value)),
     overall30: overallOf(PLAYER_GROUPS.map((g) => stats[g].value30)),
@@ -801,6 +787,34 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
     strongest,
     weakest,
   };
+}
+
+/**
+ * L'exercice chargé bloqué depuis le plus de séances, parmi ceux encore pratiqués. Exercice par
+ * exercice, pas séance par séance : une seule série en moins rendait la séance « différente » et
+ * cachait 16 séances de tirage vertical à 70 kg × 10. À égalité, le plus lourd.
+ */
+function mostStalled(sessions: readonly Session[], since: string): PlayerCardModel["stalled"] {
+  const runs = new Map<string, { name: string; count: number; best: BestSet; last: string }>();
+  for (const { exercises, workout } of sessions) {
+    for (const { key, name, best } of exercises) {
+      if (!best || best.weight === null) continue;
+      const run = runs.get(key);
+      const same = run && run.best.weight === best.weight && run.best.reps === best.reps;
+      runs.set(key, { name, best, last: workout.date, count: same ? run.count + 1 : 1 });
+    }
+  }
+  const [worst] = [...runs.values()]
+    .filter((run) => run.count >= 3 && run.last >= since)
+    .sort((a, b) => b.count - a.count || b.best.points - a.best.points);
+  return worst
+    ? {
+        exerciseName: worst.name,
+        count: worst.count,
+        best: worst.best,
+        target: nextTarget(worst.best),
+      }
+    : null;
 }
 
 /** La plus longue fenêtre où la note globale n'a presque pas bougé. */

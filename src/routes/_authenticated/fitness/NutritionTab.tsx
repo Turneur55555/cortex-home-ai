@@ -50,7 +50,7 @@ import { useAutoSaveFrequentFoods } from "@/hooks/useAutoSaveFrequentFoods";
 import { shouldOfferQuickAi } from "@/lib/nutrition/quickAiOffer";
 import { useClosedNutritionDates, useSetNutritionDayClosed } from "@/hooks/useNutritionDayClosures";
 import {
-  DAY_COMPLETING_MEAL,
+  hasMainMeals,
   dayCompletion,
   shouldWarnBeforeCopying,
   type DayCompletion,
@@ -193,12 +193,12 @@ export function NutritionTab({
   const isFuture = date > today;
   const completion = dayCompletion({
     hasEntries: (data?.length ?? 0) > 0,
-    hasDinner: (data ?? []).some((r) => r.meal === DAY_COMPLETING_MEAL),
+    hasMainMeals: hasMainMeals(new Set((data ?? []).map((r) => r.meal))),
     closed: closedDates.has(date),
   });
   const previousCompletion = dayCompletion({
     hasEntries: (previousData?.length ?? 0) > 0,
-    hasDinner: (previousData ?? []).some((r) => r.meal === DAY_COMPLETING_MEAL),
+    hasMainMeals: hasMainMeals(new Set((previousData ?? []).map((r) => r.meal))),
     closed: closedDates.has(previousDate),
   });
 
@@ -221,7 +221,7 @@ export function NutritionTab({
   const [library, setLibrary] = useState<{ meal?: MealSlug } | null>(null);
   // Créneau d'où part une analyse IA (photo, voix) ouverte depuis la bibliothèque
   // d'un repas : il est pré-sélectionné au lieu d'un repas deviné.
-  const [aiSlot, setAiSlot] = useState<MealSlug | null>(initialPhoto ? DAY_COMPLETING_MEAL : null);
+  const [aiSlot, setAiSlot] = useState<MealSlug | null>(initialPhoto ? "diner" : null);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(initialPhoto);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
@@ -768,7 +768,7 @@ export function NutritionTab({
               {slots.map((slot, idx) =>
                 slot.group ? (
                   renderMealCard(slot.group, idx)
-                ) : slot.slug === DAY_COMPLETING_MEAL && dinners.length > 0 ? (
+                ) : slot.slug === "diner" && dinners.length > 0 ? (
                   <DinnerIdeasCard
                     key={slot.key}
                     ideas={dinners}
@@ -1185,11 +1185,11 @@ function DayClosureCard({
   pending: boolean;
   onSetClosed: (closed: boolean) => void;
 }) {
-  const done = completion === "closed" || completion === "dinner";
+  const done = completion === "closed" || completion === "meals";
   const title =
     completion === "closed"
       ? "Journée bouclée"
-      : completion === "dinner"
+      : completion === "meals"
         ? "Journée complète"
         : isToday
           ? "Tu as fini de manger ?"
@@ -1197,11 +1197,11 @@ function DayClosureCard({
   const text =
     completion === "closed"
       ? "Elle compte dans tes moyennes."
-      : completion === "dinner"
-        ? "Dîner saisi : elle compte dans tes moyennes."
+      : completion === "meals"
+        ? "Déjeuner et dîner saisis : elle compte dans tes moyennes."
         : isToday
           ? "Boucle ta journée pour qu'elle compte dans tes moyennes."
-          : "Pas de dîner saisi : elle est exclue de tes moyennes. Tu n'as pas dîné ? Boucle-la.";
+          : "Il manque le déjeuner ou le dîner : elle est exclue de tes moyennes. Tu as sauté ce repas ? Boucle-la.";
   return (
     <motion.div
       layout

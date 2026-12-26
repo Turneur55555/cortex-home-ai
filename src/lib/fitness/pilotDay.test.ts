@@ -144,6 +144,25 @@ describe("describePilotDay — la séance prévue", () => {
   });
 });
 
+describe("describePilotDay — les marques", () => {
+  const same = ["2026-12-10", "2026-12-14", "2026-12-17"].map((date) => {
+    const w = workout(date);
+    const [exercise] = w.exercises!;
+    const exercise_sets = exercise.exercise_sets!.map((s) => ({ ...s, reps: 10 }));
+    return { ...w, exercises: [{ ...exercise, exercise_sets }] };
+  });
+
+  it("l'exercice bloqué est proposé, avant la séance et sur l'aperçu d'un jour de repos", () => {
+    const [mark] = show(MONDAY, MONDAY, same)!.marks;
+    expect(mark).toMatchObject({ key: "x1", weight: 80, fromReps: 10, toReps: 11, streak: 3 });
+    expect(show(FRIDAY, FRIDAY, same)).toBeTruthy();
+  });
+
+  it("une séance faite n'en montre pas", () => {
+    expect(show(THURSDAY, FRIDAY, [...same, workout(THURSDAY)])!.marks).toEqual([]);
+  });
+});
+
 describe("describePilotDay — le jour est fait", () => {
   it("montre ce qui a été fait, et mène à la séance", () => {
     const view = show(THURSDAY, FRIDAY, [workout(THURSDAY)]);

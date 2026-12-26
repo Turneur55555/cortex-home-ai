@@ -198,7 +198,7 @@ function repsToBeat(best: { points: number; reps: number }, weight: number | nul
 type Performance = Pick<PastPerformance, "sets">;
 
 /** Depuis combien de séances d'affilée la meilleure série est la même. */
-function plateau(past: readonly Performance[]): number {
+export function plateau(past: readonly Performance[]): number {
   const best = past.map((p) => bestSet(p.sets, { requireCompleted: false }));
   const reference = best[0];
   if (!reference) return 0;
@@ -209,7 +209,7 @@ function plateau(past: readonly Performance[]): number {
 }
 
 /** À partir de combien de séances identiques on le dit. */
-const PLATEAU_SHOWN = 3;
+export const PLATEAU_SHOWN = 3;
 
 /**
  * La phrase sous les chiffres. `past` : les séances passées de l'exercice, la plus récente
