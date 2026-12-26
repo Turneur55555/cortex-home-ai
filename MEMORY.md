@@ -19,6 +19,23 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — Une bibliothèque d'exercices animée
+Demande de Nathan : que l'image d'un exercice s'anime pour voir le mouvement ; puis « supprime tous les exercices non
+faits avant et remplace par tous ceux du 1 ». Référence : `docs/architecture/exercise-library.md` ; règle :
+INVARIANTS §1.14.
+- **La source** : Open Exercises Dataset (Laurent Wu, CC BY 4.0, auteur cité sur la page Profil). 1 157 exercices
+  animés dans un seul style, noms en français. Ses dessins et les images de Gym visual (sans droit de réutilisation)
+  ne servent plus.
+- **Dans l'app** (`lib/fitness/exerciseLibrary`) : l'animation, les muscles et « se compte au temps » se trouvent par
+  le nom, sans réseau. Une image vue reste à la salle six mois.
+- **Le catalogue** (migration `20261226200000`) : 136 fiches gardées (123 faites, 13 en programme), 1 335 jamais faites
+  archivées, 1 080 créées. Rien n'est effacé ; le retour en arrière est écrit et essayé.
+- **La carte joueur n'a pas bougé** : rejouée sur les 200 dernières séances, mêmes six notes.
+- **Sans animation** : « Rotation interne de l'épaule à 90 degrés », « Serratus Punch », « Rotation externe haltère »,
+  « One-and-a-Half Squat », « Fente épisode » et les blocs Lagree. La photo du joueur y prend la place.
+- **Images moins propres dans la source** : développé incliné machine (main près du visage), développé pectoraux
+  debout machine (léger double contour).
+
 ## 2026-12-26 — La caméra compte les répétitions
 Demande de Nathan : « Je veux que la caméra que si je l'ai décide / Code le / Et pour la reconnaissance que 3
 suggestion ». Référence et mesures : `docs/architecture/camera-seance.md` ; règles : INVARIANTS §7.

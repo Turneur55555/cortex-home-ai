@@ -29,6 +29,58 @@ pour ce que la bibliothèque ne montre pas.
 Un exercice déjà fait garde sa fiche, son nom, son historique et **ses muscles** : dans `PRACTISED`, une ligne sans
 troisième colonne laisse répondre les règles de `muscleMapping.ts`.
 
+## Le remplacement du catalogue
+
+Migration `20261226200000_exercise_library_replaces_never_done.sql`, répétée avant sur une copie des vraies données :
+
+| Fiches de musculation                                | Avant | Après |
+| ---------------------------------------------------- | ----: | ----: |
+| Gardées : 123 déjà faites, 13 seulement en programme |   136 |   136 |
+| Jamais faites, archivées                             | 1 335 |     0 |
+| Créées depuis la bibliothèque                        |     0 | 1 080 |
+| **Actives**                                          | 1 471 | 1 216 |
+
+- « Déjà faite » vaut pour **tous les comptes** : une séance suffit. Les autres disciplines ne bougent pas.
+- Les 77 exercices de la bibliothèque que l'app avait déjà ne sont pas créés une seconde fois : la fiche existante
+  porte `config.library_id`. Une fiche seulement proche (« Tirage vertical gym80 ») n'emprunte que l'animation.
+- Une fiche archivée garde son identifiant, donc tout lien vers elle ; son nom finit par « (archivé) » pour que la
+  bibliothèque puisse le prendre.
+- Trois programmes pointaient vers une fiche jamais faite au nom à moitié anglais : ils ont suivi leur équivalent.
+- La note de la carte joueur est la même avant et après (rejouée sur les séances réelles).
+
+### Revenir en arrière
+
+La migration a copié l'état d'avant dans `exercise_reference_import_backup`. Ce bloc le remet : fiches, images,
+programmes et liens. Une séance faite depuis sur une nouvelle fiche garde son nom et ses séries, sans fiche.
+
+```sql
+DO $$
+DECLARE
+  v_run uuid := (SELECT id FROM public.exercise_reference_import_runs
+                 WHERE dataset_source = 'laurentwu/open-exercises-dataset' AND rolled_back_at IS NULL);
+BEGIN
+  -- Les programmes et les séances quittent les fiches créées.
+  UPDATE public.workout_template_exercises t
+  SET name = p ->> 'name', exercise_reference_id = b.exercise_reference_id
+  FROM public.exercise_reference_import_backup b,
+    jsonb_array_elements(b.row_data -> 'workout_template_exercises') AS p
+  WHERE b.run_id = v_run AND t.id = (p ->> 'id')::uuid;
+  UPDATE public.exercises SET exercise_reference_id = NULL WHERE exercise_reference_id IN (
+    SELECT exercise_reference_id FROM public.exercise_reference_import_created WHERE run_id = v_run);
+  -- Les fiches créées s'effacent, les autres reprennent leur état et leurs images.
+  PERFORM * FROM public.restore_exercise_reference_import(v_run);
+  UPDATE public.exercise_reference er SET archived_at = (b.row_data ->> 'archived_at')::timestamptz
+  FROM public.exercise_reference_import_backup b
+  WHERE b.run_id = v_run AND er.id = b.exercise_reference_id;
+  DELETE FROM public.exercise_media m USING public.exercise_reference_import_backup b
+  WHERE b.run_id = v_run AND m.exercise_reference_id = b.exercise_reference_id;
+  INSERT INTO public.exercise_media
+  SELECT r.* FROM public.exercise_reference_import_backup b,
+    jsonb_populate_recordset(NULL::public.exercise_media, b.row_data -> 'exercise_media') AS r
+  WHERE b.run_id = v_run;
+END $$;
+```
+
 ## Changer quelque chose
 
 - **Un nom, un muscle** : la ligne de `exerciseLibrary.data.ts`, et la fiche en base si le nom change.
