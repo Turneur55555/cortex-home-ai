@@ -30,12 +30,6 @@ create policy "avatars_delete_own" on storage.objects
     bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
--- ═══ 3. Neutralisation du bucket paie-documents (public → privé, vide, policies retirées) ═══
--- La suppression définitive du bucket doit se faire via le dashboard (Storage API).
-drop policy if exists "upload paie-documents" on storage.objects;
-drop policy if exists "delete paie-documents" on storage.objects;
-update storage.buckets set public = false where id = 'paie-documents';
-
 -- ═══ 4. Bucket backups (privé, service role uniquement — aucune policy = aucun accès client) ═══
 insert into storage.buckets (id, name, public)
 values ('backups', 'backups', false)

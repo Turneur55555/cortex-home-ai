@@ -102,8 +102,8 @@ CREATE INDEX IF NOT EXISTS outfit_items_wardrobe_item_id_idx ON public.outfit_it
 CREATE INDEX IF NOT EXISTS outfit_feedback_user_id_idx ON public.outfit_feedback USING btree (user_id);
 
 -- ============================================================
--- updated_at triggers (fonction partagée déjà versionnée dans le repo :
--- utilisée par tachepaie/app_settings/etc. — cf. update_updated_at())
+-- updated_at triggers (fonction partagée déjà versionnée dans le repo,
+-- cf. update_updated_at())
 -- ============================================================
 
 DROP TRIGGER IF EXISTS set_outfits_updated_at ON public.outfits;

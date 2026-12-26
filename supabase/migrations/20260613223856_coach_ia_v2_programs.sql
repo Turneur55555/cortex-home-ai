@@ -1,5 +1,5 @@
 -- Coach IA V2 : programmes multi-semaines + périodisation
--- Migration STRICTEMENT ADDITIVE (DB partagée avec app paie) : 4 tables nouvelles, RLS par user.
+-- Migration STRICTEMENT ADDITIVE : 4 tables nouvelles, RLS par user.
 
 create table if not exists public.training_programs (
   id uuid primary key default gen_random_uuid(),

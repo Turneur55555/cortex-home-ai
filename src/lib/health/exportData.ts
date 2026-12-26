@@ -11,7 +11,6 @@ type Row = Record<string, unknown>;
  * base n'est ni ici, ni dans `NOT_EXPORTED` : une nouvelle fonction ne sera plus oubliée.
  */
 export const EXPORTED_TABLES = {
-  activity_log: "id",
   body_photo_analyses: "id",
   body_tracking: "id",
   books: "id",
@@ -26,7 +25,6 @@ export const EXPORTED_TABLES = {
   food_favorites: "id",
   food_preferences: "user_id",
   foods: "id",
-  imports: "id",
   macro_goal_adjustments: "id",
   meal_plans: "id",
   metabolic_profile: "user_id",
@@ -43,7 +41,6 @@ export const EXPORTED_TABLES = {
   recipe_collections: "id",
   recipe_ingredients: "id",
   recipes: "id",
-  regles_analyse: "id",
   saved_meals: "id",
   shopping_list: "id",
   stock_history: "id",

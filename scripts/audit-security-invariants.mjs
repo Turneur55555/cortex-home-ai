@@ -16,7 +16,7 @@
  * Ce script interroge directement l'état RÉEL de la base (policies, grants,
  * corps de fonctions) via l'API Management Supabase et vérifie une liste
  * d'invariants de sécurité correspondant aux correctifs appliqués le
- * 16/08/2026 (CTX-01, CTX-02, CTX-03, CTX-04, CTX-05, CTX-07). Toute
+ * 16/08/2026 (CTX-03, CTX-04, CTX-05, CTX-07). Toute
  * régression future de l'un de ces invariants — qu'elle vienne d'une
  * migration mal appliquée, d'une modification manuelle via le dashboard, ou
  * d'un rollback involontaire — fait échouer la CI, indépendamment de ce que
@@ -67,40 +67,12 @@ const INVARIANTS = [
     check: (rows) => rows[0]?.n === 3,
   },
   {
-    code: "CTX-02_ACTIVITY_LOG_NOT_TAUTOLOGICAL",
-    description:
-      "activity_log n'a plus de policy ALL/SELECT permissive triviale pour authenticated",
-    sql: `select count(*)::int as n from pg_policies
-          where schemaname='public' and tablename='activity_log'
-            and permissive='PERMISSIVE' and cmd in ('ALL','SELECT')
-            and qual = $$(( SELECT auth.role() AS role) = 'authenticated'::text)$$`,
-    check: (rows) => rows[0]?.n === 0,
-  },
-  {
-    code: "CTX-02_ACTIVITY_LOG_WRITE_BLOCKED",
-    description: "activity_log bloque INSERT/UPDATE/DELETE client (RESTRICTIVE)",
-    sql: `select count(*)::int as n from pg_policies
-          where schemaname='public' and tablename='activity_log'
-            and permissive='RESTRICTIVE' and cmd in ('INSERT','UPDATE','DELETE')`,
-    check: (rows) => rows[0]?.n === 3,
-  },
-  {
-    code: "CTX-01_PROFILES_ROLE_DEFAULT_UNPRIVILEGED",
-    description: "profiles.role n'a plus 'gestionnaire'/'admin'/'consultant' comme DEFAULT",
-    sql: `select column_default from information_schema.columns
-          where table_schema='public' and table_name='profiles' and column_name='role'`,
-    check: (rows) => {
-      const def = rows[0]?.column_default ?? "";
-      return !/'(gestionnaire|admin|consultant)'/.test(def);
-    },
-  },
-  {
-    code: "CTX-01_PROFILES_ROLE_COLUMN_LOCKED",
-    description: "authenticated n'a plus le privilège UPDATE sur profiles.role",
-    sql: `select count(*)::int as n from information_schema.column_privileges
-          where table_schema='public' and table_name='profiles' and column_name='role'
-            and grantee='authenticated' and privilege_type='UPDATE'`,
-    check: (rows) => rows[0]?.n === 0,
+    code: "SIGNUP_CREATES_USERS_PROFILES",
+    description: "chaque inscription crée sa ligne dans users_profiles (trigger actif)",
+    sql: `select count(*)::int as n from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+          where t.tgrelid = 'auth.users'::regclass and t.tgname = 'on_auth_user_created'
+            and t.tgenabled <> 'D' and p.prosrc ilike '%insert into public.users_profiles%'`,
+    check: (rows) => rows[0]?.n === 1,
   },
   {
     code: "CTX-04_STATS_FUNCTIONS_NOT_ANON",
@@ -245,7 +217,7 @@ async function main() {
 
   if (failures > 0) {
     console.log(
-      `❌ ${failures} invariant(s) de sécurité violé(s) — voir supabase/migrations/2026082914*_security_ctx*.sql et 2026082917*_security_high*.sql (audit du 16/08/2026)`,
+      `❌ ${failures} invariant(s) de sécurité violé(s) — voir supabase/migrations/202608291*_security_*.sql (audit du 16/08/2026)`,
     );
     process.exit(1);
   }

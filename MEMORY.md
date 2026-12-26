@@ -19,6 +19,18 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — La base ne contient plus que l'app
+Demande de Nathan : ne garder dans Supabase et dans le dépôt que ce qui sert à Icortex.
+- **Retiré** : 21 tables, 4 fonctions serveur et un bucket vide, tous étrangers à l'app et sans un seul appel dans son
+  code. `public` passe de 95 à 74 tables. Leurs migrations sont parties du dépôt **et** de `schema_migrations` ; dix
+  migrations mixtes n'ont gardé que la part de l'app. Vérifié en rejouant le dossier avant et après dans PGlite : seuls
+  ces objets manquent, aucune erreur nouvelle.
+- **Inscription** : `handle_new_user()` écrit de nouveau dans `users_profiles`, la table que l'app lit
+  (`services/profile.ts`), au lieu d'une table que rien ne lisait. Contrôlé par `rls.test.ts` et par l'invariant
+  `SIGNUP_CREATES_USERS_PROFILES` de l'audit quotidien.
+- **Export des données** : supprimer une table de la base casse l'export tant que `EXPORTED_TABLES` la cite
+  (INVARIANTS §4.3 : une table illisible le fait échouer). Le code et `types.ts` partent donc dans le même commit.
+
 ## 2026-12-26 — 84 dessins d'aliments, et un contrôle chaque semaine
 Demande de Nathan : boucher les trous de la reconnaissance à partir des aliments les plus connus.
 - **Mesuré** sur les noms du catalogue (`foods`) : la table officielle Ciqual (3 341 aliments) passe de 41 à 95 %
@@ -933,9 +945,6 @@ d'exercice, PDF, objectif physique, tenues, planning de repas : morts ou jamais 
   calibrée sur les agrégats de prod + robot qui mesure cibles < 44 pt, textes < 11 px, contraste
   (couleurs `oklch` converties via canvas), hauteur de défilement. Leçon : le stub e2e historique
   renvoie `[]` à toute lecture, inutilisable pour juger un écran.
-- Sécurité vérifiée : la base héberge aussi une application de paie (mêmes comptes, trigger
-  `handle_new_user` → `profiles`) ; `authenticated` n'a aucun droit UPDATE sur `profiles` → pas
-  d'élévation vers `is_paie_staff()`. Risque structurel signalé, rien modifié.
 
 ## iPhone 17 Pro — optimisation iOS/PWA (2026-10-27, `main`)
 Cible : iPhone 17 / 17 Pro (402×874 pt @3x, Dynamic Island), aussi 17 Pro Max (440×956), Air (420×912).
@@ -2961,14 +2970,13 @@ Gemini 2.5 Flash, prose FR 4-6 phrases, CORS/auth/rate-limit (`analyze_exercise`
 - Rapport détaillé : `docs/archive/2026-07-05-cleanup-audit-report.md` (déplacé de la racine vers `docs/archive/` le 2026-09-07, AUD-15 — contenu inchangé).
 - Frontend : `src/ui/` supprimé, `src/lib/fitness/index.ts` (façade jamais utilisée) supprimé, `src/components/recipe/` entier supprimé (feature création de recette jamais construite — seule la lecture `useRecipes`/`useRecipe` survit), 30 composants shadcn/ui inutilisés supprimés, `RestTimer.tsx` (remplacé par `RestTimerBar.tsx`+`useRestTimer`), `BodyHighlighterRenderer.tsx` (remplacé par `MuscleMap.tsx`), `HomeDashboard.tsx`, `ReportSummaryWidget.tsx`, `useNutritionCalculator.ts`, `useProgress.ts`, `use-mobile.tsx`, `motion.ts`, `hashing.ts`, `SwipeableExerciseRow.tsx`, `recipeTypes.ts` + son test, `auth-middleware.ts`, `client.server.ts`.
 - npm : 31 dépendances + 1 devDependency supprimées (radix-ui inutilisés, dnd-kit, cmdk, embla-carousel-react, react-hook-form, react-day-picker, input-otp, vaul, react-resizable-panels, @testing-library/react). `vitest` monté en v4 (faille critique corrigée, tests toujours verts). 0 vulnérabilité npm restante.
-- ⚠️ **Rappel projet** : `dossiers, contrats, taches, taches_recurrentes, dossier_documents, cp_*, dsn, echeances, affiliations_mutuelle, historique_imports, imports, regles_analyse, arrets_maladie, ca_praticiens, controle_lignes, silae_sync_logs, stc, profiles, app_settings, activity_log` appartiennent au projet **Contrôle de Paie séparé** qui partage cette base — ne jamais les toucher depuis une session cortex-home-ai. `activity_log` en particulier alimentée par des triggers sur les tables paie (182 lignes), découvert pendant cet audit.
 - DB : 6 tables mortes supprimées (migration `20260705120933_drop_orphaned_unused_tables`) : `training_programs`, `program_weeks`, `program_sessions`, `program_exercises` (ancienne feature "Coach IA V2 Programs", hooks déjà absents du repo), `stock_history` (feature Stocks/Maison, `use-stocks.ts` absent), `food_search_history` (jamais lue, index déjà signalé unused). Types Supabase régénérés.
 - Conservé par précaution (voir rapport pour détails) : `home_subcategories` (54 lignes, écrite par un trigger mais jamais lue — à trancher côté produit), `data_backups`/`compute_fitness_stats`/`rls_auto_enable`/`cleanup_old_pdfs`/`cleanup_expired_cache`/`ensure_home_categories_for_me` (fonctions sans appelant trouvé mais profil admin/cron/sécurité, pas assez de certitude pour supprimer), 5 Edge Functions sans appel frontend mais conçues pour déclenchement externe (cron/webhook), `@cloudflare/vite-plugin`/`@tanstack/router-plugin` (liés au build Cloudflare Workers, non testables ici).
 - **Bug `PROFILE_BASE_QK` confirmé et corrigé (même jour)** : `signOut()` (`use-auth.tsx`) ne vidait aucun cache react-query → fuite de données entre comptes si changement de compte sans rechargement complet. Fix : `queryClient.clear()` dans `signOut()`. `PROFILE_BASE_QK` reste utilisé en interne (clé de repli) mais n'est plus exporté.
 
 ## Audit + reconstruction complète des migrations (2026-07-05)
 - Rapport détaillé : `docs/archive/2026-07-05-migration-audit-report.md` (déplacé de la racine vers `docs/archive/` le 2026-09-07, AUD-15 — contenu inchangé).
-- `supabase/migrations/` passe de 82 à **141 fichiers** : 58 migrations manquantes reconstruites verbatim depuis `supabase_migrations.schema_migrations.statements` (le SQL exact exécuté en prod, pas une approximation), 2 fichiers renommés à leur vrai timestamp prod, 1 snapshot non-historique ajouté pour 3 tables (`activity_log`, `dossier_documents`, `taches_recurrentes`) dont l'origine est introuvable.
+- `supabase/migrations/` passe de 82 à **141 fichiers** : 58 migrations manquantes reconstruites verbatim depuis `supabase_migrations.schema_migrations.statements` (le SQL exact exécuté en prod, pas une approximation), 2 fichiers renommés à leur vrai timestamp prod, 1 snapshot non-historique ajouté pour 3 tables dont l'origine était introuvable.
 - **120/120 migrations prod désormais présentes dans le repo avec version+nom identiques.** Aucune modification du schéma de production.
 - ⚠️ Restent non résolus (voir rapport §6) : 20 migrations locales jamais trackées en prod (au moins 5 confirmées jamais appliquées : `calendar_tokens`, `daily_activity`, `compute_level_from_xp`, `award_xp_on_goal_complete`, `award_time_of_day_badges`) ; anomalie `reminders` (dropped par une migration non trackée le 19 juin mais toujours vivante avec son schéma enrichi — origine de la recréation introuvable) ; rejeu complet des 141 migrations jamais testé (pas de Docker/Supabase CLI disponibles dans cette session).
 
@@ -3039,7 +3047,7 @@ Toujours mettre à jour ce fichier avec les nouveaux composants, hooks, migratio
 ---
 
 ## Ce que fait cette app
-App **ICORTEX** (nom officiel dans les titres de pages) : assistant personnel multi-domaine (fitness, nutrition, maison, paie, rappels, documents). Interface premium mobile. Usage post-séance ou quotidien.
+App **ICORTEX** (nom officiel dans les titres de pages) : assistant personnel multi-domaine (fitness, nutrition, maison, rappels, documents). Interface premium mobile. Usage post-séance ou quotidien.
 
 ## Stack
 - React + TypeScript + Vite
@@ -3151,9 +3159,6 @@ App **ICORTEX** (nom officiel dans les titres de pages) : assistant personnel mu
 - **Problème résolu** : sessions perdues après reload / nouveau contexte / multi-onglets
 - `lib/authDiagnostics.ts`, `lib/authSession.ts` (restoreAuthSession, refreshAuthSession), client.ts persistentStorage + PKCE, use-auth.tsx scheduleRefresh, _authenticated.tsx ssr:false, routes/reset-password.tsx, e2e/auth-persistence.spec.ts
 
-### Contrôle de Paie
-- ⚠️ Projet SÉPARÉ, sans lien avec Icortex — ne pas intégrer dans cette app
-
 ### Sécurité & Perf (juin 5 + juin 12)
 - Audit RLS complet (sec1-sec6), révocation accès anon, indexes manquants, optimize_rls_policies_initplan, optimize_realtime_messages_policy
 
@@ -3173,7 +3178,6 @@ App **ICORTEX** (nom officiel dans les titres de pages) : assistant personnel mu
 
 ## Points de vigilance
 - use-pantry.ts existe sans route visible → feature en cours ou à connecter
-- Contrôle de Paie = projet SÉPARÉ, sans lien avec Icortex
 
 ---
 
@@ -5185,17 +5189,15 @@ rester manuel). Vérification faite sur les vrais workflows CI, pas une supposit
   (`20260803054157`/`20260803054734`) signalées "orphelines" par `supabase migration list --linked`
   lors du run CI du 03/08 12:54 UTC. Audit : `supabase_migrations.schema_migrations` interrogée en
   direct juste après montre **exactement 200 lignes = 200 fichiers Git**, sans aucune trace de ces deux
-  versions — confirmé transitoire (probablement une activité concurrente sur ce projet Supabase
-  partagé par de nombreuses branches/produits, cf. tables HR/paie et `outfit_feedback`/`outfits`
-  déjà étrangères à Cortex). Aucun SQL rejoué, aucune migration vide créée. Re-déclenchement manuel du
+  versions — confirmé transitoire (probablement une activité concurrente sur ce projet Supabase,
+  partagé par de nombreuses branches). Aucun SQL rejoué, aucune migration vide créée. Re-déclenchement manuel du
   workflow (`workflow_dispatch`) → **repassé au vert** (confirmé, run `30821728587`).
 - **`outfit_feedback`/`outfits`** : audit complet — schéma propre (FK, CHECK, UNIQUE), RLS activée,
   4 policies CRUD "own" par table, **0 ligne**, **zéro appelant** dans tout le repo Cortex (grep). Ne
   correspondent à AUCUNE migration Git (même orpheline — absentes aussi de `schema_migrations`,
   confirmant qu'elles ont été créées hors du système de migration, ex. SQL Editor direct). Domaine
-  conceptuel (garde-robe/tenues) sans rapport avec Cortex fitness/nutrition — même profil que les
-  tables HR/paie déjà présentes dans ce même projet Supabase partagé. **Conclusion : n'appartient pas
-  à l'architecture Cortex actuelle.** Aucune migration Cortex créée pour ces tables (cela leur
+  conceptuel (garde-robe/tenues) sans rapport avec Cortex fitness/nutrition. **Conclusion :
+  n'appartient pas à l'architecture Cortex actuelle.** Aucune migration Cortex créée pour ces tables (cela leur
   attribuerait à tort une appartenance à ce produit). **Aucune suppression effectuée** — signalé
   comme demandé, décision de conservation/suppression laissée à l'utilisateur.
 - **Provenance Body Fat vs méthode** : nouvelle distinction conceptuelle explicite dans

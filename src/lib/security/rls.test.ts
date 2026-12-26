@@ -155,109 +155,14 @@ d("RLS regression — user isolation", () => {
     });
   });
 
-  // ── activity_log (CTX-02) ───────────────────────────────────────────────
-  // Audit 16/08/2026 : policy "auth_all_activity_log" en ALL avec pour seule
-  // condition auth.role() = 'authenticated' — vraie pour tout compte
-  // connecté, journal d'audit entièrement lisible et effaçable.
-  describe("activity_log (CTX-02)", () => {
-    it("Alice ne peut PAS lire le journal d'audit global", async () => {
-      const { data, error } = await alice.client.from("activity_log").select("*");
-      expect(error !== null || (data ?? []).length === 0).toBe(true);
-    });
-
-    it("Alice ne peut PAS insérer directement dans activity_log", async () => {
-      const { error } = await alice.client.from("activity_log").insert({
-        table_name: "contrats",
-        action: "INSERT",
-        description: "faux événement injecté par Alice",
-      });
-      expect(error).not.toBeNull();
-    });
-
-    it("Alice ne peut PAS supprimer le journal d'audit", async () => {
-      const { error, count } = await alice.client
-        .from("activity_log")
-        .delete({ count: "exact" })
-        .neq("id", "00000000-0000-0000-0000-000000000000");
-      expect(error !== null || count === 0).toBe(true);
-    });
-  });
-
-  // ── domaine RH/paie — is_paie_staff (CTX-01) ────────────────────────────
-  // Audit 16/08/2026 : is_paie_staff() autorisait tout utilisateur possédant
-  // une ligne dans profiles, et handle_new_user() (trigger sur auth.users)
-  // crée cette ligne pour CHAQUE inscription — y compris les inscriptions
-  // Cortex. Toute nouvelle inscription obtenait un accès complet aux tables
-  // RH/paie (contrats, DSN, arrêts maladie...).
-  describe("domaine RH/paie — is_paie_staff (CTX-01)", () => {
-    let testDossierId: string;
-
-    beforeAll(async () => {
-      const { data, error } = await admin
-        .from("dossiers")
-        .insert({ nom: `rls-test-${crypto.randomUUID()}` })
-        .select("id")
-        .single();
-      if (error || !data) throw error ?? new Error("dossier seed failed");
-      testDossierId = data.id;
-    });
-
-    afterAll(async () => {
-      if (testDossierId) await admin.from("dossiers").delete().eq("id", testDossierId);
-    });
-
-    it("un nouvel inscrit Cortex n'a AUCUN privilège RH par défaut", async () => {
-      const { data } = await admin.from("profiles").select("role").eq("id", alice.id).maybeSingle();
-      expect(data?.role).not.toBe("gestionnaire");
-      expect(data?.role).not.toBe("admin");
-      expect(data?.role).not.toBe("consultant");
-    });
-
-    it("Alice (compte Cortex standard) ne peut PAS lire le dossier RH de test", async () => {
-      const { data } = await alice.client.from("dossiers").select("id").eq("id", testDossierId);
-      expect(data ?? []).toHaveLength(0);
-    });
-
-    it("Alice ne peut PAS écrire dans contrats (dossier réel, existant)", async () => {
-      const { error } = await alice.client.from("contrats").insert({
-        dossier_id: testDossierId,
-        salarie_nom: "Intrus",
-        type: "CDI",
-        date_debut: "2026-01-01",
-        salaire_brut: 1,
-      });
-      expect(error).not.toBeNull();
-    });
-
-    it("Alice ne peut PAS s'auto-promouvoir gestionnaire (colonne role verrouillée)", async () => {
-      const { error } = await alice.client
-        .from("profiles")
-        .update({ role: "gestionnaire" })
-        .eq("id", alice.id);
-      expect(error).not.toBeNull();
-
-      const { data } = await admin.from("profiles").select("role").eq("id", alice.id).maybeSingle();
-      expect(data?.role).not.toBe("gestionnaire");
-    });
-
-    it("un compte RH légitime (role assigné par service_role) garde son accès", async () => {
-      const { error: promoteErr } = await admin
-        .from("profiles")
-        .update({ role: "gestionnaire" })
-        .eq("id", bob.id);
-      expect(promoteErr).toBeNull();
-
-      try {
-        const { data, error } = await bob.client
-          .from("dossiers")
-          .select("id")
-          .eq("id", testDossierId);
-        expect(error).toBeNull();
-        expect(data ?? []).toHaveLength(1);
-      } finally {
-        // Restaure l'état pour ne pas laisser Bob privilégié après le test.
-        await admin.from("profiles").update({ role: "none" }).eq("id", bob.id);
-      }
+  // ── users_profiles ──────────────────────────────────────────────────────
+  // handle_new_user() (trigger sur auth.users) crée la ligne de profil de CHAQUE inscription : s'il
+  // casse, plus personne ne peut créer de compte.
+  describe("users_profiles", () => {
+    it("chaque inscription reçoit sa ligne de profil, et ne voit que la sienne", async () => {
+      const { data, error } = await alice.client.from("users_profiles").select("id");
+      expect(error).toBeNull();
+      expect((data ?? []).map((row) => row.id)).toEqual([alice.id]);
     });
   });
 

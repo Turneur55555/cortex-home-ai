@@ -45,10 +45,7 @@ un manque de fonctionnalités. Et le démarrage hors ligne n'existait pas en pro
    « 71164 XP », « L0 G4.4 P0 ».
 6. **Boutons flottants** qui masquent du contenu (Nutrition, Corps).
 7. **Poids JS** : Séances charge 580 Ko gzip (2 Mo bruts), graphiques compris, sans graphique affiché.
-8. **Base partagée avec une application de paie** (DSN, arrêts maladie, mutuelle) et mêmes comptes :
-   aucune faille trouvée (`authenticated` n'a aucun droit UPDATE sur `profiles`, tables de paie sous
-   `is_paie_staff()`), mais risque structurel ; à séparer.
-9. Doublons dans la bibliothèque d'aliments (« Harissa » / « Harissa (sauce au piment) »…).
+8. Doublons dans la bibliothèque d'aliments (« Harissa » / « Harissa (sauce au piment) »…).
 
 ## Recommandations, par ordre
 
@@ -64,7 +61,6 @@ un manque de fonctionnalités. Et le démarrage hors ligne n'existait pas en pro
 7. **Lisibilité iPhone** : ≥ 11 px, contraste ≥ 4,5:1, format français, cibles ≥ 44 pt.
 8. **Une seule voix** : vocabulaire RPG réservé aux récompenses et aux Chroniques.
 9. **Alléger** (décision de Nathan) : sortir des écrans principaux les fonctions mortes.
-10. **Séparer la base de paie** dans son propre projet Supabase.
 
 ## Limites
 

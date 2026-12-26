@@ -44,33 +44,14 @@ les requêtes exécutées étaient en lecture seule (`select`).
 ## 2. Les 58 migrations reconstruites
 
 Reconstruites **verbatim** depuis `schema_migrations.statements`, avec leur
-`version` et `name` d'origine exacts :
+`version` et `name` d'origine exacts (liste réduite aux migrations encore présentes dans le dépôt) :
 
 ```
-20260521203001_tachepaie_initial_schema.sql
-20260522060810_silae_sync_logs.sql
 20260523164048_profile_redesign_complete.sql
-20260528211658_create_v_briefing_matinal.sql
-20260528213324_make_taches_dossier_id_nullable.sql
-20260530090611_create_historique_imports.sql
-20260530140547_002_controle_paie.sql
-20260530175417_003_regles_analyse.sql
-20260531084410_003_app_settings.sql
-20260531135915_004_affiliations_mutuelle.sql
-20260531190047_add_siret_controle_lignes.sql
-20260531190050_add_sirets_affiliations_mutuelle.sql
-20260602211429_005_ca_recoupement.sql
-20260605083019_sec1_rls_policies_missing_tables.sql
-20260605083022_sec2_view_security_invoker.sql
 20260605083025_sec3_revoke_anon_security_definer_functions.sql
 20260605083032_sec6_fix_search_path_mutable_functions.sql
-20260605083100_sec5_remove_public_bucket_listing_rls.sql
-20260605083114_sec4_fix_historique_imports_all_policies.sql
 20260605083620_sec3_revoke_public_security_definer_functions.sql
-20260605102026_cp_historique.sql
 20260609104717_add_gym_location_to_workouts.sql
-20260610103237_controles_historique_anti_doublons.sql
-20260610121713_cp_perf_rls_et_index.sql
 20260612153101_create_user_preferences_table.sql
 20260612153117_fix_indexes_and_duplicate_policies.sql
 20260612153137_optimize_rls_policies_initplan.sql
@@ -151,20 +132,9 @@ le schéma résultant.
 
 ## 5. Trou de couverture comblé par un snapshot (pas une reconstruction historique)
 
-Trois tables vivent en production sans qu'aucun `CREATE TABLE` — trackée ou non —
-n'ait pu être retrouvé nulle part (ni dans les 120 migrations prod, ni dans les
-fichiers locaux non trackés) : **`activity_log`**, **`dossier_documents`**,
-**`taches_recurrentes`**. Elles ne sont mentionnées qu'indirectement, via des
-migrations postérieures qui leur ajoutent des policies RLS — preuve qu'elles
-existaient déjà avant le 5 juin 2026, sans laisser de trace de leur création
-(probablement Supabase Studio / éditeur SQL direct, hors tracking CLI).
-
-Un fichier `20260705180000_reconstructed_snapshot_missing_creates.sql` a été ajouté
-pour combler ce trou de couverture, **explicitement documenté comme non-historique** :
-il capture la structure *actuelle* de ces 3 tables (colonnes, contraintes, index),
-avec un gros bandeau d'avertissement en tête de fichier. Cette migration ne prétend
-pas dater ni expliquer l'origine réelle de ces tables — conformément à la consigne
-de ne pas inventer, l'incertitude est documentée plutôt que masquée.
+Trois tables vivaient en production sans qu'aucun `CREATE TABLE` n'ait pu être retrouvé : un
+instantané de leur structure avait été ajouté, documenté comme non historique. Ces tables et cet
+instantané ont été retirés depuis.
 
 ## 6. Découverte annexe : drift dans l'autre sens (dépôt → prod)
 

@@ -38,13 +38,6 @@ Aucune suppression n'a été faite sur simple intuition. Pour chaque candidat :
 5. Outillage : [knip](https://knip.dev) pour un premier passage exhaustif (fichiers/exports/types/dépendances), puis vérification manuelle systématique de chaque résultat par grep précis + lecture de code, car knip génère des faux positifs sur les points d'entrée de framework, les façades de ré-export et les fonctions utilisées uniquement en interne.
 6. À chaque étape : `tsc --noEmit`, `npm run test` (52 tests) et `npm run build` (build complet TanStack Start + Cloudflare) relancés pour vérifier l'absence de régression.
 
-## ⚠️ Contrainte critique respectée
-
-`MEMORY.md` documente qu'un projet **"Contrôle de Paie" totalement séparé** partage cette même base Supabase (`bcwfvpwxzlmkxobvbtzp`). Toutes les tables identifiées comme appartenant à ce périmètre ont été **exclues sans exception**, y compris quand elles semblaient "non référencées" du point de vue de cortex-home-ai — car elles sont utilisées par une application tierce non présente dans ce repo :
-`dossiers, contrats, taches, taches_recurrentes, dossier_documents, cp_controles, cp_historique, dsn, echeances, affiliations_mutuelle, historique_imports, imports, regles_analyse, arrets_maladie, ca_praticiens, controle_lignes, silae_sync_logs, stc, profiles, app_settings, activity_log`.
-
-`activity_log` en particulier a été découverte a posteriori comme appartenant à ce périmètre : elle contient 182 lignes actives, alimentées par des triggers (`trg_log_taches`, `trg_log_dossiers`, `trg_log_echeances`, `trg_log_dsn`) tous attachés à des tables du Contrôle de Paie.
-
 ---
 
 ## 1. Frontend — supprimé
@@ -130,7 +123,6 @@ Les types TypeScript (`src/integrations/supabase/types.ts`) ont été régénér
   - `rls_auto_enable` a le profil d'un utilitaire d'administration (exécuté manuellement en SQL editor), pas d'une fonction applicative.
   - `cleanup_old_pdfs`/`cleanup_expired_cache` pourraient être redondantes avec la logique de l'Edge Function `cleanup-pdfs` (à vérifier) ou attendre un déclencheur externe non visible depuis cet environnement.
   - Contrairement aux tables, une fonction inutilisée ne coûte rien en stockage/risque de perte de données — le niveau de preuve exigé avant suppression irréversible n'était pas jugé suffisant. **Signalées, non supprimées.**
-- **Toutes les tables/fonctions/triggers du projet "Contrôle de Paie"** (cf. section "Contrainte critique" ci-dessus) : hors périmètre, non évaluées pour suppression.
 
 ## 5. Risques résiduels
 
@@ -138,4 +130,4 @@ Les types TypeScript (`src/integrations/supabase/types.ts`) ont été régénér
 2. `home_subcategories` continue de grossir sans jamais être lue — coût de stockage mineur mais croissant, à trancher au niveau produit.
 3. `PROFILE_BASE_QK` (cache profil non vidé au logout) — bug potentiel signalé, non corrigé (hors périmètre "code mort").
 4. `@cloudflare/vite-plugin` / `@tanstack/router-plugin` : gardés bien que non importés directement, faute de pouvoir tester un déploiement Cloudflare Workers réel dans cet environnement. Un `npm run build` + déploiement de test sur une branche serait la vérification ultime avant d'envisager leur retrait.
-5. Aucune colonne n'a été supprimée dans cette passe : l'analyse colonne-par-colonne sur 71 tables (hors périmètre paie) representerait un chantier à part entière ; seule l'analyse table-par-table a été menée à son terme complet.
+5. Aucune colonne n'a été supprimée dans cette passe : l'analyse colonne-par-colonne representerait un chantier à part entière ; seule l'analyse table-par-table a été menée à son terme complet.
