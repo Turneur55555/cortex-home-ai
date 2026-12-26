@@ -235,7 +235,7 @@ function MediaLightbox({
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-[60] flex flex-col bg-black/95"
+        className="fixed inset-0 z-[68] flex flex-col bg-black/95"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="flex items-center justify-between p-3">

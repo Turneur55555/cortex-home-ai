@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mutation = vi.hoisted(() => () => ({
+  mutate: () => undefined,
+  mutateAsync: async () => undefined,
+  isPending: false,
+}));
+vi.mock("@/hooks/useExerciseCatalog", () => ({
+  useFullExerciseCatalog: () => ({
+    data: [
+      {
+        id: "1",
+        name: "Hack squat machine",
+        category: "Jambes",
+        sort_order: 100,
+        created_at: "2026-12-26T00:00:00Z",
+        owned: true,
+      },
+    ],
+    isLoading: false,
+  }),
+  useAddExercise: mutation,
+  useDeleteExercise: mutation,
+  useUpdateExercise: mutation,
+  usePromoteExercise: mutation,
+}));
+vi.mock("@/hooks/useUserExercisePhotos", () => ({ useUserExercisePhotos: () => ({}) }));
+vi.mock("@/hooks/use-fitness", () => ({
+  useActiveWorkout: () => ({ data: null }),
+  useAddExerciseToActiveWorkout: mutation,
+  useStartWorkoutFromTemplate: mutation,
+}));
+vi.mock("@/hooks/useExerciseAnalysis", () => ({
+  useExerciseAnalysis: () => ({ analysis: null, sessionCount: 0 }),
+}));
+vi.mock("@/hooks/useExerciseCatalogEntry", () => ({
+  useExerciseCatalogEntry: () => ({
+    data: { media: [], aliases: [], variants: [], instructionSteps: ["Dos contre le coussin."] },
+  }),
+}));
+vi.mock("./exercise-sheet/ExerciseAIAdvice", () => ({ ExerciseAIAdviceCard: () => null }));
+vi.mock("./exercise-sheet/ExerciseMuscleSection", () => ({ ExerciseMuscleSection: () => null }));
+vi.mock("./exercise-sheet/ExerciseHero", () => ({ ExerciseHero: () => <p>Animation</p> }));
+
+import { ExerciseExplorerSheet } from "./ExerciseExplorerSheet";
+
+let container: HTMLDivElement;
+let root: Root;
+const onClose = vi.fn();
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  onClose.mockClear();
+  act(() => root.render(<ExerciseExplorerSheet mode="catalog" onClose={onClose} />));
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const click = (el: Element | undefined | null) =>
+  act(() => el!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+const button = (label: string) =>
+  [...document.body.querySelectorAll("button")].find((b) => b.textContent?.includes(label));
+/** Le niveau de la couche posée sur la page (sous `body`) : c'est lui qui dit qui cache qui. */
+const layer = (el: Element | null | undefined) => {
+  let top = el;
+  while (top?.parentElement && top.parentElement !== document.body) top = top.parentElement;
+  return Number(top?.className.match(/z-\[?(\d+)/)?.[1]);
+};
+
+it("la fiche s'ouvre au-dessus du catalogue", () => {
+  const catalogue = layer(button("Hack squat machine"));
+  click(button("Hack squat machine"));
+  expect(layer(button("Retour"))).toBeGreaterThan(catalogue);
+});
+
+it("« Modifier », depuis la fiche, s'ouvre au-dessus de la fiche", () => {
+  click(button("Hack squat machine"));
+  const fiche = layer(button("Retour"));
+  click([...document.body.querySelectorAll('[aria-label^="Actions"]')].at(-1));
+  click(button("Modifier"));
+  expect(layer(button("Sauvegarder"))).toBeGreaterThan(fiche);
+
+  click(button("Annuler"));
+  expect(button("Sauvegarder")).toBeUndefined();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it("un appui dans la fiche ne ferme pas le catalogue, et « Retour » y revient", () => {
+  click(button("Hack squat machine"));
+  click([...document.body.querySelectorAll("p")].find((p) => p.textContent === "Animation"));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(button("Retour")).toBeTruthy();
+
+  click(button("Retour"));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(button("Retour")).toBeUndefined();
+  expect(button("Hack squat machine")).toBeTruthy();
+});

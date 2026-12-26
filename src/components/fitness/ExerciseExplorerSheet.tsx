@@ -202,6 +202,7 @@ export function ExerciseExplorerSheet({
     }
     try {
       await deleteExercise.mutateAsync(id);
+      setOpenExercise(null);
       toast.success(`"${name}" supprimé`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
@@ -212,6 +213,7 @@ export function ExerciseExplorerSheet({
     if (!editingExercise || !name) return;
     try {
       await updateExercise.mutateAsync({ id: editingExercise.id, name, category });
+      setOpenExercise((open) => open && { ...open, name, group: category });
       toast.success("Exercice modifié");
       setEditingExercise(null);
     } catch (e) {
@@ -713,7 +715,7 @@ function GroupPicker({ value, onChange }: { value: string; onChange: (group: str
   );
 }
 
-/** Petite feuille au-dessus du catalogue : modifier un exercice, ou l'ajouter au sien. */
+/** Petite feuille au-dessus du catalogue et de la fiche : modifier un exercice, ou l'ajouter au sien. */
 function ExerciseFormSheet({
   title,
   confirmLabel,
@@ -737,43 +739,53 @@ function ExerciseFormSheet({
   const [group, setGroup] = useState(initialGroup);
   const Icon = pending ? Loader2 : renamable ? Check : Plus;
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center" onClick={onCancel}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+    <Portal>
       <div
-        className="relative w-full max-w-[430px] rounded-t-3xl border-t border-border bg-card p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-elevated"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[70] flex items-end justify-center"
+        onClick={(e) => {
+          e.stopPropagation();
+          onCancel();
+        }}
       >
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">{title}</p>
-        {renamable && (
-          <input
-            autoFocus
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && onConfirm(name.trim(), group)}
-            className="mb-3 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
-          />
-        )}
-        <GroupPicker value={group} onChange={setGroup} />
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-muted-foreground"
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            onClick={() => onConfirm(name.trim(), group)}
-            disabled={!name.trim() || pending}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            <Icon className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
-            {confirmLabel}
-          </button>
+        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+        <div
+          className="relative w-full max-w-[430px] rounded-t-3xl border-t border-border bg-card p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-elevated"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">
+            {title}
+          </p>
+          {renamable && (
+            <input
+              autoFocus
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && onConfirm(name.trim(), group)}
+              className="mb-3 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
+            />
+          )}
+          <GroupPicker value={group} onChange={setGroup} />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-muted-foreground"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={() => onConfirm(name.trim(), group)}
+              disabled={!name.trim() || pending}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              <Icon className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
+              {confirmLabel}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Portal>
   );
 }

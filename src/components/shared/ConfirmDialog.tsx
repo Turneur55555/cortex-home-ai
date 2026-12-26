@@ -25,7 +25,7 @@ export function ConfirmDialog({
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-[75] flex items-end justify-center bg-black/50 backdrop-blur-sm"
         onClick={(e) => {
           // Un clic traverse les portails React : sans cela, il fermerait aussi la feuille du dessous.
           e.stopPropagation();

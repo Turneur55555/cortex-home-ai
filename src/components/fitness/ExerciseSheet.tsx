@@ -187,7 +187,9 @@ export function ExerciseSheet({
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-50">
+      {/* Au-dessus du catalogue (z-60) d'où elle s'ouvre. Un clic traverse les portails React : sans
+          l'arrêter ici, le premier appui dans la fiche fermerait le catalogue, et elle avec. */}
+      <div className="fixed inset-0 z-[65]" onClick={(e) => e.stopPropagation()}>
         <motion.div
           className="absolute inset-0 bg-black"
           style={{ opacity: overlayOpacity }}

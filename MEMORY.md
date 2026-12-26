@@ -54,6 +54,9 @@ INVARIANTS §1.14.
 - **Les consignes** (migration `20261226230000`) : 4 571 étapes traduites, une pour une. 53 fiches déjà faites restent
   sans texte (cours Lagree, échauffements, gestes seulement proches d'un exercice de la bibliothèque).
 - **La carte joueur n'a pas bougé** : rejouée sur les 200 dernières séances, mêmes six notes.
+- **Réparé au passage** : depuis le 29/07/2026, la fiche ouverte depuis le catalogue s'affichait derrière lui, donc
+  invisible, et un appui dessus refermait tout. L'ordre des couches : catalogue 60, fiche 65, plein écran 68,
+  formulaire 70, confirmation 75, menu « ⋯ » 80 (`ExerciseExplorerSheet.test.tsx`).
 - **Sans animation** : « Rotation interne de l'épaule à 90 degrés », « Serratus Punch », « Rotation externe haltère »,
   « One-and-a-Half Squat », « Fente épisode » et les blocs Lagree. La photo du joueur y prend la place.
 - **Images moins propres dans la source** : développé incliné machine (main près du visage), développé pectoraux
