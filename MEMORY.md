@@ -24,7 +24,8 @@ Demande de Nathan : améliorer l'onglet visuellement. Choix sur maquettes : « A
 phare », et des cases avec les noms dans un repas ouvert.
 - **Écran** (`NutritionTab.tsx`, morceaux dans `components/fitness/meals/`) : ce qu'il te reste en grand, les cinq
   repas et les compléments dans une seule carte, un seul « + » doré, celui du prochain repas à noter
-  (`nextMealToLog`). « Photo, Dicter, Chercher » remplacent le « + » flottant ; les douze outils s'ouvrent en haut.
+  (`nextMealToLog`), gris si ce repas habituel dépasse les calories restantes (`fitsRemaining`). « Photo,
+  Dicter, Chercher » remplacent le « + » flottant ; les douze outils s'ouvrent en haut.
 - **Dessins** : le nom d'un aliment donne sa famille (`lib/nutrition/foodFamilies.ts`), la famille son dessin
   (`src/assets/aliments/<famille>.svg`). La ligne d'un repas montre le plus protéiné. Un aliment inconnu garde son
   nom, avec un dessin neutre. En ajouter un : une règle et un fichier.

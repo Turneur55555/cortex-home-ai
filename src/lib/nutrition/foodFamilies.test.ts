@@ -21,6 +21,8 @@ describe("recognizeFood — la famille et le nom court d'un aliment du journal",
     ["Fèves de soja edamame 100 g", "edamame · Edamame"],
     ["Lait écrémé, UHT", "lait · Lait"],
     ["Œuf entier", "oeuf · Œufs"],
+    ["Soy Eggs (250 g)", "oeuf · Œufs"],
+    ["Pains hamburger, maxi buns", "pain · Pain"],
   ])("%s", (name, expected) => {
     expect(shown(name)).toBe(expected);
   });
@@ -42,6 +44,7 @@ describe("recognizeFood — la famille et le nom court d'un aliment du journal",
     expect(recognizeFood("Boulette frite tunisienne").family).toBe("autre");
     expect(recognizeFood("Huile de cacahuète").family).toBe("autre");
     expect(recognizeFood("Salade de fruits").family).toBe("autre");
+    expect(recognizeFood("Eggplant").family).toBe("autre");
   });
 
   it("un nom court s'écrit sans majuscule, sauf une marque", () => {

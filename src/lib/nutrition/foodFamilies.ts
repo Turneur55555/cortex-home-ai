@@ -88,7 +88,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string, RegExp]> = [
   ["poisson", "anchois", /\banchois/],
   ["poisson", "crevettes", /\bcrevette/],
   ["poisson", "poisson", /\bpoisson|\bcabillaud|\bcolin\b|\bsurimi|\bsardine|\bmaquereau/],
-  ["oeuf", "œufs", /\boeufs?\b|\bomelette/],
+  ["oeuf", "œufs", /\boeufs?\b|\beggs?\b(?! noodles?)|\bomelette/],
 
   // Tartinables, céréales, oléagineux
   ["beurre-cacahuete", "peanut butter", /\bpeanut butter|\bbeurre de caca/],
@@ -109,7 +109,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string, RegExp]> = [
   ["dessert", "fine vanille", /\bfine vanille/],
   ["dessert", "glace", /\bglaces?\b|\bsorbet/],
   ["dessert", "crème dessert", /\bcreme dessert|\bdanette|\bmousse\b/],
-  ["pain", "pain", /\bpain\b/],
+  ["pain", "pain", /\bpains?\b/],
   ["chocolat", "chocolat", /^chocolat|\bchocolat (noir|blanc|au lait)/],
 
   // Piments, légumes, accompagnements

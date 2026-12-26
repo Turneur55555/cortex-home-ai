@@ -204,6 +204,17 @@ describe("NutritionTab — noter un repas", () => {
     render();
     expect(gold()).toEqual([]);
   });
+
+  it("l'habitude qui dépasse les calories restantes : « + » gris, qui la note quand même", () => {
+    holder.journal.push(food(TODAY, "diner", "Pizza", 1700, 60));
+    render();
+    expect(gold()).toEqual(["Noter : Collation"]);
+    holder.journal.push(food(TODAY, "diner", "Glace", 200, 4));
+    render();
+    expect(gold()).toEqual([]);
+    tap("Noter : Collation");
+    expect(holder.addMeal.mock.calls[0][1]).toBe("collation");
+  });
 });
 
 describe("NutritionTab — Photo, Dicter, Chercher", () => {

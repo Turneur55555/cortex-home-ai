@@ -92,3 +92,15 @@ export function nextMealToLog<K>(meals: ReadonlyArray<{ key: K; logged: boolean 
   const next = meals.slice(lastLogged + 1).find(isEmpty) ?? meals.filter(isEmpty).at(-1);
   return next?.key ?? null;
 }
+
+/**
+ * Ce repas proposé tient-il dans les calories restantes ? Sans objectif, ou sans rien à proposer, oui :
+ * il n'y a rien à déconseiller.
+ */
+export function fitsRemaining(
+  offer: Parameters<typeof mealTotals>[0],
+  remainingCalories: number | null,
+): boolean {
+  if (remainingCalories == null || offer.length === 0) return true;
+  return mealTotals(offer).calories <= remainingCalories;
+}

@@ -26,7 +26,7 @@ import {
   shouldWarnBeforeCopying,
 } from "@/lib/nutrition/dayCompletion";
 import { dinnerEntries, dinnerIdeas, type DinnerIdea } from "@/lib/nutrition/dinnerIdeas";
-import { byProteins, nextMealToLog } from "@/lib/nutrition/mealFoods";
+import { byProteins, fitsRemaining, nextMealToLog } from "@/lib/nutrition/mealFoods";
 import { MEAL_LABELS, MEAL_SLUGS, isMealSlug, type MealSlug } from "@/lib/nutrition/meals";
 import { shouldOfferQuickAi } from "@/lib/nutrition/quickAiOffer";
 import { groupBy } from "@/lib/groupBy";
@@ -198,12 +198,16 @@ export function NutritionTab({
     ];
   }, [data, dinners, habitualMeals, isFuture]);
 
-  // Une journée bouclée n'attend plus rien : aucun « + » doré.
-  const nextMeal = closedDates.has(date)
+  // Une journée bouclée n'attend plus rien, et un repas habituel qui dépasse les calories restantes ne
+  // s'encourage pas : aucun « + » doré. Le « + » gris le note quand même.
+  const mealAwaited = closedDates.has(date)
     ? null
     : nextMealToLog(
         meals.flatMap((meal) => (meal.slug ? [{ key: meal.slug, logged: isLogged(meal) }] : [])),
       );
+
+  const awaitedOffer = meals.find((meal) => meal.key === mealAwaited)?.offer ?? [];
+  const nextMeal = fitsRemaining(awaitedOffer, remainingCalories) ? mealAwaited : null;
 
   const openAi = (slot: MealSlug | null, mode: "scan" | "voice") => {
     setIdeasOpen(false);

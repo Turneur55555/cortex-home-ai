@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fitsRemaining,
   foodList,
   isProteinRich,
   mealFoods,
@@ -103,6 +104,20 @@ describe("mealTotals et isProteinRich", () => {
     expect(isProteinRich({ proteins: 10 })).toBe(true);
     expect(isProteinRich({ proteins: 9.9 })).toBe(false);
     expect(isProteinRich({ proteins: null })).toBe(false);
+  });
+});
+
+describe("fitsRemaining — un repas proposé et les calories qui restent", () => {
+  it("il tient jusqu'à l'égalité, plus au-delà ni journée dépassée", () => {
+    const snack = [row("Whey", 200, 30), row("Lait", 100, 10)];
+    expect(fitsRemaining(snack, 300)).toBe(true);
+    expect(fitsRemaining(snack, 299)).toBe(false);
+    expect(fitsRemaining(snack, -50)).toBe(false);
+  });
+
+  it("sans objectif ou sans proposition, rien à déconseiller", () => {
+    expect(fitsRemaining([row("Whey", 200, 30)], null)).toBe(true);
+    expect(fitsRemaining([], 0)).toBe(true);
   });
 });
 
