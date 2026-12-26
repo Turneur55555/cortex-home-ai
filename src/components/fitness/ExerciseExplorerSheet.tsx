@@ -19,8 +19,9 @@ import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { defaultWorkoutName } from "@/lib/fitness/config";
 import { findSimilarExercises } from "@/lib/fitness/exerciseSimilar";
 import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
-import { callFunction } from "@/lib/callFunction";
+import { exerciseCandidates } from "@/lib/fitness/exerciseCandidates";
 import { photoToBase64 } from "@/lib/image";
+import { suggestExercises, type ExerciseSuggestion } from "@/services/exerciseSuggestion";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { toast } from "sonner";
 import { Portal } from "@/components/Portal";
@@ -55,13 +56,6 @@ export type PickedExercise = {
   weight: string;
   /** Le temps de la dernière fois, pour un exercice au temps. */
   seconds?: string;
-};
-
-type Suggestion = {
-  name: string;
-  group: string;
-  confidence: number;
-  reason?: string;
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -128,7 +122,7 @@ export function ExerciseExplorerSheet({
 
   // Picker uniquement : scan caméra IA.
   const [scanning, setScanning] = useState(false);
-  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [suggestions, setSuggestions] = useState<ExerciseSuggestion[] | null>(null);
   const [detectedMachine, setDetectedMachine] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -398,21 +392,19 @@ export function ExerciseExplorerSheet({
     setSuggestions(null);
     setDetectedMachine(null);
     try {
-      const { b64, mime } = await photoToBase64(file);
-      const result = await callFunction<{
-        suggestions?: Suggestion[];
-        detected_machine?: string;
-      }>("scan-exercise", {
-        image_base64: b64,
-        mime_type: mime,
-        catalog: items.map((i) => ({ name: i.name, group: i.group })),
-      });
-      if (!result?.suggestions?.length) {
+      const { suggestions: found, machine } = await suggestExercises(
+        await photoToBase64(file),
+        exerciseCandidates(
+          catalog ?? [],
+          recentExercises.map((r) => r.name),
+        ),
+      );
+      if (found.length === 0) {
         toast.error("Aucune correspondance trouvée.");
         return;
       }
-      setSuggestions(result.suggestions);
-      setDetectedMachine(result.detected_machine ?? null);
+      setSuggestions(found);
+      setDetectedMachine(machine);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur lors du scan.");
     } finally {
