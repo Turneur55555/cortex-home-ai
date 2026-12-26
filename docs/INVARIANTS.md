@@ -202,15 +202,6 @@ ne le remplacent jamais.
 → `src/lib/fitness/sessionClosure.ts`
 → vérifié par `sessionClosure.test.ts`, `components/fitness/ActiveWorkoutView.closure.test.tsx`
 
-### 2.6 Une marque à battre n'est jamais préremplie
-
-Avant la séance, trois marques au plus : un exercice bloqué depuis au moins trois séances, une
-répétition de plus à la même charge, sur une seule série. Jamais une charge plus lourde. Les séries
-préparées restent celles de la dernière fois ; en « Déjà faite ? », seule la réponse « Passée » écrit
-la répétition de plus. L'app ne suppose jamais un record.
-→ `src/lib/fitness/sessionMarks.ts`, `DoneSessionSheet.tsx` (`MarksQuestion`)
-→ vérifié par `sessionMarks.test.ts`, `DoneSessionSheet.test.tsx`
-
 ### 2.3 bis Le récap de clôture écrit SOUS le verrou, avant toute lecture
 
 « Terminer » ouvre un récap (`lib/fitness/closureReview.ts`) : les séries saisies mais non
@@ -250,6 +241,15 @@ charge pas notée (`null`) n'est pas « au poids du corps » (0) : c'est l'histo
 liste, le planning, l'écran d'avant séance et « Commencer » lisent tous les mêmes `planned_sets`.
 → `src/lib/fitness/startingSets.ts`, `src/hooks/useWorkoutTemplates.ts`
 → vérifié par `startingSets.test.ts`, `offline/startingSetsOffline.test.tsx`
+
+### 2.6 Une marque à battre n'est jamais préremplie
+
+Avant la séance, trois marques au plus : un exercice bloqué depuis au moins trois séances, une
+répétition de plus à la même charge, sur une seule série. Jamais une charge plus lourde. Les séries
+préparées restent celles de la dernière fois ; en « Déjà faite ? », seule la réponse « Passée » écrit
+la répétition de plus. L'app ne suppose jamais un record.
+→ `src/lib/fitness/sessionMarks.ts`, `DoneSessionSheet.tsx` (`MarksQuestion`)
+→ vérifié par `sessionMarks.test.ts`, `DoneSessionSheet.test.tsx`
 
 ---
 
