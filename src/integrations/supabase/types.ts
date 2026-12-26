@@ -1598,6 +1598,7 @@ export type Database = {
         Row: {
           completed: boolean
           created_at: string
+          duration_seconds: number | null
           exercise_id: string
           id: string
           notes: string | null
@@ -1613,6 +1614,7 @@ export type Database = {
         Insert: {
           completed?: boolean
           created_at?: string
+          duration_seconds?: number | null
           exercise_id: string
           id?: string
           notes?: string | null
@@ -1627,6 +1629,7 @@ export type Database = {
         Update: {
           completed?: boolean
           created_at?: string
+          duration_seconds?: number | null
           exercise_id?: string
           id?: string
           notes?: string | null
@@ -4374,6 +4377,7 @@ export type Database = {
       workout_template_exercises: {
         Row: {
           created_at: string
+          default_duration_seconds: number | null
           default_reps: number | null
           default_sets: number | null
           default_weight: number | null
@@ -4390,6 +4394,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          default_duration_seconds?: number | null
           default_reps?: number | null
           default_sets?: number | null
           default_weight?: number | null
@@ -4405,6 +4410,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_duration_seconds?: number | null
           default_reps?: number | null
           default_sets?: number | null
           default_weight?: number | null
