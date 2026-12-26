@@ -37,6 +37,8 @@ export function useBodyMeasurements() {
       if (userId) writeLastKnown(userId, "body_tracking", data);
       return data;
     },
+    // La balance peut envoyer une pesée pendant que l'app attend derrière (`receive-weigh-in`).
+    refetchOnWindowFocus: true,
   });
 }
 

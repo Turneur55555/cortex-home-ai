@@ -65,8 +65,14 @@ export const EXPORTED_TABLES = {
   xp_events: "id",
 } as const;
 
-/** Technique : caches, compteurs de limite, journal d'erreurs, et les sauvegardes elles-mêmes. */
-export const NOT_EXPORTED = ["ai_cache", "data_backups", "error_logs", "rate_limits"] as const;
+/** Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresse qui reçoit les pesées. */
+export const NOT_EXPORTED = [
+  "ai_cache",
+  "data_backups",
+  "error_logs",
+  "rate_limits",
+  "weigh_in_links",
+] as const;
 
 type AnyTableClient = {
   from: (table: string) => {

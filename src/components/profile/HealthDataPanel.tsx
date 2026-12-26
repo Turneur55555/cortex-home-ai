@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { parseAppleHealthZip, type ParseResult } from "@/lib/health/appleHealth";
 import { importAppleHealth } from "@/lib/health/importAppleHealth";
 import { exportJson, exportCsvZip } from "@/lib/health/exportData";
+import { WeighInLinkCard } from "@/components/profile/WeighInLinkCard";
 import {
   Dialog,
   DialogContent,
@@ -100,6 +101,7 @@ export function HealthDataPanel() {
 
   return (
     <section className="mb-5">
+      <WeighInLinkCard />
       <div className="divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl">
         <input
           ref={fileRef}

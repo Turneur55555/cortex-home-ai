@@ -19,6 +19,22 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-27 — La balance envoie les pesées toute seule
+Demande de Nathan : des pesées automatiques, avec sa balance RENPHO. Aucune pesée entre le 5 novembre et le
+26 décembre : l'objectif et les calories tournaient à vide. Règles : INVARIANTS §8.
+- **Le chemin** : RENPHO écrit dans Santé ; une automatisation de l'app Raccourcis (« RENPHO est fermé ») envoie les
+  7 derniers jours à `receive-weigh-in`. Une app web n'a aucun accès à Santé, et RENPHO n'a pas d'API publique.
+- **Pourquoi 7 jours** : iOS refuse l'envoi de trop de mesures d'un coup (réglage « grandes quantités de données »).
+  Pour rattraper le passé, l'import d'Apple Santé est juste en dessous.
+- **La clé est dans l'adresse** : une seule chose à copier sur l'iPhone. Elle passe dans les journaux de Supabase, un
+  risque accepté parce qu'elle ne permet que d'ajouter une pesée et se remplace d'un toucher.
+- **Formats** : Raccourcis envoie du texte français (« 74,3 kg », « 26 déc. 2026 à 07:12 »). Tout est lu dans
+  `samples.ts`, sans réseau.
+- **Corrigé** : « une pesée par semaine suffit » était faux, `computeAdaptiveTdee` en veut une tous les cinq jours au
+  moins. Le rappel passe de 7 à 4 jours, et l'écran Corps dit « deux par semaine ».
+- **Vérifié** : fonction appelée en production avec un compte d'essai (virgule, dates, masse grasse, cinq envois
+  simultanés, une seule pesée). **Pas encore vu** : le raccourci sur un vrai iPhone, seulement ses formats connus.
+
 ## 2026-12-26 — La base ne contient plus que l'app
 Demande de Nathan : ne garder dans Supabase et dans le dépôt que ce qui sert à Icortex.
 - **Retiré** : 21 tables, 4 fonctions serveur et un bucket vide, tous étrangers à l'app et sans un seul appel dans son

@@ -48,4 +48,7 @@
 
 ### À venir (V3)
 - Récap narratif IA mensuel. Import Apple Health : livré (fichier d'export Santé, `lib/health/importAppleHealth.ts`).
+- **Pesées automatiques** (27/12/2026) : balance RENPHO → app Santé → raccourci iPhone → fonction serveur
+  `receive-weigh-in` → `body_tracking`. Réglage dans Profil, Données (`WeighInLinkCard.tsx`). Le raccourci envoie du
+  JSON : `poids` et `date`, plus `graisse` et `date_graisse` si on veut la masse grasse, une mesure par ligne.
 - **Abandonnés** : comparaison communauté, périodisation adaptative, RPE, Saisons.

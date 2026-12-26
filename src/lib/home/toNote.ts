@@ -1,13 +1,13 @@
 // « À noter » : ce qui manque et fausse toutes les moyennes — zéro React, zéro réseau.
 //
 // Deux trous seulement, les deux vrais (mesure du 25/12/2026) : le dîner de la veille (10 jours
-// notés sur 25) et la pesée de la semaine (dernière le 5 novembre). Rien d'autre n'a sa place ici :
+// notés sur 25) et la pesée (dernière le 5 novembre). Rien d'autre n'a sa place ici :
 // une liste de tâches de plus ne serait plus lue.
 
 import { daysBetweenYMD } from "@/lib/fitness/todayCard";
 
-/** Une pesée par semaine suffit pour vérifier le calcul des calories. */
-export const WEIGH_IN_EVERY_DAYS = 7;
+/** Deux pesées par semaine : en dessous, `computeAdaptiveTdee` ne peut pas vérifier les calories. */
+export const WEIGH_IN_EVERY_DAYS = 4;
 /** Quelqu'un qui ne note plus ses repas depuis ce délai n'a pas à être relancé chaque matin. */
 const LOGGING_ACTIVE_DAYS = 14;
 

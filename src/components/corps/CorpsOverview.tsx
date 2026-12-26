@@ -165,7 +165,7 @@ function CaloriesCard({ facts }: { facts: SanteFacts }) {
       </div>
       <p className={`mt-3 border-t border-white/[0.09] pt-2.5 ${SOFT_TEXT}`}>
         {energy.observedTdee.observedTdeeKcal == null
-          ? "C'est une estimation. Une pesée par semaine suffit pour vérifier ce calcul."
+          ? "C'est une estimation. Il faut deux pesées par semaine pour la vérifier."
           : "Calcul vérifié avec tes pesées et tes repas."}
       </p>
     </section>

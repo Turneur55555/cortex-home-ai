@@ -29,7 +29,7 @@ const dayLabel = (ymd: string) =>
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase("fr-FR") + text.slice(1);
 
 /**
- * « À noter » — en tête de l'Accueil : le dîner d'hier et la pesée de la semaine, réglés sans
+ * « À noter » — en tête de l'Accueil : le dîner d'hier et la pesée, réglés sans
  * quitter l'écran. Invisible quand rien ne manque ; la croix la range jusqu'à demain.
  */
 export function ToNoteCard() {

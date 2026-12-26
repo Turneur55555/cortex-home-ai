@@ -476,6 +476,32 @@ changent en mesurant (`docs/architecture/camera-seance.md`), jamais à l'œil.
 
 ---
 
+## 8. Pesées automatiques
+
+### 8.1 Une mesure n'entre qu'une fois, et ne passe jamais devant toi
+
+L'iPhone renvoie les 7 derniers jours à chaque envoi. Seule entre une mesure plus récente que la
+dernière traitée (`weigh_in_links.last_sample_at`) et que tout poids déjà enregistré ce jour-là. Un
+poids corrigé ou supprimé dans l'app ne revient donc pas, et deux envois simultanés n'en ajoutent
+qu'un. Une mesure illisible se dit, elle ne se devine pas : une autre unité que le kilo est refusée.
+→ `supabase/functions/receive-weigh-in/` (`weighInsToAdd`, réservation avant écriture)
+→ vérifié par `samples.test.ts`
+
+### 8.2 L'adresse ne permet que d'ajouter une pesée
+
+Un raccourci n'a pas de session : l'adresse appelée porte une clé, dont la base ne garde que
+l'empreinte. Elle ne donne rien à lire. En créer une autre annule la précédente.
+→ `src/lib/health/weighInLink.ts`, table `weigh_in_links` (RLS : chacun la sienne)
+→ vérifié par `weighInLink.test.ts`
+
+### 8.3 Le rappel de pesée suit ce que le calcul exige
+
+L'app disait « une pesée par semaine suffit », et le calcul des calories refusait ce rythme. Se peser
+quand « À noter » le demande doit toujours suffire à `computeAdaptiveTdee`.
+→ `src/lib/home/toNote.ts` (`WEIGH_IN_EVERY_DAYS`) → vérifié par `toNote.test.ts`
+
+---
+
 ## Comment ce document évolue
 
 Une nouvelle règle n'arrive ici que si elle est **permanente** et **vérifiable**. Le récit du
