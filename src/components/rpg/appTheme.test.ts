@@ -14,6 +14,17 @@ describe("appTheme — un seul or, dans styles.css et dans les styles inline", (
     expect(token("--ring")).toBe(APP_THEME.primary);
   });
 
+  // Un gris écrit `oklch(L 0 0)` porte la teinte 0, le rouge : mélangé en oklch, il tire l'or vers le
+  // bordeaux (toutes les cartes de l'app, corrigé le 26/12/2026). En oklab, un gris n'a pas de teinte.
+  it("l'or ne se mélange jamais à un gris en oklch", () => {
+    const plate = readFileSync(
+      resolve(process.cwd(), "src/components/profile/ClassCard.tsx"),
+      "utf-8",
+    );
+    expect(css + plate).not.toMatch(/color-mix\(in oklch,[^;`]*oklch\([\d.]+ 0 0/);
+    expect(token("--card")).toContain("in oklab");
+  });
+
   it("une ombre a toujours quatre longueurs, et jamais de flou négatif", () => {
     expect(glowShadow("red", 0, 20, -12)).toBe("0 0px 20px -12px red");
     expect(glowShadow("red", 4, -3, 0)).toBe("0 4px 0px 0px red");

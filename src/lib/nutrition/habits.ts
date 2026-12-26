@@ -122,6 +122,15 @@ export function foodKey(name: string | null | undefined): string {
   return (name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+/** Le nom entier, sans accents ni majuscules ni ligatures (« Œuf entier » → « oeuf entier »). */
+export function plainFoodName(name: string | null | undefined): string {
+  return foodKey(name)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae");
+}
+
 /**
  * Identité d'un aliment pour reconnaître une HABITUDE : le nom sans accents,
  * sans ce qui est entre parenthèses et sans ce qui suit la première virgule
@@ -130,11 +139,7 @@ export function foodKey(name: string | null | undefined): string {
  * ainsi comme un seul aliment.
  */
 export function foodIdentity(name: string | null | undefined): string {
-  const base = foodKey(name)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/œ/g, "oe")
-    .replace(/æ/g, "ae")
+  const base = plainFoodName(name)
     .replace(/\([^)]*\)/g, " ")
     .split(",")[0];
   return base.replace(/\s+/g, " ").trim();

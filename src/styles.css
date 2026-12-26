@@ -55,13 +55,14 @@
   /* Backgrounds */
   --background: oklch(0.12 0.015 280);
   --foreground: oklch(0.98 0.005 280);
-  /* Surfaces, cartes et bordures : un brun sombre tiré de l'or. */
-  --surface: color-mix(in oklch, #ca8a04 22%, oklch(0.16 0 0));
-  --surface-elevated: color-mix(in oklch, #ca8a04 24%, oklch(0.19 0 0));
+  /* Surfaces, cartes et bordures : un brun sombre tiré de l'or. Mélangées en oklab : en oklch, le
+     gris porte une teinte 0 (rouge) qui entre dans le mélange, et les cartes viraient au bordeaux. */
+  --surface: color-mix(in oklab, #ca8a04 22%, oklch(0.16 0 0));
+  --surface-elevated: color-mix(in oklab, #ca8a04 24%, oklch(0.19 0 0));
   /* Grain de matériau (bruit procédural, aucun fichier) appliqué par .bg-material-grain. */
   --material-grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22140%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.85%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%20result%3D%22noise%22%2F%3E%3CfeColorMatrix%20in%3D%22noise%22%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url(%23n)%22%2F%3E%3C%2Fsvg%3E");
 
-  --card: color-mix(in oklch, #ca8a04 22%, oklch(0.16 0 0));
+  --card: color-mix(in oklab, #ca8a04 22%, oklch(0.16 0 0));
   --card-foreground: oklch(0.98 0.005 280);
   --popover: oklch(0.18 0.022 280);
   --popover-foreground: oklch(0.98 0.005 280);
@@ -91,7 +92,7 @@
   --success: oklch(0.7 0.18 155);
   --success-foreground: oklch(0.15 0.02 280);
 
-  --border: color-mix(in oklch, #fde047 32%, oklch(1 0 0 / 0.06));
+  --border: color-mix(in oklab, #fde047 32%, oklch(1 0 0 / 0.06));
   --input: oklch(1 0 0 / 0.08);
   --ring: #ca8a04;
 

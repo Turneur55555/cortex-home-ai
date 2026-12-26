@@ -19,6 +19,26 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — Nutrition « Au propre » : un aliment dessiné par repas
+Demande de Nathan : améliorer l'onglet visuellement. Choix sur maquettes : « Au propre », version 1B, « l'aliment
+phare », et des cases avec les noms dans un repas ouvert.
+- **Écran** (`NutritionTab.tsx`, morceaux dans `components/fitness/meals/`) : ce qu'il te reste en grand, les cinq
+  repas et les compléments dans une seule carte, un seul « + » doré, celui du prochain repas à noter
+  (`nextMealToLog`). « Photo, Dicter, Chercher » remplacent le « + » flottant ; les douze outils s'ouvrent en haut.
+- **Dessins** : le nom d'un aliment donne sa famille (`lib/nutrition/foodFamilies.ts`), la famille son dessin
+  (`src/assets/aliments/<famille>.svg`). La ligne d'un repas montre le plus protéiné. Un aliment inconnu garde son
+  nom, avec un dessin neutre. En ajouter un : une règle et un fichier.
+- **Mesuré** sur son journal depuis le 1er novembre : 93 % des aliments et 97 % des repas ont leur dessin.
+- **Repas ouvert** : une case par aliment, contour doré à partir de 10 g de protéines. Modifier, ajouter encore une
+  fois, déplacer et supprimer sont dans un seul menu « ⋯ » (`RowMenu`) ; toucher et glisser marchent toujours.
+- **Retirés de l'onglet** : « Bonjour » et la série de jours, qui restent sur Accueil et Progrès.
+- **Cartes bordeaux** (INVARIANTS §5) : l'or se mélangeait à un gris en `oklch`, dont la teinte vaut 0, le rouge.
+  En `oklab`, Profil, Corps, Dressing, Compléments et Chroniques passent du bordeaux au bronze (`styles.css`,
+  `ClassCard.tsx`).
+- **Rangés** : `DinnerIdeasCard` → `meals/DinnerIdeasSheet`, `SwipeableNutritionItem` → `meals/`, `MoveMealMenu` et
+  `MealActionMenu` → `meals/RowMenu`. `NutritionTab.tsx` passe de 1 613 à 469 lignes.
+- **Pas encore vu sur un vrai iPhone**, seulement dans un navigateur à sa taille.
+
 ## 2026-12-26 — Une bibliothèque d'exercices animée
 Demande de Nathan : que l'image d'un exercice s'anime pour voir le mouvement ; puis « supprime tous les exercices non
 faits avant et remplace par tous ceux du 1 ». Référence : `docs/architecture/exercise-library.md` ; règle :

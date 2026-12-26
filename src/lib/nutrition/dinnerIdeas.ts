@@ -7,11 +7,11 @@
 import { addDaysYMD } from "@/lib/dates";
 import { groupBy } from "@/lib/groupBy";
 import { foodIdentity, type NutritionHistoryRow } from "./habits";
+import { foodList, mealFoods } from "./mealFoods";
 
 /** En dessous, c'est un dîner noté à moitié : le proposer tromperait. */
 const MIN_DINNER_KCAL = 250;
-/** Aliments qui suffisent à nommer un dîner, et à dire que deux dîners sont le même. */
-const NAMED_FOODS = 4;
+/** Aliments qui suffisent à dire que deux dîners sont le même. */
 const SAME_DINNER_FOODS = 4;
 /** Ce que tu manges en ce moment d'abord ; plus ancien, seulement pour compléter. */
 const RECENT_DAYS = 45;
@@ -19,6 +19,7 @@ const RECENT_DAYS = 45;
 export interface DinnerIdea {
   /** Le jour où ce dîner a été mangé. */
   date: string;
+  /** Ses aliments, le plus protéiné d'abord : « Saumon, fromage blanc, yaourt, chou rouge ». */
   label: string;
   calories: number;
   proteins: number;
@@ -27,18 +28,6 @@ export interface DinnerIdea {
 
 const sum = (rows: readonly NutritionHistoryRow[], field: "calories" | "proteins") =>
   Math.round(rows.reduce((total, row) => total + (row[field] ?? 0), 0));
-
-/** « Blanc de poulet cru (origine France), barquette » → « blanc de poulet ». */
-function shortFoodName(name: string): string {
-  const short = name
-    .replace(/\([^)]*\)/g, " ")
-    .split(",")[0]
-    .replace(/\s+\d+\s*%/g, " ")
-    .replace(/\s+(crue?s?|cuite?s?)\s*$/i, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return short.toLocaleLowerCase("fr-FR").replace(/oeuf/g, "œuf");
-}
 
 export function dinnerIdeas(input: {
   history: readonly NutritionHistoryRow[];
@@ -64,12 +53,10 @@ export function dinnerIdeas(input: {
       const calories = sum(rows, "calories");
       if (calories < MIN_DINNER_KCAL) return [];
       if (remainingCalories != null && calories > remainingCalories) return [];
-      const names = [...new Set(rows.map((row) => shortFoodName(row.name!)))].slice(0, NAMED_FOODS);
-      const label = names.join(", ");
       return [
         {
           date,
-          label: label.charAt(0).toLocaleUpperCase("fr-FR") + label.slice(1),
+          label: foodList(mealFoods(rows)),
           calories,
           proteins: sum(rows, "proteins"),
           rows,

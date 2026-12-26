@@ -393,7 +393,8 @@ présenté comme « toutes vos données ».
 - `/src/hooks/**` : connexion Supabase. `/src/components/**` : UI seulement.
 - Jamais de doublon de composant, jamais de réintroduction d'un composant supprimé.
 - L'app a **un seul thème, l'or**, fixe : tokens de `styles.css`, et `components/rpg/appTheme.ts` pour les
-  halos et dégradés en style inline → vérifié par `appTheme.test.ts`
+  halos et dégradés en style inline. L'or se mélange à un gris en `oklab`, jamais en `oklch` : le gris y
+  porte la teinte 0 et rend l'or bordeaux → vérifié par `appTheme.test.ts`
 - **Aucun échafaudage de diagnostic dans `src/`** : ni mode DEBUG activé en dur, ni bloc « TEST
   TEMPORAIRE », ni image de contrôle externe (`placehold.co`). Un diagnostic se mène sur une
   branche ou derrière une variable d'environnement. (Un montage iOS laissé sur `main` le

@@ -1,8 +1,11 @@
 /**
- * Les écrans courts (À noter, Ton dîner, Corps, Progrès) partagent ces quatre formes. Le fond
- * est opaque, pour rester lisible sur le halo de la page.
+ * Les écrans courts (À noter, Nutrition, Corps, Progrès) partagent ces formes. Le fond est opaque,
+ * pour rester lisible sur le halo de la page.
  */
-export const PLAIN_CARD = "rounded-3xl border border-white/[0.09] bg-[#121118] p-4";
+export const CARD_SURFACE = "rounded-3xl border border-white/[0.09] bg-[#121118]";
+export const PLAIN_CARD = `${CARD_SURFACE} p-4`;
+/** Posé sur une carte : la ligne d'un aliment, un menu. Un cran plus clair, opaque lui aussi. */
+export const RAISED_SURFACE = "bg-[#1b1a23]";
 export const NOTE_CARD =
   "rounded-3xl border border-primary-glow/40 bg-[color-mix(in_oklab,var(--primary)_9%,#0b0a10)] p-4";
 export const KICKER = "text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-bright";

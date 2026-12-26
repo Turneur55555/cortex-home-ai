@@ -1,11 +1,14 @@
 import { useRef, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
+import { RAISED_SURFACE } from "@/components/shared/noteStyles";
 
 /**
  * Ligne d'aliment avec swipe-to-delete style iOS.
  * - Glissement fluide en temps réel (translate suit le doigt).
  * - Bouton suppression compact (icône seule, coins arrondis).
  * - Tap sur la carte = onTap (édition). Tap pendant un swipe = ferme le swipe.
+ * - La ligne contient elle-même un vrai bouton : au clavier et au lecteur d'écran, c'est lui qui
+ *   déclenche `onTap`, par remontée du clic.
  * - Après suppression, le swipe se referme automatiquement.
  */
 export function SwipeableNutritionItem({
@@ -78,11 +81,13 @@ export function SwipeableNutritionItem({
   };
 
   return (
-    <li className="relative overflow-hidden rounded-2xl">
+    <li className="relative overflow-hidden rounded-[18px]">
       {/* Zone d'action révélée — compacte, icône seule */}
       <div className="absolute inset-y-0 right-0 flex items-center justify-end pr-1" aria-hidden>
         <button
           type="button"
+          // Caché sous la ligne : au clavier, « Supprimer » est dans le menu ⋯.
+          tabIndex={-1}
           onClick={handleDelete}
           aria-label="Supprimer l'aliment"
           className="flex h-[calc(100%-8px)] w-14 items-center justify-center rounded-xl bg-destructive text-white shadow-sm transition-colors active:bg-destructive/80"
@@ -99,15 +104,8 @@ export function SwipeableNutritionItem({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
         onClick={handleClick}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onTap();
-          }
-        }}
-        className="relative rounded-2xl border border-border bg-card will-change-transform"
+        // Opaque : le bouton « Supprimer » est juste dessous.
+        className={`${RAISED_SURFACE} relative rounded-[18px] will-change-transform`}
         style={{ transform: "translate3d(0,0,0)" }}
       >
         {children}

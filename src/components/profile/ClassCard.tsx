@@ -13,9 +13,9 @@ import {
 const PLATE_SURFACE =
   `radial-gradient(120% 120% at 50% -30%, color-mix(in oklch, ${theme.secondary} 42%, transparent), transparent 60%),` +
   `linear-gradient(158deg,` +
-  ` color-mix(in oklch, ${theme.primary} 44%, oklch(0.22 0 0)) 0%,` +
-  ` color-mix(in oklch, ${theme.primary} 32%, oklch(0.16 0 0)) 55%,` +
-  ` color-mix(in oklch, ${theme.primary} 16%, oklch(0.1 0 0)) 100%)`;
+  ` color-mix(in oklab, ${theme.primary} 44%, oklch(0.22 0 0)) 0%,` +
+  ` color-mix(in oklab, ${theme.primary} 32%, oklch(0.16 0 0)) 55%,` +
+  ` color-mix(in oklab, ${theme.primary} 16%, oklch(0.1 0 0)) 100%)`;
 const PLATE_SHADOW = [
   "0 20px 44px -20px rgba(0,0,0,0.78)",
   "0 6px 14px -10px rgba(0,0,0,0.5)",

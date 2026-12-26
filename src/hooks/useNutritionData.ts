@@ -19,7 +19,8 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
  * localement, la FK réelle se vérifie côté serveur à la synchronisation.
  */
 
-type NutritionRow = Tables<"nutrition">;
+/** Une ligne du journal : un aliment noté dans un repas. */
+export type JournalEntry = Tables<"nutrition">;
 type NutritionInsert = Omit<TablesInsert<"nutrition">, "user_id">;
 
 const nutritionRepo = createOfflineRepository("nutrition");
@@ -33,7 +34,7 @@ export function useNutrition(date: string) {
     queryKey: ["nutrition", date],
     enabled: !!userId,
     staleTime: 30_000,
-    queryFn: async (): Promise<NutritionRow[]> => {
+    queryFn: async (): Promise<JournalEntry[]> => {
       if (!userId) return [];
       await nutritionRepo.refresh(
         userId,
@@ -111,9 +112,9 @@ export function useAddNutritionBatch(options: { silent?: boolean } = {}) {
   const qc = useQueryClient();
   const silent = options.silent ?? false;
   return useUserMutation(
-    async (userId, inputs: NutritionInsert[]): Promise<NutritionRow[]> => {
+    async (userId, inputs: NutritionInsert[]): Promise<JournalEntry[]> => {
       if (inputs.length === 0) return [];
-      const created: NutritionRow[] = [];
+      const created: JournalEntry[] = [];
       for (const input of inputs) {
         created.push(await nutritionRepo.create(userId, input));
       }
@@ -166,13 +167,13 @@ export function useUpdateNutrition() {
         date: string;
       },
     ) => {
-      await nutritionRepo.update(id, userId, patch as Partial<NutritionRow>);
+      await nutritionRepo.update(id, userId, patch as Partial<JournalEntry>);
     },
     { invalidates: (_result, vars) => [["nutrition", vars.date]] },
   );
 }
 
-async function copyRows(userId: string, rows: NutritionRow[], date: string): Promise<number> {
+async function copyRows(userId: string, rows: JournalEntry[], date: string): Promise<number> {
   for (const r of rows) {
     const { id: _id, user_id: _uid, created_at: _ca, updated_at: _ua, ...rest } = r;
     await nutritionRepo.create(userId, { ...rest, date, entry_source: "copy" });

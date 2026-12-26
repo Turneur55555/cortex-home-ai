@@ -64,8 +64,9 @@ describe("dinnerIdeas — des dîners réels qui rentrent", () => {
     expect(ideas().filter((idea) => /riz/i.test(idea.label))).toHaveLength(1);
   });
 
-  it("des noms courts, sans « cru » ni parenthèses", () => {
-    expect(ideas()[1].label).toBe("Riz blanc, blanc de poulet");
+  it("des noms courts, le plus protéiné d'abord", () => {
+    expect(ideas()[0].label).toBe("Saumon, fromage blanc");
+    expect(ideas()[1].label).toBe("Poulet, riz");
   });
 
   it("ignore la journée affichée, les autres repas, un aliment sans calories, un dîner à moitié noté", () => {
