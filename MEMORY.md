@@ -51,6 +51,8 @@ INVARIANTS §1.14.
   le nom, sans réseau. Une image vue reste à la salle six mois.
 - **Le catalogue** (migration `20261226200000`) : 136 fiches gardées (123 faites, 13 en programme), 1 335 jamais faites
   archivées, 1 080 créées. Rien n'est effacé ; le retour en arrière est écrit et essayé.
+- **Les consignes** (migration `20261226230000`) : 4 571 étapes traduites, une pour une. 53 fiches déjà faites restent
+  sans texte (cours Lagree, échauffements, gestes seulement proches d'un exercice de la bibliothèque).
 - **La carte joueur n'a pas bougé** : rejouée sur les 200 dernières séances, mêmes six notes.
 - **Sans animation** : « Rotation interne de l'épaule à 90 degrés », « Serratus Punch », « Rotation externe haltère »,
   « One-and-a-Half Squat », « Fente épisode » et les blocs Lagree. La photo du joueur y prend la place.

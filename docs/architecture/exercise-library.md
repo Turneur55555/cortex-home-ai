@@ -81,6 +81,17 @@ BEGIN
 END $$;
 ```
 
+## Les consignes
+
+Migration `20261226230000_exercise_library_french_steps.sql` : les 4 571 étapes d'origine, traduites en français une
+pour une, dans `config.instruction_steps_fr` (onglet « Technique »). Même tutoiement que le reste de l'app.
+
+- Seules les fiches qui **sont** l'exercice de la bibliothèque (`config.library_id`) en ont : 1 163 sur 1 216. Une fiche
+  seulement proche reste sans texte plutôt qu'avec celui d'un autre geste ; l'onglet n'apparaît alors pas.
+- Contrôlées : même nombre d'étapes, mêmes chiffres, aucune consigne de sécurité ni aide d'un partenaire perdue,
+  orthographe et accords.
+- Une consigne ne s'invente pas : corriger, c'est repartir du texte d'origine (`data/exercises` du dépôt source).
+
 ## Changer quelque chose
 
 - **Un nom, un muscle** : la ligne de `exerciseLibrary.data.ts`, et la fiche en base si le nom change.
