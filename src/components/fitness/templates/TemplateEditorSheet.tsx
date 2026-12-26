@@ -10,7 +10,7 @@ import {
   type TemplateItemInput,
   type WorkoutTemplateRow,
 } from "@/hooks/useWorkoutTemplates";
-import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
+import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
 import { parseSetFieldInput } from "@/lib/fitness/sets";
 import { heldFor, heldSeconds } from "@/lib/fitness/timedSets";
@@ -375,9 +375,10 @@ export function TemplateEditorSheet({
                   // exercise_reference (structure du modèle = nom/notes/
                   // superset uniquement) — filet de compatibilité par nom
                   // uniquement ici, comportement inchangé.
-                  const image =
-                    userPhotos?.get(identityKey({ name: row.name })) ??
-                    exerciseIllustration(row.name);
+                  const image = exerciseThumbnail(
+                    row.name,
+                    userPhotos?.get(identityKey({ name: row.name })),
+                  );
                   return (
                     <TemplateExerciseCard
                       key={row.key}

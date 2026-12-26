@@ -116,9 +116,6 @@ type MuscuCardProps = {
   kind: "muscu";
   exercise: ActiveExercise;
   imageUrl: string | null;
-  /** Photo/GIF du dataset — priorité sur `imageUrl` (voir ExercisePhotoTile). */
-  datasetPhotoUrl?: string | null;
-  datasetGifUrl?: string | null;
   lastSession: LastSession | null;
   pr: number | null;
   recoveryMap?: Map<MuscleId, MuscleRecovery>;
@@ -341,8 +338,6 @@ function SetRow({
 function MuscuExerciseCard({
   exercise,
   imageUrl,
-  datasetPhotoUrl,
-  datasetGifUrl,
   lastSession,
   pr,
   onOpenStats,
@@ -467,8 +462,6 @@ function MuscuExerciseCard({
         photo={
           <ExercisePhotoTile
             imageUrl={imageUrl}
-            datasetPhotoUrl={datasetPhotoUrl}
-            datasetGifUrl={datasetGifUrl}
             name={exercise.name}
             onOpenPreview={onOpenStats}
             onPickPhoto={handlePhotoFile}

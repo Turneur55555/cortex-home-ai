@@ -45,8 +45,8 @@ function MediaFrame({
       />
     );
   }
-  // <img> anime nativement les GIF — pas de logique de lecture séparée.
-  return <img src={item.url} alt="" className={className} loading="lazy" />;
+  // <img> anime nativement GIF et WebP — pas de logique de lecture séparée.
+  return <img src={item.url} alt="" className={className} loading="lazy" crossOrigin="anonymous" />;
 }
 
 export function ExerciseMediaSection({
@@ -104,12 +104,9 @@ export function ExerciseMediaSection({
             <Play className="h-3 w-3 fill-current" /> Vidéo
           </span>
         )}
-        {badges && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-1.5 bg-gradient-to-t from-black/70 to-transparent p-3">
-            {badges}
-          </div>
-        )}
       </button>
+      {/* Sous l'image : par-dessus, elles cachaient les pieds pendant le mouvement. */}
+      {badges && <div className="flex flex-wrap justify-center gap-1.5">{badges}</div>}
 
       {items.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1">

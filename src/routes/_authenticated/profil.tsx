@@ -89,6 +89,29 @@ function ProfilPage() {
           <SyncStatusCard />
         </div>
       </Section>
+
+      {/* La licence CC BY demande de citer l'auteur : docs/architecture/exercise-library.md. */}
+      <p className="mt-6 px-1 text-center text-[11px] leading-4 text-muted-foreground">
+        Exercices animés :{" "}
+        <a
+          href="https://github.com/laurentwu/open-exercises-dataset"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          Open Exercises Dataset
+        </a>
+        , de Laurent Wu, sous licence{" "}
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/deed.fr"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          CC BY 4.0
+        </a>
+        . Textes traduits et adaptés.
+      </p>
     </main>
   );
 }

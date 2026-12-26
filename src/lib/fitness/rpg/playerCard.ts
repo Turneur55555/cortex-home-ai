@@ -99,11 +99,16 @@ const ABS_KEYWORDS = [
   "obliques",
 ];
 
+/** Rayons du catalogue qui ne font pas monter la force, même si le nom cite un muscle. */
+const NOT_STRENGTH = new Set(["etirements", "mobilite", "cardio"]);
+
 export function playerGroupFor(
   name: string,
   category: string | null | undefined,
 ): PlayerGroup | null {
-  if (category && normalize(category).startsWith("abdo")) return "abdos";
+  const section = normalize(category ?? "");
+  if (NOT_STRENGTH.has(section)) return null;
+  if (section.startsWith("abdo")) return "abdos";
   const byCategory = groupForCategory(category);
   if (byCategory) return byCategory;
   const key = ` ${normalize(name)} `;

@@ -45,7 +45,7 @@ export function ExerciseMuscleSection({
           <div className="flex items-center gap-2 border-t border-border pt-3 text-[11.5px] text-foreground/80">
             <Dumbbell className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-muted-foreground">Équipement :</span>
-            <span className="font-medium capitalize">{equipment}</span>
+            <span className="font-medium">{equipment}</span>
           </div>
         )}
       </div>

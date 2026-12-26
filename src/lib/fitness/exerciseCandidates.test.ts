@@ -1,24 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { exerciseCandidates } from "./exerciseCandidates";
+import { EXERCISE_CATALOG } from "./exerciseCatalog";
+import { catalogGroupOf } from "./muscleMapping";
 
-const row = (name: string, category: string, equipment: string | null = null) => ({
+const row = (name: string, category: string | null, equipment: string | null = null) => ({
   name,
   category,
   config: { equipment },
 });
 
 describe("exerciseCandidates — les exercices que l'IA peut reconnaître", () => {
-  it("le catalogue coupé à 300 n'oublie plus le dos, les épaules, les jambes ni les pectoraux", () => {
-    // L'ordre réel : par groupe, dans l'ordre alphabétique, dataset importé compris.
-    const catalog = ["Abdominaux", "Avant-bras", "Biceps", "Dos", "Épaules", "Jambes", "Pectoraux"]
-      .map((group) => [
-        ...Array.from({ length: 200 }, (_, i) => row(`${group} variante ${i}`, group, "cable")),
-        ...Array.from({ length: 20 }, (_, i) => row(`${group} ${i}`, group)),
-      ])
-      .flat();
-    const candidates = exerciseCandidates(catalog, []);
-    expect(new Set(candidates.map((c) => c.group)).size).toBe(7);
-    expect(candidates).toHaveLength(140);
+  it("le catalogue coupé à 300 n'oublie ni les classiques ni les machines", () => {
+    // L'ordre réel : par groupe, dans l'ordre alphabétique. Les classiques et les machines sont loin.
+    const catalog = [
+      ...Array.from({ length: 900 }, (_, i) => row(`Abdominaux ${i}`, "Abdominaux", "Ballon")),
+      ...Array.from({ length: 60 }, (_, i) => row(`Dos ${i}`, "Dos", "Machine")),
+      ...EXERCISE_CATALOG.map((name) => row(name, catalogGroupOf(name), "Barre")),
+    ];
+    const names = exerciseCandidates(catalog, []).map((c) => c.name);
+    expect(names).toHaveLength(300);
+    expect(names).toEqual(expect.arrayContaining([...EXERCISE_CATALOG, "Dos 0", "Dos 59"]));
   });
 
   it("ce que fait le joueur passe devant, une seule fois, avec le nom de sa séance", () => {
@@ -30,7 +31,7 @@ describe("exerciseCandidates — les exercices que l'IA peut reconnaître", () =
     ]);
   });
 
-  it("un exercice du dataset qu'il pratique compte aussi ; jamais plus de 300 en tout", () => {
+  it("jamais plus de 300 en tout, ce qu'il pratique en tête", () => {
     const catalog = [
       row("Cable row", "Dos", "cable"),
       ...Array.from({ length: 400 }, (_, i) => row(`Exercice ${i}`, "Dos")),

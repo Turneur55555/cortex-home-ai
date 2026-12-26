@@ -109,10 +109,11 @@ export function PilotSet({
           <button
             type="button"
             onClick={onCamera}
-            className="absolute bottom-3 right-3 flex h-11 items-center gap-2 rounded-2xl bg-background px-3.5 text-[15px] font-semibold ring-1 ring-inset ring-white/10 active:scale-95"
+            aria-label="Compter avec la caméra"
+            // En haut : en bas, il cachait les pieds pendant le mouvement.
+            className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-background ring-1 ring-inset ring-white/10 active:scale-95"
           >
-            <Camera aria-hidden className="h-[18px] w-[18px] text-primary-glow" />
-            Compter avec la caméra
+            <Camera aria-hidden className="h-5 w-5 text-primary-glow" />
           </button>
         )}
       </div>

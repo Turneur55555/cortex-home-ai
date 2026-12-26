@@ -1,5 +1,8 @@
 # Intégration du dataset externe `hasaneyldrm/exercises-dataset`
 
+> **Remplacé le 26/12/2026** par la bibliothèque décrite dans [`exercise-library.md`](exercise-library.md). Les fiches
+> importées d'ici et jamais faites sont archivées. Ne pas réimporter : les images appartiennent à Gym visual.
+
 **Statut : infrastructure complète posée (schéma bibliothèque d'exercices + multi-média + fusion manuelle + interface d'administration, voir §14), migration NON appliquée à la production, import réel jamais exécuté.** Voir §8 (runbook historique) et §14.7 (runbook à jour) pour l'exécution contrôlée. Document produit le 2026-07-28, renforcé le 2026-07-28 (v2, §3bis), 2026-07-29 (v3, §11/§12), 2026-07-30 (v4, §13), puis le 2026-07-31 (v5 — changement de stratégie : plus aucune fusion automatique, bibliothèque complète avec fusion manuelle depuis une interface d'administration, §14) suite aux demandes de Nathan.
 
 ---
@@ -12,7 +15,7 @@ Dépôt : `github.com/hasaneyldrm/exercises-dataset`.
 - `images/`, `videos/` — miniatures 180×180 et GIFs d'animation.
 - Chaque enregistrement expose : `id`, `name` (anglais uniquement), `category`, `body_part`, `equipment`, `target`/`muscle_group`, `secondary_muscles[]`, `instructions.<lang>` (10 langues dont `fr`), `instruction_steps.<lang>`, `image`, `gif_url`, `media_id`, `attribution`, `created_at`.
 - **Limite structurelle importante** : seules les **instructions** sont traduites en 10 langues (dont le français). **Le nom de l'exercice (`name`) n'existe qu'en anglais.** Il n'y a pas de champ `name_fr`. Toute correspondance basée sur le nom entre le référentiel Cortex (noms français) et ce dataset (noms anglais) devra donc s'appuyer sur : muscle/équipement/catégorie en appoint, et in fine sur une revue humaine pour les cas ambigus — voir section 3.
-- Licence : code/structure MIT ; images et GIFs © Gym visual (gymvisual.com), réutilisables avec attribution conservée.
+- Licence : code/structure MIT ; images et GIFs © Gym visual (gymvisual.com). **Corrigé le 26/12/2026** : citer Gym visual ne suffit pas, son fichier NOTICE demande une licence obtenue auprès d'eux.
 
 ## 2. Stratégie d'intégration recommandée
 

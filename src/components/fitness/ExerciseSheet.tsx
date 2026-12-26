@@ -8,6 +8,7 @@ import { useExerciseAnalysis } from "@/hooks/useExerciseAnalysis";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { useExerciseCatalogEntry } from "@/hooks/useExerciseCatalogEntry";
 import { deriveExerciseBadges } from "@/lib/fitness/exerciseBadges";
+import { exerciseAnimation } from "@/lib/fitness/exerciseLibrary";
 import { ExerciseActionsMenu, type ExerciseMenuAction } from "./ExerciseActionsMenu";
 import { ExerciseHero } from "./exercise-sheet/ExerciseHero";
 import { ExerciseMediaGrid } from "./exercise-sheet/ExerciseMedia";
@@ -247,7 +248,7 @@ export function ExerciseSheet({
             <ExerciseHero
               exerciseName={exerciseName}
               media={catalog?.media ?? []}
-              fallbackImageUrl={imageUrl}
+              fallbackImageUrl={exerciseAnimation(exerciseName) ?? imageUrl}
               badges={heroBadges}
               aliases={catalog?.aliases ?? []}
               analysis={analysis}

@@ -167,6 +167,15 @@ iOS coupe IndexedDB quand l'app reste en arrière-plan. `getOfflineDb` vérifie 
 appel et la rouvre : la garder rendait toute saisie impossible jusqu'au redémarrage de l'app.
 → `src/lib/offline/db.ts` → vérifié par `offline/instantDisplay.test.ts` (« connexion coupée »)
 
+### 1.14 L'image d'un exercice ne dépend pas du réseau
+
+À la salle, le mouvement s'affiche même sans réseau. L'animation se trouve **par le nom** de l'exercice, dans une
+liste embarquée : jamais par une lecture en base. Une fois vue, le Service Worker la garde six mois, dans son propre
+cache, avant la règle Supabase qui oublie tout en cinq minutes ; il ne garde que des réponses lisibles (200), sinon
+une image absente un jour le resterait. Tout exercice que l'app propose d'elle-même (`EXERCISE_CATALOG`) y a sa ligne.
+→ `src/lib/fitness/exerciseLibrary.ts`, `scripts/generate-sw.mjs` (cache `exercise-images`)
+→ vérifié par `exerciseLibrary.test.ts`, `scripts/generate-sw.test.mjs`
+
 ---
 
 ## 2. Séance : unicité, numérotation, clôture

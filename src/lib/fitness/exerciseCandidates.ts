@@ -1,12 +1,12 @@
 /**
  * LES EXERCICES QU'ON MONTRE À L'IA QUAND ELLE EN RECONNAÎT UN, EN PUR.
  *
- * La fonction serveur ne lit que 300 noms et répond toujours par l'un d'eux. Le catalogue en compte
- * 1 477, rangés par groupe dans l'ordre alphabétique : coupé tel quel, il s'arrêtait aux biceps, et
- * le scan ne pouvait proposer ni dos, ni épaules, ni jambes, ni pectoraux (corrigé le 26/12/2026).
+ * La fonction serveur ne lit que 300 noms et répond toujours par l'un d'eux ; le catalogue en compte
+ * 1 200. Coupé tel quel, dans son ordre, il s'arrêtait aux biceps : le scan ne pouvait proposer ni
+ * dos, ni épaules, ni jambes, ni pectoraux (corrigé le 26/12/2026).
  */
 
-import { normalize } from "@/lib/fitness/exerciseCatalog";
+import { EXERCISE_CATALOG, normalize } from "@/lib/fitness/exerciseCatalog";
 
 const MOST_CANDIDATES = 300;
 
@@ -18,23 +18,29 @@ export interface ExerciseCandidate {
 interface CatalogRow {
   name: string;
   category: string | null;
-  /** Renseigné sur les 1 283 exercices du dataset importé, surtout des variantes rares. */
   config?: { equipment?: string | null } | null;
 }
 
-/** `practised` : ce que fait le joueur, le plus probable d'abord. Puis le catalogue d'origine. */
+/** Une photo de salle montre d'abord une machine ou une poulie. */
+const ON_A_MACHINE = /machine|poulie/i;
+
+/** `practised` : ce que fait le joueur, le plus probable. Puis les classiques, puis les machines. */
 export function exerciseCandidates(
   catalog: readonly CatalogRow[],
   practised: readonly string[],
 ): ExerciseCandidate[] {
-  const groups = new Map(catalog.map((row) => [normalize(row.name), row.category]));
+  const rows = new Map(catalog.map((row) => [normalize(row.name), row]));
+  const classics = EXERCISE_CATALOG.filter((name) => rows.has(normalize(name)));
+  const names = catalog.map((row) => row.name);
+  const machines = catalog
+    .filter((row) => ON_A_MACHINE.test(row.config?.equipment ?? ""))
+    .map((row) => row.name);
   const candidates = new Map<string, ExerciseCandidate>();
-  const names = catalog.filter((row) => !row.config?.equipment).map((row) => row.name);
-  for (const name of [...practised, ...names]) {
+  for (const name of [...practised, ...classics, ...machines, ...names]) {
     const key = normalize(name);
     if (candidates.size === MOST_CANDIDATES) break;
     if (!candidates.has(key)) {
-      candidates.set(key, { name, group: groups.get(key) ?? "Mes exercices" });
+      candidates.set(key, { name, group: rows.get(key)?.category ?? "Mes exercices" });
     }
   }
   return [...candidates.values()];

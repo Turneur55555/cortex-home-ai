@@ -1,3 +1,5 @@
+import { libraryWork } from "./exerciseLibrary";
+
 export type MuscleId =
   | "pectoraux"
   | "dos"
@@ -120,6 +122,9 @@ const COMPILED_RULES: Array<{ regex: RegExp; muscles: MuscleId[] }> = EXERCISE_T
 );
 
 export function exerciseToMuscles(exerciseName: string): MuscleId[] {
+  const work = libraryWork(exerciseName);
+  if (work) return [...work.primary, ...work.secondary];
+
   const name = stripDiacritics(exerciseName.toLowerCase()).replace(/\s+/g, " ");
 
   for (const rule of COMPILED_RULES) {

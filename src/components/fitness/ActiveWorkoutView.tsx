@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "@/components/shared/FormComponents";
-import type { ActiveWorkout } from "@/hooks/use-fitness";
+import type { ActiveExercise, ActiveWorkout } from "@/hooks/use-fitness";
 import {
   useAddExerciseToActiveWorkout,
   useCancelWorkout,
@@ -26,7 +26,7 @@ import { PilotView } from "./pilot/PilotView";
 import type { ExercisePicture } from "./pilot/ExerciseStage";
 import { ActiveExerciseCard } from "./exerciseCard/ActiveExerciseCard";
 import { AddExerciseButton } from "./exerciseCard/ExerciseCardPrimitives";
-import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
+import { exerciseAnimation, exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { computePRs } from "@/utils/fitness/exercise-stats";
 import { ExercisePickerSheet, type PickedExercise } from "./ExercisePickerSheet";
 import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
@@ -36,7 +36,6 @@ import { ExerciseSheet } from "./ExerciseSheet";
 import { Portal } from "@/components/Portal";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useUserExercisePhotos, resolveCustomExerciseMuscles } from "@/hooks/useUserExercisePhotos";
-import { useExerciseMediaForExercises } from "@/hooks/useExerciseCatalogEntry";
 import { useBodyweightKg } from "@/hooks/useBodyTracking";
 // Musculation hybride (2026-08-04) — blocs métriques (course/cardio/HYROX/
 // autre) ajoutés à l'intérieur de la séance active Musculation. Réutilise
@@ -129,21 +128,6 @@ export function ActiveWorkoutView({
 
   const { data: userPhotos } = useUserExercisePhotos();
 
-  // Carte de séance V3 (2026-07-29) — deux requêtes batchées (jamais une par
-  // carte) : médias du dataset (photo/GIF, seule information "catalogue"
-  // encore affichée sur la carte — le reste vit exclusivement dans la fiche
-  // détaillée) et poids de corps pour le Pilote.
-  //
-  // CHANTIER A (AUD-02) : la lecture portait sur TOUTE la table
-  // `exercise_media` (2 566 lignes) pour afficher la poignée d'exercices de
-  // la séance en cours — et se faisait de surcroît raboter en silence par
-  // `max-rows`. Elle ne demande plus que les médias des exercices
-  // réellement affichés ici.
-  const exerciseReferenceIds = useMemo(
-    () => (workout.exercises ?? []).map((ex) => ex.exercise_reference_id ?? null),
-    [workout.exercises],
-  );
-  const { data: catalogMedia } = useExerciseMediaForExercises(exerciseReferenceIds);
   const bodyweightKg = useBodyweightKg();
 
   // Le Pilote (`pilot/PilotView.tsx`) prend tout l'écran dès qu'il y a une série à faire ; la vue
@@ -250,19 +234,23 @@ export function ActiveWorkoutView({
   const allImagePaths = (workout.exercises ?? []).map((ex) => ex.image_path);
   const { data: imageUrls } = useExerciseImageUrls(allImagePaths);
 
-  // Photo du joueur, dessin du catalogue, puis média du dataset : une image par exercice.
+  // Le mouvement animé, sinon la photo du joueur : une image par exercice.
+  const photoOf = useCallback(
+    (ex: ActiveExercise) =>
+      (ex.image_path ? imageUrls?.get(ex.image_path) : null) ??
+      userPhotos?.get(identityKey(ex)) ??
+      null,
+    [imageUrls, userPhotos],
+  );
   const pictures = useMemo(() => {
     const byExercise = new Map<string, ExercisePicture>();
     for (const ex of workout.exercises ?? []) {
-      const photo =
-        (ex.image_path ? imageUrls?.get(ex.image_path) : null) ?? userPhotos?.get(identityKey(ex));
-      const media = catalogMedia?.get(ex.exercise_reference_id ?? "");
-      const url =
-        photo ?? exerciseIllustration(ex.name) ?? media?.primaryGifUrl ?? media?.primaryPhotoUrl;
-      if (url) byExercise.set(ex.id, { url, drawing: !photo });
+      const animation = exerciseAnimation(ex.name);
+      const url = animation ?? photoOf(ex);
+      if (url) byExercise.set(ex.id, { url, drawing: url === animation });
     }
     return byExercise;
-  }, [workout.exercises, imageUrls, userPhotos, catalogMedia]);
+  }, [workout.exercises, photoOf]);
   const history = useMemo(
     () => (allWorkouts ? indexExerciseHistory(allWorkouts) : null),
     [allWorkouts],
@@ -485,21 +473,13 @@ export function ActiveWorkoutView({
           ) : (
             <div className="flex flex-col gap-3">
               {(workout.exercises ?? []).map((ex, i) => {
-                const exImage =
-                  (ex.image_path ? imageUrls?.get(ex.image_path) : null) ??
-                  userPhotos?.get(identityKey(ex)) ??
-                  exerciseIllustration(ex.name);
-                const datasetEntry = ex.exercise_reference_id
-                  ? catalogMedia?.get(ex.exercise_reference_id)
-                  : undefined;
+                const exImage = exerciseThumbnail(ex.name, photoOf(ex));
                 return (
                   <ActiveExerciseCard
                     kind="muscu"
                     key={ex.id}
                     exercise={ex}
                     imageUrl={exImage}
-                    datasetPhotoUrl={datasetEntry?.primaryPhotoUrl ?? null}
-                    datasetGifUrl={datasetEntry?.primaryGifUrl ?? null}
                     lastSession={lastSessions.get(identityKey(ex)) ?? null}
                     pr={stats.prByName.get(identityKey(ex)) ?? null}
                     recoveryMap={recoveryMap}

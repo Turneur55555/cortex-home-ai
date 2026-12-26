@@ -14,6 +14,7 @@
  */
 
 import { normalize } from "@/lib/fitness/exerciseCatalog";
+import { libraryWork } from "@/lib/fitness/exerciseLibrary";
 
 /** Ce qui a été fait dans une série, sans sa charge. */
 export interface Effort {
@@ -59,6 +60,8 @@ const COUNTED = /\b(romaine|pompes?|push|tap|rotation|ecarte|lift|adducteur|pike
  * premier temps, ou les premières répétitions, saisis tranchent pour toutes les fois suivantes.
  */
 export function isHeldExercise(name: string): boolean {
+  const work = libraryWork(name);
+  if (work) return work.timed;
   const key = normalize(name);
   return HELD.test(key) && !COUNTED.test(key);
 }

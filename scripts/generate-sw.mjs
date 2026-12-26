@@ -77,6 +77,19 @@ export function buildSwOptions({ publicDir, swDest, shellUrls, now = Date.now() 
           precacheFallback: { fallbackURL: "/offline.html" },
         },
       },
+      // Les images de la bibliothèque d'exercices : vues une fois, elles restent pour la salle, qui
+      // n'a pas toujours de réseau. Avant la règle Supabase, qui oublie tout au bout de 5 minutes.
+      // Seules les réponses lisibles (200) : une image manquante ne se garde pas six mois.
+      {
+        urlPattern:
+          /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\/exercise-catalog\//,
+        handler: "CacheFirst",
+        options: {
+          cacheName: "exercise-images",
+          expiration: { maxEntries: 300, maxAgeSeconds: 180 * 24 * 60 * 60 },
+          cacheableResponse: { statuses: [200] },
+        },
+      },
       // NetworkFirst pour les requêtes Supabase (API/DB) — comportement
       // online inchangé (repris tel quel de l'ancienne config vite-plugin-pwa).
       {

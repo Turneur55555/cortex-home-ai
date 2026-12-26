@@ -108,6 +108,8 @@ describe("groupes", () => {
     expect(playerGroupFor("Crunch poulie", null)).toBe("abdos");
     expect(playerGroupFor("Wheel rollout", "Abdominaux")).toBe("abdos");
     expect(playerGroupFor("Relevé de jambes suspendu", null)).toBe("abdos");
+    // Un étirement cite un muscle, mais ne le renforce pas.
+    expect(playerGroupFor("Étirement des ischio-jambiers assis", "Étirements")).toBeNull();
     expect(playerGroupFor("Shoulder press", "Épaules")).toBe("epaules");
   });
 

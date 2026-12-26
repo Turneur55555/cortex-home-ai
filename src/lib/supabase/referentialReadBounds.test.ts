@@ -168,7 +168,6 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 // Imports APRÈS les mocks (vi.mock est hoisté).
 import { fetchFullExerciseCatalog } from "@/hooks/useExerciseCatalog";
-import { fetchCatalogMediaMap, fetchMediaMapForExercises } from "@/hooks/useExerciseCatalogEntry";
 import { fetchExerciseSessions, fetchUserExerciseInstances } from "@/hooks/useExerciseSetHistory";
 import { fetchCourseSegmentInstances } from "@/hooks/useSegmentHistory";
 
@@ -202,6 +201,7 @@ describe("AUD-01 — catalogue d'exercices", () => {
         sort_order: i,
         created_at: "2026-01-01T00:00:00.000Z",
         discipline_id: "muscu",
+        is_active: true,
         // Colonnes volumineuses qui NE DOIVENT PLUS être rapatriées.
         description: "x".repeat(400),
         media: { poids: "lourd" },
@@ -302,6 +302,16 @@ describe("AUD-01 — catalogue d'exercices", () => {
     expect(rows.find((r) => r.name === "Exercice libre")?.id).toBe("custom__Exercice libre");
   });
 
+  it("un exercice archivé n'apparaît plus ; un exercice personnel déjà au catalogue, une fois", async () => {
+    seedCatalog(3);
+    server.get("exercise_reference")![1].is_active = false;
+    server.set("user_exercise_reference", [
+      { id: "own-1", name: "exercice 00002", category: null, discipline_id: "muscu" },
+    ]);
+    const rows = await fetchFullExerciseCatalog("muscu");
+    expect(rows.map((r) => r.id).sort()).toEqual(["ref-00000", "ref-00002"]);
+  });
+
   it("tolère toujours l'échec de la lecture des exercices pratiqués", async () => {
     // Contrat PRÉSERVÉ : avant le chantier l'erreur de cette 3e requête
     // n'était pas vérifiée. Faire échouer toute la query viderait l'écran
@@ -316,110 +326,6 @@ describe("AUD-01 — catalogue d'exercices", () => {
     seedCatalog(3);
     failTable = "exercise_reference";
     await expect(fetchFullExerciseCatalog("muscu")).rejects.toThrow(/réseau coupé/);
-  });
-});
-
-// ══════════════════════════════════════════════════════════════════════════
-// AUD-02 — MÉDIAS D'EXERCICES
-// ══════════════════════════════════════════════════════════════════════════
-describe("AUD-02 — médias d'exercices", () => {
-  /** 2 566 = le volume réel de `exercise_media`. */
-  const MEDIA_SIZE = 2_566;
-
-  function seedMedia(exerciseCount = MEDIA_SIZE / 2) {
-    const rows: Row[] = [];
-    for (let i = 0; i < exerciseCount; i += 1) {
-      rows.push({
-        id: `m-${pad(i)}-img`,
-        exercise_reference_id: `ref-${pad(i)}`,
-        media_type: "image",
-        url: `https://x/${i}.webp`,
-        is_primary: true,
-      });
-      rows.push({
-        id: `m-${pad(i)}-gif`,
-        exercise_reference_id: `ref-${pad(i)}`,
-        media_type: "gif",
-        url: `https://x/${i}.gif`,
-        is_primary: true,
-      });
-    }
-    server.set("exercise_media", rows);
-    return rows;
-  }
-
-  it("rapatrie TOUS les médias au-delà du plafond max-rows", async () => {
-    seedMedia();
-    const map = await fetchCatalogMediaMap();
-    // Avant : ~1 000 lignes reçues, donc la moitié des exercices privés de
-    // photo et de GIF, sans la moindre erreur.
-    expect(map.size).toBe(MEDIA_SIZE / 2);
-  });
-
-  it("le dernier exercice de la table a bien sa photo ET son GIF", async () => {
-    seedMedia();
-    const last = `ref-${pad(MEDIA_SIZE / 2 - 1)}`;
-    const entry = (await fetchCatalogMediaMap()).get(last);
-    expect(entry?.primaryPhotoUrl).toMatch(/\.webp$/);
-    expect(entry?.primaryGifUrl).toMatch(/\.gif$/);
-    expect(entry?.hasGif).toBe(true);
-  });
-
-  it("le résultat NE DÉPEND PAS du plafond serveur", async () => {
-    seedMedia();
-    maxRowsByTable = { exercise_media: 13 };
-    expect((await fetchCatalogMediaMap()).size).toBe(MEDIA_SIZE / 2);
-  });
-
-  it("agrège exactement comme avant (photo, gif, vidéo)", async () => {
-    server.set("exercise_media", [
-      {
-        id: "a",
-        exercise_reference_id: "ref-1",
-        media_type: "image",
-        url: "p.webp",
-        is_primary: true,
-      },
-      {
-        id: "b",
-        exercise_reference_id: "ref-1",
-        media_type: "gif",
-        url: "g.gif",
-        is_primary: false,
-      },
-      { id: "c", exercise_reference_id: "ref-1", media_type: "video", url: "v", is_primary: false },
-    ]);
-    const entry = (await fetchCatalogMediaMap()).get("ref-1");
-    expect(entry).toEqual({
-      primaryPhotoUrl: "p.webp",
-      primaryGifUrl: null, // non primaire : inchangé par rapport à avant
-      hasGif: true,
-      hasVideo: true,
-    });
-  });
-
-  it("la variante par ids ne lit QUE les exercices affichés", async () => {
-    seedMedia();
-    const map = await fetchMediaMapForExercises(["ref-00003", "ref-00007"]);
-    expect(map.size).toBe(2);
-    expect([...map.keys()].sort()).toEqual(["ref-00003", "ref-00007"]);
-    // Une seule requête, filtrée : plus jamais 2 566 lignes pour 2 vignettes.
-    expect(requests).toHaveLength(1);
-    expect(requests[0].inCount).toBe(2);
-  });
-
-  it("la variante par ids ne fait AUCUN aller-retour sans exercice", async () => {
-    seedMedia();
-    expect((await fetchMediaMapForExercises([])).size).toBe(0);
-    expect(requests).toHaveLength(0);
-  });
-
-  it("la variante par ids découpe un grand nombre d'ids en paquets bornés", async () => {
-    seedMedia();
-    const ids = Array.from({ length: 250 }, (_, i) => `ref-${pad(i)}`);
-    const map = await fetchMediaMapForExercises(ids);
-    expect(map.size).toBe(250);
-    expect(requests.every((r) => (r.inCount ?? 0) <= 100)).toBe(true);
   });
 });
 

@@ -170,7 +170,11 @@ export function PilotView({
 
   // Les images de la séance se chargent d'avance : la suivante est là quand le repos finit.
   useEffect(() => {
-    for (const { url } of pictures.values()) new Image().src = url;
+    for (const { url, drawing } of pictures.values()) {
+      const image = new Image();
+      if (drawing) image.crossOrigin = "anonymous";
+      image.src = url;
+    }
   }, [pictures]);
 
   const describe = (target: PilotStep<ActiveExercise>) => {

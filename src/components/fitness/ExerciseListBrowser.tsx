@@ -7,6 +7,8 @@ export interface BrowserExercise {
   id: string;
   name: string;
   group: string;
+  /** Autres noms sous lesquels on peut le chercher. */
+  keywords?: readonly string[];
 }
 
 interface Props<T extends BrowserExercise> {
@@ -28,9 +30,6 @@ interface Props<T extends BrowserExercise> {
    *  polyarticulaire/isolation…) — voir lib/fitness/exerciseBadges. Absent
    *  ⇒ aucun badge (comportement inchangé pour les appelants existants). */
   badges?: (item: T) => string[];
-  /** Pastille média sur la miniature (GIF/Vidéo) quand ce type existe pour
-   *  l'exercice — absent ⇒ pas de pastille. */
-  mediaBadge?: (item: T) => "gif" | "video" | null;
   /** Tap principal sur la ligne — comportement injecté par l'écran appelant
    *  (sélection rapide dans le Picker, ouverture de la fiche dans le Catalogue). */
   onRowTap: (item: T) => void;
@@ -60,7 +59,6 @@ export function ExerciseListBrowser<T extends BrowserExercise>({
   highlightGroups,
   getPhoto,
   badges,
-  mediaBadge,
   onRowTap,
   renderRowMenu,
   emptyLabel,
@@ -76,11 +74,19 @@ export function ExerciseListBrowser<T extends BrowserExercise>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const searchable = useMemo(
+    () =>
+      items.map((item) => ({
+        item,
+        text: normalize([item.name, item.group, ...(item.keywords ?? [])].join(" ")),
+      })),
+    [items],
+  );
+  // Tous les mots, dans n'importe quel ordre : « haltere curl » trouve « Curl incliné haltères ».
   const filtered = useMemo(() => {
-    const q = normalize(query);
-    if (!q) return items;
-    return items.filter((e) => normalize(e.name).includes(q) || normalize(e.group).includes(q));
-  }, [items, query]);
+    const words = normalize(query).split(" ");
+    return searchable.filter(({ text }) => words.every((w) => text.includes(w))).map((s) => s.item);
+  }, [searchable, query]);
 
   const byGroup = useMemo(() => groupBy(filtered, (e) => e.group), [filtered]);
 
@@ -173,39 +179,32 @@ export function ExerciseListBrowser<T extends BrowserExercise>({
                     const photo = getPhoto?.(ex.name);
                     const menu = renderRowMenu?.(ex);
                     const chips = badges?.(ex) ?? [];
-                    const media = mediaBadge?.(ex) ?? null;
                     return (
                       <li key={ex.id} className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => onRowTap(ex)}
-                          className="flex flex-1 items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07]"
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07]"
                         >
                           {photo ? (
-                            <div className="relative h-10 w-10 shrink-0">
-                              <img
-                                src={photo}
-                                alt={ex.name}
-                                loading="lazy"
-                                className="h-10 w-10 rounded-lg object-cover ring-1 ring-white/10"
-                              />
-                              {media && (
-                                <span className="absolute -bottom-1 -right-1 rounded bg-primary px-1 text-[7px] font-bold uppercase text-primary-foreground">
-                                  {media === "gif" ? "GIF" : "Vidéo"}
-                                </span>
-                              )}
-                            </div>
+                            <img
+                              src={photo}
+                              alt=""
+                              loading="lazy"
+                              className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
+                            />
                           ) : (
                             <div className="h-10 w-10 shrink-0 rounded-lg bg-white/5" />
                           )}
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm">{ex.name}</span>
+                            {/* Deux lignes : la fin du nom dit la prise ou la variante. */}
+                            <span className="line-clamp-2 text-sm leading-[18px]">{ex.name}</span>
                             {chips.length > 0 && (
                               <span className="mt-0.5 flex flex-wrap gap-1">
                                 {chips.slice(0, 2).map((c) => (
                                   <span
                                     key={c}
-                                    className="rounded-full bg-white/5 px-1.5 py-0 text-[9px] font-medium capitalize text-muted-foreground"
+                                    className="rounded-full bg-white/5 px-1.5 py-0 text-[9px] font-medium text-muted-foreground"
                                   >
                                     {c}
                                   </span>

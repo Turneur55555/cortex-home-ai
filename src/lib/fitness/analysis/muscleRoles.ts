@@ -7,6 +7,7 @@
 // ============================================================
 
 import { normalize } from "../exerciseCatalog";
+import { libraryWork } from "../exerciseLibrary";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "../muscleMapping";
 import type { MuscleRole } from "./types";
 
@@ -194,6 +195,11 @@ export function resolveMuscleRoles(
   exerciseName: string,
   aiMuscleGroups?: string[] | null,
 ): RoleMap & { isGeneric: boolean } {
+  const work = libraryWork(exerciseName);
+  if (work) {
+    return { primary: work.primary, secondary: work.secondary, stabilizer: [], isGeneric: false };
+  }
+
   const n = normalize(exerciseName);
 
   for (const rule of ROLE_RULES) {

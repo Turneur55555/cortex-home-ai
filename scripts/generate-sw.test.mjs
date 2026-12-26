@@ -163,6 +163,15 @@ describe("la caméra de la séance reste disponible à la salle, sans réseau", 
     expect(camera.options.expiration.maxAgeSeconds).toBeGreaterThan(90 * 24 * 60 * 60);
   });
 
+  it("les animations des exercices aussi : vues une fois, elles restent à la salle", () => {
+    const bucket = "https://x.supabase.co/storage/v1/object/public/exercise-catalog";
+    expect(cacheOf(`${bucket}/animations/leg-press.webp`)).toBe("exercise-images");
+    expect(cacheOf("https://x.supabase.co/rest/v1/exercises?select=*")).toBe("supabase-api");
+    const rule = runtimeCaching.find(({ options }) => options.cacheName === "exercise-images");
+    // Une image pas encore en ligne (404 illisible, statut 0) ne doit pas se garder six mois.
+    expect(rule.options.cacheableResponse.statuses).toEqual([200]);
+  });
+
   it("rien d'autre n'y entre : ni les autres fichiers de l'app, ni le détourage des vêtements", () => {
     expect(cacheOf("https://x.test/assets/index-gAR5KF4R.js")).toBe("static-assets");
     expect(cacheOf("https://x.test/assets/ort-wasm-simd-threaded.jsep-D5Jk56-t.wasm")).toBe(

@@ -1,7 +1,7 @@
 import { ChevronRight, Dumbbell } from "lucide-react";
 import { Sheet } from "@/components/shared/FormComponents";
 import type { useExerciseSuggestions } from "@/hooks/useExerciseSuggestions";
-import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
+import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 
 /** « Un autre exercice ? » : trois propositions au plus, le joueur choisit. */
 export function PilotSuggestions({
@@ -39,7 +39,7 @@ export function PilotSuggestions({
             <li key={row} className="h-[76px] animate-pulse rounded-2xl bg-white/[0.05]" />
           ))}
         {suggestions?.map(({ name, group }) => {
-          const picture = exerciseIllustration(name);
+          const picture = exerciseThumbnail(name);
           return (
             <li key={name}>
               <button

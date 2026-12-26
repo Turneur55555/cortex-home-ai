@@ -20,7 +20,7 @@ import { formatEstimatedKcal } from "@/lib/fitness/calories";
 import type { SessionRecord } from "@/lib/fitness/chronicles";
 import { estimateSessionCalories } from "@/lib/fitness/eat";
 import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
-import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
+import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
 import { formatTonnage, workoutTonnage } from "@/lib/fitness/strength";
 import { describeEffort, heldSeconds } from "@/lib/fitness/timedSets";
@@ -169,8 +169,10 @@ export function WorkoutCard({
         >
           <ul className="space-y-3">
             {groups.map((g) => {
-              const imgUrl =
-                (g.imagePath ? imageUrls?.get(g.imagePath) : null) ?? exerciseIllustration(g.name);
+              const imgUrl = exerciseThumbnail(
+                g.name,
+                g.imagePath ? imageUrls?.get(g.imagePath) : null,
+              );
               const gymPR = stats.prByGym.get(gym)?.get(g.key) ?? null;
               const isPR =
                 g.maxWeight != null && g.maxWeight === (gymPR ?? stats.prByName.get(g.key));

@@ -1,0 +1,53 @@
+name: Images des exercices
+
+# Copie les animations de la bibliothèque dans le bucket public `exercise-catalog`
+# (scripts/exercise-images.mjs). La clé de service se lit comme dans migrate.yml, avec le jeton déjà
+# présent dans les secrets : elle n'est écrite nulle part.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/exercise-images.mjs"
+      - "src/lib/fitness/exerciseLibrary.data.ts"
+      - ".github/workflows/exercise-images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    name: Animations et vignettes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.109.1"
+
+      - run: npm ci
+
+      # Pas dans package.json : seul ce job retouche des images.
+      - run: npm install --no-save sharp@0.35.2
+
+      - name: Copier dans le stockage
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          SUPABASE_SERVICE_ROLE_KEY=$(supabase projects api-keys \
+            --project-ref "$PROJECT_REF" \
+            --output json \
+            | jq -r '.[] | select(.name == "service_role") | .api_key')
+          echo "::add-mask::$SUPABASE_SERVICE_ROLE_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY
+          SUPABASE_URL="https://${PROJECT_REF}.supabase.co" node scripts/exercise-images.mjs

@@ -9,9 +9,7 @@ export type DbCatalogRow = {
   category: string | null;
   sort_order: number;
   created_at: string;
-  // Additif (dataset externe hasaneyldrm/exercises-dataset, voir
-  // docs/architecture/exercises-dataset-integration.md) : absents (undefined)
-  // pour les exercices non enrichis, jamais requis par l'affichage existant.
+  /** Autres noms (anglais, synonymes) : la recherche du catalogue les connaît. */
   aliases?: string[] | null;
   media?: unknown;
   description?: string | null;
@@ -45,16 +43,15 @@ const FULL_CACHE_KEY = ["fitness", "exercise-catalog-full"] as const;
  *
  * Résultat : 2 841 ko → ~100 ko (−96 %).
  *
- * `aliases` n'est plus demandé : son unique lecture était `dbRowsToCatalog()`,
- * supprimée avec `useExerciseCatalog()` (AUD-13, aucun consommateur). Le champ
- * reste optionnel sur `DbCatalogRow` pour les lignes construites ailleurs.
+ * `aliases` sert à la recherche : « chest press » trouve « Développé assis machine ».
  *
  * L'ORDRE se termine par `id` : `fetchAllRows` pagine, et sans ordre TOTAL
  * deux pages successives peuvent renvoyer deux fois la même ligne et en
  * omettre une autre. Le tri affiché (catégorie, sort_order, nom) est
  * strictement inchangé — `id` ne départage que d'éventuels ex æquo.
  */
-const CATALOG_COLUMNS = "id, name, category, sort_order, created_at, equipment:config->>equipment";
+const CATALOG_COLUMNS =
+  "id, name, category, sort_order, created_at, aliases, equipment:config->>equipment";
 
 /** Ligne telle que renvoyée par `CATALOG_COLUMNS` (avant remise en forme). */
 type CatalogSelectRow = Omit<DbCatalogRow, "config"> & { equipment: string | null };
@@ -91,6 +88,7 @@ export async function fetchFullExerciseCatalog(
         .from("exercise_reference")
         .select(CATALOG_COLUMNS, { count: "exact" })
         .eq("discipline_id", discipline)
+        .eq("is_active", true)
         .order("category")
         .order("sort_order")
         .order("name")
@@ -115,10 +113,12 @@ export async function fetchFullExerciseCatalog(
     { label: USER_CATALOG_TABLE },
   );
 
+  // Un exercice personnel que la bibliothèque connaît n'apparaît qu'une fois : avec son animation.
+  const sharedNames = new Set(rows.map((r) => r.name.toLowerCase()));
   const ownNames = new Set<string>();
   for (const r of ownRows) {
     ownNames.add(r.name.toLowerCase());
-    rows.push({ ...r, owned: true });
+    if (!sharedNames.has(r.name.toLowerCase())) rows.push({ ...r, owned: true });
   }
 
   if (discipline !== "muscu") return rows;

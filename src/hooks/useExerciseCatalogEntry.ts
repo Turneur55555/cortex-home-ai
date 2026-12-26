@@ -1,7 +1,6 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows, fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
+import { fetchAllRows } from "@/lib/supabase/pagedRead";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 
 // ============================================================
@@ -45,117 +44,6 @@ interface ExerciseCatalogEntry {
 
 function escapeForIlike(value: string): string {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
-}
-
-interface CatalogMediaEntry {
-  primaryPhotoUrl: string | null;
-  primaryGifUrl: string | null;
-  hasGif: boolean;
-  hasVideo: boolean;
-}
-
-/** Ligne de `exercise_media` telle que lue par les deux hooks ci-dessous. */
-interface MediaSelectRow {
-  exercise_reference_id: string;
-  media_type: string | null;
-  url: string | null;
-  is_primary: boolean | null;
-}
-
-/** Colonnes strictement nécessaires à `CatalogMediaEntry`. */
-const MEDIA_COLUMNS = "exercise_reference_id, media_type, url, is_primary";
-
-/** Agrège les lignes média en une carte `exercise_reference_id → entrée`. */
-function toMediaMap(rows: MediaSelectRow[]): Map<string, CatalogMediaEntry> {
-  const map = new Map<string, CatalogMediaEntry>();
-  for (const row of rows) {
-    const entry = map.get(row.exercise_reference_id) ?? {
-      primaryPhotoUrl: null,
-      primaryGifUrl: null,
-      hasGif: false,
-      hasVideo: false,
-    };
-    if (row.media_type === "image" && row.is_primary && row.url) entry.primaryPhotoUrl = row.url;
-    if (row.media_type === "gif") {
-      entry.hasGif = true;
-      if (row.is_primary && row.url) entry.primaryGifUrl = row.url;
-    }
-    if (row.media_type === "video") entry.hasVideo = true;
-    map.set(row.exercise_reference_id, entry);
-  }
-  return map;
-}
-
-// ── Médias de TOUTE la bibliothèque — pour le Catalogue/Picker, qui parcourt
-//    réellement l'intégralité de `exercise_reference` (liste filtrable). Une
-//    lecture d'ensemble y est légitime ; une lecture par ids ne le serait pas
-//    (le jeu d'ids change à chaque frappe → refetch en rafale).
-//
-//    CHANTIER A (AUD-02) : la lecture était NON BORNÉE sur une table de
-//    2 566 lignes, donc rabotée en silence par `max-rows` — environ la
-//    moitié des exercices perdaient photo et GIF sans que rien ne l'indique.
-//    Elle est désormais paginée avec preuve de complétude. Le contenu de la
-//    carte est inchangé (mêmes colonnes, même agrégation), simplement
-//    COMPLET. ────────────────────────────────────────────────────────────────
-/**
- * Lecture serveur extraite du hook pour être testable isolément — cf.
- * `lib/supabase/referentialReadBounds.test.ts`, qui la fait tourner sur une fixture
- * DÉPASSANT le plafond `max-rows`.
- */
-export async function fetchCatalogMediaMap(): Promise<Map<string, CatalogMediaEntry>> {
-  // `exercise_media` n'est pas encore dans les types générés : cast local.
-  // `order("id")` : ordre TOTAL, sans lequel deux pages successives peuvent
-  // doublonner une ligne et en omettre une autre.
-  const rows = await fetchAllRows<MediaSelectRow>(
-    () => supabase.from("exercise_media").select(MEDIA_COLUMNS, { count: "exact" }).order("id"),
-    { label: "exercise_media" },
-  );
-  return toMediaMap(rows);
-}
-
-export function useExerciseCatalogMedia() {
-  return useQuery({
-    queryKey: ["fitness", "exercise-catalog-media"],
-    staleTime: 5 * 60 * 1000,
-    queryFn: fetchCatalogMediaMap,
-  });
-}
-
-// ── Médias des SEULS exercices affichés — pour un écran qui n'en montre
-//    qu'une poignée (séance en cours). Rapatrier 2 566 lignes pour afficher
-//    six vignettes était le gaspillage central d'AUD-02.
-//
-//    La clé de cache porte les ids TRIÉS et DÉDUPLIQUÉS : deux rendus
-//    présentant le même ensemble d'exercices, quel que soit leur ordre,
-//    partagent la même entrée de cache et ne relancent aucune requête. ─────
-export function useExerciseMediaForExercises(exerciseReferenceIds: readonly (string | null)[]) {
-  const ids = useMemo(
-    () => [...new Set(exerciseReferenceIds.filter((id): id is string => !!id))].sort(),
-    [exerciseReferenceIds],
-  );
-  return useQuery({
-    queryKey: ["fitness", "exercise-media-for", ids],
-    enabled: ids.length > 0,
-    staleTime: 5 * 60 * 1000,
-    queryFn: () => fetchMediaMapForExercises(ids),
-  });
-}
-
-/** Pendant testable de `useExerciseMediaForExercises`. */
-export async function fetchMediaMapForExercises(
-  ids: readonly string[],
-): Promise<Map<string, CatalogMediaEntry>> {
-  const rows = await fetchAllRowsForIds<MediaSelectRow>(
-    ids,
-    (idChunk) =>
-      supabase
-        .from("exercise_media")
-        .select(MEDIA_COLUMNS, { count: "exact" })
-        .in("exercise_reference_id", idChunk)
-        .order("id"),
-    { label: "exercise_media" },
-  );
-  return toMediaMap(rows);
 }
 
 export function useExerciseCatalogEntry(exerciseName: string | null | undefined) {

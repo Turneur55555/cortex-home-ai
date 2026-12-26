@@ -18,7 +18,7 @@ import { CATALOG_GROUPS, normalize } from "@/lib/fitness/exerciseCatalog";
 import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { defaultWorkoutName } from "@/lib/fitness/config";
 import { findSimilarExercises } from "@/lib/fitness/exerciseSimilar";
-import { exerciseIllustration } from "@/lib/fitness/exerciseIllustrations";
+import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { exerciseCandidates } from "@/lib/fitness/exerciseCandidates";
 import { photoToBase64 } from "@/lib/image";
 import { suggestExercises, type ExerciseSuggestion } from "@/services/exerciseSuggestion";
@@ -34,7 +34,6 @@ import {
   type DbCatalogRow,
 } from "@/hooks/useExerciseCatalog";
 import { useUserExercisePhotos } from "@/hooks/useUserExercisePhotos";
-import { useExerciseCatalogMedia } from "@/hooks/useExerciseCatalogEntry";
 import { deriveExerciseBadges } from "@/lib/fitness/exerciseBadges";
 import {
   useActiveWorkout,
@@ -103,7 +102,6 @@ export function ExerciseExplorerSheet({
 }: ExerciseExplorerSheetProps) {
   const { data: catalog, isLoading } = useFullExerciseCatalog(discipline);
   const { data: userPhotos } = useUserExercisePhotos();
-  const { data: catalogMedia } = useExerciseCatalogMedia();
   const addExercise = useAddExercise(discipline);
   const deleteExercise = useDeleteExercise();
   const updateExercise = useUpdateExercise();
@@ -127,7 +125,13 @@ export function ExerciseExplorerSheet({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const items: BrowserExercise[] = useMemo(
-    () => (catalog ?? []).map((r) => ({ id: r.id, name: r.name, group: r.category ?? "" })),
+    () =>
+      (catalog ?? []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        group: r.category ?? "",
+        keywords: r.aliases ?? [],
+      })),
     [catalog],
   );
 
@@ -146,21 +150,11 @@ export function ExerciseExplorerSheet({
   const keyForBrowserExercise = (name: string, id?: string) =>
     id && !isCustom(id) ? identityKey({ name, exercise_reference_id: id }) : identityKey({ name });
 
-  const getPhoto = (name: string, id?: string) => {
-    if (userPhotos) {
-      const userUrl = userPhotos.get(keyForBrowserExercise(name, id));
-      if (userUrl) return userUrl;
-    }
-    if (id && catalogMedia) {
-      const datasetUrl = catalogMedia.get(id)?.primaryPhotoUrl;
-      if (datasetUrl) return datasetUrl;
-    }
-    return exerciseIllustration(name);
-  };
+  const getPhoto = (name: string, id?: string) =>
+    exerciseThumbnail(name, userPhotos?.get(keyForBrowserExercise(name, id)));
 
-  // Badges de la ligne du catalogue (groupe/équipement/type de mouvement) +
-  // pastille GIF/Vidéo sur la miniature — jamais affichés pour un exercice
-  // "custom__" (pas de ligne exercise_reference, donc pas de config/media).
+  // Badges de la ligne du catalogue (groupe/équipement/type de mouvement) — jamais affichés pour un
+  // exercice "custom__" (pas de ligne exercise_reference, donc pas de config).
   const badgesFor = (ex: BrowserExercise): string[] => {
     const row = findRow(ex.id);
     if (!row) return [];
@@ -168,14 +162,6 @@ export function ExerciseExplorerSheet({
       category: row.category,
       equipment: row.config?.equipment,
     });
-  };
-
-  const mediaBadgeFor = (ex: BrowserExercise): "gif" | "video" | null => {
-    const entry = catalogMedia?.get(ex.id);
-    if (!entry) return null;
-    if (entry.hasGif) return "gif";
-    if (entry.hasVideo) return "video";
-    return null;
   };
 
   const normQuery = normalize(query);
@@ -510,7 +496,6 @@ export function ExerciseExplorerSheet({
               highlightGroups={new Set(["Mes exercices"])}
               getPhoto={getPhoto}
               badges={badgesFor}
-              mediaBadge={mediaBadgeFor}
               onRowTap={handleRowTap}
               renderRowMenu={(ex) => (
                 <ExerciseActionsMenu title={ex.name} actions={buildMenuActions(ex)} />

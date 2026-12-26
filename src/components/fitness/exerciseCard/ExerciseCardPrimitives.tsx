@@ -44,26 +44,18 @@ export function ExerciseCardContainer({ children }: { children: React.ReactNode 
 
 export function ExercisePhotoTile({
   imageUrl,
-  datasetPhotoUrl,
-  datasetGifUrl,
   name,
   onOpenPreview,
   onPickPhoto,
   uploading,
 }: {
-  /** Photo utilisateur (repli si aucun média dataset). */
   imageUrl: string | null;
-  /** Photo du dataset — priorité 1. Absent pour les exercices non enrichis. */
-  datasetPhotoUrl?: string | null;
-  /** GIF du dataset — priorité 2 (avant la photo utilisateur). */
-  datasetGifUrl?: string | null;
   name: string;
   onOpenPreview?: () => void;
   onPickPhoto: (file: File) => void;
   uploading: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const displayUrl = datasetPhotoUrl ?? datasetGifUrl ?? imageUrl;
   return (
     <div className="relative h-[104px] w-[104px] shrink-0">
       <button
@@ -72,8 +64,8 @@ export function ExercisePhotoTile({
         aria-label="Voir la photo et les détails"
         className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-black/25 ring-1 ring-white/10 transition-opacity active:opacity-70"
       >
-        {displayUrl ? (
-          <img src={displayUrl} alt={name} className="h-full w-full object-cover" loading="lazy" />
+        {imageUrl ? (
+          <img src={imageUrl} alt={name} className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <Dumbbell className="h-7 w-7 text-primary/70" />
         )}

@@ -3,7 +3,7 @@ import { WorkedMuscles } from "@/components/fitness/BodyMap";
 import { exerciseToMuscles } from "@/lib/fitness/muscleMapping";
 import { cn } from "@/lib/utils";
 
-/** L'image d'un exercice : `drawing` pour un dessin du catalogue, sur fond blanc. */
+/** L'image d'un exercice : `drawing` pour l'animation de la bibliothèque, sur fond blanc. */
 export interface ExercisePicture {
   url: string;
   drawing: boolean;
@@ -54,10 +54,12 @@ export function ExerciseStage({
             key={shown.url}
             src={shown.url}
             alt={name}
+            // Lisible par le Service Worker, qui la garde pour la salle (scripts/generate-sw.mjs).
+            crossOrigin={shown.drawing ? "anonymous" : undefined}
             onError={() => setBrokenUrl(shown.url)}
             className={cn(
               "relative h-full w-full object-contain",
-              // Le contraste efface les traits gris laissés au bord de certains dessins.
+              // Le contraste rend blanc le fond légèrement gris de certaines animations.
               shown.drawing && "p-2.5 brightness-105 contrast-[1.12]",
             )}
           />
