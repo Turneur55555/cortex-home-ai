@@ -2,3 +2,7 @@ project_id = "bcwfvpwxzlmkxobvbtzp"
 
 [functions.generate-weekly-report]
 verify_jwt = true
+
+# Appelée par un raccourci iPhone, sans session : la fonction vérifie elle-même la clé de l'adresse.
+[functions.receive-weigh-in]
+verify_jwt = false
