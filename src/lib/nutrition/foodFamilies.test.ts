@@ -35,16 +35,56 @@ describe("recognizeFood — la famille et le nom court d'un aliment du journal",
     expect(shown("Boisson à l'amande")).toBe("lait · Boisson végétale");
   });
 
+  it("le premier mot dit le plat entier", () => {
+    const families: Record<string, string> = {
+      "Pizza au saumon": "pizza",
+      "Tarte au saumon": "plat",
+      "Tarte aux pommes": "gateau",
+      "Soupe de poisson": "soupe",
+      "Sauce tomate": "sauce",
+      "Jus d'orange": "jus",
+      "Pain aux céréales": "pain",
+      "Pain au chocolat": "viennoiserie",
+      "Chocolat noir aux noisettes": "chocolat",
+      "Crème dessert au café": "dessert",
+      "Pâtes fraîches aux œufs": "pates",
+      "Pâte brisée": "farine",
+      "Courge spaghetti": "courge",
+      "Noix de Saint-Jacques": "coquillage",
+      "Steak de soja": "tofu",
+      "Pommes de terre noisette": "patate-douce",
+      "Saucisse de volaille": "saucisse",
+      "Eau-de-vie": "vin",
+    };
+    for (const [name, family] of Object.entries(families))
+      expect([name, recognizeFood(name).family]).toEqual([name, family]);
+  });
+
+  it("les aliments les plus courants ont tous leur dessin", () => {
+    const common =
+      "Mozzarella|Emmental râpé|Camembert|Comté|Beurre doux|Crème fraîche|Tomate|Pomme|Poire|Orange|" +
+      "Clémentine|Citron|Pêche|Abricot|Mangue|Ananas|Melon|Pastèque|Champignon de Paris|Brocoli|" +
+      "Chou-fleur|Courgette|Concombre|Aubergine|Poivron rouge|Oignon|Ail|Maïs doux|Potiron|Olive noire|" +
+      "Lentilles|Pois chiches|Haricots rouges|Houmous|Spaghetti|Lasagnes|Couscous|Quinoa|Hamburger|" +
+      "Sandwich jambon beurre|Ketchup|Mayonnaise|Moutarde|Huile d'olive|Cookie|Croissant|Brioche|Crêpe|" +
+      "Gaufre|Bonbon|Barre protéinée|Confiture de fraise|Miel|Compote de pomme|Eau minérale|Vin rouge|" +
+      "Bière|Tofu|Crabe|Moules|Merguez|Saucisson|Cabillaud|Truite|Sel|Sucre|Farine de blé|Graines de chia|" +
+      "Betterave|Radis|Ratatouille|Cassoulet|Quiche lorraine|Persil|Endive|Asperge|Poireau|Frites|Chips|" +
+      "Cheese|Bread|Pasta|Apple|Rice|Beans|Tuna|Milk|Beef|Mushrooms|Tomato|Cucumber|Coffee";
+    const missing = common.split("|").filter((name) => recognizeFood(name).family === "autre");
+    expect(missing).toEqual([]);
+  });
+
   it("les faux amis : bœuf et œuf, riz à sushi, tomates cerises, banane mûre, boulette frite", () => {
     expect(shown("Bœuf haché 15% MG, cuit")).toBe("viande · Bœuf");
     expect(shown("Riz à sushi")).toBe("riz · Riz");
     expect(shown("Sushi au riz")).toBe("poisson · Sushi");
-    expect(recognizeFood("Tomates cerises").family).toBe("autre");
+    expect(recognizeFood("Tomates cerises").family).toBe("tomate");
     expect(shown("Banane mûre")).toBe("banane · Banane");
     expect(recognizeFood("Boulette frite tunisienne").family).toBe("autre");
-    expect(recognizeFood("Huile de cacahuète").family).toBe("autre");
+    expect(recognizeFood("Huile de cacahuète").family).toBe("huile");
     expect(recognizeFood("Salade de fruits").family).toBe("autre");
-    expect(recognizeFood("Eggplant").family).toBe("autre");
+    expect(recognizeFood("Eggplant").family).toBe("aubergine");
   });
 
   it("un nom court s'écrit sans majuscule, sauf une marque", () => {
@@ -53,9 +93,9 @@ describe("recognizeFood — la famille et le nom court d'un aliment du journal",
   });
 
   it("un aliment inconnu garde son nom, sans parenthèse, pourcentage ni mention de cuisson", () => {
-    expect(shown("Tofu ferme bio 12% (Japon), barquette")).toBe("autre · Tofu ferme bio");
-    expect(shown("Aubergine cuite")).toBe("autre · Aubergine");
-    expect(shown("Crêpe (petite)")).toBe("autre · Crêpe");
+    expect(shown("Rhubarbe rose bio 12% (Japon), barquette")).toBe("autre · Rhubarbe rose bio");
+    expect(shown("Salsifis cuits")).toBe("autre · Salsifis");
+    expect(shown("Crêpe (petite)")).toBe("crepe · Crêpe");
     expect(shown("")).toBe("autre · Aliment");
     expect(recognizeFood(null)).toEqual({ family: "autre", label: "aliment" });
   });

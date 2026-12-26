@@ -19,6 +19,17 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — 84 dessins d'aliments, et un contrôle chaque semaine
+Demande de Nathan : boucher les trous de la reconnaissance à partir des aliments les plus connus.
+- **Mesuré** sur les noms du catalogue (`foods`) : la table officielle Ciqual (3 341 aliments) passe de 41 à 95 %
+  reconnus, les noms anglais (USDA) de 21 à 75 %, le journal depuis novembre de 92 à 99,8 %.
+- **50 familles de plus** (fromage, pâtes, tomate, pizza, sauces, boissons, fruits, légumes…), soit 83 et le
+  dessin des compléments. Le premier mot dit le plat entier : « Tarte au saumon » n'est pas du saumon.
+- **Un mauvais dessin est pire qu'une assiette neutre** : dans le doute, laisser « autre ».
+- **Contrôle** : `npm run foods:gaps -- <fichier.json>` liste les noms sans dessin et les autres par famille. Une
+  tâche planifiée de Claude le lance chaque semaine sur le journal, complète les règles et leurs tests, publie si
+  tout est vert. Les noms lus dans la base ne se committent jamais avec des dates ou des quantités (dépôt public).
+
 ## 2026-12-26 — Nutrition « Au propre » : un aliment dessiné par repas
 Demande de Nathan : améliorer l'onglet visuellement. Choix sur maquettes : « Au propre », version 1B, « l'aliment
 phare », et des cases avec les noms dans un repas ouvert.

@@ -22,6 +22,7 @@
     "validate:supabase": "node scripts/validate-supabase.mjs",
     "validate:supabase:fix": "node scripts/validate-supabase.mjs --fix",
     "gen:types": "supabase gen types typescript --project-id bcwfvpwxzlmkxobvbtzp --schema public > src/integrations/supabase/types.ts",
+    "foods:gaps": "node scripts/food-gaps.mjs",
     "check:types": "node scripts/check-supabase-types.mjs",
     "check:offline-contract": "node scripts/check-offline-repository-contract.mjs",
     "check:bounded-reads": "node scripts/check-bounded-reads.mjs",
