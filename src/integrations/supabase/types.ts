@@ -3207,6 +3207,37 @@ export type Database = {
         }
         Relationships: []
       }
+      weigh_in_links: {
+        Row: {
+          created_at: string
+          key_hash: string
+          last_message: string | null
+          last_received_at: string | null
+          last_sample_at: string | null
+          time_zone: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          key_hash: string
+          last_message?: string | null
+          last_received_at?: string | null
+          last_sample_at?: string | null
+          time_zone?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          key_hash?: string
+          last_message?: string | null
+          last_received_at?: string | null
+          last_sample_at?: string | null
+          time_zone?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       workout_analyses: {
         Row: {
           created_at: string
