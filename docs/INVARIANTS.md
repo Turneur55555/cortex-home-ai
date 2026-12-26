@@ -439,6 +439,33 @@ sous charge) reste un plancher à afficher sur une séance, jamais une base de c
 
 ---
 
+## 7. Caméra de la séance
+
+### 7.1 Elle ne s'allume que d'un toucher
+
+Le joueur l'allume pour un exercice, un seul. Exercice changé, écran quitté, app en arrière-plan :
+elle s'éteint, et ne se rallume jamais d'elle-même. Pendant le repos elle ne rend aucune image. Le
+micro n'est jamais demandé.
+→ `src/hooks/useBodyCamera.ts` (allumée tant que `wanted` est vrai, jamais autrement), `PilotView.tsx`
+→ vérifié par `useBodyCamera.test.tsx`, `pilot/PilotCamera.test.tsx`
+
+### 7.2 Aucune image ne quitte l'iPhone sans que le joueur l'ait demandé
+
+Le compte se fait sur l'appareil, sans serveur ni tiers. Seul « Un autre exercice ? » envoie une image
+à l'IA. `@mediapipe/tasks-vision` reste figée à 0.10.21 : ses versions 1.x envoient des statistiques
+d'usage à Google, sans réglage pour le couper.
+→ `src/lib/camera/poseDetector.ts` → vérifié par `poseDetector.test.ts`, `pilot/PilotCamera.test.tsx`
+
+### 7.3 Un compte douteux se dit, il ne s'écrit pas
+
+Un exercice qu'elle ne sait pas compter n'a pas de bouton. Trop lente pour compter juste, elle
+s'arrête. Une série arrêtée bien avant ce qui était prévu attend « Série faite ». Les réglages se
+changent en mesurant (`docs/architecture/camera-seance.md`), jamais à l'œil.
+→ `src/lib/fitness/camera/`, `src/lib/camera/readSet.ts`
+→ vérifié par `repCounter.test.ts` (dont deux séries filmées), `movements.test.ts`, `readSet.test.ts`
+
+---
+
 ## Comment ce document évolue
 
 Une nouvelle règle n'arrive ici que si elle est **permanente** et **vérifiable**. Le récit du

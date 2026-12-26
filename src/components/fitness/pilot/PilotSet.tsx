@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Menu, Minus, Plus } from "lucide-react";
+import { Camera, Menu, Minus, Plus } from "lucide-react";
 import { ExerciseStage, type ExercisePicture } from "@/components/fitness/pilot/ExerciseStage";
 import type { PerformedSet } from "@/lib/fitness/doneSession";
 import { formatWeight, stepReps, stepWeight, type CoachLine } from "@/lib/fitness/pilot";
@@ -36,6 +36,7 @@ export function PilotSet({
   onOverview,
   onFinish,
   onOpenStats,
+  onCamera,
 }: {
   /** « Exercice 1 sur 10 » */
   position: string;
@@ -60,6 +61,8 @@ export function PilotSet({
   onOverview: () => void;
   onFinish: () => void;
   onOpenStats: () => void;
+  /** Compter à la caméra ; `null` : elle ne sait pas compter cet exercice, rien ne la propose. */
+  onCamera: (() => void) | null;
 }) {
   const { weight, reps } = draft;
   const held = heldSeconds(draft);
@@ -95,12 +98,24 @@ export function PilotSet({
 
       {profile}
 
-      <ExerciseStage
-        name={name}
-        picture={picture}
-        onOpen={onOpenStats}
-        className="mt-3.5 max-h-[440px] min-h-0 flex-1 [@media(max-height:600px)]:invisible"
-      />
+      <div className="relative mt-3.5 max-h-[440px] min-h-0 flex-1 [@media(max-height:600px)]:invisible">
+        <ExerciseStage
+          name={name}
+          picture={picture}
+          onOpen={onOpenStats}
+          className="h-full w-full"
+        />
+        {onCamera && (
+          <button
+            type="button"
+            onClick={onCamera}
+            className="absolute bottom-3 right-3 flex h-11 items-center gap-2 rounded-2xl bg-background px-3.5 text-[15px] font-semibold ring-1 ring-inset ring-white/10 active:scale-95"
+          >
+            <Camera aria-hidden className="h-[18px] w-[18px] text-primary-glow" />
+            Compter avec la caméra
+          </button>
+        )}
+      </div>
 
       <h1
         className={cn(

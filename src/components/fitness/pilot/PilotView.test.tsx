@@ -29,6 +29,7 @@ vi.mock("@/hooks/use-fitness", () => ({
 }));
 vi.mock("@/hooks/useLocalToday", () => ({ useLocalToday: () => "2026-12-28" }));
 vi.mock("@/components/fitness/pilot/ExerciseStage", () => ({ ExerciseStage: () => null }));
+vi.mock("@/hooks/useExerciseSuggestions", () => ({ useExerciseSuggestions: () => ({}) }));
 vi.mock("@/lib/pwa/restChime", () => ({
   playRestChime: vi.fn(),
   playStartBeep: vi.fn(),
@@ -103,9 +104,11 @@ function Harness({ initial, ...props }: { initial: ActiveExercise[] } & Record<s
       openBlocks={0}
       busy={false}
       covered={false}
+      recentExercises={[]}
       onFinish={onFinish}
       onClose={onClose}
       onAddExercise={() => undefined}
+      onAddNamed={async () => undefined}
       onOpenStats={() => undefined}
       onReduce={() => undefined}
       {...props}

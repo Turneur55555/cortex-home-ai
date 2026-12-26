@@ -136,3 +136,37 @@ describe("runtime caching préservé (comportement online inchangé)", () => {
     expect(sw).toContain("CacheFirst");
   });
 });
+
+describe("la caméra de la séance reste disponible à la salle, sans réseau", () => {
+  const { runtimeCaching } = buildSwOptions({
+    publicDir: "/unused",
+    swDest: "/unused/sw.js",
+    shellUrls: ["/offline.html"],
+    now: 1,
+  });
+  /** La première règle qui répond l'emporte, comme dans Workbox. */
+  const cacheOf = (path) =>
+    runtimeCaching.find(({ urlPattern }) => urlPattern instanceof RegExp && urlPattern.test(path))
+      ?.options.cacheName;
+
+  it("programme et modèle vont ensemble dans un cache qui les garde des mois", () => {
+    for (const file of [
+      "vision_bundle-Bm9KyS1t.js",
+      "vision_wasm_internal-CEyeacG0.js",
+      "vision_wasm_internal-TmjHuG4I.wasm",
+      "pose_landmarker_lite-BwuqerER.task",
+    ]) {
+      expect(cacheOf(`https://x.test/assets/${file}`), file).toBe("camera");
+    }
+    const camera = runtimeCaching.find((rule) => rule.options.cacheName === "camera");
+    expect(camera.handler).toBe("CacheFirst");
+    expect(camera.options.expiration.maxAgeSeconds).toBeGreaterThan(90 * 24 * 60 * 60);
+  });
+
+  it("rien d'autre n'y entre : ni les autres fichiers de l'app, ni le détourage des vêtements", () => {
+    expect(cacheOf("https://x.test/assets/index-gAR5KF4R.js")).toBe("static-assets");
+    expect(cacheOf("https://x.test/assets/ort-wasm-simd-threaded.jsep-D5Jk56-t.wasm")).toBe(
+      undefined,
+    );
+  });
+});

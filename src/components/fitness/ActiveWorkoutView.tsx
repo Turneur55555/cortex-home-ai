@@ -364,6 +364,7 @@ export function ActiveWorkoutView({
           openBlocks={sortedBlocks.filter((block) => !block.completed).length}
           busy={closureBusy}
           covered={closureReviewOpen || confirmCancel || pickerOpen || statsTarget !== null}
+          recentExercises={recentExercises}
           onFinish={requestFinish}
           onClose={(minutes) =>
             void handleFinish(
@@ -372,6 +373,7 @@ export function ActiveWorkoutView({
             )
           }
           onAddExercise={() => setPickerOpen(true)}
+          onAddNamed={(name) => addExercise.mutateAsync({ workoutId: workout.id, name })}
           onOpenStats={(ex) =>
             setStatsTarget({
               key: identityKey(ex),

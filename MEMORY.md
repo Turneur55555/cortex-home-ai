@@ -19,6 +19,21 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-26 — La caméra compte les répétitions
+Demande de Nathan : « Je veux que la caméra que si je l'ai décide / Code le / Et pour la reconnaissance que 3
+suggestion ». Référence et mesures : `docs/architecture/camera-seance.md` ; règles : INVARIANTS §7.
+- **Pilote** : « Compter avec la caméra » sur l'écran d'une série, pour cet exercice et lui seul. Le compte se lit
+  de loin et s'entend ; la série se valide seule, corrigeable pendant le repos (`PilotCamera.tsx`).
+- **Sur l'iPhone** : MediaPipe 0.10.21, figée (les 1.x envoient des statistiques à Google), modèle dans
+  `src/assets/pose/`, gardé hors connexion par le Service Worker (cache `camera`).
+- **Mesuré** sur 84 séries filmées, trois personnes : 82 % exactes, 94 % à une répétition près. Jamais essayée sur un
+  vrai iPhone ni dans sa salle : les tirages et les poulies restent à vérifier là.
+- **Reconnaissance** : « Un autre exercice ? » envoie quatre moments du mouvement à `scan-exercise`, trois
+  propositions au plus (`services/exerciseSuggestion.ts`).
+- **Réparé au passage** : le scan photo n'envoyait que les 300 premiers exercices du catalogue, par ordre
+  alphabétique de groupe : il ne pouvait proposer ni dos, ni épaules, ni jambes, ni pectoraux
+  (`lib/fitness/exerciseCandidates.ts`).
+
 ## 2026-12-26 — Des séries au temps, avec leur chrono
 Demande de Nathan : Farmer's Carry 1 min à 2 × 24 kg et chaise 45 s à 20 kg ne se notaient qu'en
 répétitions. « Tout dans musculation, pas un module supplémentaire, et que ce soit intelligent. »

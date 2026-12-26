@@ -20,6 +20,8 @@ const SESSION_PATH_FILES = [
   "src/components/fitness/pilot/PilotRest.tsx",
   "src/components/fitness/pilot/PilotDone.tsx",
   "src/components/fitness/pilot/PilotOverview.tsx",
+  "src/components/fitness/pilot/PilotCamera.tsx",
+  "src/components/fitness/pilot/PilotSuggestions.tsx",
   "src/components/fitness/pilot/NumberPad.tsx",
   "src/components/fitness/session/ActiveGenericSessionView.tsx",
   "src/components/fitness/session/SessionClosureSheet.tsx",

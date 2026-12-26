@@ -89,6 +89,17 @@ export function buildSwOptions({ publicDir, swDest, shellUrls, now = Date.now() 
           cacheableResponse: { statuses: [0, 200] },
         },
       },
+      // La caméra de la séance (programme, modèle : 15 Mo) : chargée au premier usage, puis gardée
+      // pour la salle, qui n'a pas toujours de réseau. Un cache à part, avant la règle générale :
+      // celle-ci ignore ces formats, et oublie tout au bout d'une semaine.
+      {
+        urlPattern: /\/assets\/(?:vision_|pose_landmarker_)[^/]+$/,
+        handler: "CacheFirst",
+        options: {
+          cacheName: "camera",
+          expiration: { maxEntries: 8, maxAgeSeconds: 180 * 24 * 60 * 60 },
+        },
+      },
       // CacheFirst pour les assets statiques (mise en cache à l'usage,
       // hors du précache — c'est ce qui permet à une route déjà visitée
       // en ligne de rester utilisable hors connexion sans tout précacher).

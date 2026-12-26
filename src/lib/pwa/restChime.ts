@@ -1,5 +1,5 @@
 /**
- * LE SIGNAL DE FIN DE REPOS — un seul contexte audio, déverrouillé au toucher.
+ * LES SIGNAUX SONORES DE LA SÉANCE — un seul contexte audio, déverrouillé au toucher.
  *
  * Aucun import React, Supabase ou IndexedDB (convention `/src/lib`) ; seulement l'API Web Audio.
  *
@@ -73,7 +73,21 @@ export const playRestChime = () =>
 /** Un seul bip : c'est parti (chrono d'une série au temps, `PilotHold`). */
 export const playStartBeep = () => playBeeps([[0, 880]]);
 
-function playBeeps(beeps: ReadonlyArray<[when: number, frequency: number]>): boolean {
+/** Une répétition vue par la caméra, brève ; plus aiguë quand les répétitions prévues y sont. */
+export const playRepTick = (isGoal: boolean) =>
+  playBeeps([[0, isGoal ? 1175 : 660]], { seconds: 0.09, volume: 0.25 });
+
+/** La caméra a validé la série : les deux bips de la fin, à l'envers. */
+export const playSetChime = () =>
+  playBeeps([
+    [0, 1175],
+    [0.35, 880],
+  ]);
+
+function playBeeps(
+  beeps: ReadonlyArray<[when: number, frequency: number]>,
+  { seconds, volume } = { seconds: 0.3, volume: 0.4 },
+): boolean {
   try {
     const ctx = sharedContext();
     if (!ctx) return false;
@@ -84,11 +98,11 @@ function playBeeps(beeps: ReadonlyArray<[when: number, frequency: number]>): boo
       osc.type = "sine";
       osc.frequency.value = frequency;
       gain.gain.setValueAtTime(0.0001, ctx.currentTime + when);
-      gain.gain.exponentialRampToValueAtTime(0.4, ctx.currentTime + when + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + when + 0.3);
+      gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + when + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + when + seconds);
       osc.connect(gain).connect(ctx.destination);
       osc.start(ctx.currentTime + when);
-      osc.stop(ctx.currentTime + when + 0.35);
+      osc.stop(ctx.currentTime + when + seconds + 0.05);
     }
     return true;
   } catch {

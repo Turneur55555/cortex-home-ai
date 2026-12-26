@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from "lucide-react";
+import { CameraOff, SlidersHorizontal } from "lucide-react";
 import { GoldClock } from "@/components/fitness/pilot/GoldClock";
 import { CornerButtons, EffortQuestion, PilotPanel } from "@/components/fitness/pilot/PilotPanel";
 import { Sheet } from "@/components/shared/FormComponents";
@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 type RestClock = ReturnType<typeof useRestTimer>;
 
 const PRESETS = [45, 60, 90, 120, 180];
+
+const PILL =
+  "flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-background px-4 text-[15px] font-semibold text-foreground ring-1 ring-inset ring-white/10 active:scale-95";
 
 /**
  * Le repos : l'or monte, le temps se lit de l'autre bout de la salle. Quand il est plein, la série
@@ -25,6 +28,7 @@ export function PilotRest({
   onUndo,
   onOverview,
   onSettings,
+  onCameraOff,
 }: {
   clock: RestClock;
   headline: string;
@@ -36,6 +40,8 @@ export function PilotRest({
   onUndo: () => void;
   onOverview: () => void;
   onSettings: () => void;
+  /** La caméra attend la série suivante ; `null` : elle est éteinte. */
+  onCameraOff: (() => void) | null;
 }) {
   const left = clock.totalSec > 0 ? Math.min(1, clock.remaining / clock.totalSec) : 0;
   return (
@@ -48,14 +54,22 @@ export function PilotRest({
         moving={!clock.isPaused}
       >
         <CornerButtons onUndo={onUndo} onOverview={onOverview} />
-        <button
-          type="button"
-          onClick={clock.isPaused ? () => restTimer.resume() : onSettings}
-          className="absolute bottom-4 left-1/2 flex h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-background px-4 text-[15px] font-semibold text-foreground ring-1 ring-inset ring-white/10 active:scale-95"
-        >
-          <SlidersHorizontal aria-hidden className="h-4 w-4 text-muted-foreground" />
-          {clock.isPaused ? "En pause, reprendre" : `Repos de ${describeSeconds(clock.totalSec)}`}
-        </button>
+        <div className="absolute inset-x-0 bottom-4 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onClick={clock.isPaused ? () => restTimer.resume() : onSettings}
+            className={PILL}
+          >
+            <SlidersHorizontal aria-hidden className="h-4 w-4 text-muted-foreground" />
+            {clock.isPaused ? "En pause, reprendre" : `Repos de ${describeSeconds(clock.totalSec)}`}
+          </button>
+          {onCameraOff && (
+            <button type="button" onClick={onCameraOff} className={PILL}>
+              <CameraOff aria-hidden className="h-4 w-4 text-muted-foreground" />
+              Couper la caméra
+            </button>
+          )}
+        </div>
       </GoldClock>
 
       <PilotPanel>

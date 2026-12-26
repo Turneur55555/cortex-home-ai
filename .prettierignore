@@ -12,3 +12,4 @@ playwright.config.ts
 test-results
 playwright-report
 vitest-report.json
+src/lib/fitness/camera/filmedSets.fixture.json
