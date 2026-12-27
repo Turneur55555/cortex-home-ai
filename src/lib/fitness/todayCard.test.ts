@@ -8,6 +8,7 @@ import {
   lastSameNamedSession,
   longDayLabel,
   nextTrainingAfter,
+  nextTrainingLine,
   relativeDaysLabel,
   resolveTodayCard,
   type TodayCardInput,
@@ -259,11 +260,33 @@ describe("nextTrainingAfter — la prochaine séance prévue (plan récurrent)",
       const week = input({ plan: planOf(offsetPlan) }).week;
       return describeNextTraining(nextTrainingAfter(week, THURSDAY)!, TEMPLATES);
     };
-    expect(at({ 5: muscles(5, ["dos", "pecs"]) })).toBe(
-      "Prochaine séance : demain · Dos + Pectoraux",
-    );
-    expect(at({ 7: tpl(7, EPAULES_A.id) })).toBe("Prochaine séance : dimanche · Épaules A");
-    expect(at({ 4: muscles(4, ["dos"]) })).toBe("Prochaine séance : jeudi prochain · Dos");
+    expect(at({ 5: muscles(5, ["dos", "pecs"]) })).toBe("Ensuite demain : Dos + Pectoraux");
+    expect(at({ 7: tpl(7, EPAULES_A.id) })).toBe("Ensuite dimanche : Épaules A");
+    expect(at({ 4: muscles(4, ["dos"]) })).toBe("Ensuite jeudi prochain : Dos");
+  });
+});
+
+describe("nextTrainingLine — ce qui vient après, une fois la journée finie", () => {
+  const line = (over: Parameters<typeof input>[0]) => {
+    const { week, todayDate, templatesById } = input(over);
+    return nextTrainingLine(week, todayDate, templatesById);
+  };
+  const friday = { 5: muscles(5, ["dos"]) };
+
+  it("séance faite, ou jour de repos : la prochaine séance", () => {
+    const plan = planOf({ 4: tpl(4, EPAULES_A.id), ...friday });
+    expect(line({ plan, workouts: [done(THURSDAY, "Épaules A")] })).toBe("Ensuite demain : Dos");
+    expect(line({ plan: planOf({ 4: rest(4), ...friday }) })).toBe("Ensuite demain : Dos");
+  });
+
+  it("séance encore à faire, ou jour libre : rien, la Carte du jour le dit déjà", () => {
+    expect(line({ plan: planOf({ 4: tpl(4, EPAULES_A.id), ...friday }) })).toBeNull();
+    expect(line({ plan: planOf(friday) })).toBeNull();
+  });
+
+  it("aucune séance prévue ensuite : rien d'inventé", () => {
+    expect(line({ plan: planOf({ 4: rest(4) }) })).toBeNull();
+    expect(line({ workouts: [done(THURSDAY, "A")] })).toBeNull();
   });
 });
 
@@ -314,7 +337,6 @@ describe("resolveTodayCard — état « planned » (entraînement prévu aujourd
           target: { date: THURSDAY, name: "Épaules A", templateId: EPAULES_A.id },
         },
       },
-      corner: { label: "Changer", action: { type: "edit-plan" } },
       catchUp: null,
     });
   });
@@ -381,7 +403,6 @@ describe("resolveTodayCard — état « planned » (entraînement prévu aujourd
       // Rien à pré-remplir (aucune séance « Dos + Pectoraux » dans l'historique) : pas de
       // « Je l'ai faite » ; « Changer » reste accessible dans l'en-tête.
       secondary: null,
-      corner: { label: "Changer", action: { type: "edit-plan" } },
     });
   });
 
@@ -391,52 +412,27 @@ describe("resolveTodayCard — état « planned » (entraînement prévu aujourd
   });
 });
 
-describe("resolveTodayCard — état « rest »", () => {
-  it("Repos + prochaine séance ; « M'entraîner quand même » reste TOUJOURS là, en secondaire", () => {
-    const state = card({ plan: planOf({ 4: rest(4), 5: muscles(5, ["dos"]) }) });
-    expect(state).toEqual({
-      kind: "rest",
-      kicker: "Jeudi 1 octobre",
-      title: "Repos",
-      subtitle: "Prochaine séance : demain · Dos",
-      lastTime: null,
-      primary: null,
-      secondary: { label: "M'entraîner quand même", action: { type: "new-session" } },
-      corner: null,
-      catchUp: null,
-    });
-  });
-
-  it("repos sans aucune séance prévue ensuite : pas de sous-titre inventé", () => {
-    expect(card({ plan: planOf({ 4: rest(4) }) }).subtitle).toBeNull();
-  });
-});
-
-describe("resolveTodayCard — état « done »", () => {
-  it("séance faite aujourd'hui : on le dit, puis la prochaine", () => {
-    const state = card({
-      plan: planOf({ 4: tpl(4, EPAULES_A.id), 5: muscles(5, ["dos"]) }),
-      workouts: [done(THURSDAY, "Épaules A")],
-    });
-    expect(state).toMatchObject({
-      kind: "done",
-      title: "Séance faite",
-      subtitle: "Prochaine séance : demain · Dos",
-      primary: null,
-      secondary: { label: "M'entraîner encore", action: { type: "new-session" } },
-    });
-  });
-
-  it("une séance sur un jour de repos est un bonus : la carte dit « faite », pas « repos »", () => {
-    const state = card({ plan: planOf({ 4: rest(4) }), workouts: [done(THURSDAY, "Bonus")] });
-    expect(state.kind).toBe("done");
-  });
-
-  it("sans prochaine séance : le nombre de séances validées, au singulier comme au pluriel", () => {
-    expect(card({ workouts: [done(THURSDAY, "A")] }).subtitle).toBe("1 séance validée aujourd'hui");
-    expect(card({ workouts: [done(THURSDAY, "A"), done(THURSDAY, "B")] }).subtitle).toBe(
-      "2 séances validées aujourd'hui",
-    );
+describe("resolveTodayCard — état « idle » (plus rien à faire aujourd'hui)", () => {
+  it("séance prévue et faite, jour de repos, séance en plus : la carte n'a rien à dire", () => {
+    const plan = planOf({ 4: tpl(4, EPAULES_A.id), 5: muscles(5, ["dos"]) });
+    const restPlan = planOf({ 4: rest(4), 5: muscles(5, ["dos"]) });
+    for (const state of [
+      card({ plan, workouts: [done(THURSDAY, "Épaules A")] }),
+      card({ plan: restPlan }),
+      card({ plan: restPlan, workouts: [done(THURSDAY, "Bonus")] }),
+      card({ workouts: [done(THURSDAY, "Sans plan")] }),
+    ]) {
+      expect(state).toEqual({
+        kind: "idle",
+        kicker: "",
+        title: "",
+        subtitle: null,
+        lastTime: null,
+        primary: null,
+        secondary: null,
+        catchUp: null,
+      });
+    }
   });
 
   it("une séance d'une autre discipline, ou seulement active, ne valide pas la journée", () => {
@@ -459,7 +455,6 @@ describe("resolveTodayCard — états « none » et « free »", () => {
       lastTime: null,
       primary: { label: "Choisir une épreuve", action: { type: "new-session" } },
       secondary: { label: "Planifier ma semaine", action: { type: "edit-plan" } },
-      corner: null,
       catchUp: null,
     });
   });
@@ -490,7 +485,6 @@ describe("resolveTodayCard — états « none » et « free »", () => {
           action: { type: "repeat-session", workoutId: jambes.id },
         },
         secondary: { label: "Autre séance", action: { type: "new-session" } },
-        corner: null,
         catchUp: null,
       });
     });
@@ -520,7 +514,7 @@ describe("resolveTodayCard — états « none » et « free »", () => {
 
     it("une séance déjà faite aujourd'hui prime : rien n'est suggéré", () => {
       const state = card({ workouts: [...rhythm(), done("2026-10-01", "Épaules A")] });
-      expect(state.kind).toBe("done");
+      expect(state.kind).toBe("idle");
     });
 
     it("une séance en cours prime aussi", () => {
@@ -545,7 +539,7 @@ describe("resolveTodayCard — états « none » et « free »", () => {
     expect(state).toMatchObject({
       kind: "free",
       title: "Jour libre",
-      subtitle: "Prochaine séance : lundi · Dos",
+      subtitle: "Ensuite lundi : Dos",
       primary: { label: "Choisir une épreuve", action: { type: "new-session" } },
       secondary: null,
     });
@@ -575,7 +569,6 @@ describe("la carte ne dit QUE des faits : jamais un pourcentage, jamais de « pr
       state.lastTime,
       state.primary?.label,
       state.secondary?.label,
-      state.corner?.label,
       state.catchUp?.label,
       state.catchUp?.detail,
       state.catchUp?.button.label,
@@ -587,7 +580,7 @@ describe("la carte ne dit QUE des faits : jamais un pourcentage, jamais de « pr
 
   it("chaque état produit bien l'état attendu (le test ci-dessus ne passe pas à vide)", () => {
     const kinds = scenarios.map(([, over]) => (card(over) as TodayCardState).kind);
-    expect(kinds).toEqual(["active", "planned", "planned", "rest", "done", "none", "free"]);
+    expect(kinds).toEqual(["active", "planned", "planned", "idle", "idle", "none", "free"]);
   });
 });
 
@@ -609,7 +602,6 @@ describe("« Je l'ai faite » — la saisie après coup d'une séance prévue au
       templatesById: new Map([["tpl-b", bare]]),
     });
     expect(state.secondary).toBeNull();
-    expect(state.corner).toEqual({ label: "Changer", action: { type: "edit-plan" } });
   });
 
   it("groupes musculaires : proposé dès qu'une séance du même nom existe dans l'historique", () => {
@@ -625,7 +617,7 @@ describe("« Je l'ai faite » — la saisie après coup d'une séance prévue au
   });
 
   it("une séance du même nom faite AUJOURD'HUI n'est pas une référence : la journée est faite", () => {
-    expect(card({ plan, workouts: [done(THURSDAY, "Épaules A")] }).kind).toBe("done");
+    expect(card({ plan, workouts: [done(THURSDAY, "Épaules A")] }).kind).toBe("idle");
   });
 });
 
@@ -704,9 +696,9 @@ describe("rattrapage — une séance prévue ces derniers jours, pas encore enre
       plan: planOf({ ...missedTue, 4: thu }),
       workouts: [done(THURSDAY, "Épaules A")],
     });
-    expect([doneToday.kind, doneToday.catchUp?.label]).toEqual(["done", "Mardi · Épaules A"]);
+    expect([doneToday.kind, doneToday.catchUp?.label]).toEqual(["idle", "Mardi · Épaules A"]);
     const restToday = card({ plan: planOf({ ...missedTue, 4: rest(4) }) });
-    expect([restToday.kind, restToday.catchUp?.label]).toEqual(["rest", "Mardi · Épaules A"]);
+    expect([restToday.kind, restToday.catchUp?.label]).toEqual(["idle", "Mardi · Épaules A"]);
     const freeToday = card({ plan: planOf(missedTue) });
     expect([freeToday.kind, freeToday.catchUp?.label]).toEqual(["free", "Mardi · Épaules A"]);
   });

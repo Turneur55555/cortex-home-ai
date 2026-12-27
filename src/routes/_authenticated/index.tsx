@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CorpsShortcutTile } from "@/components/home/CorpsShortcutTile";
-import { CourseWeekCard } from "@/components/home/CourseWeekCard";
 import { ToNoteCard } from "@/components/home/ToNoteCard";
 import { TodayCard } from "@/components/home/TodayCard";
 import { WeekReportTeaser } from "@/components/week/WeekReportTeaser";
@@ -18,13 +17,15 @@ export const Route = createFileRoute("/_authenticated/")({
 });
 
 // Accueil : l'ACTION D'ABORD (décision de Nathan, 30/09/2026), puis ta carte.
-//   À noter (dîner d'hier, pesée ; invisible si rien ne manque, 25/12/2026) → Carte du jour → (bandeau « Ta semaine est prête », lundi et mardi) → ta semaine →
-//   tes cours (créneaux de la semaine, invisible sans modèle de cours, 05/11/2026) →
-//   ta carte → Corps. La tenue du jour vit dans Dressing, plus ici (Nathan, 25/12/2026).
+//   À noter (dîner d'hier, pesée ; invisible si rien ne manque, 25/12/2026) → Carte du jour (invisible
+//   une fois la journée finie, 26/12/2026) → (bandeau « Ta semaine est prête », lundi et mardi) → ton
+//   rythme, cours compris → ta carte → Corps. La tenue du jour vit dans Dressing, plus ici (Nathan,
+//   25/12/2026).
+// Ce qui est fait se range, ce qui reste à faire s'affiche : un bloc sans action ne prend pas de place.
 // La carte joueur est la seule progression affichée par l'app ; Nathan l'a voulue
 // SOUS « Ton rythme » : d'abord quoi faire aujourd'hui et cette semaine, puis où l'on en est.
 // La Carte du jour dit quoi faire aujourd'hui, uniquement par des faits (voir
-// lib/fitness/todayCard.ts) ; la semaine n'apparaît que si un plan existe (sans
+// lib/fitness/todayCard.ts) ; la semaine n'apparaît que si un plan ou un cours existe (sans
 // plan, c'est la Carte du jour qui invite à en créer un).
 //
 // La Classe principale a déménagé en tête du Livre des Chroniques
@@ -39,7 +40,6 @@ function HomePage() {
       <div className="mb-4 empty:hidden">
         <WeekPlanCard />
       </div>
-      <CourseWeekCard />
       <ProfileHeroCard />
       <CorpsShortcutTile />
     </main>

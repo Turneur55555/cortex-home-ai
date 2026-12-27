@@ -37,7 +37,7 @@ export function ProfileHeroCard() {
   if (!card) {
     return (
       <section aria-busy={isLoading} className="mb-4">
-        <Skeleton className="mx-auto h-[420px] w-[300px] rounded-[24px]" />
+        <Skeleton className="mx-auto mt-[26px] h-[420px] w-[300px] rounded-[24px]" />
       </section>
     );
   }
@@ -46,7 +46,7 @@ export function ProfileHeroCard() {
   const empty = card.startDate === null;
 
   return (
-    <section aria-label="Ta carte" className="mb-5">
+    <section aria-label="Ta carte" className="mb-4">
       <div className="mb-2 flex items-baseline justify-between px-1">
         <h2 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Ta carte

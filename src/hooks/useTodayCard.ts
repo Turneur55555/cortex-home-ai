@@ -1,7 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { useActiveWorkout, useWorkouts } from "@/hooks/use-fitness";
 import { useWeekPlanView } from "@/hooks/useWeekPlanView";
 import { resolveTodayCard, type TodayCardState } from "@/lib/fitness/todayCard";
+import { ISO_DAYS, isoDayOf, type IsoDay } from "@/lib/fitness/weeklyPlan";
+import { readLastKnown, writeLastKnown } from "@/lib/lastKnown";
 
 export interface TodayCardView {
   /**
@@ -11,8 +14,20 @@ export interface TodayCardView {
    * « Reprendre ».
    */
   isLoading: boolean;
+  /**
+   * D'après la dernière ouverture, la carte va s'effacer (séance déjà faite, ou jour de repos) :
+   * lui réserver sa place pendant le chargement ferait sauter tout l'écran.
+   */
+  expectsIdle: boolean;
   state: TodayCardState;
 }
+
+/** Ce que la dernière ouverture savait de la journée. Une indication pour l'affichage, jamais une donnée. */
+interface DayHint {
+  idleOn: string | null;
+  restDays: IsoDay[];
+}
+const DAY_HINT = "today_card";
 
 /**
  * La Carte du jour de l'Accueil : ce que l'app dit au joueur ce matin.
@@ -23,6 +38,7 @@ export interface TodayCardView {
  * L'écran fonctionne donc hors connexion, en salle.
  */
 export function useTodayCard(): TodayCardView {
+  const userId = useAuth().user?.id ?? null;
   const plan = useWeekPlanView();
   const activeQuery = useActiveWorkout();
   const workoutsQuery = useWorkouts();
@@ -42,8 +58,22 @@ export function useTodayCard(): TodayCardView {
     [plan.week, plan.today, plan.templatesById, active, workouts],
   );
 
+  const isLoading = plan.isLoading || activeQuery.isLoading || workoutsQuery.isLoading;
+  const [hint] = useState(() => readLastKnown<DayHint>(userId, DAY_HINT)?.data);
+  const isIdle = state.kind === "idle";
+  useEffect(() => {
+    if (!userId || isLoading) return;
+    writeLastKnown<DayHint>(userId, DAY_HINT, {
+      idleOn: isIdle ? plan.today : null,
+      restDays: ISO_DAYS.filter((day) => plan.plan[day]?.kind === "rest"),
+    });
+  }, [userId, isLoading, isIdle, plan.today, plan.plan]);
+
   return {
-    isLoading: plan.isLoading || activeQuery.isLoading || workoutsQuery.isLoading,
+    isLoading,
+    expectsIdle:
+      hint !== undefined &&
+      (hint.idleOn === plan.today || hint.restDays.includes(isoDayOf(plan.today))),
     state,
   };
 }

@@ -12,13 +12,13 @@
  * Chaque phrase affichée est lisible dans les données : le jour, la séance prévue et son
  * nombre de séries, ce qui a été fait la dernière fois, la prochaine séance prévue.
  *
- * ── Les six états, par ordre de priorité ──
+ * ── Les cinq états, par ordre de priorité ──
  *   1. `active`  — une séance est en cours : elle prime sur tout le reste ;
- *   2. `done`    — une séance de musculation est terminée aujourd'hui ;
+ *   2. `idle`    — plus rien à faire aujourd'hui (séance faite, ou repos prévu) : la carte
+ *                  S'EFFACE (Nathan, 26/12/2026). Seule une séance à rattraper la garde à l'écran ;
  *   3. `none`    — aucun plan du tout (ni repos, ni séance, sur aucun jour) ;
  *   4. `free`    — un plan existe, mais aujourd'hui n'y figure pas ;
- *   5. `rest`    — repos prévu aujourd'hui ;
- *   6. `planned` — un entraînement est prévu aujourd'hui, pas encore fait.
+ *   5. `planned` — un entraînement est prévu aujourd'hui, pas encore fait.
  * `loading` n'est pas un état du joueur : c'est « la séance sauvegardée du jour n'est
  * pas encore chargée » (voir `resolveTemplateRef`) — jamais confondu avec « supprimée ».
  *
@@ -98,7 +98,7 @@ export interface TodayButton {
   action: TodayAction;
 }
 
-export type TodayCardKind = "loading" | "active" | "done" | "none" | "free" | "rest" | "planned";
+export type TodayCardKind = "loading" | "active" | "idle" | "none" | "free" | "planned";
 
 /**
  * « Hier · Épaule — pas encore enregistrée » : une séance PRÉVUE ces derniers jours, sans
@@ -123,8 +123,6 @@ export interface TodayCardState {
   lastTime: string | null;
   primary: TodayButton | null;
   secondary: TodayButton | null;
-  /** Petit bouton dans l'en-tête de la carte (« Changer » un jour prévu). */
-  corner: TodayButton | null;
   /** Une séance prévue récemment, à rattraper. Jamais pendant une séance en cours. */
   catchUp: TodayCatchUp | null;
 }
@@ -288,13 +286,28 @@ function whenLabel(next: NextTraining): string {
   return next.daysFromToday === 7 ? `${name} prochain` : name;
 }
 
-/** « Prochaine séance : demain · Dos + Pectoraux ». */
+/** « Ensuite demain : Dos + Pectoraux ». */
 export function describeNextTraining(
   next: NextTraining,
   templatesById: ReadonlyMap<string, TemplateSummary> | null,
 ): string {
   const what = describePlanDay(next.day, templatesById).full;
-  return `Prochaine séance : ${whenLabel(next)} · ${what}`;
+  return `Ensuite ${whenLabel(next)} : ${what}`;
+}
+
+/**
+ * Ce qui vient après, quand la journée ne demande plus rien (séance faite ou repos prévu). `null`
+ * tant qu'il reste une séance à faire aujourd'hui : la Carte du jour le dit déjà.
+ */
+export function nextTrainingLine(
+  week: readonly WeekDayView[],
+  todayDate: string,
+  templatesById: ReadonlyMap<string, TemplateSummary> | null,
+): string | null {
+  const today = week.find((d) => d.date === todayDate);
+  if (today?.state !== "done" && today?.state !== "rest") return null;
+  const next = nextTrainingAfter(week, todayDate);
+  return next ? describeNextTraining(next, templatesById) : null;
 }
 
 // ── « Je l'ai faite » et le rattrapage ──────────────────────────────────
@@ -361,6 +374,18 @@ function resolveCatchUp(
 
 // ── La carte ────────────────────────────────────────────────────────────
 
+/** Un état qui n'a rien à dire : la carte attend (`loading`) ou s'efface (`idle`). */
+const silent = (kind: "loading" | "idle", catchUp: TodayCatchUp | null = null): TodayCardState => ({
+  kind,
+  kicker: "",
+  title: "",
+  subtitle: null,
+  lastTime: null,
+  primary: null,
+  secondary: null,
+  catchUp,
+});
+
 const EDIT_PLAN: TodayButton = { label: "Planifier ma semaine", action: { type: "edit-plan" } };
 const NEW_SESSION: TodayButton = { label: "Choisir une épreuve", action: { type: "new-session" } };
 
@@ -387,33 +412,16 @@ export function resolveTodayCard(input: TodayCardInput): TodayCardState {
       lastTime: null,
       primary: { label: "Reprendre ma séance", action: { type: "resume" } },
       secondary: null,
-      corner: null,
       catchUp: null,
     };
   }
 
   const today = week.find((d) => d.date === todayDate) ?? null;
   const hasPlan = week.some((d) => d.plan !== null);
-  const next = hasPlan ? nextTrainingAfter(week, todayDate) : null;
-  const nextLine = next ? describeNextTraining(next, templatesById) : null;
   const catchUp = hasPlan ? resolveCatchUp(week, todayDate, templatesById, workouts) : null;
 
-  // 2. Une séance est déjà faite aujourd'hui (plan ou non : sur un jour de repos, c'est un bonus).
-  if (today && today.state === "done") {
-    const sessions = today.workoutIds.length;
-    return {
-      kind: "done",
-      kicker,
-      title: "Séance faite",
-      subtitle:
-        nextLine ?? plural(sessions, "séance validée aujourd'hui", "séances validées aujourd'hui"),
-      lastTime: null,
-      primary: null,
-      secondary: { label: "M'entraîner encore", action: { type: "new-session" } },
-      corner: null,
-      catchUp,
-    };
-  }
+  // 2. Plus rien à faire aujourd'hui, plan ou non : séance faite, ou repos prévu.
+  if (today && (today.state === "done" || today.state === "rest")) return silent("idle", catchUp);
 
   // 3. Aucun plan du tout : l'historique dit déjà quoi faire. S'il porte un rythme (une séance
   // habituelle, `lib/fitness/sessionSuggestion.ts`), on propose la plus ancienne — un seul
@@ -432,7 +440,6 @@ export function resolveTodayCard(input: TodayCardInput): TodayCardState {
           action: { type: "repeat-session", workoutId: suggestion.reference.workoutId },
         },
         secondary: { label: "Autre séance", action: { type: "new-session" } },
-        corner: null,
         catchUp: null,
       };
     }
@@ -447,61 +454,32 @@ export function resolveTodayCard(input: TodayCardInput): TodayCardState {
       lastTime: null,
       primary: NEW_SESSION,
       secondary: EDIT_PLAN,
-      corner: null,
       catchUp: null,
     };
   }
 
   // 4. Un plan existe, mais pas pour aujourd'hui.
   if (!today || today.plan === null) {
+    const next = nextTrainingAfter(week, todayDate);
     return {
       kind: "free",
       kicker,
       title: "Jour libre",
-      subtitle: nextLine,
+      subtitle: next ? describeNextTraining(next, templatesById) : null,
       lastTime: null,
       primary: NEW_SESSION,
       secondary: null,
-      corner: null,
       catchUp,
     };
   }
 
-  // 5. Repos : le bouton « s'entraîner quand même » est toujours là, mais secondaire.
-  if (today.plan.kind === "rest") {
-    return {
-      kind: "rest",
-      kicker,
-      title: "Repos",
-      subtitle: nextLine,
-      lastTime: null,
-      primary: null,
-      secondary: { label: "M'entraîner quand même", action: { type: "new-session" } },
-      corner: null,
-      catchUp,
-    };
-  }
-
-  // 6. Un entraînement est prévu.
+  // 5. Un entraînement est prévu.
   const description = describePlanDay(today.plan, templatesById);
-  if (description.ref === "pending") {
-    return {
-      kind: "loading",
-      kicker,
-      title: "",
-      subtitle: null,
-      lastTime: null,
-      primary: null,
-      secondary: null,
-      corner: null,
-      catchUp: null,
-    };
-  }
+  if (description.ref === "pending") return silent("loading");
 
   const planned = today.plan;
-  // « Changer » quitte les deux boutons pour l'en-tête : la place revient à « Je l'ai faite »,
-  // le geste réel de six séances sur sept (saisie après coup, production oct. 2026).
-  const changeButton: TodayButton = { label: "Changer", action: { type: "edit-plan" } };
+  // Le second bouton est « Je l'ai faite », le geste réel de six séances sur sept (saisie après coup,
+  // production oct. 2026). Changer le jour se fait dans « Ton rythme », juste dessous.
   const doneTarget = doneTargetForDay(today, templatesById, workouts);
   const secondary = doneTarget ? doneButton(doneTarget) : null;
 
@@ -520,7 +498,6 @@ export function resolveTodayCard(input: TodayCardInput): TodayCardState {
         action: { type: "start-template", templateId: planned.templateId },
       },
       secondary,
-      corner: changeButton,
       catchUp,
     };
   }
@@ -535,7 +512,6 @@ export function resolveTodayCard(input: TodayCardInput): TodayCardState {
       lastTime: null,
       primary: { label: "Choisir une épreuve", action: { type: "new-session" } },
       secondary,
-      corner: changeButton,
       catchUp,
     };
   }
@@ -549,7 +525,6 @@ export function resolveTodayCard(input: TodayCardInput): TodayCardState {
     lastTime: null,
     primary: { label: "Démarrer la séance", action: { type: "new-session" } },
     secondary,
-    corner: changeButton,
     catchUp,
   };
 }

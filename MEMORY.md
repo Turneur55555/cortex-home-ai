@@ -19,6 +19,19 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-27 — Accueil : ce qui est fait se range
+Demande de Nathan : ne plus voir le gros bloc du jour une fois la séance faite, et optimiser la page.
+- **Carte du jour** (`lib/fitness/todayCard.ts`) : un seul état `idle` pour « séance faite » et « repos ». La carte
+  s'efface ; seule une séance manquée laisse une ligne « À rattraper ». Refaire une séance passe par Séances,
+  « Autre séance ».
+- **« Ton rythme »** réunit la semaine, les cours (coche violette, `courseWeek`), la série de jours et la séance
+  suivante. `CourseWeekCard` est retiré. Un cours encore à prendre reste un bouton. Un seul crayon pour tout l'Accueil.
+- **Bande de la semaine** : « Pecs » et « Dos +1 » au lieu de noms coupés ; une séance un jour de repos s'appelle
+  « Bonus ».
+- **Mesuré** à la réouverture : la carte joueur sautait quatre fois (261 px en tout), elle ne bouge plus. Chaque
+  carte tient sa place pendant le chargement, et `useTodayCard` retient si la journée est finie (`expectsIdle`).
+- **Sur un iPhone de 402 × 874**, la carte joueur et Corps tiennent à l'écran sans défiler quand la journée est finie.
+
 ## 2026-12-27 — La balance envoie les pesées toute seule
 Demande de Nathan : des pesées automatiques, avec sa balance RENPHO. Aucune pesée entre le 5 novembre et le
 26 décembre : l'objectif et les calories tournaient à vide. Règles : INVARIANTS §8.

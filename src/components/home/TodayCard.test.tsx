@@ -28,8 +28,7 @@ import {
 const THURSDAY = "2026-10-01";
 
 const holder = vi.hoisted(() => ({
-  view: { isLoading: false, state: null as unknown },
-  streak: { current: 0, isLoading: false },
+  view: { isLoading: false, expectsIdle: false, state: null as unknown },
   templates: { data: undefined as unknown },
   start: { mutateAsync: null as unknown, isPending: false },
   navigate: null as unknown,
@@ -37,7 +36,6 @@ const holder = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/useTodayCard", () => ({ useTodayCard: () => holder.view }));
-vi.mock("@/hooks/useActivityStreak", () => ({ useActivityStreak: () => holder.streak }));
 vi.mock("@/hooks/useWorkoutTemplates", () => ({
   useWorkoutTemplates: () => holder.templates,
   useStartWorkoutFromSavedTemplate: () => holder.start,
@@ -99,8 +97,7 @@ beforeEach(() => {
   holder.toastError = toastError;
   holder.start = { mutateAsync, isPending: false };
   holder.templates = { data: [EPAULES_ROW] };
-  holder.streak = { current: 0, isLoading: false };
-  holder.view = { isLoading: false, state: null };
+  holder.view = { isLoading: false, expectsIdle: false, state: null };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -135,8 +132,15 @@ function stateFor(
 const plannedTemplate = () =>
   stateFor(planOf({ 4: { dayOfWeek: 4, kind: "template", templateId: EPAULES.id } }));
 
-function show(state: TodayCardState | null, opts: { isLoading?: boolean } = {}) {
-  holder.view = { isLoading: opts.isLoading ?? false, state };
+function show(
+  state: TodayCardState | null,
+  opts: { isLoading?: boolean; expectsIdle?: boolean } = {},
+) {
+  holder.view = {
+    isLoading: opts.isLoading ?? false,
+    expectsIdle: opts.expectsIdle ?? false,
+    state,
+  };
   act(() => root.render(<TodayCard />));
 }
 
@@ -176,6 +180,40 @@ describe("TodayCard — chargement", () => {
   });
 });
 
+describe("TodayCard — elle s'efface quand la journée est finie", () => {
+  const REST = { dayOfWeek: 4, kind: "rest" } as PlanDay;
+  const missedTuesday = {
+    2: { dayOfWeek: 2, kind: "template", templateId: EPAULES.id } as PlanDay,
+  };
+  const doneToday: TodayWorkout = {
+    id: "w",
+    date: THURSDAY,
+    name: "Épaules A",
+    status: "completed",
+    discipline: "muscu",
+  };
+
+  it("jour de repos, ou séance faite : plus rien à l'écran", () => {
+    show(stateFor(planOf({ 4: REST })));
+    expect(container.innerHTML).toBe("");
+    show(stateFor(planOf({ 4: REST }), { workouts: [doneToday] }));
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("à l'ouverture, sa place n'est pas réservée si l'on sait déjà qu'elle s'efface", () => {
+    show(null, { isLoading: true, expectsIdle: true });
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("une séance manquée reste à rattraper : cette ligne, et rien d'autre", async () => {
+    show(stateFor(planOf({ ...missedTuesday, 4: REST })));
+    expect(section()?.getAttribute("aria-label")).toBe("À rattraper");
+    expect(container.textContent).toBe("Mardi · Épaules APas encore enregistréeJe l'ai faite");
+    await click(button("Je l'ai faite"));
+    expect(container.querySelector('[data-testid="done-flow"]')).not.toBeNull();
+  });
+});
+
 describe("TodayCard — affichage", () => {
   it("jour planifié : le focus, les séries prévues, la dernière fois, deux boutons", () => {
     const sets = [{ reps: 8, weight: 50 }];
@@ -202,40 +240,11 @@ describe("TodayCard — affichage", () => {
     expect(text).toContain("Prévu dans ton rythme · 14 séries · 2 exos");
     expect(text).toContain("La dernière fois : 1 série · 400 kg · il y a 8 jours");
     expect(button("Démarrer la séance")).toBeDefined();
-    expect(button("Changer")).toBeDefined();
-  });
-
-  it("repos : « M'entraîner quand même » seul, pas de bouton principal", () => {
-    show(stateFor(planOf({ 4: { dayOfWeek: 4, kind: "rest" } })));
-    expect(container.querySelectorAll("button")).toHaveLength(1);
-    expect(button("M'entraîner quand même")).toBeDefined();
   });
 
   it("aucun pourcentage nulle part, quel que soit l'état", () => {
     show(plannedTemplate());
     expect(container.textContent).not.toMatch(/%/);
-  });
-});
-
-describe("TodayCard — la flamme de la série de jours", () => {
-  it("affichée à partir de 2 jours d'affilée", () => {
-    holder.streak = { current: 6, isLoading: false };
-    show(plannedTemplate());
-    const flame = container.querySelector('[role="img"]');
-    expect(flame?.getAttribute("aria-label")).toBe("6 jours d'activité d'affilée");
-    expect(flame?.textContent).toBe("6");
-  });
-
-  it.each([0, 1])("masquée pour %i (hors ligne, la requête vaut 0 : jamais un faux « 0 »)", (n) => {
-    holder.streak = { current: n, isLoading: false };
-    show(plannedTemplate());
-    expect(container.querySelector('[role="img"]')).toBeNull();
-  });
-
-  it("masquée pendant son chargement", () => {
-    holder.streak = { current: 9, isLoading: true };
-    show(plannedTemplate());
-    expect(container.querySelector('[role="img"]')).toBeNull();
   });
 });
 
@@ -274,7 +283,7 @@ describe("TodayCard — les boutons", () => {
 
     const start = button("Démarrer la séance") as HTMLButtonElement;
     expect(start.disabled).toBe(true);
-    expect((button("Changer") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Je l'ai faite") as HTMLButtonElement).disabled).toBe(true);
     await click(start);
     expect(mutateAsync).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
@@ -310,21 +319,11 @@ describe("TodayCard — les boutons", () => {
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("« M'entraîner quand même » ouvre « Choisir une épreuve » (?demarrer=nouvelle)", async () => {
-    show(stateFor(planOf({ 4: { dayOfWeek: 4, kind: "rest" } })));
-    await click(button("M'entraîner quand même"));
+  it("jour libre : « Choisir une épreuve » rejoint les Séances (?demarrer=nouvelle)", async () => {
+    show(stateFor(planOf({ 1: { dayOfWeek: 1, kind: "template", templateId: EPAULES.id } })));
+    await click(button("Choisir une épreuve"));
     expect(navigate).toHaveBeenCalledWith({ to: "/seances", search: { demarrer: "nouvelle" } });
     expect(mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it("« Changer » ouvre l'éditeur « Mon rythme » ; il se referme", async () => {
-    show(plannedTemplate());
-    expect(container.querySelector('[data-testid="plan-sheet"]')).toBeNull();
-    await click(button("Changer"));
-    expect(container.querySelector('[data-testid="plan-sheet"]')).not.toBeNull();
-    expect(navigate).not.toHaveBeenCalled();
-    await click(button("fermer"));
-    expect(container.querySelector('[data-testid="plan-sheet"]')).toBeNull();
   });
 
   it("aucun plan : « Planifier ma semaine » ouvre l'éditeur, « Choisir une épreuve » va aux Séances", async () => {
@@ -401,10 +400,19 @@ describe("TodayCard — « Je l'ai faite » (saisie après coup)", () => {
     expect(flow()).toBeNull();
   });
 
-  it("jour prévu : « Démarrer » et « Je l'ai faite » côte à côte, « Changer » dans l'en-tête", () => {
+  it("la journée devient finie pendant l'écran de récompense : il reste ouvert", async () => {
+    show(plannedTemplate());
+    await click(button("Je l'ai faite"));
+    const opened = flow();
+    show(stateFor(planOf({ 4: { dayOfWeek: 4, kind: "rest" } })));
+    expect(section()).toBeNull();
+    expect(flow()).toBe(opened);
+  });
+
+  it("jour prévu : « Démarrer » et « Je l'ai faite » côte à côte", () => {
     show(plannedTemplate());
     const labels = Array.from(container.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual(["Changer", "Démarrer la séance", "Je l'ai faite"]);
+    expect(labels).toEqual(["Démarrer la séance", "Je l'ai faite"]);
   });
 
   it("rattrapage : « Mardi · Épaules A — pas encore enregistrée », enregistrée à SA date", async () => {

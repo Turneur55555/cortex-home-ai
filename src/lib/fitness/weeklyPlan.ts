@@ -631,5 +631,10 @@ export function planDayShortLabel(day: PlanDay | null, templateName?: string | n
     const head = PLAN_GROUP_SHORT_LABELS[first];
     return others.length > 0 ? `${head} +${others.length}` : head;
   }
-  return templateName ?? "Supprimée";
+  if (!templateName) return "Supprimée";
+  // « Pectoraux » → « Pecs », « Dos + Avant-bras » → « Dos +1 » : le nom entier était coupé (« Pecto… »).
+  const [first, ...others] = templateName.split("+").map((part) => part.trim());
+  const family = PLAN_GROUP_IDS.find((id) => PLAN_GROUP_LABELS[id] === first);
+  const head = family ? PLAN_GROUP_SHORT_LABELS[family] : first;
+  return others.length > 0 ? `${head} +${others.length}` : head;
 }

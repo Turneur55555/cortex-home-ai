@@ -719,6 +719,8 @@ describe("libellés d'un jour", () => {
     expect(planDayLabel(day, "Jambes A")).toBe("Jambes A");
     expect(planDayLabel(day)).toBe("Séance supprimée");
     expect(planDayShortLabel(day, "Jambes A")).toBe("Jambes A");
+    expect(planDayShortLabel(day, "Pectoraux")).toBe("Pecs");
+    expect(planDayShortLabel(day, "Dos + Avant-bras")).toBe("Dos +1");
     expect(planDayShortLabel(day)).toBe("Supprimée");
   });
 });

@@ -30,7 +30,7 @@ export function CorpsShortcutTile() {
   return (
     <Link
       to="/corps"
-      className="mt-4 flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 active:scale-[0.99]"
+      className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 active:scale-[0.99]"
     >
       <span
         aria-hidden

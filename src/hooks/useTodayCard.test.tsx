@@ -20,6 +20,7 @@ const sources = vi.hoisted(() => ({
   workouts: { data: [] as unknown[] | undefined, isLoading: false },
 }));
 
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "nathan" } }) }));
 vi.mock("@/hooks/useWeekPlanView", () => ({ useWeekPlanView: () => sources.plan }));
 vi.mock("@/hooks/use-fitness", () => ({
   useActiveWorkout: () => sources.active,
@@ -38,6 +39,7 @@ function Probe() {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   sources.plan = makeWeekPlanView();
   sources.active = { data: null, isLoading: false };
   sources.workouts = { data: [], isLoading: false };
@@ -84,7 +86,7 @@ describe("useTodayCard", () => {
     expect(seen.state.kicker).toBe("Jeudi 1 octobre");
   });
 
-  it("les séances terminées d'aujourd'hui sont transmises : la carte dit « faite »", () => {
+  it("les séances terminées d'aujourd'hui sont transmises : la carte s'efface", () => {
     const today = "2026-10-01";
     const workouts = [
       { id: "w", date: today, name: "A", status: "completed", discipline: "muscu", exercises: [] },
@@ -92,6 +94,42 @@ describe("useTodayCard", () => {
     sources.plan = makeWeekPlanView({ today, workouts });
     sources.workouts = { data: workouts, isLoading: false };
     mount();
-    expect(seen.state.kind).toBe("done");
+    expect(seen.state.kind).toBe("idle");
+  });
+});
+
+describe("useTodayCard — ce que la dernière ouverture savait", () => {
+  const plan = {
+    3: { dayOfWeek: 3 as const, kind: "muscles" as const, groups: ["dos" as const] },
+    4: { dayOfWeek: 4 as const, kind: "rest" as const },
+  };
+  const workouts = [{ id: "w", date: "2026-09-30", status: "completed", discipline: "muscu" }];
+  /** L'app se ferme, puis se rouvre à `today`, avant que rien ne soit lu. */
+  const reopen = (today: string) => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    sources.plan = makeWeekPlanView({ today, isLoading: true });
+    mount();
+    return seen.expectsIdle;
+  };
+
+  it("jamais ouverte, ou séance à faire : la place de la carte est tenue", () => {
+    sources.plan = makeWeekPlanView({ plan, today: "2026-09-30" });
+    mount();
+    expect(seen.expectsIdle).toBe(false);
+    expect(reopen("2026-09-30")).toBe(false);
+  });
+
+  it("séance faite : plus de place réservée ce jour-là, mais de nouveau la semaine suivante", () => {
+    sources.plan = makeWeekPlanView({ plan, workouts, today: "2026-09-30" });
+    mount();
+    expect(reopen("2026-09-30")).toBe(true);
+    expect(reopen("2026-10-07")).toBe(false);
+  });
+
+  it("jour de repos du plan : dès la première ouverture de la journée", () => {
+    sources.plan = makeWeekPlanView({ plan, today: "2026-09-30" });
+    mount();
+    expect(reopen("2026-10-01")).toBe(true);
   });
 });

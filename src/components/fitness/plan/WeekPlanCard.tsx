@@ -1,57 +1,129 @@
 import { useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Check, Flame, Pencil, Plus } from "lucide-react";
 import { WeekStrip } from "@/components/fitness/plan/WeekStrip";
 import { WeeklyPlanSheet } from "@/components/fitness/plan/WeeklyPlanSheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useWorkouts } from "@/hooks/use-fitness";
+import { useActivityStreak } from "@/hooks/useActivityStreak";
 import { useWeekPlanView } from "@/hooks/useWeekPlanView";
+import { useWorkoutTemplates } from "@/hooks/useWorkoutTemplates";
+import { COURSES_PER_WEEK, courseWeek } from "@/lib/fitness/courseWeek";
+import { courseOfTemplate } from "@/lib/fitness/courses";
+import { nextTrainingLine } from "@/lib/fitness/todayCard";
 import type { WeekSummary } from "@/lib/fitness/weeklyPlan";
 
-/** « 2 / 5 faites », avec les séances en plus mentionnées comme un bonus — jamais comme un manque. */
-function describeProgress(summary: WeekSummary): string {
-  if (summary.plannedDays === 0) return "Semaine de repos";
-  const base = `${summary.doneDays} / ${summary.plannedDays} faites`;
-  return summary.extraDays > 0 ? `${base} · +${summary.extraDays} en plus` : base;
-}
+/** À partir de combien de jours d'affilée on affiche la flamme : « 1 » n'est pas une série. */
+const MIN_STREAK_SHOWN = 2;
+
+/** « 2 / 5 faites ». Une séance en plus se voit dans la bande (« Bonus »), jamais comme un manque. */
+const describeProgress = (summary: WeekSummary): string =>
+  summary.plannedDays === 0
+    ? "Semaine de repos"
+    : `${summary.doneDays} / ${summary.plannedDays} faites`;
 
 /**
- * La semaine en cours d'un coup d'œil, sur l'Accueil, et l'accès pour la modifier. L'écran Séances
- * a sa propre semaine (`components/fitness/pilot/WeekRail.tsx`).
+ * « Ton rythme » — la semaine en une seule carte sur l'Accueil (Nathan, 26/12/2026) : les séances, les
+ * cours (coche violette), la série de jours, et ce qui vient ensuite quand la journée est finie.
+ * L'écran Séances a sa propre semaine (`components/fitness/pilot/WeekRail.tsx`).
  *
- * Sans plan, ou pendant le chargement : rien. La Carte du jour, juste au-dessus, porte déjà
- * l'invitation à planifier et son propre squelette.
+ * Sans plan ni cours : rien, la Carte du jour porte déjà l'invitation à planifier. Pendant le
+ * chargement, sa place est tenue : la carte joueur, dessous, ne saute plus.
  */
 export function WeekPlanCard() {
   const view = useWeekPlanView();
+  const streak = useActivityStreak();
+  const { data: workouts } = useWorkouts();
+  const { data: templates } = useWorkoutTemplates();
   const [open, setOpen] = useState(false);
 
-  if (view.isLoading || !view.hasPlan) return null;
+  const courses = courseWeek(workouts ?? [], view.today);
+  const courseName =
+    [...courses.byDate.values()][0] ??
+    (templates ?? []).map((template) => courseOfTemplate(template)?.name).find(Boolean);
+
+  if (view.isLoading) {
+    return <Skeleton className="h-[151px] w-full rounded-2xl" aria-busy="true" />;
+  }
+  if (!view.hasPlan && !courseName) return null;
+  const next = nextTrainingLine(view.week, view.today, view.templatesById);
+  const remaining = COURSES_PER_WEEK - courses.doneCount;
 
   return (
     <>
-      <section className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5">
-        <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
-          <div className="flex items-center gap-1.5">
-            <CalendarDays aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
-            <h2 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Ton rythme
-            </h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              {describeProgress(view.summary)}
-            </span>
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="flex min-h-[32px] items-center rounded-full bg-white/[0.06] px-3 text-[11px] font-semibold text-foreground active:scale-95"
+      <section
+        aria-label="Ton rythme"
+        className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5"
+      >
+        <div className="mb-1.5 flex h-8 items-center gap-2 px-0.5">
+          <h2 className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Ton rythme
+          </h2>
+          <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-foreground">
+            {describeProgress(view.summary)}
+          </span>
+          {streak.current >= MIN_STREAK_SHOWN && (
+            <span
+              role="img"
+              aria-label={`${streak.current} jours d'activité d'affilée`}
+              className="flex shrink-0 items-center gap-1 rounded-full bg-orange-500/[0.12] px-2.5 py-1 text-[11.5px] font-bold tabular-nums text-orange-300 ring-1 ring-orange-400/30"
             >
-              Modifier
-            </button>
-          </div>
+              <Flame aria-hidden className="h-3.5 w-3.5" />
+              {streak.current}
+            </span>
+          )}
+          <button
+            type="button"
+            aria-label="Modifier ma semaine"
+            onClick={() => setOpen(true)}
+            className="-m-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-95"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.07]">
+              <Pencil aria-hidden className="h-3.5 w-3.5" />
+            </span>
+          </button>
         </div>
-        <WeekStrip week={view.week} templatesById={view.templatesById} />
+
+        <WeekStrip
+          week={view.week}
+          templatesById={view.templatesById}
+          coursesByDate={courses.byDate}
+        />
+
+        {(next || courseName) && (
+          <div className="mt-2 flex items-center gap-3 px-0.5 text-[12px] leading-4 text-[#c9c9d4]">
+            <p className="min-w-0 flex-1 truncate">
+              {next ?? (remaining > 0 && `Encore ${remaining} cours cette semaine`)}
+            </p>
+            {courseName && <CourseCount name={courseName} done={courses.doneCount} />}
+          </div>
+        )}
       </section>
 
       {open && <WeeklyPlanSheet onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** « ✓ Lagree 2 / 2 » : fait, c'est un rappel ; à faire, c'est un bouton. */
+function CourseCount({ name, done }: { name: string; done: number }) {
+  const label = `${name} ${done} / ${COURSES_PER_WEEK}`;
+  if (done >= COURSES_PER_WEEK) {
+    return (
+      <span className="flex shrink-0 items-center gap-1 font-semibold text-violet-300">
+        <Check aria-hidden className="h-3 w-3" strokeWidth={3} />
+        {label}
+      </span>
+    );
+  }
+  return (
+    <Link
+      to="/seances"
+      search={{ demarrer: "nouvelle" }}
+      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-violet-500/[0.12] px-3 font-semibold text-violet-200 ring-1 ring-inset ring-violet-400/35 active:scale-[0.98]"
+    >
+      <Plus aria-hidden className="h-3.5 w-3.5" />
+      {label}
+    </Link>
   );
 }

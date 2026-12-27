@@ -45,8 +45,8 @@ function StateMark({ state }: { state: DayState }) {
 
 /**
  * La semaine en cours, lundi → dimanche : ce qui était prévu, ce qui est fait,
- * ce qui reste. Purement présentationnelle : l'état de chaque jour est dérivé
- * en amont (`buildWeekView`), jamais ici.
+ * ce qui reste, et les cours (coche violette). Purement présentationnelle : l'état
+ * de chaque jour est dérivé en amont (`buildWeekView`), jamais ici.
  *
  * `templatesById = null` : modèles pas encore chargés — une séance sauvegardée
  * s'affiche « … » plutôt que « supprimée » (voir `describePlanDay`).
@@ -54,29 +54,30 @@ function StateMark({ state }: { state: DayState }) {
 export function WeekStrip({
   week,
   templatesById,
-  className,
+  coursesByDate,
 }: {
   week: readonly WeekDayView[];
   templatesById: ReadonlyMap<string, TemplateSummary> | null;
-  className?: string;
+  /** Le nom du cours fait, par date. */
+  coursesByDate: ReadonlyMap<string, string>;
 }) {
   return (
-    <ol aria-label="Ta semaine" className={cn("grid grid-cols-7 gap-1.5", className)}>
+    <ol aria-label="Ta semaine" className="grid grid-cols-7 gap-1.5">
       {week.map((day) => {
-        const description = describePlanDay(day.plan, templatesById);
-        // Un jour sans plan où l'on s'est quand même entraîné : on le dit.
-        const full =
-          day.state === "done" && !day.isTrainingPlanned && day.plan === null
-            ? "séance libre"
-            : description.full;
+        const course = coursesByDate.get(day.date);
+        // S'entraîner un jour de repos ou libre est un bonus : « Repos ✓ » se contredisait.
+        const isBonus = day.state === "done" && !day.isTrainingPlanned;
+        const planned = describePlanDay(day.plan, templatesById);
+        const full = isBonus ? "séance bonus" : planned.full;
+        const short = isBonus ? "Bonus" : planned.short;
         return (
           <li
             key={day.dayOfWeek}
             aria-current={day.isToday ? "date" : undefined}
-            aria-label={`${DAY_NAMES[day.dayOfWeek]} : ${full}, ${STATE_SPOKEN[day.state]}`}
+            aria-label={`${DAY_NAMES[day.dayOfWeek]} : ${full}, ${STATE_SPOKEN[day.state]}${course ? `, cours ${course} fait` : ""}`}
             data-state={day.state}
             className={cn(
-              "flex min-w-0 flex-col items-center rounded-xl px-0.5 py-2 text-center ring-1",
+              "flex min-w-0 flex-col items-center rounded-xl px-0.5 py-1.5 text-center ring-1",
               CELL_STYLE[day.state],
               // Aujourd'hui reste repérable même une fois « fait » ou en repos.
               day.isToday && day.state !== "today" && "ring-2 ring-primary/70",
@@ -91,14 +92,15 @@ export function WeekStrip({
             <span
               aria-hidden
               className={cn(
-                "mt-1 block w-full truncate text-[9px] font-bold leading-tight",
+                "mt-1 block w-full truncate text-[10px] font-bold leading-tight",
                 day.state === "missed" && "line-through",
               )}
             >
-              {description.short}
+              {short}
             </span>
-            <span aria-hidden className="mt-0.5 flex h-4 items-center justify-center">
+            <span aria-hidden className="mt-0.5 flex h-4 items-center justify-center gap-0.5">
               <StateMark state={day.state} />
+              {course && <Check className="h-3 w-3 text-violet-300" strokeWidth={3} />}
             </span>
           </li>
         );

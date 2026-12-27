@@ -29,8 +29,16 @@ afterEach(() => {
 
 const day = (n: 1 | 2 | 3 | 4 | 5 | 6 | 7) => ({ dayOfWeek: n });
 
-function render(view: ReturnType<typeof makeWeekPlanView>) {
-  act(() => root.render(<WeekStrip week={view.week} templatesById={view.templatesById} />));
+function render(view: ReturnType<typeof makeWeekPlanView>, courses: Record<string, string> = {}) {
+  act(() =>
+    root.render(
+      <WeekStrip
+        week={view.week}
+        templatesById={view.templatesById}
+        coursesByDate={new Map(Object.entries(courses))}
+      />,
+    ),
+  );
   return Array.from(container.querySelectorAll<HTMLLIElement>("li"));
 }
 
@@ -101,11 +109,30 @@ describe("WeekStrip", () => {
     expect(tuesday.className).not.toMatch(/destructive|red-/);
   });
 
-  it("une séance libre un jour sans plan est annoncée comme telle, pas comme « libre, fait »", () => {
-    const free = makeWeekPlanView({
-      workouts: [{ id: "w", date: "2026-09-29", status: "completed", discipline: "muscu" }],
+  it("une séance un jour libre ou de repos est un bonus, jamais « Repos, fait »", () => {
+    const bonus = makeWeekPlanView({
+      plan: { 2: { ...day(2), kind: "rest" } },
+      workouts: ["2026-09-28", "2026-09-29"].map((date) => ({
+        id: date,
+        date,
+        status: "completed",
+        discipline: "muscu",
+      })),
     });
-    expect(render(free)[1].getAttribute("aria-label")).toBe("Mardi : séance libre, fait");
+    const [monday, tuesday] = render(bonus);
+    expect(monday.getAttribute("aria-label")).toBe("Lundi : séance bonus, fait");
+    expect(tuesday.getAttribute("aria-label")).toBe("Mardi : séance bonus, fait");
+    expect(tuesday.textContent).toBe("MBonus");
+  });
+
+  it("un cours s'ajoute au jour où il a eu lieu, sans valider la séance prévue", () => {
+    const items = render(view, { "2026-09-28": "Lagree", "2026-10-02": "Lagree" });
+    expect(items[0].getAttribute("aria-label")).toBe("Lundi : Dos, fait, cours Lagree fait");
+    expect(items[0].querySelectorAll("svg")).toHaveLength(2);
+    expect(items[4].getAttribute("aria-label")).toBe(
+      "Vendredi : Pectoraux, à venir, cours Lagree fait",
+    );
+    expect(items[4].dataset.state).toBe("upcoming");
   });
 
   it("n'emploie que les jetons du thème : aucune couleur en dur", () => {

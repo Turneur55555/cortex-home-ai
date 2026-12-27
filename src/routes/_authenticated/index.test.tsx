@@ -5,10 +5,9 @@ import { createRoot, type Root } from "react-dom/client";
 
 /**
  * L'ordre de l'Accueil est une décision produit (Nathan, 30/09/2026) : l'ACTION
- * D'ABORD, puis le Rang. Depuis le 02/11/2026, la carte de force (Titre + records par groupe)
- * vient SOUS « Ton rythme », à la demande de Nathan. Ce test verrouille l'ordre, pas le contenu
- * des cartes (chacune a ses propres tests). Depuis le 05/11/2026, « Tes cours » (les créneaux de
- * cours de la semaine) se glisse entre « Ton rythme » et la carte de force.
+ * D'ABORD, puis la carte joueur. Depuis le 02/11/2026, elle vient SOUS « Ton rythme », à la demande
+ * de Nathan. Ce test verrouille l'ordre, pas le contenu des cartes (chacune a ses propres tests).
+ * Depuis le 26/12/2026, les cours vivent dans « Ton rythme ».
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,9 +23,6 @@ vi.mock("@/components/week/WeekReportTeaser", () => ({
 }));
 vi.mock("@/components/fitness/plan/WeekPlanCard", () => ({
   WeekPlanCard: () => <section data-testid="week-card" />,
-}));
-vi.mock("@/components/home/CourseWeekCard", () => ({
-  CourseWeekCard: () => <section data-testid="course-week" />,
 }));
 vi.mock("@/components/profile/ProfileHeroCard", () => ({
   ProfileHeroCard: () => <section data-testid="character-sheet" />,
@@ -61,15 +57,14 @@ const order = () =>
     el.getAttribute("data-testid"),
   );
 
-describe("Accueil — l'action d'abord, puis le Rang", () => {
-  it("À noter → Carte du jour → bandeau de la semaine → semaine → tes cours → carte de force → Corps", () => {
+describe("Accueil — l'action d'abord, puis la carte joueur", () => {
+  it("À noter → Carte du jour → bandeau de la semaine → ton rythme → ta carte → Corps", () => {
     renderHome();
     expect(order()).toEqual([
       "to-note",
       "today-card",
       "week-teaser",
       "week-card",
-      "course-week",
       "character-sheet",
       "corps-tile",
     ]);
