@@ -4,7 +4,7 @@ import type { Json } from "@/integrations/supabase/types";
 type ActivityType = "workout" | "meal" | "goal" | "body";
 
 /**
- * Journalise un événement dans user_activity (section « Activité récente » du Profil).
+ * Journalise un événement dans user_activity (exporté avec tes données).
  * Fire-and-forget : ne doit jamais bloquer ni faire échouer l'action principale.
  */
 export function logActivity(type: ActivityType, label: string, metadata: Json = {}): void {

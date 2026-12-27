@@ -17,7 +17,7 @@ import {
  * - une opération BLOQUÉE : elle a épuisé ses tentatives et n'avancera plus
  *   seule (« Réessayer quand même » ou « Retirer de la file »).
  *
- * Les deux se résolvent au MÊME endroit (Profil → Synchronisation), et
+ * Les deux se résolvent au MÊME endroit (Réglages → Synchronisation), et
  * `summarizeSyncQueue` les traite déjà à l'identique (`needsAttention`,
  * ton `attention`). Ne signaler que le premier laissait le second totalement
  * invisible hors de Profil — or une opération bloquée sur une séance RETIENT
@@ -38,7 +38,7 @@ import {
  *   poll unique de `useOfflineSyncDriver`.
  *
  * Volontairement DISTINCT de `useOfflineSync` (réservé au seul bloc
- * Synchronisation du Profil, cf. `components/profile/syncUiPlacement.test.ts`) :
+ * Synchronisation des Réglages, cf. `components/profile/syncUiPlacement.test.ts`) :
  * il n'expose que ce qu'il faut pour un signal sobre, jamais l'état complet.
  */
 interface SyncAttentionIndicator {

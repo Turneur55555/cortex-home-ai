@@ -19,6 +19,32 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-27 — Profil et Corps ne font plus qu'une page : « Ton cap »
+Demande de Nathan : analyser Profil, puis le finir comme les trois premiers écrans. Choix sur trois maquettes. L'écran
+n'était qu'un sommaire (9 portes, 11 réglages derrière 4 tuiles) et annonçait un « plateau » qui n'existait pas.
+- **« Ton cap »** (`lib/fitness/goalCap.ts`, `CapCard`, `CapChart`) : ce que les calories visées devaient donner depuis
+  le début de l'objectif, contre la balance (moyenne de 7 jours). Le prévu part de la dépense **modélisée** : l'observée
+  se règle sur les pesées et avalerait l'écart. Chaque jour compte avec les calories visées ce jour-là, donc la saisie
+  à la main (`GoalsSheet`) passe par `apply_calorie_goal_adjustment`, qui la date.
+- **« Repas notés en entier »** (`lib/nutrition/mealJournal.ts`, `MealJournalCard`) : huit semaines, un carré par jour,
+  et ce qui manque le plus (week-end, dîner, jours entiers).
+- **Rien ne s'est perdu** : `/corps` sans onglet mène à Profil ; Objectif, Mesures et Santé restent à leur adresse. Les
+  calories ouvrent Santé, la courbe entière est la période « Tout » de Mesures, Documents s'ouvre depuis Mesures.
+  Retirés : `CorpsOverview`, `BodyStatusCard`, et la page « Préférences alimentaires », que rien ne lisait (la table
+  `food_preferences` reste, et reste exportée).
+- **`/reglages`**, derrière la roue : chaque ligne porte son état, dont la sauvegarde du dimanche, que rien ne montrait.
+  « Vibrations » ne s'affiche que si l'appareil sait vibrer (jamais un iPhone).
+- **Défauts corrigés** : un plateau demande des pesées étalées sur deux semaines ; aucune durée restante si l'on est plus
+  loin de la cible qu'au départ ; la photo de profil garde 768 pixels de côté (235 avant, floue sur la carte) ;
+  l'onglet Profil reste allumé sur tout ce qui s'ouvre depuis lui ; `useNutritionRange` lit page par page.
+- **Un document raté n'était jamais nettoyé** : `void supabase.from(…).delete()` n'envoie rien, une requête Supabase ne
+  part que si on l'attend. Le fichier reste désormais dans la liste avec « Relancer l'analyse », et une règle ESLint
+  interdit cette écriture.
+- **Mesuré** (vrai build, processeur ralenti quatre fois, réseau à 400 ms) : aucun saut à l'ouverture ; app rouverte, les
+  cartes sont là en une demi-seconde, les repas en moins d'une seconde. `useLastKnown` montre d'emblée le profil, la
+  taille, le nom et la photo connus, y compris hors connexion.
+- **Pas vu** : la page sur un vrai iPhone.
+
 ## 2026-12-27 — « J'y étais » depuis l'Accueil
 Demande de Nathan : noter le Lagree d'un toucher (il en fallait trois, et faire défiler les modèles).
 - **« Ton rythme »** : le bouton « + Lagree » qui ouvrait Séances devient « J'y étais » (`useLaunchTemplate`, avec

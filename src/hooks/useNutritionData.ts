@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activity";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+import { fetchAllRows } from "@/lib/supabase/pagedRead";
 
 /**
  * CRUD du Journal Nutrition (react-query) — offline-first (cf.
@@ -56,31 +57,26 @@ export function useNutrition(date: string) {
 }
 
 /**
- * Journaux nutrition sur une plage de dates (inclusive) — utilisé par le
- * moteur TDEE observé (lib/fitness/adaptiveTdee.ts) pour mesurer la
- * couverture nutritionnelle sur plusieurs semaines. Laissée volontairement
- * en ligne uniquement (pas de repository offline) : ce moteur analyse des
- * tendances sur plusieurs semaines et n'a de sens qu'avec les données
- * effectivement synchronisées côté serveur — un calcul TDEE sur un sous-
- * ensemble local partiel/pas encore réconcilié serait trompeur. Ne réutilise
- * pas `useNutrition` (une seule date) : une requête par plage évite N
- * allers-retours. Ne récupère que les colonnes nécessaires au moteur.
+ * Journal sur une plage de dates (inclusive) : TDEE observé (`lib/fitness/adaptiveTdee.ts`) et grille
+ * des repas notés (`lib/nutrition/mealJournal.ts`). Lu au serveur, jamais dans le store local : celui-ci
+ * ne contient que les jours déjà ouverts, et un sous-ensemble fausserait les deux. Huit semaines bien
+ * notées dépassent le plafond d'une réponse : la lecture se fait page par page, complétude prouvée.
  */
 export function useNutritionRange(startDate: string, endDate: string) {
   return useQuery({
     queryKey: ["nutrition_range", startDate, endDate],
     staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("nutrition")
-        // `meal` : la complétude d'une journée (dîner saisi) en dépend —
-        // lib/nutrition/dayCompletion.ts.
-        .select("date, meal, calories")
-        .gte("date", startDate)
-        .lte("date", endDate);
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () =>
+      fetchAllRows<Pick<JournalEntry, "date" | "meal" | "calories">>(
+        () =>
+          supabase
+            .from("nutrition")
+            .select("date, meal, calories", { count: "exact" })
+            .gte("date", startDate)
+            .lte("date", endDate)
+            .order("id"),
+        { label: "nutrition" },
+      ),
   });
 }
 

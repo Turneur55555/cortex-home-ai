@@ -57,7 +57,7 @@ function AuthGate() {
           (audit UI du 01/09/2026) : l'ancien indicateur s'imposait par-dessus
           n'importe quel écran dès qu'une action était en attente — donc après
           quasiment chaque geste pendant une séance. Le statut et le panneau
-          détaillé vivent toujours dans le bloc « Synchronisation » du Profil
+          détaillé vivent dans la ligne « Synchronisation » des Réglages
           (`components/profile/SyncStatusCard.tsx`). */}
       <OfflineSyncDriver />
       <AppShell>

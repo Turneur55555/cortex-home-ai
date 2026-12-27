@@ -58,8 +58,8 @@ envoyer la même opération. Aucun prédicat préalable ne remplace ce claim.
 
 Les effets du moteur (poll, retour réseau) sont portés par `OfflineSyncDriver`, monté **une seule
 fois** au niveau authentifié. `runSyncQueueOnce` porte le verrou de passe unique. L'UI de
-synchronisation est purement lectrice, et vit **uniquement** dans le Profil — elle ne s'impose
-jamais par-dessus l'écran courant.
+synchronisation est purement lectrice, et vit **uniquement** dans les Réglages, derrière Profil — elle ne
+s'impose jamais par-dessus l'écran courant.
 → `src/lib/offline/syncRuntime.ts`, `src/hooks/useOfflineSync.ts`
 → vérifié par `components/profile/syncUiPlacement.test.ts` (garde-fou de convention),
 `offline/syncFlushLock.test.ts`

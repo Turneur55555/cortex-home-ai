@@ -52,7 +52,7 @@ export function SessionGoalBar({
   const beaten = goal?.beaten ?? null;
   useEffect(() => {
     if (wasBeaten.current === false && beaten === true) {
-      // Le réglage « Vibrations » du Profil fait foi (`lib/haptics`).
+      // Le réglage « Vibrations » (Réglages) fait foi (`lib/haptics`).
       if (
         isHapticsEnabled() &&
         typeof navigator !== "undefined" &&

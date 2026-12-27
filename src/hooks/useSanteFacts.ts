@@ -58,14 +58,15 @@ import { completeDates } from "@/lib/nutrition/dayCompletion";
 export type SanteFacts = ReturnType<typeof useSanteFacts>;
 
 /**
- * Tout ce que montre la page « Santé nutritionnelle » : données lues et résultats des moteurs,
+ * Tout ce que montrent Profil et les détails de Corps : données lues et résultats des moteurs,
  * calculés une seule fois. Applique aussi les ajustements automatiques que la personne a activés.
  */
 export function useSanteFacts() {
   const today = localDateYMD();
   const { data: bodyRows, isLoading: bodyLoading } = useBodyMeasurements();
   const { data: latestWeight } = useLatestBodyWeight();
-  const { height_cm: heightCm } = useUserPreferences().prefs;
+  const { prefs, isLoading: prefsLoading } = useUserPreferences();
+  const heightCm = prefs.height_cm;
   const { data: profile, isLoading: profileLoading } = useMetabolicProfile();
   const { data: nutritionRows, isLoading: nutritionLoading } = useNutrition(today);
   const { data: rangeRows, isLoading: rangeLoading } = useNutritionRange(
@@ -74,7 +75,8 @@ export function useSanteFacts() {
   );
   const closedDates = useClosedNutritionDates();
   const goals = useNutritionGoals().data ?? null;
-  const physicalGoal = usePhysicalGoal().data ?? null;
+  const { data: goalRow, isLoading: goalLoading } = usePhysicalGoal();
+  const physicalGoal = goalRow ?? null;
   const { data: workoutRows, isLoading: workoutsLoading } = useWorkouts();
   const { data: latestActivity } = useLatestActivity();
   const { data: todayActivity, isLoading: todayActivityLoading } = useActivityForDate(today);
@@ -342,8 +344,9 @@ export function useSanteFacts() {
 
   return {
     loading: {
+      goal: goalLoading,
       body: bodyLoading,
-      profile: profileLoading,
+      profile: profileLoading || prefsLoading,
       nutrition: nutritionLoading,
       range: rangeLoading,
       workouts: workoutsLoading,

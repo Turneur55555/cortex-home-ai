@@ -1,8 +1,10 @@
+import { useLastKnown } from "@/hooks/useLastKnown";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isBiologicalSex, type BiologicalSex } from "@/lib/fitness/metabolism";
 import { isNeatActivityLevel, type NeatActivityLevel } from "@/lib/fitness/neat";
+import { writeLastKnown } from "@/lib/lastKnown";
 
 interface MetabolicProfile {
   sex: BiologicalSex | null;
@@ -18,6 +20,7 @@ interface MetabolicProfile {
  */
 export function useMetabolicProfile() {
   return useQuery({
+    ...useLastKnown<MetabolicProfile | null>("metabolic_profile"),
     queryKey: ["metabolic_profile"],
     staleTime: 60_000,
     queryFn: async (): Promise<MetabolicProfile | null> => {
@@ -32,11 +35,13 @@ export function useMetabolicProfile() {
         .maybeSingle();
       if (error) throw error;
       if (!data) return null;
-      return {
+      const profile: MetabolicProfile = {
         sex: isBiologicalSex(data.sex) ? data.sex : null,
         age: data.age,
         activity_level: isNeatActivityLevel(data.activity_level) ? data.activity_level : null,
       };
+      writeLastKnown(user.id, "metabolic_profile", profile);
+      return profile;
     },
   });
 }

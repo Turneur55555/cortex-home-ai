@@ -15,13 +15,17 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { BackLink } from "@/components/shared/BackLink";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
+  AnalysisError,
+  useAnalyzeDocument,
   useDocuments,
   useDocumentUrl,
   useDeposeDocument,
   useDeleteDocument,
+  wasNeverAnalyzed,
   MODULE_LABELS,
   type DocModule,
   type DepositResult,
@@ -36,7 +40,7 @@ export const Route = createFileRoute("/_authenticated/documents")({
       { title: "Documents — ICORTEX" },
       {
         name: "description",
-        content: "Analyse IA de vos PDF et photos, déversés automatiquement vers les bons modules.",
+        content: "Tes PDF et tes photos, lus puis rangés au bon endroit.",
       },
     ],
   }),
@@ -54,6 +58,7 @@ function DocumentsPage() {
   const { upload: openUploadOnLoad } = Route.useSearch();
   const docs = useDocuments();
   const depose = useDeposeDocument();
+  const analyze = useAnalyzeDocument();
   const remove = useDeleteDocument();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -69,6 +74,7 @@ function DocumentsPage() {
     const total = pickedFiles.length;
     const newReports: Array<{ fileName: string; result: DepositResult }> = [];
     let ok = 0;
+    let kept = 0;
 
     for (let i = 0; i < total; i++) {
       setBatchProgress({ current: i + 1, total });
@@ -77,14 +83,16 @@ function DocumentsPage() {
         const result = await depose.mutateAsync(file);
         newReports.push({ fileName: file.name, result });
         ok++;
-      } catch {
-        // toast d'erreur déjà déclenché par onError du hook — on continue les fichiers suivants
+      } catch (error) {
+        // Toast déjà affiché par le hook. Un fichier gardé se relance depuis la liste : le renvoyer
+        // d'ici le déposerait deux fois.
+        if (error instanceof AnalysisError) kept++;
       }
     }
 
     setBatchProgress(null);
     setReports((prev) => [...newReports, ...prev]);
-    if (ok > 0) {
+    if (ok + kept > 0) {
       setPickedFiles([]);
       setOpen(false);
     }
@@ -104,15 +112,15 @@ function DocumentsPage() {
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <header className="flex items-end justify-between">
         <div>
+          <BackLink to="/corps" search={{ onglet: "mesures" }} label="Mesures" />
           <h1 className="text-2xl font-bold tracking-tight">Documents</h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Importe un PDF ou une photo — l'IA détecte le(s) module(s) concerné(s) et déverse les
-            données automatiquement.
+            Dépose un PDF ou une photo : l'app lit le contenu et le range au bon endroit.
           </p>
         </div>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button size="sm" className="gap-1.5">
+            <Button className="h-11 gap-1.5">
               <Upload className="h-4 w-4" /> Importer
             </Button>
           </SheetTrigger>
@@ -209,7 +217,20 @@ function DocumentsPage() {
             Aucun document analysé pour l'instant.
           </div>
         ) : (
-          docs.data.map((d) => <DocCard key={d.id} doc={d} onDelete={() => remove.mutate(d)} />)
+          docs.data.map((d) => (
+            <DocCard
+              key={d.id}
+              doc={d}
+              onDelete={() => remove.mutate(d)}
+              onAnalyze={() =>
+                analyze.mutate(d, {
+                  onSuccess: (result) =>
+                    setReports((prev) => [{ fileName: d.name, result }, ...prev]),
+                })
+              }
+              analyzing={analyze.isPending && analyze.variables?.id === d.id}
+            />
+          ))
         )}
       </section>
     </main>
@@ -406,7 +427,17 @@ function DepositReportCard({
 
 // ─── Historique ─────────────────────────────────────────────────────────────
 
-function DocCard({ doc, onDelete }: { doc: Tables<"documents">; onDelete: () => void }) {
+function DocCard({
+  doc,
+  onDelete,
+  onAnalyze,
+  analyzing,
+}: {
+  doc: Tables<"documents">;
+  onDelete: () => void;
+  onAnalyze: () => void;
+  analyzing: boolean;
+}) {
   const insights = useMemo<string[]>(
     () => (Array.isArray(doc.key_insights) ? (doc.key_insights as string[]) : []),
     [doc.key_insights],
@@ -435,7 +466,7 @@ function DocCard({ doc, onDelete }: { doc: Tables<"documents">; onDelete: () => 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{doc.name}</p>
           <p className="mt-0.5 text-[11px] uppercase tracking-wider text-muted-foreground">
-            {MODULE_LABELS[detected] ?? doc.module} ·{" "}
+            {wasNeverAnalyzed(doc) ? "Jamais analysé" : (MODULE_LABELS[detected] ?? doc.module)} ·{" "}
             {new Date(doc.created_at).toLocaleDateString("fr-FR")}
           </p>
           {doc.summary && (
@@ -465,6 +496,22 @@ function DocCard({ doc, onDelete }: { doc: Tables<"documents">; onDelete: () => 
             </ul>
           )}
         </div>
+      )}
+
+      {wasNeverAnalyzed(doc) && (
+        <Button
+          type="button"
+          className="mt-3 min-h-[2.75rem] w-full gap-1.5"
+          disabled={analyzing}
+          onClick={onAnalyze}
+        >
+          {analyzing ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Sparkles className="h-4 w-4" />
+          )}
+          {analyzing ? "Analyse en cours…" : "Relancer l'analyse"}
+        </Button>
       )}
 
       <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">

@@ -5,9 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("@/components/corps/CorpsOverview", () => ({
-  CorpsOverview: () => <div data-testid="overview" />,
-}));
 vi.mock("@/routes/_authenticated/fitness/CorpsTab", () => ({
   CorpsTab: () => <div data-testid="tab-mesures" />,
 }));
@@ -27,7 +24,11 @@ vi.mock("@tanstack/react-router", () => ({
     replace?: boolean;
     children: React.ReactNode;
   }) => (
-    <a href={`${to}?onglet=${search?.onglet}`} data-replace={String(replace === true)} {...rest}>
+    <a
+      href={search ? `${to}?onglet=${search.onglet}` : to}
+      data-replace={String(replace === true)}
+      {...rest}
+    >
       {children}
     </a>
   ),
@@ -82,15 +83,9 @@ describe("CorpsScreen — Objectif | Mesures | Santé", () => {
     expect(links().map((a) => a.getAttribute("aria-current"))).toEqual([null, null, "page"]);
   });
 
-  it("sans onglet demandé : la page courte, sans barre d'onglets", () => {
-    show(undefined);
-    expect(q("overview")).not.toBeNull();
-    expect(links()).toHaveLength(0);
-  });
-
-  it("depuis un détail, un lien ramène à la page courte", () => {
+  it("depuis un détail, un lien ramène à Profil", () => {
     show("sante");
-    expect(q("overview")).toBeNull();
-    expect(container.querySelector('a[aria-label="Retour à Corps"]')).not.toBeNull();
+    const back = container.querySelector('a[aria-label="Retour à Profil"]');
+    expect(back?.getAttribute("href")).toBe("/profil");
   });
 });

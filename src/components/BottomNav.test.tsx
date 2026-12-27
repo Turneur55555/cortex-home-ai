@@ -84,7 +84,7 @@ describe("BottomNav — signal discret « une décision vous attend » (AMEL-04 
     attention.current = { conflictCount: 0, blockedCount: 2, total: 2 };
     await render();
     const label = container.querySelector(".sr-only");
-    expect(label?.textContent).toBe("Synchronisation : 2 actions nécessitent votre attention.");
+    expect(label?.textContent).toBe("Synchronisation : 2 actions attendent ta décision.");
   });
 
   it("AUD-05 — le signal est porté par l'onglet Profil, et par lui seul", async () => {

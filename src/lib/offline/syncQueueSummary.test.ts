@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { summarizeSyncQueue, type SyncQueueSummaryInput } from "./syncQueueSummary";
 
 /**
- * Résumé affiché par le bloc « Synchronisation » du Profil
+ * Résumé affiché par la ligne « Synchronisation » des Réglages
  * (`components/profile/SyncStatusCard.tsx`), qui remplace l'indicateur
  * flottant monté globalement (audit UI du 01/09/2026).
  *
@@ -22,10 +22,10 @@ const BASE: SyncQueueSummaryInput = {
   conflictCount: 0,
 };
 
-describe("summarizeSyncQueue — états du bloc Profil", () => {
+describe("summarizeSyncQueue — états de la ligne Synchronisation", () => {
   it("état 1 — tout est synchronisé", () => {
     const summary = summarizeSyncQueue(BASE);
-    expect(summary.label).toBe("Synchronisé");
+    expect(summary.label).toBe("À jour");
     expect(summary.tone).toBe("ok");
     expect(summary.needsAttention).toBe(false);
     expect(summary.queuedCount).toBe(0);
@@ -55,12 +55,12 @@ describe("summarizeSyncQueue — états du bloc Profil", () => {
 
   it("état 5 — action bloquée (TEST UI 5 : état d'attention)", () => {
     const one = summarizeSyncQueue({ ...BASE, blockedCount: 1 });
-    expect(one.label).toBe("1 action nécessite votre attention");
+    expect(one.label).toBe("1 action attend ta décision");
     expect(one.tone).toBe("attention");
     expect(one.needsAttention).toBe(true);
 
     const many = summarizeSyncQueue({ ...BASE, blockedCount: 4 });
-    expect(many.label).toBe("4 actions nécessitent votre attention");
+    expect(many.label).toBe("4 actions attendent ta décision");
     expect(many.needsAttention).toBe(true);
   });
 

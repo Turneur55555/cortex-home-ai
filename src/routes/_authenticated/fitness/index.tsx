@@ -4,7 +4,7 @@ import { z } from "zod";
 const tabSchema = z.enum(["corps", "seances", "nutrition"]).catch("corps");
 
 const TARGET = {
-  corps: "/corps",
+  corps: "/profil",
   seances: "/seances",
   nutrition: "/nutrition",
 } as const;

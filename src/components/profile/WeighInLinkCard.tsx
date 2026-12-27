@@ -1,13 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Copy } from "lucide-react";
 import { toast } from "sonner";
-import {
-  KICKER,
-  MAIN_BUTTON,
-  PLAIN_CARD,
-  SOFT_BUTTON,
-  SOFT_TEXT,
-} from "@/components/shared/noteStyles";
+import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWeighInLink } from "@/hooks/useWeighInLink";
 
@@ -20,7 +14,7 @@ const when = (iso: string) =>
   });
 
 /**
- * « Pesées automatiques » : la balance RENPHO écrit dans Santé, un raccourci de l'iPhone envoie le
+ * Le contenu de « Pesées automatiques » (Réglages) : la balance RENPHO écrit dans Santé, un raccourci de l'iPhone envoie le
  * poids à Icortex. Le réglage se fait une fois, dans l'app Raccourcis ; ici, les étapes et l'adresse.
  */
 export function WeighInLinkCard() {
@@ -28,13 +22,12 @@ export function WeighInLinkCard() {
   const [stepsOpen, setStepsOpen] = useState<boolean | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  if (isLoading) return <Skeleton className="mb-4 h-36 w-full rounded-3xl" aria-busy="true" />;
+  if (isLoading) return <Skeleton className="mb-4 h-24 w-full rounded-3xl" aria-busy="true" />;
 
   if (!link) {
     return (
-      <section aria-label="Pesées automatiques" className={`mb-4 ${PLAIN_CARD}`}>
-        <p className={KICKER}>Pesées automatiques</p>
-        <h3 className="mt-2 text-base font-bold leading-snug">Pèse-toi, c'est noté</h3>
+      <section aria-label="Pesées automatiques" className="pb-4">
+        <h3 className="text-base font-bold leading-snug">Pèse-toi, c'est noté</h3>
         <p className={`mt-0.5 ${SOFT_TEXT}`}>
           Ton iPhone envoie ici le poids de ta balance RENPHO. Un réglage de 5 minutes, une seule
           fois.
@@ -54,10 +47,9 @@ export function WeighInLinkCard() {
   // Tant qu'aucune pesée n'est passée, les étapes restent sous les yeux.
   const open = stepsOpen ?? link.last_sample_at === null;
   return (
-    <section aria-label="Pesées automatiques" className={`mb-4 ${PLAIN_CARD}`}>
-      <p className={KICKER}>Pesées automatiques</p>
+    <section aria-label="Pesées automatiques" className="pb-4">
       <div role="status">
-        <h3 className="mt-2 text-base font-bold leading-snug">
+        <h3 className="text-base font-bold leading-snug">
           {link.last_received_at
             ? `Dernier envoi le ${when(link.last_received_at)}`
             : "En attente de ta première pesée"}

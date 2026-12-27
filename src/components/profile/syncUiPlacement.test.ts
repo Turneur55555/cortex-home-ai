@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  *    `routes/_authenticated.tsx` : il apparaissait sur n'importe quel écran
  *    dès qu'une action était en attente — donc après quasiment chaque geste
  *    pendant une séance. Depuis, le statut et le panneau détaillé vivent
- *    uniquement dans le bloc « Synchronisation » du Profil.
+ *    uniquement dans la ligne « Synchronisation » des Réglages, derrière Profil.
  *
  * 2. LE MOTEUR, LUI, DOIT TOURNER PARTOUT (CRIT-01, 02/09/2026). L'audit UI
  *    avait laissé les EFFETS du moteur dans `useOfflineSync`, consommé par ce
@@ -30,7 +30,8 @@ const SRC = join(process.cwd(), "src");
 const CARD = join(SRC, "components/profile/SyncStatusCard.tsx");
 const DRIVER = join(SRC, "components/OfflineSyncDriver.tsx");
 const AUTHENTICATED_LAYOUT = join(SRC, "routes/_authenticated.tsx");
-const PROFIL_ROUTE = join(SRC, "routes/_authenticated/profil.tsx");
+const REGLAGES_ROUTE = join(SRC, "routes/_authenticated/reglages.tsx");
+const DATA_PANEL = join(SRC, "components/profile/HealthDataPanel.tsx");
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -67,7 +68,7 @@ function valueImportersOf(symbol: string): string[] {
 }
 
 describe("placement de l'UI de synchronisation", () => {
-  it("TEST UI 1 — le panneau détaillé n'est monté QUE depuis le bloc Profil", () => {
+  it("TEST UI 1 — le panneau détaillé n'est monté QUE depuis la ligne des Réglages", () => {
     const mounts = SOURCE_FILES.filter((file) =>
       readFileSync(file, "utf8").includes("<SyncQueueSheet"),
     ).map((file) => relative(SRC, file));
@@ -85,10 +86,9 @@ describe("placement de l'UI de synchronisation", () => {
     expect(layout).not.toMatch(/import\s*\{[^}]*\buseOfflineSync\b[^}]*\}/);
   });
 
-  it("TEST UI 2 — le bloc Synchronisation est monté dans l'écran Profil", () => {
-    const profil = readFileSync(PROFIL_ROUTE, "utf8");
-    expect(profil).toContain('from "@/components/profile/SyncStatusCard"');
-    expect(profil).toContain("<SyncStatusCard />");
+  it("TEST UI 2 — la ligne Synchronisation est montée dans les Réglages", () => {
+    expect(codeOf(REGLAGES_ROUTE)).toContain("<HealthDataPanel />");
+    expect(codeOf(DATA_PANEL)).toContain("<SyncStatusCard />");
   });
 
   it("le bloc réutilise le moteur existant, il n'en crée pas un second", () => {
@@ -154,9 +154,8 @@ describe("driver du moteur offline (CRIT-01)", () => {
   it("un seul consommateur du driver, un seul consommateur du hook de lecture", () => {
     // Le driver n'est utilisé QUE par le composant driver…
     expect(valueImportersOf("useOfflineSyncDriver")).toEqual(["components/OfflineSyncDriver.tsx"]);
-    // …et le hook de LECTURE `useOfflineSync` QUE par le bloc Profil (l'UI de
-    // synchronisation reste rangée dans les Paramètres, cf. audit UI du
-    // 01/09/2026). `SyncQueueSheet` n'en importe que le TYPE
+    // …et le hook de LECTURE `useOfflineSync` QUE par la ligne des Réglages
+    // (cf. audit UI du 01/09/2026). `SyncQueueSheet` n'en importe que le TYPE
     // `OfflineSyncState`, ce qui ne monte rien.
     expect(valueImportersOf("useOfflineSync(?![A-Za-z])")).toEqual([
       "components/profile/SyncStatusCard.tsx",

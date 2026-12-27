@@ -236,7 +236,7 @@ export function useOfflineSyncDriver(): void {
  * sans que la synchronisation ne s'arrête — c'est précisément le correctif
  * CRIT-01.
  *
- * Il alimente le bloc « Synchronisation » du Profil (`SyncStatusCard`) et le
+ * Il alimente la ligne « Synchronisation » des Réglages (`SyncStatusCard`) et le
  * panneau détaillé (`SyncQueueSheet`) : statut, file complète, conflits, et
  * les actions « Réessayer », « Retirer de la file », résolution de conflit.
  */

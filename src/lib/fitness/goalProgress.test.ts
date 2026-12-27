@@ -4,6 +4,7 @@ import {
   GOAL_PROGRESS_MIN_MEASUREMENTS,
   GOAL_PROGRESS_MIN_WINDOW_DAYS,
   GOAL_PROGRESS_TOLERANCE_PERCENT,
+  isFurtherThanStart,
   isWeightGoalLikelyReached,
   type GoalProgressInput,
 } from "./goalProgress";
@@ -177,5 +178,24 @@ describe("isWeightGoalLikelyReached — complétion (§43)", () => {
         measurementCount: 10,
       }),
     ).toBe(false);
+  });
+});
+
+describe("isFurtherThanStart", () => {
+  const further = (goal: GoalProgressInput["goal"], from: number | null, now: number | null) =>
+    isFurtherThanStart({ goal, startingWeightKg: from, currentWeightKg: now });
+
+  it("plus lourd pendant une perte, plus léger pendant une prise", () => {
+    expect(further("fat_loss", 90, 91)).toBe(true);
+    expect(further("fat_loss", 90, 89)).toBe(false);
+    expect(further("muscle_gain", 70, 69)).toBe(true);
+    expect(further("muscle_gain", 70, 71)).toBe(false);
+  });
+
+  it("la variation d'une journée, un maintien ou un poids inconnu : non", () => {
+    expect(further("fat_loss", 90, 90.4)).toBe(false);
+    expect(further("maintenance", 80, 84)).toBe(false);
+    expect(further("fat_loss", null, 91)).toBe(false);
+    expect(further("fat_loss", 90, null)).toBe(false);
   });
 });

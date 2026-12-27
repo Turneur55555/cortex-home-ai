@@ -1,13 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
   conflictingTargetWeight,
+  formatSignedKg,
+  formatWeightKg,
   latestBodyFat,
   parseWeightKg,
   silenceDays,
+  smoothWeighIns,
   splitAtGaps,
   weighIns,
   weightAtBodyFat,
 } from "./weightLog";
+
+describe("formats", () => {
+  it("formatSignedKg : virgule, vrai signe moins, jamais « -0 »", () => {
+    expect(formatSignedKg(-4.2)).toBe("−4,2");
+    expect(formatSignedKg(1.5)).toBe("+1,5");
+    expect(formatSignedKg(0)).toBe("0");
+    expect(formatSignedKg(-0.04)).toBe("0");
+    expect(formatSignedKg(-6)).toBe("−6");
+  });
+
+  it("formatWeightKg : virgule décimale", () => {
+    expect(formatWeightKg(78.4)).toBe("78,4");
+    expect(formatWeightKg(80)).toBe("80");
+  });
+});
 
 describe("parseWeightKg", () => {
   it("virgule ou point ; hors bornes ou illisible : rien", () => {
@@ -41,6 +59,26 @@ describe("weighIns", () => {
     expect(splitAtGaps(points).map((part) => part.length)).toEqual([2, 1]);
     expect(silenceDays(points, "2026-12-25")).toBe(50);
     expect(silenceDays(points, "2026-11-10")).toBeNull();
+  });
+});
+
+describe("smoothWeighIns", () => {
+  it("une pesée isolée ne fait pas la tendance", () => {
+    const points = [
+      { date: "2026-03-02", weightKg: 80 },
+      { date: "2026-03-03", weightKg: 80.2 },
+      { date: "2026-03-05", weightKg: 81.4 },
+    ];
+    expect(smoothWeighIns(points).map((point) => point.weightKg)).toEqual([80, 80.1, 80.5]);
+  });
+
+  it("au-delà de 7 jours, une pesée ne compte plus", () => {
+    const points = [
+      { date: "2026-03-02", weightKg: 80 },
+      { date: "2026-03-08", weightKg: 82 },
+      { date: "2026-03-09", weightKg: 84 },
+    ];
+    expect(smoothWeighIns(points).map((point) => point.weightKg)).toEqual([80, 81, 83]);
   });
 });
 

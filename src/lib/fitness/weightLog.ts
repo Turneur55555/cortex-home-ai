@@ -1,4 +1,4 @@
-// Le poids au fil du temps, pour l'écran Corps — zéro React, zéro réseau.
+// Le poids au fil du temps, pour Profil et Corps — zéro React, zéro réseau.
 
 import { daysBetweenYMD } from "@/lib/fitness/todayCard";
 
@@ -10,9 +10,25 @@ export interface WeighIn {
 /** Au-delà, relier deux pesées d'un trait plein inventerait une évolution. */
 const GAP_DAYS = 45;
 /** À partir de là, l'absence de pesée se montre sur la courbe. */
-const SILENCE_DAYS = 14;
+export const SILENCE_DAYS = 14;
 /** En dessous de cet écart, « 60 kg » et « 12 % » décrivent le même corps. */
 const CONFLICT_KG = 3;
+
+/** Une pesée isolée bouge d'un kilo après un repas salé : on compare des moyennes. */
+const TREND_DAYS = 7;
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+/** « 78,4 » : virgule décimale. */
+export const formatWeightKg = (kg: number): string =>
+  kg.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+
+/** « −4,2 », « +1,5 », « 0 » : virgule décimale, vrai signe moins (U+2212), jamais « -0 ». */
+export function formatSignedKg(kg: number): string {
+  const value = round1(kg);
+  if (value === 0) return "0";
+  return `${value < 0 ? "−" : "+"}${formatWeightKg(Math.abs(value))}`;
+}
 
 /** Bornes plausibles, les mêmes que la base (`body_tracking.weight`). */
 export const WEIGHT_MIN_KG = 30;
@@ -23,7 +39,7 @@ export function parseWeightKg(text: string): number | null {
   const value = Number(text.trim().replace(",", "."));
   if (text.trim() === "" || !Number.isFinite(value)) return null;
   if (value < WEIGHT_MIN_KG || value > WEIGHT_MAX_KG) return null;
-  return Math.round(value * 10) / 10;
+  return round1(value);
 }
 
 /** Une pesée par jour (la dernière saisie gagne), de la plus ancienne à la plus récente. */
@@ -43,13 +59,24 @@ export function weighIns(
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Chaque pesée devient la moyenne de ses 7 derniers jours, au dixième. */
+export function smoothWeighIns(points: readonly WeighIn[]): WeighIn[] {
+  return points.map(({ date }, index) => {
+    let from = index;
+    while (from > 0 && daysBetweenYMD(points[from - 1].date, date) < TREND_DAYS) from -= 1;
+    const recent = points.slice(from, index + 1);
+    const total = recent.reduce((sum, point) => sum + point.weightKg, 0);
+    return { date, weightKg: round1(total / recent.length) };
+  });
+}
+
 /** Les tronçons réellement mesurés : un long silence coupe la courbe. */
-export function splitAtGaps(points: readonly WeighIn[]): WeighIn[][] {
+export function splitAtGaps(points: readonly WeighIn[], gapDays = GAP_DAYS): WeighIn[][] {
   const parts: WeighIn[][] = [];
   for (const point of points) {
     const current = parts.at(-1);
     const previous = current?.at(-1);
-    if (current && previous && daysBetweenYMD(previous.date, point.date) <= GAP_DAYS) {
+    if (current && previous && daysBetweenYMD(previous.date, point.date) <= gapDays) {
       current.push(point);
     } else parts.push([point]);
   }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  FileText,
   History,
   Loader2,
   Minus,
@@ -9,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { WeightChart } from "@/components/corps/WeightChart";
 import { BodyHistorySheet } from "@/components/fitness/BodyHistorySheet";
 import {
   BodyFatMethodPicker,
@@ -29,7 +31,9 @@ import {
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useAddBodyMeasurement, useBodyMeasurements } from "@/hooks/use-fitness";
+import { useDocuments, wasNeverAnalyzed } from "@/hooks/use-documents";
 import { FabAdd, Field, Sheet, SubmitButton } from "@/components/shared/FormComponents";
+import { Row, Rows } from "@/components/shared/Rows";
 import {
   computeFormScore,
   detectPlateau,
@@ -59,6 +63,8 @@ import {
   type CortexBodyFatEstimate,
 } from "@/lib/fitness/cortexBodyFat";
 import { localDateYMD } from "@/lib/dates";
+import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthGroups";
+import { formatSignedKg, weighIns } from "@/lib/fitness/weightLog";
 
 type BodyRow = {
   chest: number | null;
@@ -72,29 +78,37 @@ type BodyRow = {
 
 type AllBodyField = keyof BodyRow | "weight" | "muscle_mass" | "body_fat";
 
+const PERIOD_DAYS = { semaine: 7, mois: 30, trimestre: 90 } as const;
+const PERIODS = ["semaine", "mois", "trimestre", "tout"] as const;
+
 export function CorpsTab() {
   const { data, isLoading } = useBodyMeasurements();
+  const toAnalyze = (useDocuments().data ?? []).filter(wasNeverAnalyzed).length;
+  const todayIso = localDateYMD();
   const [open, setOpen] = useState(false);
   const [quickField, setQuickField] = useState<{
     key: AllBodyField;
     label: string;
     unit: string;
   } | null>(null);
-  const [period, setPeriod] = useState<"semaine" | "mois" | "trimestre">("trimestre");
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>("trimestre");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [estimateSheetOpen, setEstimateSheetOpen] = useState(false);
   const [estimatePhotoSheetOpen, setEstimatePhotoSheetOpen] = useState(false);
 
-  const periodDays = period === "semaine" ? 7 : period === "mois" ? 30 : 90;
+  const everyWeighIn = useMemo(() => weighIns(data ?? [], STRENGTH_FLOOR_DATE), [data]);
 
   const periodRows = useMemo(() => {
     if (!data) return [];
+    if (period === "tout") {
+      return everyWeighIn.map(({ date, weightKg }) => ({ date, weight: weightKg }));
+    }
     const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - periodDays);
+    cutoff.setDate(cutoff.getDate() - PERIOD_DAYS[period]);
     return [...data]
       .filter((d) => d.weight != null && new Date(d.date + "T00:00:00") >= cutoff)
       .reverse();
-  }, [data, periodDays]);
+  }, [data, everyWeighIn, period]);
 
   // Série + moyenne mobile 7 jours (lissage des variations quotidiennes).
   const chartData = useMemo(() => {
@@ -114,18 +128,7 @@ export function CorpsTab() {
     return Math.round((last - first) * 10) / 10;
   }, [periodRows]);
 
-  // Détection de plateau (poids stable sur 21j).
-  const plateau = useMemo(
-    () =>
-      data
-        ? detectPlateau(
-            data.map((d) => ({ date: d.date, weight: d.weight })),
-            21,
-            0.3,
-          )
-        : false,
-    [data],
-  );
+  const plateau = useMemo(() => detectPlateau(data ?? [], todayIso), [data, todayIso]);
 
   // Score forme global (0-100).
   const formScore = useMemo(
@@ -154,7 +157,6 @@ export function CorpsTab() {
   // cortexBodyFat.ts). Visbody/manual/dexa/bioimpédance externe n'ont
   // AUCUNE contribution, quelle que soit leur valeur ou leur date — ils
   // ne sont jamais lus par `selectCortexBodyFatInputs`.
-  const todayIso = localDateYMD();
   const cortexCandidates: CortexBodyFatCandidate[] = (data ?? []).map((r) => ({
     date: r.date,
     method: r.body_fat_method,
@@ -212,24 +214,22 @@ export function CorpsTab() {
         />
       </div>
 
-      <button
-        type="button"
-        onClick={() => setHistoryOpen(true)}
-        className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-card text-left active:opacity-80"
-      >
-        <span className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-            <History className="h-4 w-4" />
-          </span>
-          <span>
-            <span className="block text-sm font-semibold">Historique des mesures</span>
-            <span className="block text-[11px] text-muted-foreground">
-              {data?.length ?? 0} entrée{(data?.length ?? 0) > 1 ? "s" : ""} · modifier ou supprimer
-            </span>
-          </span>
-        </span>
-        <span className="text-xs font-semibold text-primary">Ouvrir</span>
-      </button>
+      <Rows>
+        <Row
+          icon={History}
+          title="Historique des mesures"
+          detail={`${data?.length ?? 0} entrée${(data?.length ?? 0) > 1 ? "s" : ""}, à modifier ou supprimer`}
+          onClick={() => setHistoryOpen(true)}
+        />
+        <Row
+          icon={FileText}
+          title="Mes analyses"
+          detail="Un PDF ou une photo : les mesures se rangent seules"
+          value={toAnalyze > 0 && `${toAnalyze} à relancer`}
+          tone="attention"
+          link={{ to: "/documents" }}
+        />
+      </Rows>
 
       <FormScoreCard score={formScore} plateau={plateau} count={data?.length ?? 0} />
 
@@ -242,8 +242,8 @@ export function CorpsTab() {
       />
 
       <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="mb-3">
+          <div className="mb-2.5 flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-primary" />
             <h3 className="text-sm font-semibold">Évolution du poids</h3>
             {periodDelta != null && (
@@ -257,19 +257,18 @@ export function CorpsTab() {
                       : "text-muted-foreground")
                 }
               >
-                {periodDelta > 0 ? "+" : ""}
-                {periodDelta} kg
+                {formatSignedKg(periodDelta)} kg
               </span>
             )}
           </div>
           <div className="flex rounded-lg border border-border bg-card/50 p-0.5">
-            {(["semaine", "mois", "trimestre"] as const).map((p) => (
+            {PERIODS.map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => setPeriod(p)}
                 className={
-                  "min-h-[36px] rounded-md px-2.5 py-2 text-[10px] font-semibold capitalize transition-colors active:scale-95 " +
+                  "min-h-[40px] flex-1 rounded-md text-[11px] font-semibold capitalize transition-colors active:scale-95 " +
                   (period === p
                     ? "bg-gradient-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground")
@@ -286,8 +285,10 @@ export function CorpsTab() {
           </div>
         ) : chartData.length === 0 ? (
           <p className="py-10 text-center text-xs text-muted-foreground">
-            Pas encore de mesures. Ajoutez votre première ↓
+            Pas encore de mesures. Ajoute la première ↓
           </p>
+        ) : period === "tout" ? (
+          <WeightChart points={everyWeighIn} today={todayIso} />
         ) : (
           <>
             <ResponsiveContainer width="100%" height={180}>
@@ -403,7 +404,7 @@ function FormScoreCard({
           : "text-destructive";
   const label =
     count === 0
-      ? "Ajoutez vos premières mesures"
+      ? "Ajoute tes premières mesures"
       : score >= 75
         ? "Excellente dynamique"
         : score >= 50
@@ -435,7 +436,7 @@ function FormScoreCard({
       </div>
       {plateau && (
         <p className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-300">
-          ⚠️ Plateau détecté — variation &lt; 0.3 kg sur 21 jours.
+          Plateau : ton poids n'a presque pas bougé en trois semaines.
         </p>
       )}
     </div>
@@ -466,12 +467,12 @@ function Stat({
         {label}
       </p>
       <p className="mt-1 text-xl font-bold">
-        {value != null ? value : "—"}
+        {value != null ? value.toLocaleString("fr-FR") : "—"}
         {value != null && (
           <span className="ml-1 text-xs font-normal text-muted-foreground">{unit}</span>
         )}
       </p>
-      {onClick && <p className="mt-0.5 text-[9px] text-primary/70">Tap pour modifier</p>}
+      {onClick && <p className="mt-0.5 text-[9px] text-primary/70">Modifier</p>}
     </button>
   );
 }
@@ -543,7 +544,7 @@ function MeasurementsCard({
 
       {!hasAny ? (
         <p className="py-6 text-center text-xs text-muted-foreground">
-          Ajoutez votre première mesure pour visualiser vos progrès.
+          Ajoute ta première mesure pour voir tes progrès.
         </p>
       ) : (
         <div className="space-y-4">
@@ -610,7 +611,7 @@ function MeasurementChip({
       </p>
       <div className="mt-1 flex items-baseline gap-1">
         <span className="text-lg font-bold tabular-nums text-foreground">
-          {value != null ? value : "—"}
+          {value != null ? value.toLocaleString("fr-FR") : "—"}
         </span>
         {value != null && <span className="text-[10px] font-medium text-muted-foreground">cm</span>}
       </div>
@@ -632,8 +633,7 @@ function MeasurementChip({
           ) : (
             <Minus className="h-2.5 w-2.5" />
           )}
-          {delta > 0 ? "+" : ""}
-          {delta}
+          {formatSignedKg(delta)}
         </div>
       )}
     </button>
@@ -739,18 +739,18 @@ function BodyCompositionCard({
   onEstimatePhotoClick: () => void;
 }) {
   const actions = (
-    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+    <div className="mt-1 flex flex-wrap gap-x-3">
       <button
         type="button"
         onClick={onEstimateClick}
-        className="text-[11px] font-semibold text-primary"
+        className="min-h-[44px] text-[11px] font-semibold text-primary"
       >
         Estimer avec mes mensurations
       </button>
       <button
         type="button"
         onClick={onEstimatePhotoClick}
-        className="text-[11px] font-semibold text-primary"
+        className="min-h-[44px] text-[11px] font-semibold text-primary"
       >
         Estimer avec des photos
       </button>
@@ -784,7 +784,7 @@ function BodyCompositionCard({
           <button
             type="button"
             onClick={onEstimateClick}
-            className="text-[11px] font-semibold text-primary"
+            className="min-h-[44px] text-[11px] font-semibold text-primary"
           >
             Estimer avec mes mensurations
           </button>
@@ -792,7 +792,7 @@ function BodyCompositionCard({
           <button
             type="button"
             onClick={onEstimatePhotoClick}
-            className="text-[11px] font-semibold text-primary"
+            className="min-h-[44px] text-[11px] font-semibold text-primary"
           >
             Estimer avec des photos
           </button>

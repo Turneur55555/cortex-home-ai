@@ -16,6 +16,11 @@
 
 ## Profil
 
+- **Ton cap** (27/12/2026) : ce que tes calories visées devaient donner depuis le début de l'objectif, contre ta
+  balance (`lib/fitness/goalCap.ts`), puis les repas notés jour par jour (`lib/nutrition/mealJournal.ts`). Les
+  détails du corps (Objectif, Mesures, Santé) restent sur `/corps?onglet=`.
+- **Réglages** (`/reglages`, derrière la roue) : pesées automatiques, synchronisation, sauvegarde, import et export,
+  photo et nom, taille, compte, crédits.
 - **Bibliothèque** (`/livres`) : livres lus / en cours / à lire avec couverture (Open Library ou photo perso), note, dates, avis, stats de lecture, et idées de lecture par IA. Espace indépendant, sans XP.
 - Authentification Supabase
 - Profil utilisateur avec pseudo
@@ -49,6 +54,6 @@
 ### À venir (V3)
 - Récap narratif IA mensuel. Import Apple Health : livré (fichier d'export Santé, `lib/health/importAppleHealth.ts`).
 - **Pesées automatiques** (27/12/2026) : balance RENPHO → app Santé → raccourci iPhone → fonction serveur
-  `receive-weigh-in` → `body_tracking`. Réglage dans Profil, Données (`WeighInLinkCard.tsx`). Le raccourci envoie du
+  `receive-weigh-in` → `body_tracking`. Réglage dans Profil, roue, « Pesées automatiques » (`WeighInLinkCard.tsx`). Le raccourci envoie du
   JSON : `poids` et `date`, plus `graisse` et `date_graisse` si on veut la masse grasse, une mesure par ligne.
 - **Abandonnés** : comparaison communauté, périodisation adaptative, RPE, Saisons.

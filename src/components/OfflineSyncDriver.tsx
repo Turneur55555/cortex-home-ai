@@ -16,8 +16,8 @@ import { useOfflineSyncDriver } from "@/hooks/useOfflineSync";
  * CE QUI N'EST PAS REVENU : l'ancien indicateur global de synchronisation
  * (`SyncStatusIndicator` monté dans le layout, qui s'imposait par-dessus
  * n'importe quel écran, cf. audit UI du 01/09/2026). Ce driver n'affiche
- * RIEN. Le statut et le panneau détaillé restent exactement là où ils sont
- * depuis : Profil → Paramètres → « Synchronisation »
+ * RIEN. Le statut et le panneau détaillé restent rangés à un seul endroit :
+ * Profil → Réglages → « Synchronisation »
  * (`components/profile/SyncStatusCard.tsx`).
  */
 export function OfflineSyncDriver() {

@@ -19,9 +19,9 @@ import { Route as AuthenticatedChroniquesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCorpsRouteImport } from './routes/_authenticated/corps'
 import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
 import { Route as AuthenticatedNutritionRouteImport } from './routes/_authenticated/nutrition'
-import { Route as AuthenticatedPreferencesAlimentairesRouteImport } from './routes/_authenticated/preferences-alimentaires'
 import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
 import { Route as AuthenticatedProgressionRouteImport } from './routes/_authenticated/progression'
+import { Route as AuthenticatedReglagesRouteImport } from './routes/_authenticated/reglages'
 import { Route as AuthenticatedRlsStatusRouteImport } from './routes/_authenticated/rls-status'
 import { Route as AuthenticatedSanteNutritionnelleRouteImport } from './routes/_authenticated/sante-nutritionnelle'
 import { Route as AuthenticatedSeancesRouteImport } from './routes/_authenticated/seances'
@@ -93,12 +93,6 @@ const AuthenticatedNutritionRoute = AuthenticatedNutritionRouteImport.update({
   path: '/nutrition',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedPreferencesAlimentairesRoute =
-  AuthenticatedPreferencesAlimentairesRouteImport.update({
-    id: '/preferences-alimentaires',
-    path: '/preferences-alimentaires',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedProfilRoute = AuthenticatedProfilRouteImport.update({
   id: '/profil',
   path: '/profil',
@@ -110,6 +104,11 @@ const AuthenticatedProgressionRoute =
     path: '/progression',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedReglagesRoute = AuthenticatedReglagesRouteImport.update({
+  id: '/reglages',
+  path: '/reglages',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedRlsStatusRoute = AuthenticatedRlsStatusRouteImport.update({
   id: '/rls-status',
   path: '/rls-status',
@@ -245,9 +244,9 @@ export interface FileRoutesByFullPath {
   '/corps': typeof AuthenticatedCorpsRoute
   '/documents': typeof AuthenticatedDocumentsRoute
   '/nutrition': typeof AuthenticatedNutritionRoute
-  '/preferences-alimentaires': typeof AuthenticatedPreferencesAlimentairesRoute
   '/profil': typeof AuthenticatedProfilRoute
   '/progression': typeof AuthenticatedProgressionRoute
+  '/reglages': typeof AuthenticatedReglagesRoute
   '/rls-status': typeof AuthenticatedRlsStatusRoute
   '/sante-nutritionnelle': typeof AuthenticatedSanteNutritionnelleRoute
   '/seances': typeof AuthenticatedSeancesRoute
@@ -279,9 +278,9 @@ export interface FileRoutesByTo {
   '/corps': typeof AuthenticatedCorpsRoute
   '/documents': typeof AuthenticatedDocumentsRoute
   '/nutrition': typeof AuthenticatedNutritionRoute
-  '/preferences-alimentaires': typeof AuthenticatedPreferencesAlimentairesRoute
   '/profil': typeof AuthenticatedProfilRoute
   '/progression': typeof AuthenticatedProgressionRoute
+  '/reglages': typeof AuthenticatedReglagesRoute
   '/rls-status': typeof AuthenticatedRlsStatusRoute
   '/sante-nutritionnelle': typeof AuthenticatedSanteNutritionnelleRoute
   '/seances': typeof AuthenticatedSeancesRoute
@@ -316,9 +315,9 @@ export interface FileRoutesById {
   '/_authenticated/corps': typeof AuthenticatedCorpsRoute
   '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
   '/_authenticated/nutrition': typeof AuthenticatedNutritionRoute
-  '/_authenticated/preferences-alimentaires': typeof AuthenticatedPreferencesAlimentairesRoute
   '/_authenticated/profil': typeof AuthenticatedProfilRoute
   '/_authenticated/progression': typeof AuthenticatedProgressionRoute
+  '/_authenticated/reglages': typeof AuthenticatedReglagesRoute
   '/_authenticated/rls-status': typeof AuthenticatedRlsStatusRoute
   '/_authenticated/sante-nutritionnelle': typeof AuthenticatedSanteNutritionnelleRoute
   '/_authenticated/seances': typeof AuthenticatedSeancesRoute
@@ -354,9 +353,9 @@ export interface FileRouteTypes {
     | '/corps'
     | '/documents'
     | '/nutrition'
-    | '/preferences-alimentaires'
     | '/profil'
     | '/progression'
+    | '/reglages'
     | '/rls-status'
     | '/sante-nutritionnelle'
     | '/seances'
@@ -388,9 +387,9 @@ export interface FileRouteTypes {
     | '/corps'
     | '/documents'
     | '/nutrition'
-    | '/preferences-alimentaires'
     | '/profil'
     | '/progression'
+    | '/reglages'
     | '/rls-status'
     | '/sante-nutritionnelle'
     | '/seances'
@@ -424,9 +423,9 @@ export interface FileRouteTypes {
     | '/_authenticated/corps'
     | '/_authenticated/documents'
     | '/_authenticated/nutrition'
-    | '/_authenticated/preferences-alimentaires'
     | '/_authenticated/profil'
     | '/_authenticated/progression'
+    | '/_authenticated/reglages'
     | '/_authenticated/rls-status'
     | '/_authenticated/sante-nutritionnelle'
     | '/_authenticated/seances'
@@ -531,13 +530,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNutritionRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/preferences-alimentaires': {
-      id: '/_authenticated/preferences-alimentaires'
-      path: '/preferences-alimentaires'
-      fullPath: '/preferences-alimentaires'
-      preLoaderRoute: typeof AuthenticatedPreferencesAlimentairesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/profil': {
       id: '/_authenticated/profil'
       path: '/profil'
@@ -550,6 +542,13 @@ declare module '@tanstack/react-router' {
       path: '/progression'
       fullPath: '/progression'
       preLoaderRoute: typeof AuthenticatedProgressionRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/reglages': {
+      id: '/_authenticated/reglages'
+      path: '/reglages'
+      fullPath: '/reglages'
+      preLoaderRoute: typeof AuthenticatedReglagesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/rls-status': {
@@ -707,9 +706,9 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCorpsRoute: typeof AuthenticatedCorpsRoute
   AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
   AuthenticatedNutritionRoute: typeof AuthenticatedNutritionRoute
-  AuthenticatedPreferencesAlimentairesRoute: typeof AuthenticatedPreferencesAlimentairesRoute
   AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
   AuthenticatedProgressionRoute: typeof AuthenticatedProgressionRoute
+  AuthenticatedReglagesRoute: typeof AuthenticatedReglagesRoute
   AuthenticatedRlsStatusRoute: typeof AuthenticatedRlsStatusRoute
   AuthenticatedSanteNutritionnelleRoute: typeof AuthenticatedSanteNutritionnelleRoute
   AuthenticatedSeancesRoute: typeof AuthenticatedSeancesRoute
@@ -739,10 +738,9 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCorpsRoute: AuthenticatedCorpsRoute,
   AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
   AuthenticatedNutritionRoute: AuthenticatedNutritionRoute,
-  AuthenticatedPreferencesAlimentairesRoute:
-    AuthenticatedPreferencesAlimentairesRoute,
   AuthenticatedProfilRoute: AuthenticatedProfilRoute,
   AuthenticatedProgressionRoute: AuthenticatedProgressionRoute,
+  AuthenticatedReglagesRoute: AuthenticatedReglagesRoute,
   AuthenticatedRlsStatusRoute: AuthenticatedRlsStatusRoute,
   AuthenticatedSanteNutritionnelleRoute: AuthenticatedSanteNutritionnelleRoute,
   AuthenticatedSeancesRoute: AuthenticatedSeancesRoute,

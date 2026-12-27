@@ -32,6 +32,16 @@ export default tseslint.config(
           ],
         },
       ],
+      // Une requête Supabase ne part que si on l'attend. `void supabase.from(…).delete()` n'envoyait
+      // rien, sans erreur : un document raté du 08/08/2026 n'a jamais été nettoyé.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            'UnaryExpression[operator="void"] > CallExpression[callee.type="MemberExpression"] MemberExpression[object.name="supabase"][property.name=/^(from|rpc)$/]',
+          message: "Cette requête ne partira jamais : attends-la (`await`) ou appelle `.then()`.",
+        },
+      ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       // Bloquer les console.log en production (seul console.error toléré)
       "no-console": ["warn", { allow: ["error"] }],

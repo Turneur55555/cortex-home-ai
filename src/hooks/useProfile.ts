@@ -1,6 +1,8 @@
 import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { useLastKnown } from "@/hooks/useLastKnown";
+import { writeLastKnown } from "@/lib/lastKnown";
 import { fetchProfile, updateProfile, type ProfileRow } from "@/services/profile";
 
 // Clé incluant l'uid pour que chaque utilisateur ait son propre cache.
@@ -14,10 +16,15 @@ export function useProfile(fallback: string) {
   const qk = user ? profileQK(user.id) : PROFILE_BASE_QK;
 
   const { data: row } = useQuery({
+    ...useLastKnown<ProfileRow | null>("profile"),
     queryKey: qk,
     enabled: !!user,
     staleTime: 5 * 60 * 1000,
-    queryFn: () => fetchProfile(user!.id),
+    queryFn: async () => {
+      const profile = await fetchProfile(user!.id);
+      writeLastKnown(user!.id, "profile", profile);
+      return profile;
+    },
   });
 
   // Source unique : users_profiles.display_name

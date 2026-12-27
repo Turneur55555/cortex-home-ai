@@ -29,6 +29,9 @@ export interface DailyTDEE {
   status: TDEEStatus;
 }
 
+/** Une dépense estimée se lit à 50 kcal près : plus de précision serait inventée. */
+export const roundNeedsKcal = (kcal: number): number => Math.round(kcal / 50) * 50;
+
 function safeNonNegative(value: number | null | undefined): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   return Math.max(0, value);

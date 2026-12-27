@@ -1,6 +1,8 @@
 // Pure domain helpers for body tracking (Corps module).
 // No React, no Supabase, no UI tokens.
 
+import { addDaysYMD } from "@/lib/dates";
+
 export type BodyField =
   | "chest"
   | "waist"
@@ -107,25 +109,29 @@ export function movingAverage(
   return out;
 }
 
+/** Fenêtre examinée, et ce qu'il faut y trouver pour oser le mot « plateau ». */
+const PLATEAU_WINDOW_DAYS = 21;
+const PLATEAU_MIN_SPAN_DAYS = 14;
+const PLATEAU_MIN_WEIGH_INS = 4;
+const PLATEAU_MAX_SPREAD_KG = 0.3;
+
 /**
- * Plateau detection: variation faible sur une fenêtre (kg, écart-type).
- * @returns true si stdev < threshold sur les `days` derniers jours
+ * Le poids ne bouge plus : écart-type sous 0,3 kg, sur des pesées étalées sur deux semaines au moins.
+ * Sans cette durée, quatre pesées de la même semaine passaient pour un plateau (27/12/2026).
  */
 export function detectPlateau(
   rows: ReadonlyArray<{ date: string; weight: number | null }>,
-  days = 21,
-  threshold = 0.3,
+  today: string,
 ): boolean {
-  if (!rows || rows.length < 4) return false;
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - days);
-  const recent = rows
-    .filter((r) => r.weight != null && new Date(r.date + "T00:00:00") >= cutoff)
-    .map((r) => r.weight as number);
-  if (recent.length < 4) return false;
-  const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
-  const variance = recent.reduce((a, b) => a + (b - mean) ** 2, 0) / recent.length;
-  return Math.sqrt(variance) < threshold;
+  const cutoff = addDaysYMD(today, -PLATEAU_WINDOW_DAYS);
+  const recent = rows.filter((row) => row.weight != null && row.date >= cutoff);
+  if (recent.length < PLATEAU_MIN_WEIGH_INS) return false;
+  const dates = recent.map((row) => row.date).sort();
+  if (dates[dates.length - 1] < addDaysYMD(dates[0], PLATEAU_MIN_SPAN_DAYS)) return false;
+  const weights = recent.map((row) => row.weight!);
+  const mean = weights.reduce((sum, weight) => sum + weight, 0) / weights.length;
+  const variance = weights.reduce((sum, weight) => sum + (weight - mean) ** 2, 0) / weights.length;
+  return Math.sqrt(variance) < PLATEAU_MAX_SPREAD_KG;
 }
 
 /**

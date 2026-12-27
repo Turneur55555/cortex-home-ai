@@ -1,59 +1,32 @@
 import { useState } from "react";
-import { AlertTriangle, Check, CloudUpload, Loader2, WifiOff } from "lucide-react";
-import { SpaceButton } from "./SpaceTile";
-import { useOfflineSync } from "@/hooks/useOfflineSync";
+import { AlertTriangle, CloudCheck, CloudUpload, WifiOff, type LucideIcon } from "lucide-react";
 import { SyncQueueSheet } from "@/components/shared/SyncQueueSheet";
+import { Row, type RowTone } from "@/components/shared/Rows";
+import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { summarizeSyncQueue, type SyncSummaryTone } from "@/lib/offline/syncQueueSummary";
 
 /**
- * Bloc « Synchronisation » du Profil — SEUL point d'accès au panneau détaillé
- * (`SyncQueueSheet`) depuis l'audit UI du 01/09/2026.
+ * Ligne « Synchronisation » des Réglages — SEUL point d'accès au panneau détaillé (`SyncQueueSheet`)
+ * depuis l'audit UI du 01/09/2026 : avant, un indicateur flottant s'affichait par-dessus n'importe
+ * quel écran après presque chaque geste. La synchronisation est une fonctionnalité SECONDAIRE, elle
+ * n'interrompt jamais.
  *
- * Avant : un indicateur flottant était monté globalement dans
- * `_authenticated.tsx` et apparaissait par-dessus n'importe quel écran dès
- * qu'une action était en attente — donc après quasiment chaque geste pendant
- * une séance. La synchronisation est une fonctionnalité SECONDAIRE : elle est
- * désormais rangée dans le Profil, à côté des autres réglages, et
- * n'interrompt plus jamais l'utilisateur.
- *
- * Aucune logique de synchronisation ici : on lit `useOfflineSync()` (le hook
- * existant, source unique) et on réutilise `SyncQueueSheet` tel quel — liste
- * des opérations, erreurs, « Réessayer », « Retirer de la file » et
- * résolution de conflit restent intégralement disponibles.
+ * Aucune logique de synchronisation ici : on lit `useOfflineSync()` (source unique) et on réutilise
+ * `SyncQueueSheet` tel quel — opérations, erreurs, « Réessayer », « Retirer de la file », conflits.
  */
-
-const TONE_STYLES: Record<SyncSummaryTone, { icon: React.ReactNode; className: string }> = {
-  ok: {
-    icon: <Check className="h-4 w-4" />,
-    className: "bg-emerald-500/15 text-emerald-600",
-  },
-  syncing: {
-    icon: <Loader2 className="h-4 w-4 animate-spin" />,
-    className: "bg-primary/15 text-primary",
-  },
-  pending: {
-    icon: <CloudUpload className="h-4 w-4" />,
-    className: "bg-primary/15 text-primary",
-  },
-  offline: {
-    icon: <WifiOff className="h-4 w-4" />,
-    className: "bg-muted text-muted-foreground",
-  },
-  warning: {
-    icon: <AlertTriangle className="h-4 w-4" />,
-    className: "bg-amber-500/15 text-amber-600",
-  },
-  attention: {
-    icon: <AlertTriangle className="h-4 w-4" />,
-    className: "bg-destructive/15 text-destructive",
-  },
+const TONES: Record<SyncSummaryTone, { icon: LucideIcon; tone: RowTone }> = {
+  ok: { icon: CloudCheck, tone: "ok" },
+  syncing: { icon: CloudUpload, tone: "plain" },
+  pending: { icon: CloudUpload, tone: "plain" },
+  offline: { icon: WifiOff, tone: "plain" },
+  warning: { icon: AlertTriangle, tone: "plain" },
+  attention: { icon: AlertTriangle, tone: "attention" },
 };
 
 export function SyncStatusCard() {
   const sync = useOfflineSync();
   const [open, setOpen] = useState(false);
-
-  const summary = summarizeSyncQueue({
+  const { label, detail, tone } = summarizeSyncQueue({
     isOnline: sync.isOnline,
     isSyncing: sync.isSyncing,
     pendingCount: sync.pendingCount,
@@ -61,26 +34,28 @@ export function SyncStatusCard() {
     blockedCount: sync.blockedCount,
     conflictCount: sync.conflicts.length,
   });
-  const tone = TONE_STYLES[summary.tone];
+  const calm = tone === "ok" || tone === "syncing";
 
   return (
     <>
-      <SpaceButton
-        icon={tone.icon}
-        iconClassName={tone.className}
-        label="Synchronisation"
-        subtitle={
-          <>
-            {summary.label}
-            {summary.detail ? ` · ${summary.detail}` : ""}
-          </>
+      <Row
+        icon={TONES[tone].icon}
+        title="Synchronisation"
+        // Tout va bien : un mot suffit. Sinon la phrase entière, jamais coupée.
+        detail={calm ? undefined : [label, detail].filter(Boolean).join(". ")}
+        value={
+          calm ? (
+            label
+          ) : tone === "attention" ? (
+            <span
+              data-testid="sync-attention-dot"
+              className="block h-2 w-2 rounded-full bg-destructive"
+            />
+          ) : undefined
         }
-        srHint="Voir les détails"
-        attention={summary.needsAttention}
-        ariaLabel={`Synchronisation : ${summary.label}. Voir les détails`}
+        tone={TONES[tone].tone}
         onClick={() => setOpen(true)}
       />
-
       {open && <SyncQueueSheet onClose={() => setOpen(false)} sync={sync} />}
     </>
   );

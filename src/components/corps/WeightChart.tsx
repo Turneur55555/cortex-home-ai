@@ -1,5 +1,10 @@
-import type { WeighIn } from "@/lib/fitness/weightLog";
-import { silenceDays, splitAtGaps } from "@/lib/fitness/weightLog";
+import { dayTime, linePath, longDate, monthTicks } from "@/components/corps/chartAxis";
+import {
+  formatWeightKg as kg,
+  silenceDays,
+  splitAtGaps,
+  type WeighIn,
+} from "@/lib/fitness/weightLog";
 
 const W = 326;
 const H = 150;
@@ -7,27 +12,6 @@ const LEFT = 30;
 const RIGHT = 318;
 const TOP = 10;
 const BOTTOM = 122;
-
-const time = (ymd: string) => new Date(`${ymd}T12:00:00`).getTime();
-const short = (ymd: string) =>
-  new Date(`${ymd}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
-const kg = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
-
-/** Un repère sur deux mois : au-delà, les libellés se touchent sur un iPhone. */
-function monthTicks(from: string, to: string): Array<{ date: string; label: string }> {
-  const ticks = [];
-  const cursor = new Date(`${from.slice(0, 7)}-01T12:00:00`);
-  for (;;) {
-    cursor.setMonth(cursor.getMonth() + 1);
-    if (cursor.getTime() > time(to)) break;
-    ticks.push({
-      date: `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-01`,
-      label: cursor.toLocaleDateString("fr-FR", { month: "short" }),
-    });
-  }
-  const every = Math.max(1, Math.ceil(ticks.length / 5));
-  return ticks.filter((_, index) => index % every === 0);
-}
 
 /** La courbe du poids : trait plein là où tu t'es pesé, pointillé sur les longs silences. */
 export function WeightChart({ points, today }: { points: WeighIn[]; today: string }) {
@@ -37,16 +21,11 @@ export function WeightChart({ points, today }: { points: WeighIn[]; today: strin
   const values = points.map((point) => point.weightKg);
   const low = Math.floor((Math.min(...values) - 2) / 5) * 5;
   const high = Math.ceil((Math.max(...values) + 1) / 5) * 5;
-  const start = time(first.date);
-  const end = Math.max(time(today), start + 1);
-  const x = (ymd: string) => LEFT + ((time(ymd) - start) / (end - start)) * (RIGHT - LEFT);
+  const start = dayTime(first.date);
+  const end = Math.max(dayTime(today), start + 1);
+  const x = (ymd: string) => LEFT + ((dayTime(ymd) - start) / (end - start)) * (RIGHT - LEFT);
   const y = (value: number) => BOTTOM - ((value - low) / (high - low)) * (BOTTOM - TOP);
-  const path = (part: WeighIn[]) =>
-    part
-      .map(
-        (point, i) => `${i ? "L" : "M"}${x(point.date).toFixed(1)} ${y(point.weightKg).toFixed(1)}`,
-      )
-      .join(" ");
+  const path = linePath(x, y);
 
   const parts = splitAtGaps(points);
   const step = high - low > 25 ? 10 : 5;
@@ -62,7 +41,7 @@ export function WeightChart({ points, today }: { points: WeighIn[]; today: strin
       viewBox={`0 0 ${W} ${H}`}
       className="mt-2.5 block w-full"
       role="img"
-      aria-label={`Ton poids depuis le ${short(first.date)} : de ${kg(first.weightKg)} à ${kg(last.weightKg)} kg, au plus bas ${kg(lightest.weightKg)} kg le ${short(lightest.date)}`}
+      aria-label={`Ton poids depuis le ${longDate(first.date)} : de ${kg(first.weightKg)} à ${kg(last.weightKg)} kg, au plus bas ${kg(lightest.weightKg)} kg le ${longDate(lightest.date)}`}
     >
       {grid.map((value) => (
         <g key={value}>
@@ -138,7 +117,7 @@ export function WeightChart({ points, today }: { points: WeighIn[]; today: strin
             fill="#fff"
             textAnchor="middle"
           >
-            {kg(lightest.weightKg)} le {short(lightest.date)}
+            {kg(lightest.weightKg)} le {longDate(lightest.date)}
           </text>
         </g>
       )}

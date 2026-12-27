@@ -28,6 +28,20 @@ export function computeDownscaleDimensions(
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
+/**
+ * Dimensions réduites pour que le plus PETIT côté fasse `side` ; jamais d'agrandissement. Une photo
+ * tout en hauteur reste nette une fois montrée dans un carré : bornée par sa hauteur, elle tombait à
+ * 235 pixels de large.
+ */
+export function computeCoverDimensions(
+  width: number,
+  height: number,
+  side: number,
+): { width: number; height: number } {
+  const scale = Math.min(1, side / Math.max(Math.min(width, height), 1));
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
 /** Dessine dans un canvas et l'exporte. */
 export function renderImage(
   size: { width: number; height: number },
@@ -48,16 +62,32 @@ export function renderImage(
   });
 }
 
-/** Réduit une photo en JPEG, plus grand côté limité à `maxSize` pixels. */
-export async function shrinkPhoto(file: Blob, maxSize: number, quality = 0.85): Promise<Blob> {
-  const img = await loadImage(file);
-  const size = computeDownscaleDimensions(img.naturalWidth, img.naturalHeight, maxSize);
-  return renderImage(
+const toJpeg = (
+  img: HTMLImageElement,
+  size: { width: number; height: number },
+  quality: number,
+): Promise<Blob> =>
+  renderImage(
     size,
     (ctx) => ctx.drawImage(img, 0, 0, size.width, size.height),
     "image/jpeg",
     quality,
   );
+
+/** Réduit une photo en JPEG, plus grand côté limité à `maxSize` pixels. */
+export async function shrinkPhoto(file: Blob, maxSize: number, quality = 0.85): Promise<Blob> {
+  const img = await loadImage(file);
+  return toJpeg(
+    img,
+    computeDownscaleDimensions(img.naturalWidth, img.naturalHeight, maxSize),
+    quality,
+  );
+}
+
+/** Réduit une photo qui sera montrée dans un carré de `side` pixels. */
+export async function shrinkPhotoForSquare(file: Blob, side: number): Promise<Blob> {
+  const img = await loadImage(file);
+  return toJpeg(img, computeCoverDimensions(img.naturalWidth, img.naturalHeight, side), 0.85);
 }
 
 /**

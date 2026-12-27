@@ -1,10 +1,12 @@
+import { useLastKnown } from "@/hooks/useLastKnown";
 import { useUserMutation } from "@/hooks/useUserMutation";
-import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
-import { readLastKnown, writeLastKnown } from "@/lib/lastKnown";
+import { localDateYMD } from "@/lib/dates";
+import { writeLastKnown } from "@/lib/lastKnown";
+import type { CalorieChange } from "@/lib/fitness/goalCap";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   isCalorieStrategyGoal,
@@ -52,15 +54,9 @@ interface NutritionGoalsWithStrategy extends NutritionGoals {
 }
 
 export function useNutritionGoals() {
-  const userId = useAuth().user?.id ?? null;
-  const lastKnown = useMemo(
-    () => readLastKnown<NutritionGoalsWithStrategy>(userId, "nutrition_goals"),
-    [userId],
-  );
   return useQuery({
+    ...useLastKnown<NutritionGoalsWithStrategy | null>("nutrition_goals"),
     queryKey: ["nutrition_goals"],
-    initialData: lastKnown?.data,
-    initialDataUpdatedAt: lastKnown?.updatedAt,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<NutritionGoalsWithStrategy | null> => {
       const {
@@ -96,16 +92,33 @@ export function useNutritionGoals() {
   });
 }
 
-/** Édition MANUELLE des calories/macros (GoalsSheet) — ne touche jamais goal/target_rate/calorie_strategy_mode. */
+/**
+ * Édition MANUELLE des calories/macros (GoalsSheet) — ne touche jamais goal/target_rate/calorie_strategy_mode.
+ * Un changement de calories passe par la RPC qui le DATE dans `calorie_goal_adjustments` : « Ton cap »
+ * compte chaque jour avec l'objectif de ce jour-là (`lib/fitness/goalCap.ts`).
+ */
 export function useUpsertNutritionGoals() {
+  const qc = useQueryClient();
   return useUserMutation(
     async (userId, input: NutritionGoals) => {
+      const known = qc.getQueryData<NutritionGoals | null>(["nutrition_goals"]);
+      if (input.calories && input.calories !== known?.calories) {
+        const { error } = await supabase.rpc("apply_calorie_goal_adjustment", {
+          _mode: "manual_apply",
+          _applied_calories: input.calories,
+          _reason: "Saisi à la main.",
+        });
+        if (error) throw error;
+      }
       const { error } = await supabase
         .from("nutrition_goals")
         .upsert({ user_id: userId, ...input }, { onConflict: "user_id" });
       if (error) throw error;
     },
-    { success: "Objectifs enregistrés", invalidates: [["nutrition_goals"]] },
+    {
+      success: "Objectifs enregistrés",
+      invalidates: [["nutrition_goals"], ["calorie_goal_adjustments"]],
+    },
   );
 }
 
@@ -335,6 +348,35 @@ export function useLastAdjustment<T extends "calorie_goal_adjustments" | "macro_
         .maybeSingle();
       if (error) throw error;
       return data as Tables<T> | null;
+    },
+  });
+}
+
+/** Plafond de lecture (invariant 4.1) : bien plus de changements qu'un objectif n'en verra. */
+const CHANGES_READ_LIMIT = 200;
+
+/** Les changements de calories visées, du plus ancien au plus récent, datés au jour local. */
+export function useCalorieChanges() {
+  const userId = useAuth().user?.id ?? null;
+  return useQuery({
+    ...useLastKnown<CalorieChange[]>("calorie_changes"),
+    queryKey: ["calorie_goal_adjustments", "changes", userId],
+    enabled: !!userId,
+    queryFn: async (): Promise<CalorieChange[]> => {
+      const { data, error } = await supabase
+        .from("calorie_goal_adjustments")
+        .select("created_at, previous_calories, applied_calories")
+        .eq("user_id", userId!)
+        .order("created_at", { ascending: false })
+        .limit(CHANGES_READ_LIMIT);
+      if (error) throw error;
+      const changes = data.reverse().map((row) => ({
+        date: localDateYMD(new Date(row.created_at)),
+        fromKcal: row.previous_calories,
+        toKcal: row.applied_calories,
+      }));
+      writeLastKnown(userId!, "calorie_changes", changes);
+      return changes;
     },
   });
 }

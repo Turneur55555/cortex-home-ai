@@ -1,128 +1,163 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  Apple,
+  AlertTriangle,
   BookOpen,
-  Database,
-  FileText,
+  HeartPulse,
+  Ruler,
+  Settings,
   Shirt,
-  ShieldCheck,
-  SlidersHorizontal,
+  Target,
+  TrendingUp,
+  type LucideIcon,
 } from "lucide-react";
+import { CapCard } from "@/components/corps/CapCard";
+import { GoalConflictCard } from "@/components/corps/GoalConflictCard";
+import { MealJournalCard } from "@/components/corps/MealJournalCard";
+import { ProfilePhoto } from "@/components/profile/ProfilePhoto";
+import { SOFT_BUTTON } from "@/components/shared/noteStyles";
+import { Row, Rows } from "@/components/shared/Rows";
 import { useAuth } from "@/hooks/use-auth";
+import { useGoalCap } from "@/hooks/useGoalCap";
 import { useProfile } from "@/hooks/useProfile";
-import { ProfileIdentityStrip } from "@/components/profile/ProfileIdentityStrip";
-import { EditPseudoSheet } from "@/components/profile/EditPseudoSheet";
-import { BodyStatusCard } from "@/components/profile/BodyStatusCard";
-import { PersonalizationPanel } from "@/components/profile/PersonalizationPanel";
-import { SecurityPanel } from "@/components/profile/SecurityPanel";
-import { HealthDataPanel } from "@/components/profile/HealthDataPanel";
-import { SettingsSheetTile } from "@/components/profile/SettingsSheetTile";
-import { SpaceLink } from "@/components/profile/SpaceTile";
-import { SyncStatusCard } from "@/components/profile/SyncStatusCard";
+import { useProgressTotals } from "@/hooks/useProgressTotals";
+import { useSanteFacts, type SanteFacts } from "@/hooks/useSanteFacts";
+import { useSyncAttentionIndicator } from "@/hooks/useSyncAttentionIndicator";
+import { formatWeightKg } from "@/lib/fitness/weightLog";
+import { describeSyncAttention } from "@/lib/offline/syncQueueSummary";
 
 export const Route = createFileRoute("/_authenticated/profil")({
   head: () => ({
     meta: [
       { title: "Profil — ICORTEX" },
-      { name: "description", content: "Le tableau de bord de ta progression." },
+      { name: "description", content: "Ton cap : ce qui était prévu, et ce que dit ta balance." },
     ],
   }),
   component: ProfilPage,
 });
 
+/**
+ * PROFIL — une seule page pour toi et ton corps (choix de Nathan sur maquette, 27/12/2026). Elle répond
+ * à une question : est-ce que ce qui était prévu arrive ? Le reste est à un toucher, et les réglages
+ * derrière la roue.
+ */
 function ProfilPage() {
   const { user } = useAuth();
-  const fallback = useMemo(() => user?.email?.split("@")[0] ?? "Utilisateur", [user?.email]);
-  const { pseudo, avatarUrl, updatePseudo, updateAvatar } = useProfile(fallback);
-  const [editOpen, setEditOpen] = useState(false);
+  const { pseudo } = useProfile(user?.email?.split("@")[0] ?? "Toi");
+  const attention = describeSyncAttention(useSyncAttentionIndicator());
+  const facts = useSanteFacts();
+  const goalCap = useGoalCap(facts);
+  const { cap } = goalCap;
 
   return (
-    <main className="relative flex flex-1 flex-col overflow-hidden px-5 pb-32 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
-      <ProfileIdentityStrip
-        pseudo={pseudo}
-        avatarUrl={avatarUrl}
-        onEdit={() => setEditOpen(true)}
-        onAvatarChange={updateAvatar}
-      />
+    <main className="flex flex-1 flex-col gap-3.5 px-5 pb-6 pt-[max(1.75rem,calc(env(safe-area-inset-top)+0.75rem))]">
+      <header className="mb-0.5 flex items-center gap-3">
+        <ProfilePhoto size={48} />
+        <h1 className="min-w-0 flex-1 truncate text-[28px] font-extrabold leading-tight tracking-tight">
+          {pseudo}
+        </h1>
+        <Link
+          to="/reglages"
+          aria-label="Réglages"
+          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"
+        >
+          <Settings aria-hidden className="h-5 w-5" />
+          {attention && (
+            <span
+              aria-hidden
+              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-destructive"
+            />
+          )}
+        </Link>
+      </header>
 
-      <EditPseudoSheet
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        current={pseudo}
-        onSave={async (v) => {
-          await updatePseudo(v);
-          toast.success("Pseudo mis à jour");
-        }}
-      />
+      {attention && (
+        <Rows>
+          <Row icon={AlertTriangle} title={attention} danger link={{ to: "/reglages" }} />
+        </Rows>
+      )}
 
-      <BodyStatusCard />
-
-      <Section title="Mes espaces">
-        <div className="grid grid-cols-2 gap-2">
-          <SpaceLink
-            to="/preferences-alimentaires"
-            icon={<Apple className="h-4 w-4" />}
-            label="Préférences alim."
+      <CapCard {...goalCap} />
+      {/* L'objectif décide des cartes qui suivent : tant qu'il se lit, rien ne se pose pour sauter ensuite. */}
+      {!facts.loading.goal && (
+        <>
+          <GoalConflictCard goal={facts.physicalGoal} />
+          <MealJournalCard
+            since={cap?.startDate ?? null}
+            explainsGap={cap?.status === "ready" && !cap.onTrack}
           />
-          <SpaceLink to="/dressing" icon={<Shirt className="h-4 w-4" />} label="Dressing" />
-          <SpaceLink to="/documents" icon={<FileText className="h-4 w-4" />} label="Documents" />
-          <SpaceLink to="/livres" icon={<BookOpen className="h-4 w-4" />} label="Bibliothèque" />
-        </div>
-      </Section>
 
-      <Section title="Mes paramètres">
-        <div className="grid grid-cols-2 gap-2">
-          <SettingsSheetTile
-            icon={<SlidersHorizontal className="h-4 w-4" />}
-            label="Personnalisation"
-          >
-            <PersonalizationPanel />
-          </SettingsSheetTile>
-          <SettingsSheetTile icon={<ShieldCheck className="h-4 w-4" />} label="Compte & sécurité">
-            <SecurityPanel />
-          </SettingsSheetTile>
-          <SettingsSheetTile icon={<Database className="h-4 w-4" />} label="Données">
-            <HealthDataPanel />
-          </SettingsSheetTile>
-          <SyncStatusCard />
-        </div>
-      </Section>
-
-      {/* La licence CC BY demande de citer l'auteur : docs/architecture/exercise-library.md. */}
-      <p className="mt-6 px-1 text-center text-[11px] leading-4 text-muted-foreground">
-        Exercices animés :{" "}
-        <a
-          href="https://github.com/laurentwu/open-exercises-dataset"
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          Open Exercises Dataset
-        </a>
-        , de Laurent Wu, sous licence{" "}
-        <a
-          href="https://creativecommons.org/licenses/by/4.0/deed.fr"
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          CC BY 4.0
-        </a>
-        . Textes traduits et adaptés.
-      </p>
+          <Rows>
+            <Row
+              icon={Target}
+              title="Mon objectif"
+              detail={describeGoal(facts.physicalGoal)}
+              link={{ to: "/corps", search: { onglet: "objectif" } }}
+            />
+            <Row
+              icon={Ruler}
+              title="Mes mesures"
+              detail="Mensurations, masse grasse, analyses"
+              link={{ to: "/corps", search: { onglet: "mesures" } }}
+            />
+            <Row
+              icon={HeartPulse}
+              title="Santé en détail"
+              detail="Calories, macros, activité"
+              link={{ to: "/corps", search: { onglet: "sante" } }}
+            />
+            <ProgressRow />
+          </Rows>
+          <div className="grid grid-cols-2 gap-3.5">
+            <SmallLink to="/dressing" icon={Shirt} label="Dressing" />
+            <SmallLink to="/livres" icon={BookOpen} label="Bibliothèque" />
+          </div>
+        </>
+      )}
     </main>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function describeGoal(goal: SanteFacts["physicalGoal"]): string {
+  if (!goal) return "Choisis un poids à viser";
+  const targets = [
+    goal.targetWeightKg != null && `${formatWeightKg(goal.targetWeightKg)} kg`,
+    goal.targetBodyFatPercent != null &&
+      `${formatWeightKg(goal.targetBodyFatPercent)} % de masse grasse`,
+  ].filter(Boolean);
+  return targets.join(" et ") || "Rythme, trajectoire, modifier";
+}
+
+function ProgressRow() {
+  const totals = useProgressTotals();
+  const plural = (count: number, word: string) =>
+    `${count.toLocaleString("fr-FR")} ${word}${count > 1 ? "s" : ""}`;
   return (
-    <section className="mt-6">
-      <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <Row
+      icon={TrendingUp}
+      title="Progrès"
+      detail={
+        totals
+          ? `${plural(totals.sessions, "séance")}, ${plural(totals.records, "record")}`
+          : "Séances, records, muscles"
+      }
+      link={{ to: "/progression" }}
+    />
+  );
+}
+
+function SmallLink({
+  to,
+  icon: Icon,
+  label,
+}: {
+  to: "/dressing" | "/livres";
+  icon: LucideIcon;
+  label: string;
+}) {
+  return (
+    <Link to={to} className={`${SOFT_BUTTON} gap-2 text-[#c3c3cf]`}>
+      <Icon aria-hidden className="h-4 w-4" />
+      {label}
+    </Link>
   );
 }

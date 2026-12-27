@@ -27,7 +27,7 @@
     "src/hooks/useCollections.ts::recipe_collection_recipes": 2,
     "src/hooks/useCollections.ts::recipe_collections": 1,
     "src/hooks/useExerciseAdmin.ts::exercise_media": 2,
-    "src/hooks/useNutritionData.ts::nutrition": 2,
+    "src/hooks/useNutritionData.ts::nutrition": 1,
     "src/hooks/usePhysicalGoal.ts::physical_goals": 1,
     "src/hooks/useRecipes.ts::recipes": 1,
     "src/hooks/useUserExercisePhotos.ts::user_exercise_illustrations": 1,

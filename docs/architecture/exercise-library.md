@@ -8,7 +8,7 @@ ceux du 1 ». Elle remplace l'import `hasaneyldrm` (`exercises-dataset-integrati
 ## La source
 
 - <https://github.com/laurentwu/open-exercises-dataset>, commit `02e4fd1a`, version 0.2.0.
-- Licence **CC BY 4.0** pour les données et les images : usage commercial permis, l'auteur se cite (page Profil, et
+- Licence **CC BY 4.0** pour les données et les images : usage commercial permis, l'auteur se cite (Réglages, « Crédits et licences », et
   sous chaque animation en plein écran), les changements se disent. Les nôtres : noms, groupes et consignes en
   français, un fond transparent rendu blanc, une vignette par exercice.
 - Jamais les images de `hasaneyldrm/exercises-dataset` : elles sont à Gym visual, et copier le dépôt ne donne aucun

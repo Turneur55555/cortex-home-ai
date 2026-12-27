@@ -54,8 +54,8 @@ export function SyncQueueSheet({ onClose, sync }: { onClose: () => void; sync: O
           <SheetTitle>Synchronisation</SheetTitle>
           <SheetDescription>
             {sync.isOnline
-              ? "Vos modifications se synchronisent automatiquement."
-              : "Hors connexion — vos modifications sont enregistrées et partiront dès le retour du réseau."}
+              ? "Tes modifications se synchronisent toutes seules."
+              : "Hors connexion : tes modifications sont enregistrées et partiront dès le retour du réseau."}
           </SheetDescription>
         </SheetHeader>
 
@@ -113,8 +113,7 @@ export function SyncQueueSheet({ onClose, sync }: { onClose: () => void; sync: O
               )}
               {sync.blockedCount > 0 && (
                 <p className="text-xs text-destructive">
-                  {sync.blockedCount} bloquée{sync.blockedCount > 1 ? "s" : ""} — une action de
-                  votre part est nécessaire
+                  {sync.blockedCount} bloquée{sync.blockedCount > 1 ? "s" : ""} — à toi de décider
                 </p>
               )}
             </div>
@@ -453,8 +452,8 @@ function OperationCard({
       {isHeldByBlockedDependency && (
         <p className="mt-2 break-words text-xs text-foreground/80">
           {blockedDependencyCount > 1
-            ? `En attente de ${blockedDependencyCount} actions bloquées ci-dessus : traitez-les d'abord, sinon vos données seraient enregistrées de façon incomplète.`
-            : "En attente d'une action bloquée ci-dessus : traitez-la d'abord, sinon vos données seraient enregistrées de façon incomplète."}
+            ? `En attente de ${blockedDependencyCount} actions bloquées ci-dessus : règle-les d'abord, sinon tes données seraient enregistrées de façon incomplète.`
+            : "En attente d'une action bloquée ci-dessus : règle-la d'abord, sinon tes données seraient enregistrées de façon incomplète."}
         </p>
       )}
       {reason && (isBlocked || isFailed) && (
@@ -488,7 +487,7 @@ function OperationCard({
           <AlertDialogHeader>
             <AlertDialogTitle>Retirer cette action de la file ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette action ne sera plus envoyée au serveur. Vos données enregistrées sur cet
+              Cette action ne sera plus envoyée au serveur. Tes données enregistrées sur cet
               appareil ne sont pas supprimées : elles restent visibles dans l&apos;application, mais
               cette modification ne sera pas synchronisée.
             </AlertDialogDescription>

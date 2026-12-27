@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useLastKnown } from "@/hooks/useLastKnown";
+import { writeLastKnown } from "@/lib/lastKnown";
 
 interface UserPreferences {
   animations_enabled: boolean;
@@ -19,6 +21,7 @@ export function useUserPreferences() {
   const qk = ["user_preferences", user?.id] as const;
 
   const query = useQuery({
+    ...useLastKnown<UserPreferences>("user_preferences"),
     queryKey: qk,
     enabled: !!user,
     staleTime: 60_000,
@@ -29,7 +32,9 @@ export function useUserPreferences() {
         .eq("user_id", user!.id)
         .maybeSingle();
       if (error) throw error;
-      return (data as UserPreferences | null) ?? DEFAULTS;
+      const prefs = (data as UserPreferences | null) ?? DEFAULTS;
+      writeLastKnown(user!.id, "user_preferences", prefs);
+      return prefs;
     },
   });
 
@@ -42,7 +47,10 @@ export function useUserPreferences() {
       if (error) throw error;
       return next;
     },
-    onSuccess: (next) => qc.setQueryData(qk, next),
+    onSuccess: (next) => {
+      writeLastKnown(user!.id, "user_preferences", next);
+      qc.setQueryData(qk, next);
+    },
     onError: () => toast.error("Impossible de mettre à jour les préférences"),
   });
 

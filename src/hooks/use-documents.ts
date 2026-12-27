@@ -70,6 +70,12 @@ export type DepositResult = {
   report: DepositReport;
 };
 
+/** Le fichier est déposé, mais son analyse a échoué : il reste dans la liste, prêt à être relancé. */
+export class AnalysisError extends Error {}
+
+/** Déposé, mais l'analyse n'est jamais allée au bout (échec, réseau coupé, application fermée). */
+export const wasNeverAnalyzed = (doc: Pick<Tables<"documents">, "summary">) => doc.summary === null;
+
 export function useDocuments() {
   return useQuery({
     queryKey: ["documents"],
@@ -112,10 +118,12 @@ const ACCEPTED_IMAGE_TYPES = new Set([
   "image/heif",
 ]);
 
+const IMAGE_NAME = /\.(jpe?g|png|webp|heic|heif)$/i;
+
 function isImageFile(file: File): boolean {
   if (ACCEPTED_IMAGE_TYPES.has(file.type)) return true;
   // iOS Safari peut rapporter un type MIME vide pour HEIC — fallback extension.
-  return /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+  return IMAGE_NAME.test(file.name);
 }
 
 // HEIC/HEIF non réduits : les navigateurs ne savent pas les dessiner sur un canvas ; la fonction
@@ -141,119 +149,92 @@ async function withTimeout<T>(work: PromiseLike<T>, ms: number, label: string): 
 
 const DEPOSIT_MODULES = ["body", "nutrition", "supplements", "fitness_template"] as const;
 
-/**
- * Pipeline unique de déversement : upload → analyse IA (analyze-pdf) →
- * écriture transactionnelle dans les modules concernés (RPC
- * deposit_document_analysis). Un seul appel = un clic sur "Déverser".
- */
-export function useDeposeDocument() {
+type Step = <T>(name: string, seconds: number, work: PromiseLike<T>) => Promise<T>;
+
+/** Lance les étapes réseau l'une après l'autre ; un échec dit à laquelle il s'est produit. */
+async function runSteps<T>(work: (step: Step) => Promise<T>): Promise<T> {
+  let stage = "préparation";
+  try {
+    return await work((name, seconds, request) => {
+      stage = name;
+      return withTimeout(request, seconds * 1000, name);
+    });
+  } catch (e) {
+    console.error(`[Documents] échec à l'étape "${stage}"`, e);
+    throw e;
+  }
+}
+
+type DepositedFile = Pick<Tables<"documents">, "id" | "name" | "storage_path">;
+
+/** Fait lire le fichier déjà déposé, et garde le résultat sur sa ligne. */
+async function analyzeDocument(doc: DepositedFile, step: Step): Promise<AnalysisResult> {
+  const { data, error } = await step(
+    "functions.invoke(analyze-pdf)",
+    60,
+    supabase.functions.invoke<AnalysisResult & { error?: string }>("analyze-pdf", {
+      body: { storage_path: doc.storage_path, name: doc.name },
+    }),
+  );
+  if (error) {
+    throw new Error(
+      error instanceof FunctionsFetchError
+        ? "Service d'analyse inaccessible (erreur réseau). Réessaie dans un instant."
+        : IMAGE_NAME.test(doc.storage_path)
+          ? "Impossible d'analyser cette image. Essaie un JPG ou un PNG bien net."
+          : "Impossible d'analyser ce document. Vérifie que le fichier s'ouvre bien.",
+    );
+  }
+  if (data?.error) throw new Error(data.error);
+  const analysis = data as AnalysisResult;
+  const saved = await step(
+    "documents.update (analyse)",
+    15,
+    supabase
+      .from("documents")
+      .update({
+        module: analysis.detected_modules?.[0] ?? "documents",
+        summary: analysis.summary,
+        key_insights: analysis.key_insights,
+        alerts: analysis.alerts,
+        extracted_items: (analysis.modules?.documents ?? []) as Json[],
+      })
+      .eq("id", doc.id)
+      .select()
+      .single(),
+  );
+  if (saved.error) throw saved.error;
+  return analysis;
+}
+
+/** Range ce que l'analyse a trouvé. La base ignore ce qu'elle a déjà : relancer ne double rien. */
+async function depositAnalysis(
+  documentId: string,
+  analysis: AnalysisResult,
+  step: Step,
+): Promise<DepositResult> {
+  const modules = Object.fromEntries(
+    DEPOSIT_MODULES.map((key) => [key, analysis.modules?.[key] ?? []] as const).filter(
+      ([, items]) => items.length > 0,
+    ),
+  );
+  if (Object.keys(modules).length === 0) return { analysis, report: {} };
+  const deposit = await step(
+    "rpc.deposit_document_analysis",
+    20,
+    supabase.rpc("deposit_document_analysis", {
+      p_document_id: documentId,
+      p_modules: modules as Json,
+    }),
+  );
+  if (deposit.error) throw deposit.error;
+  return { analysis, report: deposit.data as DepositReport };
+}
+
+function useDepositMutation<TInput>(run: (input: TInput) => Promise<DepositResult>) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (file: File): Promise<DepositResult> => {
-      let stage = "préparation";
-      const step = <T>(name: string, seconds: number, work: PromiseLike<T>) => {
-        stage = name;
-        return withTimeout(work, seconds * 1000, name);
-      };
-      // Document créé mais pas encore analysé : à retirer si la suite échoue.
-      let stubId: string | null = null;
-
-      try {
-        const { data: auth } = await step("auth.getUser", 10, supabase.auth.getUser());
-        if (!auth.user) throw new Error("Non authentifié");
-        const isImage = isImageFile(file);
-        if (!isImage && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-          throw new Error("Format non supporté (PDF, JPG, PNG, WEBP, HEIC)");
-        }
-        if (file.size > 15 * 1024 * 1024) throw new Error("Fichier trop volumineux (max 15 Mo)");
-
-        const name = file.name.replace(/\.(heic|heif)$/i, ".jpg");
-        const path = `${auth.user.id}/${Date.now()}-${name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        const content = isImage && !isHeic(file) ? await shrinkPhoto(file, 1600) : file;
-        const upload = await step(
-          "storage.upload",
-          30,
-          supabase.storage.from("pdf-documents").upload(path, content, {
-            contentType: isImage ? "image/jpeg" : file.type || "application/pdf",
-            upsert: false,
-          }),
-        );
-        if (upload.error) throw upload.error;
-
-        // Créé avant l'analyse (module provisoire) : le RPC a besoin d'un document_id.
-        const stub = await step(
-          "documents.insert (stub)",
-          15,
-          supabase
-            .from("documents")
-            .insert({ user_id: auth.user.id, name, storage_path: path, module: "documents" })
-            .select()
-            .single(),
-        );
-        if (stub.error) throw stub.error;
-        const documentId = stub.data.id;
-        stubId = documentId;
-
-        const { data, error: functionError } = await step(
-          "functions.invoke(analyze-pdf)",
-          60,
-          supabase.functions.invoke<AnalysisResult & { error?: string }>("analyze-pdf", {
-            body: { storage_path: path, name },
-          }),
-        );
-        if (functionError) {
-          throw new Error(
-            functionError instanceof FunctionsFetchError
-              ? "Service d'analyse inaccessible (erreur réseau). Réessaie dans un instant."
-              : isImage
-                ? "Impossible d'analyser cette image. Essayez un format JPG ou PNG clair."
-                : "Impossible d'analyser ce document. Vérifiez que le fichier n'est pas corrompu.",
-          );
-        }
-        if (data?.error) throw new Error(data.error);
-        const analysis = data as AnalysisResult;
-
-        const saved = await step(
-          "documents.update (analyse)",
-          15,
-          supabase
-            .from("documents")
-            .update({
-              module: analysis.detected_modules?.[0] ?? "documents",
-              summary: analysis.summary,
-              key_insights: analysis.key_insights,
-              alerts: analysis.alerts,
-              extracted_items: (analysis.modules?.documents ?? []) as Json[],
-            })
-            .eq("id", documentId)
-            .select()
-            .single(),
-        );
-        if (saved.error) throw saved.error;
-        stubId = null;
-
-        const modules = Object.fromEntries(
-          DEPOSIT_MODULES.map((key) => [key, analysis.modules?.[key] ?? []] as const).filter(
-            ([, items]) => items.length > 0,
-          ),
-        );
-        if (Object.keys(modules).length === 0) return { analysis, report: {} };
-        const deposit = await step(
-          "rpc.deposit_document_analysis",
-          20,
-          supabase.rpc("deposit_document_analysis", {
-            p_document_id: documentId,
-            p_modules: modules as Json,
-          }),
-        );
-        if (deposit.error) throw deposit.error;
-        return { analysis, report: deposit.data as DepositReport };
-      } catch (e) {
-        console.error(`[Documents] échec à l'étape "${stage}"`, e);
-        if (stubId) void supabase.from("documents").delete().eq("id", stubId);
-        throw e;
-      }
-    },
+    mutationFn: run,
     onSuccess: ({ report, analysis }) => {
       const modulesLabel = analysis.detected_modules?.map((m) => MODULE_LABELS[m] ?? m).join(", ");
       toast.success(modulesLabel ? `Document analysé — ${modulesLabel}` : "Document analysé");
@@ -264,8 +245,67 @@ export function useDeposeDocument() {
       if (report.fitness_template)
         qc.invalidateQueries({ queryKey: ["fitness", "workout_templates"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      qc.invalidateQueries({ queryKey: ["documents"] });
+    },
   });
+}
+
+/**
+ * Pipeline unique de déversement : upload → analyse IA (analyze-pdf) →
+ * écriture transactionnelle dans les modules concernés (RPC
+ * deposit_document_analysis). Un seul appel = un clic sur "Déverser".
+ */
+export function useDeposeDocument() {
+  return useDepositMutation((file: File) =>
+    runSteps(async (step) => {
+      const { data: auth } = await step("auth.getUser", 10, supabase.auth.getUser());
+      if (!auth.user) throw new Error("Non authentifié");
+      const isImage = isImageFile(file);
+      if (!isImage && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+        throw new Error("Format non supporté (PDF, JPG, PNG, WEBP, HEIC)");
+      }
+      if (file.size > 15 * 1024 * 1024) throw new Error("Fichier trop volumineux (max 15 Mo)");
+
+      const name = file.name.replace(/\.(heic|heif)$/i, ".jpg");
+      const path = `${auth.user.id}/${Date.now()}-${name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const content = isImage && !isHeic(file) ? await shrinkPhoto(file, 1600) : file;
+      const upload = await step(
+        "storage.upload",
+        30,
+        supabase.storage.from("pdf-documents").upload(path, content, {
+          contentType: isImage ? "image/jpeg" : file.type || "application/pdf",
+          upsert: false,
+        }),
+      );
+      if (upload.error) throw upload.error;
+
+      // Créé avant l'analyse (module provisoire) : le RPC a besoin d'un document_id.
+      const stub = await step(
+        "documents.insert (stub)",
+        15,
+        supabase
+          .from("documents")
+          .insert({ user_id: auth.user.id, name, storage_path: path, module: "documents" })
+          .select()
+          .single(),
+      );
+      if (stub.error) throw stub.error;
+
+      const analysis = await analyzeDocument(stub.data, step).catch((e: Error) => {
+        throw new AnalysisError(`${e.message} Le fichier est gardé dans la liste.`);
+      });
+      return depositAnalysis(stub.data.id, analysis, step);
+    }),
+  );
+}
+
+/** Reprend un document dont l'analyse n'est jamais allée au bout. Un échec le laisse en place. */
+export function useAnalyzeDocument() {
+  return useDepositMutation((doc: DepositedFile) =>
+    runSteps(async (step) => depositAnalysis(doc.id, await analyzeDocument(doc, step), step)),
+  );
 }
 
 export function useDeleteDocument() {

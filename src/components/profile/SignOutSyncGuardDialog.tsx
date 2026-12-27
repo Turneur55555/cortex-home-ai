@@ -60,9 +60,9 @@ export function SignOutSyncGuardDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Se déconnecter sans synchroniser ?</AlertDialogTitle>
               <AlertDialogDescription>
-                Les données listées ci-dessous ne sont pas encore confirmées par le serveur. En vous
-                déconnectant maintenant, elles seront définitivement supprimées de cet appareil —
-                cette action est irréversible.
+                Les données listées ci-dessous ne sont pas encore confirmées par le serveur. Si tu
+                te déconnectes maintenant, elles seront définitivement supprimées de cet appareil :
+                ce choix est irréversible.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <ul className="mt-1 list-inside list-disc space-y-1 text-sm text-foreground/80">
@@ -96,8 +96,8 @@ export function SignOutSyncGuardDialog({
                 Des modifications ne sont pas encore synchronisées
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Vous avez des modifications faites sur cet appareil qui n&apos;ont pas encore
-                atteint le serveur. Se déconnecter maintenant les supprimerait de cet appareil.
+                Certaines modifications faites sur cet appareil n&apos;ont pas encore atteint le
+                serveur. Te déconnecter maintenant les supprimerait de cet appareil.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <ul className="mt-1 list-inside list-disc space-y-1 text-sm text-foreground/80">

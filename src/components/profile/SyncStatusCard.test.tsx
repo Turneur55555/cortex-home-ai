@@ -6,11 +6,11 @@ import type { OfflineSyncState } from "@/hooks/useOfflineSync";
 import type { SyncOperation } from "@/lib/offline/types";
 
 /**
- * Bloc « Synchronisation » du Profil (audit UI du 01/09/2026).
+ * Ligne « Synchronisation » des Réglages (audit UI du 01/09/2026).
  *
  * Ce que ces tests verrouillent :
  * - une action utilisateur n'ouvre PLUS le grand panneau — il n'apparaît que
- *   sur un clic explicite dans le Profil (TEST UI 1 / 4) ;
+ *   sur un clic explicite dans les Réglages (TEST UI 1 / 4) ;
  * - le compteur et les états reflètent la file réelle (TEST UI 3 / 5) ;
  * - « Réessayer » et « Retirer de la file » du panneau détaillé continuent
  *   d'appeler le hook existant (TEST UI 6 / 7) — aucune fonctionnalité du
@@ -142,11 +142,10 @@ function sheetIsOpen(): boolean {
   return document.body.querySelector('[role="dialog"]') !== null;
 }
 
-describe("SyncStatusCard — bloc Synchronisation du Profil", () => {
+describe("SyncStatusCard — ligne Synchronisation des Réglages", () => {
   it("TEST UI 2 — le bloc s'affiche avec l'état courant de la file", () => {
     render(makeSyncState());
-    expect(container.textContent).toContain("Synchronisé");
-    expect(container.textContent).toContain("Voir les détails");
+    expect(container.textContent).toBe("SynchronisationÀ jour");
   });
 
   it("TEST UI 1 — des actions en attente n'ouvrent PAS le grand panneau", () => {
@@ -205,7 +204,7 @@ describe("SyncStatusCard — bloc Synchronisation du Profil", () => {
         ],
       }),
     );
-    expect(container.textContent).toContain("1 action nécessite votre attention");
+    expect(container.textContent).toContain("1 action attend ta décision. Elle n'avancera plus");
     expect(container.querySelector('[data-testid="sync-attention-dot"]')).not.toBeNull();
   });
 
@@ -213,7 +212,7 @@ describe("SyncStatusCard — bloc Synchronisation du Profil", () => {
     render(makeSyncState({ pendingCount: 1, operations: [makeOperation()] }));
     expect(sheetIsOpen()).toBe(false);
 
-    click(findButton("Voir les détails"));
+    click(findButton("Synchronisation"));
 
     expect(sheetIsOpen()).toBe(true);
     // Le panneau existant, intact : titre, liste des opérations, pied de file.
@@ -237,7 +236,7 @@ describe("SyncStatusCard — bloc Synchronisation du Profil", () => {
       ],
     });
     render(state);
-    click(findButton("Voir les détails"));
+    click(findButton("Synchronisation"));
 
     click(findButton("Réessayer quand même"));
     expect(state.retryOperation).toHaveBeenCalledWith("op-bloquee");
@@ -246,7 +245,7 @@ describe("SyncStatusCard — bloc Synchronisation du Profil", () => {
   it("TEST UI 6 bis — le bouton « Réessayer » du pied de panneau appelle syncNow", () => {
     const state = makeSyncState({ pendingCount: 1, operations: [makeOperation()] });
     render(state);
-    click(findButton("Voir les détails"));
+    click(findButton("Synchronisation"));
 
     click(findButton(/^Réessayer$/));
     expect(state.syncNow).toHaveBeenCalled();
@@ -265,7 +264,7 @@ describe("SyncStatusCard — bloc Synchronisation du Profil", () => {
       ],
     });
     render(state);
-    click(findButton("Voir les détails"));
+    click(findButton("Synchronisation"));
 
     // 1er clic : ouvre la confirmation, ne retire rien.
     click(findButton("Retirer de la file"));

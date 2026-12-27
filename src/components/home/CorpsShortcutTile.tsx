@@ -4,13 +4,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBodyMeasurements } from "@/hooks/use-fitness";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { findLatestValue } from "@/lib/fitness/body";
-import { formatWeightKg } from "@/lib/fitness/physicalGoalSummary";
 import { relativeDaysLabel } from "@/lib/fitness/todayCard";
+import { formatWeightKg } from "@/lib/fitness/weightLog";
 
 /**
- * Raccourci vers Corps, sur l'Accueil — gardé à la demande de Nathan (30/09/2026) :
- * il ne coûte aucun onglet (la barre reste à quatre) et donne un second chemin
- * vers Corps, qui reste rangé dans Profil.
+ * Raccourci vers ton cap (Profil), sur l'Accueil — gardé à la demande de Nathan (30/09/2026).
  *
  * Dit le dernier poids et sa date, rien d'autre. « −0,5 kg depuis 7 semaines » comparait le poids de
  * départ à une pesée vieille de 7 semaines : un progrès annoncé sans aucune mesure (25/12/2026).
@@ -18,10 +16,10 @@ import { relativeDaysLabel } from "@/lib/fitness/todayCard";
  * `useBodyMeasurements` lit le serveur directement (il n'est pas offline-first) :
  * hors connexion la requête échoue et `data` reste vide. Ce n'est PAS « aucune
  * mesure » — dire « Ajoute ta première mesure » à quelqu'un qui en a cent serait
- * faux. En erreur, la tuile se contente de mener à Corps.
+ * faux. Sans réponse, la tuile se contente de mener à Profil.
  */
 export function CorpsShortcutTile() {
-  const { data, isLoading, isError } = useBodyMeasurements();
+  const { data, isLoading } = useBodyMeasurements();
   const today = useLocalToday();
 
   const latestWeight = findLatestValue(data, "weight");
@@ -29,7 +27,7 @@ export function CorpsShortcutTile() {
 
   return (
     <Link
-      to="/corps"
+      to="/profil"
       className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 active:scale-[0.99]"
     >
       <span
@@ -42,7 +40,7 @@ export function CorpsShortcutTile() {
         <span className="block text-sm font-bold">Corps</span>
         {isLoading ? (
           <Skeleton className="mt-1 h-3.5 w-32" />
-        ) : isError ? (
+        ) : data === undefined ? (
           <span className="mt-0.5 block text-xs text-muted-foreground">Voir mes mesures</span>
         ) : latestWeight == null ? (
           <span className="mt-0.5 block text-xs text-muted-foreground">

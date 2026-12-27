@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { CaloriesCard } from "@/components/corps/CaloriesCard";
 import { DailyActivityEntrySheet } from "@/components/fitness/DailyActivityEntrySheet";
 import { GOAL_LABELS, RatePicker, Segmented } from "@/components/fitness/GoalPickers";
 import { InsufficientDataTile } from "@/components/fitness/InsufficientDataTile";
@@ -48,9 +49,10 @@ import {
   type CalorieStrategyMode,
 } from "@/lib/fitness/calorieStrategy";
 import { describeCortexBodyFatSources } from "@/lib/fitness/cortexBodyFat";
-import type { GoalProgressState } from "@/lib/fitness/goalProgress";
+import { isFurtherThanStart, type GoalProgressState } from "@/lib/fitness/goalProgress";
 import { buildMetabolicAnalysis } from "@/lib/fitness/metabolicAnalysis";
 import { bmiCategory } from "@/lib/fitness/metabolism";
+import { formatWeightKg } from "@/lib/fitness/weightLog";
 
 const BMI_LABELS: Record<ReturnType<typeof bmiCategory>, string> = {
   insuffisance: "Insuffisance pondérale",
@@ -105,6 +107,9 @@ export function SanteView({ part }: { part: "objectif" | "sante" }) {
         <PhysicalGoalSection facts={facts} open={setSheet} />
       ) : (
         <>
+          <div className="mb-6">
+            <CaloriesCard facts={facts} onComplete={() => setSheet("profile")} />
+          </div>
           <Summary facts={facts} />
           <BodySection facts={facts} />
           <MetabolismSection facts={facts} open={setSheet} />
@@ -273,7 +278,7 @@ function BodySection({ facts: { body, loading } }: { facts: SanteFacts }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium">Estimation Body Fat par photos</p>
           <p className="text-[11px] text-muted-foreground">
-            Disponible depuis l'onglet Corps — estimation indicative, jamais une mesure exacte.
+            Dans l'onglet Mesures. Une estimation, jamais une mesure exacte.
           </p>
         </div>
       </Link>
@@ -667,6 +672,7 @@ function PhysicalGoalSection({ facts, open }: { facts: SanteFacts; open: Open })
   }
 
   const { trajectory, bodyFatProjection } = goal;
+  const further = isFurtherThanStart({ ...goal, currentWeightKg: facts.trendWeightKg });
   const weeks = trajectory?.status === "ok" ? trajectory.estimatedDurationWeeks : null;
   const zone = trajectory?.maintenanceZoneKg;
   return (
@@ -681,8 +687,8 @@ function PhysicalGoalSection({ facts, open }: { facts: SanteFacts; open: Open })
           )}
         </div>
         <p className="mt-1 text-sm font-semibold">
-          {goal.startingWeightKg != null ? `${goal.startingWeightKg} kg` : "—"}
-          {goal.targetWeightKg != null && ` → ${goal.targetWeightKg} kg`}
+          {goal.startingWeightKg != null ? `${formatWeightKg(goal.startingWeightKg)} kg` : "—"}
+          {goal.targetWeightKg != null && ` → ${formatWeightKg(goal.targetWeightKg)} kg`}
         </p>
         <div className="mt-2 flex items-center gap-1.5 text-[11px]">
           <span className="text-muted-foreground">Progression</span>
@@ -692,7 +698,9 @@ function PhysicalGoalSection({ facts, open }: { facts: SanteFacts; open: Open })
         </div>
         {weeks != null && (
           <p className="mt-1 text-[11px] text-muted-foreground">
-            ≈ {weeks} semaine{weeks > 1 ? "s" : ""} restantes (estimation)
+            {further
+              ? "Tu es plus loin de ta cible qu'au départ : impossible d'annoncer une durée."
+              : `≈ ${weeks} semaine${weeks > 1 ? "s" : ""}, si tu tiens ce rythme`}
           </p>
         )}
         {zone && (

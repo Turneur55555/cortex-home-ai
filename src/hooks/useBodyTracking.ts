@@ -1,10 +1,10 @@
 import { useAuth } from "@/hooks/use-auth";
+import { useLastKnown } from "@/hooks/useLastKnown";
 import { useUserMutation } from "@/hooks/useUserMutation";
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { logActivity } from "@/lib/activity";
-import { readLastKnown, writeLastKnown } from "@/lib/lastKnown";
+import { writeLastKnown } from "@/lib/lastKnown";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 
 type BodyMeasurementInsert = TablesInsert<"body_tracking">;
@@ -15,14 +15,9 @@ const BODY_READ_LIMIT = 1000;
 
 export function useBodyMeasurements() {
   const userId = useAuth().user?.id ?? null;
-  const lastKnown = useMemo(
-    () => readLastKnown<Tables<"body_tracking">[]>(userId, "body_tracking"),
-    [userId],
-  );
   return useQuery({
+    ...useLastKnown<Tables<"body_tracking">[]>("body_tracking"),
     queryKey: ["body_tracking"],
-    initialData: lastKnown?.data,
-    initialDataUpdatedAt: lastKnown?.updatedAt,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("body_tracking")

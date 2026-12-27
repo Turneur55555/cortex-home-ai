@@ -17,6 +17,16 @@ export function addDaysYMD(dateYMD: string, delta: number): string {
   return localDateYMD(d);
 }
 
+/** « Ce matin », « Aujourd'hui », « Hier », « 23 déc. » : la fraîcheur d'une donnée, en un mot. */
+export function freshnessLabel(iso: string, now: Date = new Date()): string {
+  const at = new Date(iso);
+  const day = localDateYMD(at);
+  const today = localDateYMD(now);
+  if (day === today) return at.getHours() < 12 ? "Ce matin" : "Aujourd'hui";
+  if (day === addDaysYMD(today, -1)) return "Hier";
+  return at.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
 /** Lundi de la semaine courante, en date locale. */
 export function localWeekStartYMD(d: Date = new Date()): string {
   const copy = new Date(d);

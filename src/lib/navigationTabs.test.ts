@@ -33,17 +33,27 @@ describe("isTabActive — quel onglet est allumé", () => {
 
   it("les sous-pages d'un onglet restent à lui", () => {
     expect(activeTabs("/nutrition/recettes")).toEqual(["/nutrition"]);
-    expect(activeTabs("/profil/reglages")).toEqual(["/profil"]);
+    expect(activeTabs("/supplements")).toEqual(["/nutrition"]);
+    expect(activeTabs("/profil/quelque-chose")).toEqual(["/profil"]);
   });
 
-  it("Corps appartient à Profil (E19) : l'onglet Profil reste allumé pendant toute la visite", () => {
-    expect(activeTabs("/corps")).toEqual(["/profil"]);
-    expect(activeTabs("/corps/quelque-chose")).toEqual(["/profil"]);
+  it("tout ce qui s'ouvre depuis Profil lui appartient : l'onglet reste allumé", () => {
+    for (const path of [
+      "/corps",
+      "/reglages",
+      "/progression",
+      "/dressing",
+      "/dressing/un-vetement",
+      "/livres",
+      "/documents",
+    ]) {
+      expect(activeTabs(path), path).toEqual(["/profil"]);
+    }
     expect(activeTabs("/corpsX")).toEqual([]); // jamais un simple préfixe de texte
   });
 
-  it("un écran qui n'est dans aucun onglet n'en allume aucun (Documents…)", () => {
-    expect(activeTabs("/documents")).toEqual([]);
+  it("un écran qui n'est dans aucun onglet n'en allume aucun", () => {
+    expect(activeTabs("/rls-status")).toEqual([]);
   });
 
   it("l'accueil n'est allumé QUE sur « / »", () => {

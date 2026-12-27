@@ -1,86 +1,121 @@
-import { useEffect, useState } from "react";
-import { Ruler, Sparkles, Vibrate } from "lucide-react";
+import { useState } from "react";
+import { Ruler, Sparkles, UserRound, Vibrate } from "lucide-react";
+import { toast } from "sonner";
+import { AppSheet } from "@/components/profile/AppSheet";
+import { OneFieldForm } from "@/components/profile/OneFieldForm";
+import { ProfilePhoto } from "@/components/profile/ProfilePhoto";
+import { Row, Rows } from "@/components/shared/Rows";
 import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/hooks/use-auth";
+import { useProfile } from "@/hooks/useProfile";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { isHapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 
-function PrefRow({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon: typeof Sparkles;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
-      </span>
-      <span className="flex-1 text-sm">{label}</span>
-      {children}
-    </div>
-  );
-}
+const NAME_MIN = 3;
+const NAME_MAX = 20;
+const HEIGHT_MIN = 100;
+const HEIGHT_MAX = 250;
 
+/** Un iPhone ne sait pas vibrer depuis une page web : l'interrupteur n'y ferait rien. */
+const CAN_VIBRATE = typeof navigator !== "undefined" && "vibrate" in navigator;
+
+/** Réglages › Toi. */
 export function PersonalizationPanel() {
+  const { user } = useAuth();
+  const { pseudo, updatePseudo } = useProfile(user?.email?.split("@")[0] ?? "Toi");
   const { prefs, update } = useUserPreferences();
-  const [heightDraft, setHeightDraft] = useState<string>("");
-  const [haptics, setHaptics] = useState<boolean>(() => isHapticsEnabled());
-
-  // Synchronise le champ taille quand les prefs arrivent
-  useEffect(() => {
-    setHeightDraft(prefs.height_cm != null ? String(prefs.height_cm) : "");
-  }, [prefs.height_cm]);
-
-  const commitHeight = () => {
-    const trimmed = heightDraft.trim();
-    if (trimmed === "") {
-      if (prefs.height_cm != null) void update({ height_cm: null });
-      return;
-    }
-    const v = Number(trimmed.replace(",", "."));
-    if (!Number.isFinite(v) || v < 100 || v > 250) {
-      setHeightDraft(prefs.height_cm != null ? String(prefs.height_cm) : "");
-      return;
-    }
-    if (v !== prefs.height_cm) void update({ height_cm: v });
-  };
+  const [haptics, setHaptics] = useState(isHapticsEnabled);
+  const [sheet, setSheet] = useState<"identity" | "height" | null>(null);
+  const close = () => setSheet(null);
 
   return (
-    <section className="mb-5">
-      <div className="divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl">
-        <PrefRow icon={Sparkles} label="Animations">
+    <>
+      <Rows title="Toi">
+        <Row
+          icon={UserRound}
+          title="Photo et nom"
+          value={<span className="block max-w-[140px] truncate">{pseudo}</span>}
+          onClick={() => setSheet("identity")}
+        />
+        <Row
+          icon={Ruler}
+          title="Taille"
+          value={prefs.height_cm != null ? `${prefs.height_cm} cm` : "À remplir"}
+          onClick={() => setSheet("height")}
+        />
+        <Row icon={Sparkles} title="Animations">
           <Switch
             checked={prefs.animations_enabled}
-            onCheckedChange={(v) => void update({ animations_enabled: v })}
+            onCheckedChange={(checked) => void update({ animations_enabled: checked })}
           />
-        </PrefRow>
-        <PrefRow icon={Ruler} label="Taille (cm)">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={100}
-            max={250}
-            value={heightDraft}
-            onChange={(e) => setHeightDraft(e.target.value)}
-            onBlur={commitHeight}
-            placeholder="—"
-            className="w-20 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-right text-sm tabular-nums outline-none focus:border-primary/50"
-            aria-label="Taille en centimètres"
-          />
-        </PrefRow>
-        <PrefRow icon={Vibrate} label="Vibrations">
-          <Switch
-            checked={haptics}
-            onCheckedChange={(v) => {
-              setHaptics(v);
-              setHapticsEnabled(v);
-            }}
-          />
-        </PrefRow>
-      </div>
-    </section>
+        </Row>
+        {CAN_VIBRATE && (
+          <Row icon={Vibrate} title="Vibrations">
+            <Switch
+              checked={haptics}
+              onCheckedChange={(checked) => {
+                setHaptics(checked);
+                setHapticsEnabled(checked);
+              }}
+            />
+          </Row>
+        )}
+      </Rows>
+
+      <AppSheet
+        open={sheet === "identity"}
+        onOpenChange={close}
+        title="Photo et nom"
+        size="compact"
+      >
+        <div className="flex justify-center pb-5 pt-2">
+          <ProfilePhoto size={96} />
+        </div>
+        <OneFieldForm
+          label="Ton nom"
+          initial={pseudo}
+          maxLength={NAME_MAX}
+          check={(text) =>
+            text.length < NAME_MIN
+              ? `Il faut au moins ${NAME_MIN} lettres.`
+              : text.length > NAME_MAX
+                ? `${NAME_MAX} lettres au maximum.`
+                : null
+          }
+          onSave={async (text) => {
+            await updatePseudo(text);
+            toast.success("Nom enregistré");
+            close();
+          }}
+        />
+      </AppSheet>
+
+      <AppSheet
+        open={sheet === "height"}
+        onOpenChange={close}
+        title="Taille"
+        description="Elle sert à estimer ce que tu dépenses."
+        size="compact"
+      >
+        <OneFieldForm
+          label="Ta taille en centimètres"
+          initial={prefs.height_cm != null ? String(prefs.height_cm) : ""}
+          inputMode="decimal"
+          check={(text) => {
+            const height = parseHeight(text);
+            return height === null || (height >= HEIGHT_MIN && height <= HEIGHT_MAX)
+              ? null
+              : `Indique une taille entre ${HEIGHT_MIN} et ${HEIGHT_MAX} cm.`;
+          }}
+          onSave={async (text) => {
+            await update({ height_cm: parseHeight(text) });
+            close();
+          }}
+        />
+      </AppSheet>
+    </>
   );
 }
+
+/** « 173 », « 173,5 » ; vide : `null`, la taille s'efface. */
+const parseHeight = (text: string) => (text === "" ? null : Number(text.replace(",", ".")));

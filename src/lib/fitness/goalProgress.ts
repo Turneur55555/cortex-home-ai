@@ -109,3 +109,18 @@ export function isWeightGoalLikelyReached(input: {
     GOAL_COMPLETION_WEIGHT_TOLERANCE_KG
   );
 }
+
+/** En deçà, « plus loin qu'au départ » n'est que la variation d'une journée. */
+const AWAY_TOLERANCE_KG = 0.5;
+
+/** Plus loin de la cible qu'au premier jour : aucune durée restante n'a de sens. */
+export function isFurtherThanStart(input: {
+  goal: GoalProgressInput["goal"];
+  startingWeightKg: number | null;
+  currentWeightKg: number | null;
+}): boolean {
+  const { goal, startingWeightKg, currentWeightKg } = input;
+  if (goal === "maintenance" || startingWeightKg == null || currentWeightKg == null) return false;
+  const away = (currentWeightKg - startingWeightKg) * (goal === "fat_loss" ? 1 : -1);
+  return away > AWAY_TOLERANCE_KG;
+}

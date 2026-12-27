@@ -2,7 +2,7 @@
  * Résumé lisible de l'état de la sync queue — logique PURE (zéro import
  * React/Supabase), au même titre que `syncErrors.ts`.
  *
- * Sert au bloc « Synchronisation » du Profil (`SyncStatusCard`), qui est
+ * Sert à la ligne « Synchronisation » des Réglages (`SyncStatusCard`), qui est
  * désormais le SEUL point d'accès au panneau détaillé : la synchronisation
  * est une fonctionnalité secondaire, elle ne doit plus s'imposer par-dessus
  * l'écran après chaque action (audit UI du 01/09/2026).
@@ -36,7 +36,7 @@ export interface SyncQueueSummaryInput {
 }
 
 interface SyncQueueSummary {
-  /** Ligne principale du bloc Profil. */
+  /** Ligne principale, dans les Réglages. */
   label: string;
   /** Ligne secondaire, `null` quand elle n'apporte rien. */
   detail: string | null;
@@ -64,7 +64,7 @@ function plural(count: number, singular: string, pluralForm: string): string {
  * Le point coloré est purement visuel : sans ce texte, un lecteur d'écran
  * n'annonce RIEN. On réutilise ici les tournures déjà employées par
  * `summarizeSyncQueue` ci-dessous — un seul vocabulaire, pour que le signal
- * de la barre et le bloc du Profil ne puissent pas se contredire.
+ * de la barre et la ligne des Réglages ne puissent pas se contredire.
  *
  * `null` quand rien n'attend de décision : l'appelant n'affiche alors aucun
  * signal (et surtout pas un signal « tout va bien », qui serait exactement
@@ -82,7 +82,7 @@ export function describeSyncAttention(input: {
   }
   if (input.blockedCount > 0) {
     parts.push(
-      `${input.blockedCount} ${plural(input.blockedCount, "action nécessite votre attention", "actions nécessitent votre attention")}`,
+      `${input.blockedCount} ${plural(input.blockedCount, "action attend ta décision", "actions attendent ta décision")}`,
     );
   }
   if (parts.length === 0) return null;
@@ -104,7 +104,7 @@ export function summarizeSyncQueue(input: SyncQueueSummaryInput): SyncQueueSumma
     return {
       ...base,
       label: plural(input.conflictCount, "Conflit à résoudre", "Conflits à résoudre"),
-      detail: `${input.conflictCount} ${plural(input.conflictCount, "donnée modifiée", "données modifiées")} ailleurs — choisissez la version à garder.`,
+      detail: `${input.conflictCount} ${plural(input.conflictCount, "donnée modifiée", "données modifiées")} ailleurs : choisis la version à garder.`,
       tone: "attention",
       needsAttention: true,
     };
@@ -113,8 +113,8 @@ export function summarizeSyncQueue(input: SyncQueueSummaryInput): SyncQueueSumma
   if (input.blockedCount > 0) {
     return {
       ...base,
-      label: `${input.blockedCount} ${plural(input.blockedCount, "action nécessite", "actions nécessitent")} votre attention`,
-      detail: "Ces actions n'avanceront plus sans votre intervention.",
+      label: `${input.blockedCount} ${plural(input.blockedCount, "action attend", "actions attendent")} ta décision`,
+      detail: `${plural(input.blockedCount, "Elle n'avancera", "Elles n'avanceront")} plus sans toi.`,
       tone: "attention",
       needsAttention: true,
     };
@@ -127,7 +127,7 @@ export function summarizeSyncQueue(input: SyncQueueSummaryInput): SyncQueueSumma
       detail:
         queuedCount > 0
           ? `${queuedCount} ${plural(queuedCount, "action partira", "actions partiront")} au retour du réseau.`
-          : "Vos modifications sont enregistrées sur l'appareil.",
+          : "Tes modifications sont enregistrées sur l'appareil.",
       tone: "offline",
       needsAttention: false,
     };
@@ -165,8 +165,8 @@ export function summarizeSyncQueue(input: SyncQueueSummaryInput): SyncQueueSumma
 
   return {
     ...base,
-    label: "Synchronisé",
-    detail: "Toutes vos modifications sont enregistrées.",
+    label: "À jour",
+    detail: "Toutes tes modifications sont enregistrées.",
     tone: "ok",
     needsAttention: false,
   };
