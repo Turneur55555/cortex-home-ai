@@ -17,6 +17,7 @@ const holder = vi.hoisted(() => ({
   streak: 0,
   workouts: [] as unknown[],
   templates: [] as unknown[],
+  launch: vi.fn(async (_template: unknown) => true),
 }));
 
 vi.mock("@/hooks/useWeekPlanView", () => ({ useWeekPlanView: () => holder.view }));
@@ -27,10 +28,8 @@ vi.mock("@/hooks/use-fitness", () => ({ useWorkouts: () => ({ data: holder.worko
 vi.mock("@/hooks/useWorkoutTemplates", () => ({
   useWorkoutTemplates: () => ({ data: holder.templates }),
 }));
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, search }: { children: React.ReactNode; to: string; search: object }) => (
-    <a href={`${to}?${new URLSearchParams(search as Record<string, string>)}`}>{children}</a>
-  ),
+vi.mock("@/hooks/useLaunchTemplate", () => ({
+  useLaunchTemplate: () => ({ launch: holder.launch, isPending: false }),
 }));
 // L'éditeur a son propre fichier de test : ici, un marqueur suffit à savoir qu'il s'ouvre.
 vi.mock("@/components/fitness/plan/WeeklyPlanSheet", () => ({
@@ -50,6 +49,7 @@ let root: Root;
 
 beforeEach(() => {
   Object.assign(holder, { streak: 0, workouts: [], templates: [] });
+  holder.launch.mockClear();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -168,27 +168,60 @@ describe("WeekPlanCard", () => {
       status: "completed",
       metadata: buildCourseMetadata(COURSES.lagree),
     });
-    const link = () => container.querySelector("a");
+    const restDay = { 1: { ...day(1), kind: "rest" as const } };
+    const restWednesday = { 3: { ...day(3), kind: "rest" as const } };
+    const button = () => container.querySelector('button[aria-label^="J\'y étais"]');
 
-    it("un cours reste à prendre : un bouton vers « Choisir une épreuve »", () => {
+    it("« J'y étais » note le cours d'un toucher", () => {
       Object.assign(holder, { templates: [template], workouts: [course("2026-09-28")] });
-      show(makeWeekPlanView({ plan: { 1: { ...day(1), kind: "rest" } } }));
-      expect(container.textContent).toContain("Encore 1 cours cette semaine");
-      expect(link()?.textContent).toBe("Lagree 1 / 2");
-      expect(link()?.getAttribute("href")).toBe("/seances?demarrer=nouvelle");
+      show(makeWeekPlanView({ plan: restDay }));
+      expect(container.textContent).toContain("Lagree 1 / 2 cette semaine");
+      click(button());
+      expect(holder.launch).toHaveBeenCalledExactlyOnceWith(template);
+    });
+
+    it("deux touchers rapprochés ne notent qu'un cours", () => {
+      holder.templates = [template];
+      show(makeWeekPlanView({ plan: restDay }));
+      act(() => {
+        (button() as HTMLElement).click();
+        (button() as HTMLElement).click();
+      });
+      expect(holder.launch).toHaveBeenCalledTimes(1);
+    });
+
+    it("un cours déjà noté aujourd'hui : plus de bouton jusqu'au lendemain", () => {
+      Object.assign(holder, { templates: [template], workouts: [course(TEST_TODAY)] });
+      show(makeWeekPlanView({ plan: restDay }));
+      expect(container.textContent).toContain("Lagree 1 / 2 cette semaine");
+      expect(button()).toBeNull();
     });
 
     it("tous faits : un simple rappel, plus rien à toucher", () => {
-      holder.workouts = [course("2026-09-28"), course("2026-09-30")];
-      show(makeWeekPlanView({ plan: { 1: { ...day(1), kind: "rest" } } }));
+      Object.assign(holder, {
+        templates: [template],
+        workouts: [course("2026-09-28"), course("2026-09-29")],
+      });
+      show(makeWeekPlanView({ plan: restDay }));
       expect(container.textContent).toContain("Lagree 2 / 2");
-      expect(container.textContent).not.toContain("Encore");
-      expect(link()).toBeNull();
+      expect(button()).toBeNull();
+    });
+
+    it("journée finie : la suite reste affichée à côté du cours à noter", () => {
+      holder.templates = [template];
+      show(
+        makeWeekPlanView({
+          plan: { ...restWednesday, 5: { ...day(5), kind: "muscles", groups: ["pecs"] } },
+        }),
+      );
+      expect(container.textContent).toContain("Ensuite vendredi : Pectoraux");
+      expect(container.textContent).toContain("Lagree 0 / 2 cette semaine");
+      expect(button()).not.toBeNull();
     });
 
     it("sans modèle de cours ni cours cette semaine : la carte n'en parle pas", () => {
       holder.templates = [{ id: "m", name: "Dos", course_key: null }];
-      show(makeWeekPlanView({ plan: { 1: { ...day(1), kind: "rest" } } }));
+      show(makeWeekPlanView({ plan: restDay }));
       expect(container.textContent).not.toMatch(/cours|Lagree/);
     });
 

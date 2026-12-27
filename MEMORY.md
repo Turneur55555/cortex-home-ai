@@ -19,6 +19,13 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-27 — « J'y étais » depuis l'Accueil
+Demande de Nathan : noter le Lagree d'un toucher (il en fallait trois, et faire défiler les modèles).
+- **« Ton rythme »** : le bouton « + Lagree » qui ouvrait Séances devient « J'y étais » (`useLaunchTemplate`, avec
+  « Annuler »). Un cours par jour, deux par semaine, puis une coche.
+- **Journée finie** : « Ensuite … » reste au-dessus du compteur, à hauteur égale.
+- **Séance en cours** : le toucher est refusé (« Une séance est déjà en cours. »), rien n'est écrit.
+
 ## 2026-12-27 — Accueil : ce qui est fait se range
 Demande de Nathan : ne plus voir le gros bloc du jour une fois la séance faite, et optimiser la page.
 - **Carte du jour** (`lib/fitness/todayCard.ts`) : un seul état `idle` pour « séance faite » et « repos ». La carte

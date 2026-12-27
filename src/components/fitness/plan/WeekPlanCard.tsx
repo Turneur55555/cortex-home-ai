@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { Check, Flame, Pencil, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Flame, Pencil } from "lucide-react";
 import { WeekStrip } from "@/components/fitness/plan/WeekStrip";
 import { WeeklyPlanSheet } from "@/components/fitness/plan/WeeklyPlanSheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkouts } from "@/hooks/use-fitness";
 import { useActivityStreak } from "@/hooks/useActivityStreak";
+import { useLaunchTemplate } from "@/hooks/useLaunchTemplate";
 import { useWeekPlanView } from "@/hooks/useWeekPlanView";
 import { useWorkoutTemplates } from "@/hooks/useWorkoutTemplates";
 import { COURSES_PER_WEEK, courseWeek } from "@/lib/fitness/courseWeek";
@@ -27,6 +27,9 @@ const describeProgress = (summary: WeekSummary): string =>
  * cours (coche violette), la série de jours, et ce qui vient ensuite quand la journée est finie.
  * L'écran Séances a sa propre semaine (`components/fitness/pilot/WeekRail.tsx`).
  *
+ * « J'y étais » note le cours d'un toucher, avec « Annuler » (27/12/2026). Un cours par jour : une fois
+ * noté, le bouton s'efface jusqu'au lendemain.
+ *
  * Sans plan ni cours : rien, la Carte du jour porte déjà l'invitation à planifier. Pendant le
  * chargement, sa place est tenue : la carte joueur, dessous, ne saute plus.
  */
@@ -36,11 +39,13 @@ export function WeekPlanCard() {
   const { data: workouts } = useWorkouts();
   const { data: templates } = useWorkoutTemplates();
   const [open, setOpen] = useState(false);
+  const { launch } = useLaunchTemplate();
+  const logging = useRef(false);
 
   const courses = courseWeek(workouts ?? [], view.today);
+  const courseTemplate = (templates ?? []).find((template) => courseOfTemplate(template));
   const courseName =
-    [...courses.byDate.values()][0] ??
-    (templates ?? []).map((template) => courseOfTemplate(template)?.name).find(Boolean);
+    [...courses.byDate.values()][0] ?? (courseTemplate && courseOfTemplate(courseTemplate)?.name);
 
   if (view.isLoading) {
     return <Skeleton className="h-[151px] w-full rounded-2xl" aria-busy="true" />;
@@ -48,6 +53,19 @@ export function WeekPlanCard() {
   if (!view.hasPlan && !courseName) return null;
   const next = nextTrainingLine(view.week, view.today, view.templatesById);
   const remaining = COURSES_PER_WEEK - courses.doneCount;
+  const courseClosed = remaining <= 0 || courses.byDate.has(view.today);
+  const toLog = courseClosed ? undefined : courseTemplate;
+
+  // Deux touchers rapprochés ne notent qu'un cours.
+  const logCourse = async () => {
+    if (!toLog || logging.current) return;
+    logging.current = true;
+    try {
+      await launch(toLog);
+    } finally {
+      logging.current = false;
+    }
+  };
 
   return (
     <>
@@ -91,39 +109,41 @@ export function WeekPlanCard() {
         />
 
         {(next || courseName) && (
-          <div className="mt-2 flex items-center gap-3 px-0.5 text-[12px] leading-4 text-[#c9c9d4]">
-            <p className="min-w-0 flex-1 truncate">
-              {next ?? (remaining > 0 && `Encore ${remaining} cours cette semaine`)}
-            </p>
-            {courseName && <CourseCount name={courseName} done={courses.doneCount} />}
+          <div className="mt-2 flex min-h-9 items-center gap-3 px-0.5 text-[12px] leading-4 text-[#c9c9d4]">
+            <div className="min-w-0 flex-1">
+              {next && <p className="truncate">{next}</p>}
+              {courseName && (!next || toLog) && (
+                <p className="truncate">
+                  {courseName}{" "}
+                  <b className="tabular-nums text-foreground">
+                    {courses.doneCount} / {COURSES_PER_WEEK}
+                  </b>{" "}
+                  cette semaine
+                </p>
+              )}
+            </div>
+            {toLog && (
+              <button
+                type="button"
+                aria-label={`J'y étais : noter un cours de ${courseName}`}
+                onClick={() => void logCourse()}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-violet-500 px-4 font-semibold text-white shadow-[0_0_20px_-6px_rgba(167,139,250,0.9)] active:scale-[0.97]"
+              >
+                <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
+                J'y étais
+              </button>
+            )}
+            {courseName && courseClosed && (
+              <span className="flex shrink-0 items-center gap-1 font-semibold text-violet-300">
+                <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
+                {next && `${courseName} ${courses.doneCount} / ${COURSES_PER_WEEK}`}
+              </span>
+            )}
           </div>
         )}
       </section>
 
       {open && <WeeklyPlanSheet onClose={() => setOpen(false)} />}
     </>
-  );
-}
-
-/** « ✓ Lagree 2 / 2 » : fait, c'est un rappel ; à faire, c'est un bouton. */
-function CourseCount({ name, done }: { name: string; done: number }) {
-  const label = `${name} ${done} / ${COURSES_PER_WEEK}`;
-  if (done >= COURSES_PER_WEEK) {
-    return (
-      <span className="flex shrink-0 items-center gap-1 font-semibold text-violet-300">
-        <Check aria-hidden className="h-3 w-3" strokeWidth={3} />
-        {label}
-      </span>
-    );
-  }
-  return (
-    <Link
-      to="/seances"
-      search={{ demarrer: "nouvelle" }}
-      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-violet-500/[0.12] px-3 font-semibold text-violet-200 ring-1 ring-inset ring-violet-400/35 active:scale-[0.98]"
-    >
-      <Plus aria-hidden className="h-3.5 w-3.5" />
-      {label}
-    </Link>
   );
 }
