@@ -1,15 +1,12 @@
-import { dayTime, linePath, longDate, monthTicks, shortDate } from "@/components/corps/chartAxis";
+import { linePath, longDate, weightPlot } from "@/components/corps/chartAxis";
+import { Axes, GREY, MeasuredLine } from "@/components/corps/chartParts";
 import type { Cap } from "@/lib/fitness/goalCap";
-import { formatWeightKg, SILENCE_DAYS, splitAtGaps } from "@/lib/fitness/weightLog";
+import { formatWeightKg } from "@/lib/fitness/weightLog";
 
 const W = 326;
 const H = 126;
-const LEFT = 30;
-const RIGHT = 276;
-const TOP = 10;
-const BOTTOM = 98;
-const GREY = "#a9a9b8";
-const STEPS = [0.5, 1, 2, 4, 5, 10, 20];
+const FRAME = { left: 30, right: 276, top: 10, bottom: 98, dates: H - 6 };
+const { left: LEFT, right: RIGHT } = FRAME;
 /** Deux libellés de 14 pixels se lisent à partir de cet écart. */
 const LABEL_GAP = 17;
 /** Largeur de « 47 jours sans pesée » : en dessous, le silence se voit mais ne s'écrit pas. */
@@ -21,21 +18,9 @@ export function CapChart({ cap, today }: { cap: Cap; today: string }) {
   const points = [...(planned?.path ?? []), ...(real?.path ?? [])];
   if (points.length < 2 || startDate >= today) return null;
 
-  const values = points.map((point) => point.weightKg);
-  const margin = Math.max(0.4, (Math.max(...values) - Math.min(...values)) * 0.12);
-  const low = Math.min(...values) - margin;
-  const high = Math.max(...values) + margin;
-  const step = STEPS.find((size) => (high - low) / size <= 3.2) ?? 50;
-  const grid = [];
-  for (let value = Math.ceil(low / step) * step; value <= high; value += step) grid.push(value);
-
-  const start = dayTime(startDate);
-  const x = (ymd: string) =>
-    LEFT + ((dayTime(ymd) - start) / (dayTime(today) - start)) * (RIGHT - LEFT);
-  const y = (kg: number) => BOTTOM - ((kg - low) / (high - low)) * (BOTTOM - TOP);
-  const path = linePath(x, y);
-
-  const parts = real ? splitAtGaps(real.path, SILENCE_DAYS) : [];
+  const weights = points.map((point) => point.weightKg);
+  const plot = weightPlot(FRAME, weights, startDate, today);
+  const { x, y } = plot;
   const last = real?.path.at(-1);
   const goal = planned?.path.at(-1);
 
@@ -60,60 +45,18 @@ export function CapChart({ cap, today }: { cap: Cap; today: string }) {
         .filter(Boolean)
         .join(", ")}
     >
-      <g fontSize={11} fill={GREY}>
-        {grid.map((value) => (
-          <g key={value}>
-            <line x1={LEFT} x2={RIGHT} y1={y(value)} y2={y(value)} stroke="rgba(255,255,255,.08)" />
-            <text x={0} y={y(value) + 4}>
-              {formatWeightKg(value)}
-            </text>
-          </g>
-        ))}
-        <text x={LEFT} y={H - 6}>
-          {shortDate(startDate)}
-        </text>
-        {monthTicks(startDate, today)
-          .filter(({ date }) => x(date) > LEFT + 54 && x(date) < RIGHT - 38)
-          .map(({ date, label }) => (
-            <text key={date} x={x(date)} y={H - 6} textAnchor="middle">
-              {label}
-            </text>
-          ))}
-        <text x={RIGHT} y={H - 6} textAnchor="middle">
-          auj.
-        </text>
-        {silence && real && <SilenceLabel cap={cap} x={x} y={y} />}
-      </g>
+      <Axes plot={plot} />
+      {silence && real && <SilenceLabel cap={cap} x={x} y={y} />}
 
       {planned && goal && (
         <g fill="none" stroke={GREY} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <path d={path(planned.path)} strokeDasharray="2 5" />
+          <path d={linePath(x, y)(planned.path)} strokeDasharray="2 5" />
           <circle cx={x(goal.date)} cy={goalY} r={4} className="fill-[#121118]" />
         </g>
       )}
       {last && (
         <>
-          <g
-            fill="none"
-            className="stroke-primary-glow"
-            strokeWidth={2.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {parts.map((part, i) => (
-              <g key={part[0].date}>
-                {i > 0 && (
-                  <path
-                    d={path([parts[i - 1][parts[i - 1].length - 1], part[0]])}
-                    strokeWidth={1.6}
-                    strokeDasharray="3 5"
-                    opacity={0.7}
-                  />
-                )}
-                <path d={path(part)} />
-              </g>
-            ))}
-          </g>
+          <MeasuredLine plot={plot} points={real!.path} />
           <circle cx={LEFT} cy={y(points[0].weightKg)} r={4} className="fill-primary-glow" />
           <circle cx={lastX} cy={lastY} r={4.5} fill="#fff" />
         </>
@@ -162,6 +105,8 @@ function SilenceLabel({
       x={middle}
       y={above ? height - offset : height + offset + 8}
       textAnchor="middle"
+      fontSize={11}
+      fill={GREY}
       // Un repère de poids passe parfois derrière : le contour, couleur de la carte, l'efface.
       paintOrder="stroke"
       strokeWidth={5}

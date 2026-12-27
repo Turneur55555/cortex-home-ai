@@ -60,6 +60,13 @@ describe("weighIns", () => {
     expect(silenceDays(points, "2026-12-25")).toBe(50);
     expect(silenceDays(points, "2026-11-10")).toBeNull();
   });
+
+  it("treize jours relient deux pesées, quatorze les séparent", () => {
+    const from = { date: "2026-03-01", weightKg: 80 };
+    const parts = (date: string) => splitAtGaps([from, { date, weightKg: 81 }]).length;
+    expect(parts("2026-03-14")).toBe(1);
+    expect(parts("2026-03-15")).toBe(2);
+  });
 });
 
 describe("smoothWeighIns", () => {

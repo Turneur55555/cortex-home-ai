@@ -25,6 +25,41 @@ export function monthTicks(from: string, to: string): Array<{ date: string; labe
   return ticks.filter((_, index) => index % every === 0);
 }
 
+const STEPS = [0.5, 1, 2, 4, 5, 10, 20];
+/** Deux repères de poids plus serrés que ça se gênent. */
+const MIN_STEP_HEIGHT = 27;
+
+/** Place chaque date et chaque poids dans un cadre, avec une marge et des repères ronds. */
+export function weightPlot(
+  frame: { left: number; right: number; top: number; bottom: number; dates: number },
+  weights: readonly number[],
+  from: string,
+  today: string,
+) {
+  const lightest = Math.min(...weights);
+  const heaviest = Math.max(...weights);
+  const margin = Math.max(0.4, (heaviest - lightest) * 0.12);
+  const low = lightest - margin;
+  const high = heaviest + margin;
+  const { left, right, top, bottom } = frame;
+  const heightOf = (kg: number) => (kg / (high - low)) * (bottom - top);
+  const step = STEPS.find((size) => heightOf(size) >= MIN_STEP_HEIGHT) ?? 50;
+  const grid: number[] = [];
+  for (let value = Math.ceil(low / step) * step; value <= high; value += step) grid.push(value);
+
+  const start = dayTime(from);
+  return {
+    ...frame,
+    from,
+    today,
+    grid,
+    x: (ymd: string) => left + ((dayTime(ymd) - start) / (dayTime(today) - start)) * (right - left),
+    y: (kg: number) => bottom - heightOf(kg - low),
+  };
+}
+
+export type WeightPlot = ReturnType<typeof weightPlot>;
+
 export const linePath =
   (x: (ymd: string) => number, y: (kg: number) => number) => (points: readonly WeighIn[]) =>
     points

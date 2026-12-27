@@ -7,9 +7,7 @@ export interface WeighIn {
   weightKg: number;
 }
 
-/** Au-delà, relier deux pesées d'un trait plein inventerait une évolution. */
-const GAP_DAYS = 45;
-/** À partir de là, l'absence de pesée se montre sur la courbe. */
+/** À partir de là, relier deux pesées d'un trait plein inventerait une évolution. */
 export const SILENCE_DAYS = 14;
 /** En dessous de cet écart, « 60 kg » et « 12 % » décrivent le même corps. */
 const CONFLICT_KG = 3;
@@ -70,13 +68,13 @@ export function smoothWeighIns(points: readonly WeighIn[]): WeighIn[] {
   });
 }
 
-/** Les tronçons réellement mesurés : un long silence coupe la courbe. */
-export function splitAtGaps(points: readonly WeighIn[], gapDays = GAP_DAYS): WeighIn[][] {
+/** Les tronçons réellement mesurés : un silence coupe la courbe. */
+export function splitAtGaps(points: readonly WeighIn[]): WeighIn[][] {
   const parts: WeighIn[][] = [];
   for (const point of points) {
     const current = parts.at(-1);
     const previous = current?.at(-1);
-    if (current && previous && daysBetweenYMD(previous.date, point.date) <= gapDays) {
+    if (current && previous && daysBetweenYMD(previous.date, point.date) < SILENCE_DAYS) {
       current.push(point);
     } else parts.push([point]);
   }

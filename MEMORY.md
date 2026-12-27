@@ -40,6 +40,10 @@ n'était qu'un sommaire (9 portes, 11 réglages derrière 4 tuiles) et annonçai
 - **Un document raté n'était jamais nettoyé** : `void supabase.from(…).delete()` n'envoie rien, une requête Supabase ne
   part que si on l'attend. Le fichier reste désormais dans la liste avec « Relancer l'analyse », et une règle ESLint
   interdit cette écriture.
+- **Une seule courbe de poids** (`WeightChart`, qui partage `chartAxis` et `chartParts` avec `CapChart`) : les quatre
+  périodes de Mesures placent chaque pesée à sa date, et le pointillé marque deux semaines ou plus de silence.
+  L'ancienne espaçait les pesées également : elle collait le 5 novembre au 24 décembre, juste derrière une page qui
+  montre ces 47 jours. Recharts quitte Corps. Santé écrit ses décimales avec une virgule.
 - **Mesuré** (vrai build, processeur ralenti quatre fois, réseau à 400 ms) : aucun saut à l'ouverture ; app rouverte, les
   cartes sont là en une demi-seconde, les repas en moins d'une seconde. `useLastKnown` montre d'emblée le profil, la
   taille, le nom et la photo connus, y compris hors connexion.

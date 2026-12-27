@@ -86,7 +86,12 @@ const PILL =
   "shrink-0 rounded-full border border-white/8 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/30";
 const NO_ENTRY = { reason: "Aucune donnée saisie" };
 
-const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
+/** « 73,9 », « 2457 », « 15 035 » : virgule décimale, milliers séparés à partir de dix mille. */
+const french = (value: number) =>
+  value.toLocaleString("fr-FR", { maximumFractionDigits: 2, useGrouping: value >= 10_000 });
+/** « +50 », « −0,55 » : virgule décimale, vrai signe moins. */
+const signed = (value: number) =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${french(Math.abs(value))}`;
 
 type SheetName = "profile" | "analysis" | "goal" | "activity";
 type Open = (sheet: SheetName) => void;
@@ -584,7 +589,7 @@ function MacroSection({ facts: { macros, body } }: { facts: SanteFacts }) {
               <p className={LABEL}>Base de calcul des protéines</p>
               <p className="mt-0.5 text-xs font-semibold text-foreground">Masse maigre</p>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Masse maigre estimée utilisée : {composition.leanMassKg.toFixed(1)} kg
+                Masse maigre estimée utilisée : {formatWeightKg(composition.leanMassKg)} kg
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
                 Body Fat Cortex : {compositionSource(composition)}
@@ -705,14 +710,14 @@ function PhysicalGoalSection({ facts, open }: { facts: SanteFacts; open: Open })
         )}
         {zone && (
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Zone de maintien ≈ {zone.minKg}–{zone.maxKg} kg
+            Zone de maintien ≈ {formatWeightKg(zone.minKg)}–{formatWeightKg(zone.maxKg)} kg
           </p>
         )}
-        {bodyFatProjection.status === "ok" && (
+        {bodyFatProjection.projectedWeightAtTargetBFKg != null && (
           <p className={`mt-1 ${NOTE}`}>
             Poids théorique à {goal.targetBodyFatPercent} % BF ≈{" "}
-            {bodyFatProjection.projectedWeightAtTargetBFKg} kg (projection théorique, masse maigre
-            supposée constante)
+            {formatWeightKg(bodyFatProjection.projectedWeightAtTargetBFKg)} kg (projection
+            théorique, masse maigre supposée constante)
           </p>
         )}
 
@@ -1063,7 +1068,12 @@ function Fact({
   return value == null ? (
     <InsufficientDataTile icon={icon} label={label} {...missing} />
   ) : (
-    <StatTile icon={icon} label={label} value={String(value)} {...stat} />
+    <StatTile
+      icon={icon}
+      label={label}
+      value={typeof value === "number" ? french(value) : value}
+      {...stat}
+    />
   );
 }
 

@@ -10,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { longDate } from "@/components/corps/chartAxis";
 import { WeightChart } from "@/components/corps/WeightChart";
 import { BodyHistorySheet } from "@/components/fitness/BodyHistorySheet";
 import {
@@ -18,18 +19,7 @@ import {
 } from "@/components/fitness/BodyMeasurementSheet";
 import { EstimateBodyFatSheet } from "@/components/fitness/EstimateBodyFatSheet";
 import { EstimatePhotoBodyFatSheet } from "@/components/fitness/EstimatePhotoBodyFatSheet";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { format, parseISO } from "date-fns";
-import { fr } from "date-fns/locale";
+import { format } from "date-fns";
 import { useAddBodyMeasurement, useBodyMeasurements } from "@/hooks/use-fitness";
 import { useDocuments, wasNeverAnalyzed } from "@/hooks/use-documents";
 import { FabAdd, Field, Sheet, SubmitButton } from "@/components/shared/FormComponents";
@@ -40,7 +30,6 @@ import {
   directionForField,
   findLatestValue,
   findPreviousValue,
-  movingAverage,
   type BodyField,
 } from "@/lib/fitness/body";
 import {
@@ -62,9 +51,9 @@ import {
   type CortexBodyFatCandidate,
   type CortexBodyFatEstimate,
 } from "@/lib/fitness/cortexBodyFat";
-import { localDateYMD } from "@/lib/dates";
+import { addDaysYMD, localDateYMD } from "@/lib/dates";
 import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthGroups";
-import { formatSignedKg, weighIns } from "@/lib/fitness/weightLog";
+import { formatSignedKg, formatWeightKg, weighIns } from "@/lib/fitness/weightLog";
 
 type BodyRow = {
   chest: number | null;
@@ -78,8 +67,9 @@ type BodyRow = {
 
 type AllBodyField = keyof BodyRow | "weight" | "muscle_mass" | "body_fat";
 
-const PERIOD_DAYS = { semaine: 7, mois: 30, trimestre: 90 } as const;
-const PERIODS = ["semaine", "mois", "trimestre", "tout"] as const;
+const PERIOD_DAYS = { semaine: 7, mois: 30, trimestre: 90, tout: Infinity };
+type Period = keyof typeof PERIOD_DAYS;
+const PERIODS = Object.keys(PERIOD_DAYS) as Period[];
 
 export function CorpsTab() {
   const { data, isLoading } = useBodyMeasurements();
@@ -91,42 +81,19 @@ export function CorpsTab() {
     label: string;
     unit: string;
   } | null>(null);
-  const [period, setPeriod] = useState<(typeof PERIODS)[number]>("trimestre");
+  const [period, setPeriod] = useState<Period>("trimestre");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [estimateSheetOpen, setEstimateSheetOpen] = useState(false);
   const [estimatePhotoSheetOpen, setEstimatePhotoSheetOpen] = useState(false);
 
   const everyWeighIn = useMemo(() => weighIns(data ?? [], STRENGTH_FLOOR_DATE), [data]);
-
-  const periodRows = useMemo(() => {
-    if (!data) return [];
-    if (period === "tout") {
-      return everyWeighIn.map(({ date, weightKg }) => ({ date, weight: weightKg }));
-    }
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - PERIOD_DAYS[period]);
-    return [...data]
-      .filter((d) => d.weight != null && new Date(d.date + "T00:00:00") >= cutoff)
-      .reverse();
-  }, [data, everyWeighIn, period]);
-
-  // Série + moyenne mobile 7 jours (lissage des variations quotidiennes).
-  const chartData = useMemo(() => {
-    const series = periodRows.map((d) => ({ date: d.date, value: d.weight ?? null }));
-    return movingAverage(series, 7).map((p) => ({
-      date: format(parseISO(p.date), "d MMM", { locale: fr }),
-      weight: p.value,
-      avg: p.avg,
-    }));
-  }, [periodRows]);
-
-  const periodDelta = useMemo(() => {
-    if (periodRows.length < 2) return null;
-    const first = periodRows[0].weight;
-    const last = periodRows[periodRows.length - 1].weight;
-    if (first == null || last == null) return null;
-    return Math.round((last - first) * 10) / 10;
-  }, [periodRows]);
+  const days = PERIOD_DAYS[period];
+  const shown =
+    days === Infinity
+      ? everyWeighIn
+      : everyWeighIn.filter(({ date }) => date >= addDaysYMD(todayIso, -days));
+  const periodDelta =
+    shown.length > 1 ? shown[shown.length - 1].weightKg - shown[0].weightKg : null;
 
   const plateau = useMemo(() => detectPlateau(data ?? [], todayIso), [data, todayIso]);
 
@@ -243,22 +210,27 @@ export function CorpsTab() {
 
       <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
         <div className="mb-3">
-          <div className="mb-2.5 flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-primary" />
-            <h3 className="text-sm font-semibold">Évolution du poids</h3>
+          <div className="mb-2.5">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <TrendingUp aria-hidden className="h-4 w-4 text-primary" />
+              Évolution du poids
+            </h3>
             {periodDelta != null && (
-              <span
-                className={
-                  "text-[11px] font-semibold " +
-                  (periodDelta < 0
-                    ? "text-success"
-                    : periodDelta > 0
-                      ? "text-amber-400"
-                      : "text-muted-foreground")
-                }
-              >
-                {formatSignedKg(periodDelta)} kg
-              </span>
+              <p className="mt-1 text-xs text-muted-foreground">
+                <span
+                  className={
+                    "font-semibold " +
+                    (periodDelta < 0
+                      ? "text-success"
+                      : periodDelta > 0
+                        ? "text-amber-400"
+                        : "text-muted-foreground")
+                  }
+                >
+                  {formatSignedKg(periodDelta)} kg
+                </span>{" "}
+                depuis le {longDate(shown[0].date)}
+              </p>
             )}
           </div>
           <div className="flex rounded-lg border border-border bg-card/50 p-0.5">
@@ -283,72 +255,14 @@ export function CorpsTab() {
           <div className="flex h-40 items-center justify-center">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
-        ) : chartData.length === 0 ? (
-          <p className="py-10 text-center text-xs text-muted-foreground">
-            Pas encore de mesures. Ajoute la première ↓
-          </p>
-        ) : period === "tout" ? (
-          <WeightChart points={everyWeighIn} today={todayIso} />
+        ) : shown.length > 1 ? (
+          <WeightChart points={shown} today={todayIso} />
         ) : (
-          <>
-            <ResponsiveContainer width="100%" height={180}>
-              <AreaChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="weightGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.5} />
-                    <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  stroke="var(--color-border)"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                  domain={["dataMin - 2", "dataMax + 2"]}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--color-popover)",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: 12,
-                    fontSize: 12,
-                  }}
-                  labelStyle={{ color: "var(--color-muted-foreground)" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="weight"
-                  name="Poids"
-                  stroke="var(--color-primary)"
-                  strokeWidth={2}
-                  fill="url(#weightGrad)"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="avg"
-                  name="Moy. 7j"
-                  stroke="var(--color-amber-400, #fbbf24)"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 3"
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-            <p className="mt-1 px-1 text-[10px] text-muted-foreground">
-              Ligne pleine : poids brut · pointillé : moyenne mobile 7j
-            </p>
-          </>
+          <p className="py-10 text-center text-xs text-muted-foreground">
+            {everyWeighIn.length === 0
+              ? "Pas encore de pesée. Ajoute la première ↓"
+              : "Il faut deux pesées sur cette période pour tracer une courbe."}
+          </p>
         )}
       </div>
 
@@ -700,7 +614,7 @@ function QuickMeasurementSheet({
             />
             {latestWeight != null && (
               <p className="-mt-2 text-[11px] text-muted-foreground">
-                Prérempli avec ta dernière pesée ({latestWeight} kg) — modifiable.
+                Prérempli avec ta dernière pesée ({formatWeightKg(latestWeight)} kg) — modifiable.
               </p>
             )}
           </>
@@ -762,7 +676,9 @@ function BodyCompositionCard({
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
         Dernière mesure externe
       </p>
-      <p className="mt-0.5 text-sm font-semibold">{externalMeasurement.bodyFatPercent} %</p>
+      <p className="mt-0.5 text-sm font-semibold">
+        {formatWeightKg(externalMeasurement.bodyFatPercent)} %
+      </p>
       <p className="mt-0.5 text-[11px] text-muted-foreground">
         {BODY_FAT_METHOD_LABELS[externalMeasurement.method]} ·{" "}
         {BODY_FAT_PROVENANCE_LABELS[externalMeasurement.provenance]} — historique/comparaison
@@ -806,7 +722,7 @@ function BodyCompositionCard({
     estimate.confidence != null ? CONFIDENCE_LABELS[estimate.confidence] : null;
   const fatMassKg = computeFatMass(currentWeightKg, estimate.referencePercent);
   const leanMassKg = computeLeanMass(currentWeightKg, estimate.referencePercent);
-  const isRange = estimate.minPercent !== estimate.maxPercent;
+  const { minPercent, maxPercent } = estimate;
 
   return (
     <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card">
@@ -823,22 +739,24 @@ function BodyCompositionCard({
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Poids actuel
             </p>
-            <p className="text-sm font-bold">{currentWeightKg} kg</p>
+            <p className="text-sm font-bold">{formatWeightKg(currentWeightKg)} kg</p>
           </div>
         )}
         <div>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
             Body Fat estimé
           </p>
-          <p className="text-sm font-bold text-primary">{estimate.referencePercent} %</p>
+          <p className="text-sm font-bold text-primary">
+            {formatWeightKg(estimate.referencePercent)} %
+          </p>
         </div>
-        {isRange && (
+        {minPercent != null && maxPercent != null && minPercent !== maxPercent && (
           <div>
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Fourchette estimée
             </p>
             <p className="text-sm font-bold">
-              {estimate.minPercent}–{estimate.maxPercent} %
+              {formatWeightKg(minPercent)}–{formatWeightKg(maxPercent)} %
             </p>
           </div>
         )}
@@ -847,7 +765,7 @@ function BodyCompositionCard({
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Masse grasse estimée
             </p>
-            <p className="text-sm font-bold">{fatMassKg} kg</p>
+            <p className="text-sm font-bold">{formatWeightKg(fatMassKg)} kg</p>
           </div>
         )}
         {leanMassKg != null && (
@@ -855,7 +773,7 @@ function BodyCompositionCard({
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Masse maigre estimée
             </p>
-            <p className="text-sm font-bold">{leanMassKg} kg</p>
+            <p className="text-sm font-bold">{formatWeightKg(leanMassKg)} kg</p>
           </div>
         )}
       </div>
