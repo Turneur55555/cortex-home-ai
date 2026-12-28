@@ -87,6 +87,28 @@ describe("recognizeFood — la famille et le nom court d'un aliment du journal",
     expect(recognizeFood("Eggplant").family).toBe("aubergine");
   });
 
+  it("les algues ont leur dessin, pas celui des herbes ni de la salade", () => {
+    expect(shown("Wakame séché")).toBe("algue · Wakame séché");
+    expect(recognizeFood("Salade d'algues").family).toBe("algue");
+    expect(recognizeFood("Laitue de mer").family).toBe("algue");
+    expect(recognizeFood("Laitue").family).toBe("salade");
+    expect(recognizeFood("Persil").family).toBe("herbes");
+  });
+
+  it("le foie gras a son dessin, pas celui du steak", () => {
+    expect(shown("Foie gras de canard")).toBe("foie-gras · Foie gras");
+    expect(recognizeFood("Foie de veau").family).toBe("viande");
+  });
+
+  it("la mayonnaise a son dessin, pas le flacon de ketchup", () => {
+    expect(shown("Mayonnaise allégée")).toBe("mayonnaise · Mayonnaise allégée");
+    expect(recognizeFood("Sauce mayonnaise").family).toBe("mayonnaise");
+    expect(recognizeFood("Aïoli").family).toBe("mayonnaise");
+    expect(recognizeFood("Sauce tomate").family).toBe("sauce");
+    expect(recognizeFood("Mayonnaise au piment").family).toBe("piment");
+    expect(recognizeFood("Oeufs mayonnaise").family).toBe("oeuf");
+  });
+
   it("un nom court s'écrit sans majuscule, sauf une marque", () => {
     expect(recognizeFood("Blanc de poulet cru").label).toBe("poulet");
     expect(recognizeFood("Beverages, MONSTER energy drink, low carb").label).toBe("Monster");

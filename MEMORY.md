@@ -19,6 +19,11 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-28 — Algues, foie gras et mayonnaise ont leur dessin
+Demande de Nathan. Trois familles de plus (`algue`, `foie-gras`, `mayonnaise`), qui empruntaient le dessin des herbes,
+de la viande et de la sauce (un flacon rouge pour une mayonnaise). La règle des algues passe avant celle de la salade :
+« laitue de mer » y tombait.
+
 ## 2026-12-27 — Profil et Corps ne font plus qu'une page : « Ton cap »
 Demande de Nathan : analyser Profil, puis le finir comme les trois premiers écrans. Choix sur trois maquettes. L'écran
 n'était qu'un sommaire (9 portes, 11 réglages derrière 4 tuiles) et annonçait un « plateau » qui n'existait pas.

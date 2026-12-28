@@ -10,6 +10,7 @@ import { plainFoodName } from "./habits";
 
 export const FOOD_FAMILIES = [
   "autre",
+  "algue",
   "ananas",
   "aubergine",
   "avocat",
@@ -44,6 +45,7 @@ export const FOOD_FAMILIES = [
   "edamame",
   "epice",
   "farine",
+  "foie-gras",
   "fraise",
   "framboises",
   "fromage",
@@ -59,6 +61,7 @@ export const FOOD_FAMILIES = [
   "legumineuse",
   "mais",
   "mangue",
+  "mayonnaise",
   "melon",
   "oeuf",
   "oignon",
@@ -113,10 +116,11 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
     null,
     /^huiles?\b|^(extra |virgin )*(olive|sunflower|vegetable|coconut|canola|sesame|avocado) oil/,
   ],
+  ["mayonnaise", null, /^(sauce )?(mayonnaise|mayo|aioli)\b(?!.*\b(harissa|sriracha|piment))/],
   [
     "sauce",
     null,
-    /^(sauces?|saus|ketchup|mayonnaise|moutarde|mustard|vinaigrette|vinaigre|vinegar|aioli|pesto|tamari|wasabi|gravy|tzatziki|tapenade|coulis de tomate|concentre de tomate)\b(?!.*\b(harissa|sriracha|piment))/,
+    /^(sauces?|saus|ketchup|moutarde|mustard|vinaigrette|vinaigre|vinegar|pesto|tamari|wasabi|gravy|tzatziki|tapenade|coulis de tomate|concentre de tomate)\b(?!.*\b(harissa|sriracha|piment))/,
   ],
   ["sauce", null, /^(soy|soya|tomato|hot|bbq|barbecue|pasta) sauce/],
   [
@@ -242,7 +246,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   ["viande", "kebab", /\bkebab/],
   ["viande", "steak", /\bsteak/],
   ["viande", "bœuf", /\bboeuf|\bbeef\b/],
-  ["viande", "foie gras", /\bfoie gras/],
+  ["foie-gras", "foie gras", /\bfoie gras/],
   ["viande", "jambon", /\bjambon|\bham\b/],
   ["viande", "viande", /\bviande|\bveau\b|\bagneau|\bporc\b|\bcanard/],
   [
@@ -403,6 +407,12 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
     null,
     /^(betteraves?|navets?|radis|rutabagas?|panais)\b|\b(beets?|radish(es)?|turnips?)\b/,
   ],
+  // Avant la salade : une « salade d'algues » et la « laitue de mer » sont des algues
+  [
+    "algue",
+    null,
+    /^((salade|tartare) (d.|de ))?(algues?|wakame|nori|kombu|dulse)\b|^laitue de mer\b/,
+  ],
   ["salade", "salade", /\bsalade(?! de fruits)|\blaitue|\blettuce/],
   ["salade", "roquette", /\broquette/],
   ["salade", "épinards", /\bepinard|\bspinach/],
@@ -416,7 +426,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   [
     "herbes",
     null,
-    /^(origan|basilic|persil|coriandre|menthe|thym|romarin|aneth|ciboulette|ciboule|estragon|laurier|sauge|cerfeuil|herbes|marjolaine|algues?|nori|wakame|kombu|spiruline|dulse|laitue de mer|feuilles? de vigne|basil|parsley)\b/,
+    /^(origan|basilic|persil|coriandre|menthe|thym|romarin|aneth|ciboulette|ciboule|estragon|laurier|sauge|cerfeuil|herbes|marjolaine|spiruline|feuilles? de vigne|basil|parsley)\b/,
   ],
   [
     "epice",
