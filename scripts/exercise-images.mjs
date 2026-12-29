@@ -1,5 +1,5 @@
 // Copie les animations de la bibliothèque d'exercices dans NOTRE stockage, avec une vignette fixe
-// pour chaque liste : l'app ne dépend pas du dépôt d'un tiers, et une image vue reste hors connexion.
+// pour chaque liste et sa version or pour les cartes : l'app ne dépend pas du dépôt d'un tiers, et une image vue reste hors connexion.
 //
 // Lancé par .github/workflows/exercise-images.yml quand ce fichier change ; rejouable sans risque
 // (mêmes fichiers, remplacés). `--out <dossier>` écrit les images ici au lieu de les envoyer.
@@ -88,6 +88,37 @@ async function thumbnailOf(sharp, animation) {
     .toBuffer();
 }
 
+/**
+ * La même vignette pour un écran noir : le trait devient clair, le muscle qui travaille devient or, le
+ * papier devient transparent. Fait ici plutôt qu'avec un filtre à l'écran : 80 cartes défilent sans effort.
+ */
+export function goldPixel(r, g, b) {
+  const clamp = (v) => Math.min(255, Math.max(0, v));
+  const light = [
+    clamp(255 + 0.42 * r - 0.92 * g - 0.5 * b),
+    clamp(255 + 0.2 * r - g - 0.2 * b),
+    clamp(255 - 0.8 * r - 0.2 * b),
+  ];
+  // La lumière devient l'opacité : posée sur du noir, l'image est la même, et le papier disparaît.
+  const alpha = Math.max(...light);
+  if (alpha < 8) return [0, 0, 0, 0];
+  return [...light.map((v) => Math.round((v * 255) / alpha)), Math.round(alpha)];
+}
+
+async function goldOf(sharp, thumbnail) {
+  const { data, info } = await sharp(thumbnail)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const out = Buffer.alloc(info.width * info.height * 4);
+  for (let i = 0; i < info.width * info.height; i += 1) {
+    out.set(goldPixel(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]), i * 4);
+  }
+  return sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } })
+    .webp({ quality: 82, alphaQuality: 85 })
+    .toBuffer();
+}
+
 async function twice(action) {
   try {
     return await action();
@@ -104,7 +135,7 @@ async function main() {
 
   let send;
   if (out) {
-    for (const folder of ["animations", "thumbnails"]) {
+    for (const folder of ["animations", "thumbnails", "gold"]) {
       await mkdir(resolve(out, folder), { recursive: true });
     }
     send = (path, body) => writeFile(resolve(out, path), body);
@@ -143,6 +174,8 @@ async function main() {
         const thumbnail = await thumbnailOf(sharp, animation);
         await twice(() => send(`animations/${name}.webp`, animation));
         await twice(() => send(`thumbnails/${name}.webp`, thumbnail));
+        const gold = await goldOf(sharp, thumbnail);
+        await twice(() => send(`gold/${name}.webp`, gold));
         done += 1;
         if (done % 100 === 0) console.log(`${done} / ${names.length}`);
       } catch (error) {

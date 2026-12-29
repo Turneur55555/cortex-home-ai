@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { farthestPage, imageNames, squareAround } from "./exercise-images.mjs";
+import { farthestPage, goldPixel, imageNames, squareAround } from "./exercise-images.mjs";
 
 describe("copie des images d'exercices", () => {
   it("prend chaque animation de la bibliothèque une fois, muscles ou pas", async () => {
@@ -22,5 +22,14 @@ describe("copie des images d'exercices", () => {
     const { left, top, side } = squareAround({ left: 0, top: 100, right: 500, bottom: 300 });
     expect(side).toBe(540);
     expect([left, top]).toEqual([-20, -70]);
+  });
+
+  it("la carte : papier transparent, trait clair, muscle or", () => {
+    expect(goldPixel(255, 255, 255)).toEqual([0, 0, 0, 0]);
+    expect(goldPixel(0, 0, 0)).toEqual([255, 255, 255, 255]);
+    const [r, g, b, a] = goldPixel(240, 80, 60);
+    expect(a).toBeGreaterThan(230);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b * 2);
   });
 });

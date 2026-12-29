@@ -86,7 +86,7 @@ export function buildSwOptions({ publicDir, swDest, shellUrls, now = Date.now() 
         handler: "CacheFirst",
         options: {
           cacheName: "exercise-images",
-          expiration: { maxEntries: 300, maxAgeSeconds: 180 * 24 * 60 * 60 },
+          expiration: { maxEntries: 700, maxAgeSeconds: 180 * 24 * 60 * 60 },
           cacheableResponse: { statuses: [200] },
         },
       },
