@@ -74,27 +74,3 @@ function mergeResults(local: FoodSuggestion[], off: FoodSuggestion[]): FoodSugge
   const unique = off.filter((f) => !localNames.has(f.name.toLowerCase()));
   return [...local, ...unique].slice(0, 12);
 }
-
-// ─── Recent foods ─────────────────────────────────────────────────────────────
-
-const RECENT_KEY = "food_recent_v1";
-const MAX_RECENT = 8;
-
-export function getRecentFoods(): FoodSuggestion[] {
-  try {
-    const raw = localStorage.getItem(RECENT_KEY);
-    return raw ? (JSON.parse(raw) as FoodSuggestion[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function pushRecentFood(food: FoodSuggestion) {
-  try {
-    const list = getRecentFoods().filter((f) => f.id !== food.id);
-    list.unshift(food);
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
-  } catch {
-    // ignore
-  }
-}

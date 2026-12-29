@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { ArrowLeft, Camera, ChevronDown, Mic, Plus, ScanBarcode, Search } from "lucide-react";
 import { EditFoodSheet } from "@/components/fitness/EditFoodSheet";
-import { MealEditor } from "@/components/fitness/MealEditor";
 import { MealSelect } from "@/components/fitness/MealSelect";
 import { HeaderButton } from "@/components/fitness/cards/CardScreen";
 import { Portal } from "@/components/Portal";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -12,7 +12,7 @@ import {
   useDeleteFavorite,
   useNutritionFavorites,
 } from "@/hooks/use-nutrition-favorites";
-import { useSavedMeals, type SavedMeal } from "@/hooks/use-saved-meals";
+import { useSavedMeals } from "@/hooks/use-saved-meals";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCustomFoods } from "@/hooks/useCustomFoods";
 import { useNutritionHabitsHistory } from "@/hooks/useNutritionHabits";
@@ -27,7 +27,7 @@ import {
   type ShelfId,
 } from "@/lib/nutrition/fridge";
 import { foodKey } from "@/lib/nutrition/habits";
-import { detectMealFromHour, MEAL_LABELS, type MealSlug } from "@/lib/nutrition/meals";
+import { detectMealFromHour, isMealSlug, MEAL_LABELS, type MealSlug } from "@/lib/nutrition/meals";
 import { saveLastWeight } from "@/lib/nutrition/weight";
 import { cn } from "@/lib/utils";
 import { BoxSheet } from "./BoxSheet";
@@ -36,6 +36,7 @@ import { FoodSearch } from "./FoodSearch";
 import { BoxCell, FoodCell, ShelfRow } from "./FridgeShelves";
 import { FridgeTray } from "./FridgeTray";
 import { QuantitySheet } from "./QuantitySheet";
+import { SaveDishSheet } from "./SaveDishSheet";
 import { trayKey, useTray } from "./tray";
 
 const SHELF_NAMES: Record<ShelfId, string> = {
@@ -54,11 +55,26 @@ const OTHER_WAYS = [
   { way: "voice", label: "Dicter", icon: Mic },
 ] as const;
 
+/** Un repas enregistré en train de se composer. */
+interface Composition {
+  /** `null` : un nouveau repas. */
+  savedId: string | null;
+  name: string | null;
+  meal: MealSlug;
+  /** Ce qu'il contenait au départ : rien n'a changé, rien à confirmer. */
+  start: readonly FridgeFood[];
+  /** Le plateau d'avant, remis en place à la fin. */
+  aside: readonly FridgeFood[];
+}
+
 /**
  * « LE FRIGO » (choix de Nathan sur trois maquettes, 29/12/2026) : ajouter un aliment sans chercher. Ses
  * plats en boîtes en haut, ses aliments rangés dessous, chacun à sa quantité habituelle. Un toucher les
  * sort, « Noter » écrit le tout. Garder le doigt dessus change la quantité ou ouvre la boîte.
  * Remplace la bibliothèque et ses quatre onglets.
+ *
+ * Composer ou modifier un repas enregistré se fait dans ce même frigo : on se sert, puis on lui donne
+ * un nom. Rien ne va alors au journal.
  */
 export function FridgeScreen({
   initialMeal,
@@ -86,10 +102,13 @@ export function FridgeScreen({
   const [opened, setOpened] = useState<FridgeBox | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState<FridgeFood | null>(null);
-  const [editor, setEditor] = useState<SavedMeal | "new" | null>(null);
+  const [composing, setComposing] = useState<Composition | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const tray = useTray();
   // Le nom entier ne tient pas à côté des quatre boutons.
-  const title = meal === "petit-dej" ? "Petit-déj" : MEAL_LABELS[meal];
+  const mealTitle = meal === "petit-dej" ? "Petit-déj" : MEAL_LABELS[meal];
+  const title = composing ? (composing.name ?? "Nouveau repas") : mealTitle;
 
   const { data: history, isLoading } = useNutritionHabitsHistory();
   const { data: savedMeals } = useSavedMeals();
@@ -125,16 +144,46 @@ export function FridgeScreen({
       favoriteFoods.length ===
     0;
 
-  const layered = !!(sizing || opened || creating != null || correcting || editor);
+  const layered = !!(sizing || opened || creating != null || correcting || naming || leaving);
+  const compose = (savedId: string | null) => {
+    const dish = savedMeals?.find((saved) => saved.id === savedId);
+    const box = [...fridge.boxes, ...fridge.otherBoxes].find((b) => b.savedId === savedId);
+    // Un nouveau repas part de ce qui est déjà sorti.
+    const start = savedId ? (box?.foods ?? []) : tray.foods;
+    setComposing({
+      savedId,
+      name: dish?.name ?? null,
+      meal: isMealSlug(dish?.meal ?? "") ? (dish?.meal as MealSlug) : meal,
+      start,
+      aside: tray.foods,
+    });
+    tray.swap(start);
+    setOpened(null);
+  };
+  const stopComposing = () => {
+    if (composing) tray.swap(composing.aside);
+    setComposing(null);
+    setNaming(false);
+    setLeaving(false);
+  };
+  const back = () => {
+    if (!composing) return onClose();
+    const same = (a: readonly FridgeFood[], b: readonly FridgeFood[]) =>
+      a.length === b.length &&
+      a.every((food) => b.some((f) => trayKey(f) === trayKey(food) && f.grams === food.grams));
+    if (same(tray.foods, composing.start)) stopComposing();
+    else setLeaving(true);
+  };
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || layered) return;
       if (query != null) setQuery(null);
-      else onClose();
+      else back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, query, layered]);
+  });
 
   const toggleFood = (food: FridgeFood) => {
     const out = tray.matching(food);
@@ -173,9 +222,9 @@ export function FridgeScreen({
       box={box}
       base={base}
       on={tray.holds(box)}
-      lit={box.id === fridge.bestBoxId && tray.foods.length === 0}
+      lit={!composing && box.id === fridge.bestBoxId && tray.foods.length === 0}
       onTap={() => tray.toggleBox(box)}
-      onHold={() => setOpened(box)}
+      onHold={() => (composing ? tray.toggleBox(box) : setOpened(box))}
     />
   );
 
@@ -190,7 +239,7 @@ export function FridgeScreen({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Ajouter un aliment"
+          aria-label={composing ? "Composer un repas" : "Ajouter un aliment"}
           className="fixed inset-0 z-40 bg-background animate-in fade-in duration-200"
           // Un clic traverse les portails React : il ne doit jamais agir sur l'écran du dessous.
           onClick={(event) => event.stopPropagation()}
@@ -209,7 +258,7 @@ export function FridgeScreen({
             }
           >
             <header className="flex shrink-0 items-center gap-2.5 px-5 pb-2.5">
-              <HeaderButton label="Retour" onClick={onClose}>
+              <HeaderButton label="Retour" onClick={back}>
                 <ArrowLeft aria-hidden className="h-5 w-5" />
               </HeaderButton>
               <div className="relative flex h-11 min-w-0 flex-1 items-center gap-1 rounded-xl focus-within:ring-2 focus-within:ring-primary-bright">
@@ -221,14 +270,21 @@ export function FridgeScreen({
                 >
                   {title}
                 </h1>
-                <ChevronDown aria-hidden className="h-[18px] w-[18px] shrink-0 text-[#c3c3cf]" />
-                <MealSelect
-                  value={meal}
-                  onChange={setMeal}
-                  label={null}
-                  ariaLabel="Repas"
-                  className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
-                />
+                {!composing && (
+                  <>
+                    <ChevronDown
+                      aria-hidden
+                      className="h-[18px] w-[18px] shrink-0 text-[#c3c3cf]"
+                    />
+                    <MealSelect
+                      value={meal}
+                      onChange={setMeal}
+                      label={null}
+                      ariaLabel="Repas"
+                      className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
+                    />
+                  </>
+                )}
               </div>
               <div className="flex shrink-0 rounded-2xl bg-white/[0.11] px-0.5">
                 <button
@@ -239,7 +295,8 @@ export function FridgeScreen({
                 >
                   <Search aria-hidden className="h-5 w-5" />
                 </button>
-                {OTHER_WAYS.map(({ way, label, icon: Icon }) => (
+                {/* Photo, code-barres et dictée écrivent au journal : pas pendant qu'on compose. */}
+                {(composing ? [] : OTHER_WAYS).map(({ way, label, icon: Icon }) => (
                   <button
                     key={way}
                     type="button"
@@ -292,16 +349,20 @@ export function FridgeScreen({
                       <p className={SOFT_TEXT}>
                         {empty
                           ? "Ton frigo est vide. Cherche un premier aliment : il y restera."
-                          : "Garde le doigt sur un aliment pour changer sa quantité, sur une boîte pour l'ouvrir."}
+                          : composing
+                            ? "Sors ce que tu mets dans la boîte. Rien ne va dans ton journal."
+                            : "Garde le doigt sur un aliment pour changer sa quantité, sur une boîte pour l'ouvrir."}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => (empty ? setQuery("") : setEditor("new"))}
-                        className={`${SOFT_BUTTON} mt-3 gap-1.5`}
-                      >
-                        <Plus aria-hidden className="h-4 w-4" />
-                        {empty ? "Chercher un aliment" : "Composer un repas"}
-                      </button>
+                      {(empty || !composing) && (
+                        <button
+                          type="button"
+                          onClick={() => (empty ? setQuery("") : compose(null))}
+                          className={`${SOFT_BUTTON} mt-3 gap-1.5`}
+                        >
+                          <Plus aria-hidden className="h-4 w-4" />
+                          {empty ? "Chercher un aliment" : "Composer un repas"}
+                        </button>
+                      )}
                     </div>
                   </>
                 )}
@@ -321,11 +382,13 @@ export function FridgeScreen({
             )}
             <FridgeTray
               foods={tray.foods}
-              left={left}
-              mealName={MEAL_LABELS[meal]}
+              // Une recette ne se compare pas à ce qu'il reste ce soir.
+              left={composing ? { calories: null, proteins: null } : left}
+              action={composing ? "Enregistrer" : "Noter"}
+              actionLabel={composing ? "Enregistrer le repas" : `Noter : ${MEAL_LABELS[meal]}`}
               pending={pending}
               onEdit={setSizing}
-              onNote={note}
+              onNote={composing ? () => setNaming(true) : note}
             />
           </div>
         </div>
@@ -367,10 +430,7 @@ export function FridgeScreen({
             tray.toggleBox(opened);
             setOpened(null);
           }}
-          onEdit={(savedId) => {
-            setOpened(null);
-            setEditor(savedMeals?.find((dish) => dish.id === savedId) ?? null);
-          }}
+          onEdit={() => compose(opened.savedId)}
         />
       )}
       {creating != null && (
@@ -397,11 +457,28 @@ export function FridgeScreen({
           onSaved={({ name, ...base }) => tray.replace(correcting, { ...correcting, name, base })}
         />
       )}
-      {editor && (
-        <MealEditor
-          mode={editor === "new" ? "create" : "edit"}
-          meal={editor === "new" ? null : editor}
-          onClose={() => setEditor(null)}
+      {composing && naming && (
+        <SaveDishSheet
+          savedId={composing.savedId}
+          initialName={composing.name}
+          initialMeal={composing.meal}
+          foods={tray.foods}
+          onClose={() => setNaming(false)}
+          onSaved={stopComposing}
+        />
+      )}
+      {leaving && (
+        <ConfirmDialog
+          title="Abandonner ce repas ?"
+          message={
+            composing?.savedId
+              ? "Tes changements ne seront pas gardés. Le repas reste comme avant."
+              : "Ce que tu as mis dans la boîte ne sera pas gardé."
+          }
+          confirmLabel="Abandonner"
+          cancelLabel="Continuer"
+          onCancel={() => setLeaving(false)}
+          onConfirm={stopComposing}
         />
       )}
     </>

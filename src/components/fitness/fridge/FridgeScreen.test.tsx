@@ -7,16 +7,21 @@ import { addDaysYMD, localDateYMD } from "@/lib/dates";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const holder = vi.hoisted(() => ({ history: [] as unknown[] }));
+const holder = vi.hoisted(() => ({
+  history: [] as unknown[],
+  saved: [] as unknown[],
+  create: vi.fn(),
+  update: vi.fn(),
+}));
 const idle = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false }));
 vi.mock("@/hooks/useNutritionHabits", () => ({
   useNutritionHabitsHistory: () => ({ data: holder.history, isLoading: false }),
   useTypicalGrams: () => new Map(),
 }));
 vi.mock("@/hooks/use-saved-meals", () => ({
-  useSavedMeals: () => ({ data: [] }),
-  useCreateSavedMeal: idle,
-  useUpdateSavedMeal: idle,
+  useSavedMeals: () => ({ data: holder.saved }),
+  useCreateSavedMeal: () => ({ mutate: holder.create, isPending: false }),
+  useUpdateSavedMeal: () => ({ mutate: holder.update, isPending: false }),
   useDuplicateSavedMeal: idle,
   useDeleteSavedMeal: idle,
 }));
@@ -26,7 +31,6 @@ vi.mock("@/hooks/use-nutrition-favorites", () => ({
   useAddFavorite: idle,
   useDeleteFavorite: idle,
 }));
-vi.mock("@/components/fitness/MealEditor", () => ({ MealEditor: () => null }));
 vi.mock("@/components/fitness/EditFoodSheet", () => ({ EditFoodSheet: () => null }));
 vi.mock("./CreateFoodSheet", () => ({ CreateFoodSheet: () => null }));
 vi.mock("./FoodSearch", () => ({ FoodSearch: () => null }));
@@ -61,6 +65,17 @@ let root: Root;
 let host: HTMLElement;
 const onNote = vi.fn();
 beforeEach(() => {
+  holder.saved = [
+    {
+      id: "glace",
+      name: "Ma glace",
+      meal: "gouter",
+      saved_meal_items: [
+        { ...row(1, "Skyr", 100, 10), food_id: "catalogue-1" },
+        { ...row(1, "Skyr", 50, 10), food_id: "catalogue-1" },
+      ],
+    },
+  ];
   holder.history = [
     ...plate(1, "Carottes"),
     ...plate(2, "Carottes"),
@@ -151,5 +166,63 @@ describe("FridgeScreen", () => {
     });
     expect(document.querySelector('[aria-label="Poids en grammes"]')).not.toBeNull();
     expect(button("Riz, 60 g").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  const menu = (start: string) =>
+    act(() => {
+      button(start).dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      );
+    });
+  const submit = () =>
+    act(() => {
+      document
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+  it("composer part de ce qui est sorti, enregistre le repas et n'écrit rien au journal", () => {
+    tap("Poulet, 200 g");
+    tap("Composer un repas");
+    tap("Riz, 60 g");
+    tap("Enregistrer le repas");
+    submit();
+    const [dish, { onSuccess }] = holder.create.mock.calls[0];
+    expect(dish).toMatchObject({ name: "Poulet, riz", meal: "diner" });
+    expect(dish.items.map((i: { name: string }) => i.name)).toEqual(["Poulet", "Riz"]);
+    act(() => onSuccess());
+    // Le plateau d'avant revient, prêt à noter.
+    expect(noted()).toEqual(["diner", ["Poulet"]]);
+    expect(onNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("modifier reprend le repas, son nom et son moment, sans perdre ses quantités", () => {
+    menu("Ma glace");
+    tap("Modifier");
+    tap("Carottes, 100 g");
+    tap("Enregistrer le repas");
+    submit();
+    const [dish] = holder.update.mock.calls[0];
+    expect(dish).toMatchObject({ id: "glace", name: "Ma glace", meal: "gouter" });
+    expect(
+      dish.items.map((i: Record<string, unknown>) => [i.name, i.consumed_quantity, i.food_id]),
+    ).toEqual([
+      ["Skyr", 150, "catalogue-1"],
+      ["Carottes", 100, null],
+    ]);
+  });
+
+  it("revenir en arrière demande confirmation seulement si le repas a changé", () => {
+    tap("Composer un repas");
+    tap("Retour");
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(button("Photo")).toBeTruthy();
+    tap("Composer un repas");
+    tap("Riz, 60 g");
+    tap("Retour");
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    tap("Abandonner");
+    expect(button("Riz, 60 g").getAttribute("aria-pressed")).toBe("false");
+    expect(holder.create).not.toHaveBeenCalled();
   });
 });

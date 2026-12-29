@@ -10,7 +10,7 @@ import {
   useDuplicateSavedMeal,
 } from "@/hooks/use-saved-meals";
 import { capitalizeFood } from "@/lib/nutrition/foodFamilies";
-import { foodMacros, fridgeEntry, type FridgeBox } from "@/lib/nutrition/fridge";
+import { dishName, foodMacros, fridgeEntry, type FridgeBox } from "@/lib/nutrition/fridge";
 import { isProteinRich } from "@/lib/nutrition/mealFoods";
 import type { MealSlug } from "@/lib/nutrition/meals";
 import { kcal, weight } from "./FridgeShelves";
@@ -29,7 +29,7 @@ export function BoxSheet({
   inTray: boolean;
   onClose: () => void;
   onTake: () => void;
-  onEdit: (savedId: string) => void;
+  onEdit: () => void;
 }) {
   const save = useCreateSavedMeal();
   const duplicate = useDuplicateSavedMeal();
@@ -77,7 +77,7 @@ export function BoxSheet({
         <div className="mt-2.5 flex flex-wrap gap-2">
           {savedId ? (
             <>
-              <button type="button" onClick={() => onEdit(savedId)} className={action}>
+              <button type="button" onClick={onEdit} className={action}>
                 <Pencil aria-hidden className="h-4 w-4" />
                 Modifier
               </button>
@@ -106,9 +106,7 @@ export function BoxSheet({
               onClick={() =>
                 save.mutate(
                   {
-                    name: capitalizeFood(
-                      [...new Set(box.foods.map((food) => food.label))].join(", "),
-                    ),
+                    name: dishName(box.foods),
                     meal,
                     items: box.foods.map(fridgeEntry),
                   },

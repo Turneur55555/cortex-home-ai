@@ -14,7 +14,6 @@ const SCREENS_THAT_MUST_RENDER_MEAL_SELECT = [
   "src/components/fitness/MealScanSheet.tsx", // Scanner un repas (photo)
   "src/components/fitness/RecipeDetailSheet.tsx", // Fiche recette (module Recettes) — ajout au journal
   "src/components/fitness/fridge/FridgeScreen.tsx", // Le frigo : aliments, boîtes, favoris, recherche, création
-  "src/components/fitness/MealEditor.tsx", // Éditeur de repas (création/édition unifiées)
 ];
 
 describe("Sélecteur Repas — présence sur tous les écrans de journalisation", () => {

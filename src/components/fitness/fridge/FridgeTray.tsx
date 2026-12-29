@@ -12,7 +12,8 @@ import { trayKey } from "./tray";
 export function FridgeTray({
   foods,
   left,
-  mealName,
+  action,
+  actionLabel,
   pending,
   onEdit,
   onNote,
@@ -20,7 +21,9 @@ export function FridgeTray({
   foods: readonly FridgeFood[];
   /** Ce qu'il reste à manger ce jour-là. */
   left: { calories: number | null; proteins: number | null };
-  mealName: string;
+  /** « Noter », ou « Enregistrer » un repas qu'on compose. */
+  action: string;
+  actionLabel: string;
   pending: boolean;
   onEdit: (food: FridgeFood) => void;
   onNote: () => void;
@@ -85,10 +88,11 @@ export function FridgeTray({
               type="button"
               disabled={pending}
               onClick={onNote}
+              aria-label={actionLabel}
               className={cn(MAIN_BUTTON, "h-[54px] shrink-0 gap-2 rounded-[19px] px-5 text-[15px]")}
             >
               {pending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
-              Noter<span className="sr-only"> : {mealName}</span>
+              {action}
             </button>
           </div>
         </motion.section>

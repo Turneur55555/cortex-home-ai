@@ -8,7 +8,7 @@
 import { addDaysYMD } from "@/lib/dates";
 import { groupBy } from "@/lib/groupBy";
 import type { FoodSuggestion } from "@/services/foodSuggestion";
-import { recognizeFood, type FoodFamily } from "./foodFamilies";
+import { capitalizeFood, recognizeFood, type FoodFamily } from "./foodFamilies";
 import { computeTypicalGrams, foodKey, type NutritionHistoryRow } from "./habits";
 import { byProteins } from "./mealFoods";
 import type { MealSlug } from "./meals";
@@ -249,14 +249,34 @@ function loggedFood(row: LoggedRow): FridgeFood {
   };
 }
 
+const addUp = (a: Macros, b: Macros): Macros => {
+  const plus = (x: number | null, y: number | null) =>
+    x == null && y == null ? null : (x ?? 0) + (y ?? 0);
+  return {
+    calories: plus(a.calories, b.calories),
+    proteins: plus(a.proteins, b.proteins),
+    carbs: plus(a.carbs, b.carbs),
+    fats: plus(a.fats, b.fats),
+  };
+};
+
+/** Le même aliment noté deux fois dans un plat n'en fait qu'un : ses poids s'ajoutent. */
+function mergeSame(foods: readonly FridgeFood[]): FridgeFood[] {
+  return [...groupBy(foods, (food) => foodKey(food.name)).values()].map((same) =>
+    same.reduce((a, b) =>
+      a.grams != null && b.grams != null && a.base.calories === b.base.calories
+        ? { ...a, grams: a.grams + b.grams }
+        : { ...a, grams: null, base: addUp(foodMacros(a), foodMacros(b)) },
+    ),
+  );
+}
+
 /** Déjeuner et dîner partagent leurs plats ; les autres repas ont les leurs. */
 const sameTable = (a: string | null, b: MealSlug) =>
   a === b || ((a === "dejeuner" || a === "diner") && (b === "dejeuner" || b === "diner"));
 
 const signatureOf = (foods: readonly FridgeFood[]) =>
   [...new Set(foods.map((food) => food.label))].sort().join("|");
-
-const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase("fr-FR") + text.slice(1);
 
 function nameBox(foods: readonly FridgeFood[], base: ReadonlySet<string>): string {
   const labels = [...new Set(foods.map((f) => f.label))].filter((label) => !base.has(label));
@@ -265,8 +285,12 @@ function nameBox(foods: readonly FridgeFood[], base: ReadonlySet<string>): strin
     foods.some((f) => f.label === label && shelfOf(f.family) === "legumes") ? 0 : 1;
   if (base.size > 0) labels.sort((a, b) => vegetable(a) - vegetable(b));
   const shown = labels.slice(0, 3).join(", ");
-  return capitalize(shown || "nature");
+  return capitalizeFood(shown || "nature");
 }
+
+/** Le nom proposé pour un repas qu'on compose : « Poulet, riz, carottes ». */
+export const dishName = (foods: readonly FridgeFood[]) =>
+  foods.length > 0 ? nameBox(foods, new Set()) : "";
 
 function makeBox(id: string, foods: FridgeFood[], savedId: string | null): FridgeBox {
   const total = foodsTotal(foods);
@@ -286,7 +310,7 @@ function habitualBoxes(rows: readonly NutritionHistoryRow[], meal: MealSlug) {
     (row) => `${row.date}|${row.meal}`,
   );
   const dishes = [...meals].map(([key, mealRows]) => {
-    const foods = [...mealRows].sort(byProteins).map(loggedFood);
+    const foods = mergeSame([...mealRows].sort(byProteins).map(loggedFood));
     return { date: key.split("|")[0], foods, signature: signatureOf(foods) };
   });
   return [...groupBy(dishes, (dish) => dish.signature)]
@@ -379,10 +403,12 @@ export function buildFridge(input: {
   const rows = input.history.filter((row) => row.date >= from && row.name?.trim());
 
   const saved = input.savedMeals.flatMap((dish) => {
-    const foods = [...(dish.saved_meal_items ?? [])]
-      .filter((row) => row.name?.trim())
-      .sort(byProteins)
-      .map(loggedFood);
+    const foods = mergeSame(
+      [...(dish.saved_meal_items ?? [])]
+        .filter((row) => row.name?.trim())
+        .sort(byProteins)
+        .map(loggedFood),
+    );
     if (foods.length === 0) return [];
     const box = { ...makeBox(`saved:${dish.id}`, foods, dish.id), name: dish.name };
     return [{ signature: signatureOf(foods), box }];

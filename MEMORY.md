@@ -39,7 +39,11 @@ l'onglet le plus utile (« Repas ») était le dernier des quatre.
   (gardée en base, plus appelée).
 - **Retirés** : `FoodLibrarySheet`, `SavedMealsList`, `NutritionSheet`, `useUsedFoods`, `useLogSavedMeal`. La sriracha
   prend le flacon de sauce, pour ne plus se confondre avec la harissa. `WeightSelector` passe au style récent, partout.
-- **Pas vu** : un vrai iPhone. « Composer un repas » (`MealEditor`) garde l'ancien style.
+- **Composer un repas, dans le frigo** (accord de Nathan, le même soir) : « Composer » et « Modifier » ouvrent ce même
+  frigo ; on se sert, puis `SaveDishSheet` demande le nom et le moment. Rien ne va au journal, et le plateau d'avant
+  revient à la fin. Le même aliment deux fois dans un plat n'en fait qu'un, poids ajoutés (`mergeSame`). Retirés :
+  `MealEditor`, `FoodAutocomplete`, `useFrequentFoods`.
+- **Pas vu** : un vrai iPhone.
 
 ## 2026-12-29 — La collection, Ta main, Mes sagas
 Trois choix de Nathan sur maquettes : « je veux la collection », « je veux ta main », « je veux mes sagas avec la

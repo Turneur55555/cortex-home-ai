@@ -40,6 +40,11 @@ export function useTray() {
           ? trayKey(f) === trayKey(food)
           : f.label === food.label,
       ),
+    /** Vide le plateau, ou le remplace d'un coup (un repas qu'on modifie). */
+    swap: (next: readonly FridgeFood[]) => {
+      setFoods([...next]);
+      setOpenBox(null);
+    },
     replace: (before: FridgeFood, after: FridgeFood) =>
       setFoods((all) => all.map((f) => (trayKey(f) === trayKey(before) ? after : f))),
     /** On ne mange qu'un plat : une autre boîte remplace la première, pas ce qu'on a ajouté autour. */
