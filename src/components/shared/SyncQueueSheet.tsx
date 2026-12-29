@@ -264,6 +264,7 @@ const FIELD_LABELS_FR: Record<string, string> = {
   done: "Fait",
   custom_name: "Nom personnalisé",
   meal: "Repas",
+  items: "Aliments",
   servings: "Portions",
   brand: "Marque",
   calories: "Calories",
@@ -311,6 +312,9 @@ function VersionPreview({ data }: { data: Record<string, unknown> }) {
 
 function formatValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
+  // Les aliments d'un repas enregistré : leurs noms, pas du JSON.
+  if (Array.isArray(value) && value.length > 0 && value.every((item) => item?.name))
+    return value.map((item) => item.name).join(", ");
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }

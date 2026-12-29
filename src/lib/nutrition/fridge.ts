@@ -72,14 +72,17 @@ export interface Fridge {
 }
 
 /** Une ligne du journal ou d'un repas enregistré, réduite à ce qui se remet au journal. */
-type LoggedRow = Omit<NutritionHistoryRow, "date" | "meal" | "created_at"> & {
-  food_id?: string | null;
-};
+/** Une ligne du journal ou d'un repas enregistré ; sans poids, elle n'a que ses valeurs. */
+type LoggedRow = Macros &
+  Pick<NutritionHistoryRow, "name"> &
+  Partial<Omit<NutritionHistoryRow, "name" | "date" | "meal" | "created_at" | keyof Macros>> & {
+    food_id?: string | null;
+  };
 
 export interface SavedDish {
   id: string;
   name: string;
-  saved_meal_items?: LoggedRow[];
+  items: readonly LoggedRow[];
 }
 
 const SHELF_OF: Partial<Record<FoodFamily, ShelfId>> = {};
@@ -227,10 +230,10 @@ function loggedFood(row: LoggedRow): FridgeFood {
   const name = (row.name ?? "").trim();
   const fixed = macrosOf(row);
   const per100: Macros = {
-    calories: row.base_calories,
-    proteins: row.base_proteins,
-    carbs: row.base_carbs,
-    fats: row.base_fats,
+    calories: row.base_calories ?? null,
+    proteins: row.base_proteins ?? null,
+    carbs: row.base_carbs ?? null,
+    fats: row.base_fats ?? null,
   };
   const grams = resolveConsumedGrams(row);
   const weighed =
@@ -404,7 +407,7 @@ export function buildFridge(input: {
 
   const saved = input.savedMeals.flatMap((dish) => {
     const foods = mergeSame(
-      [...(dish.saved_meal_items ?? [])]
+      [...dish.items]
         .filter((row) => row.name?.trim())
         .sort(byProteins)
         .map(loggedFood),

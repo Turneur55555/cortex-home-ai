@@ -1,67 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
-import type { Tables, Json } from "@/integrations/supabase/types";
-import { getIsOnline } from "@/lib/offline/networkStatus";
-import { readMarker } from "@/lib/offline/confirmedWrites";
-import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
+import { useUserMutation } from "@/hooks/useUserMutation";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json, Tables } from "@/integrations/supabase/types";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+import { createOfflineRepository } from "@/lib/offline/repository";
+import { fetchAllRows } from "@/lib/supabase/pagedRead";
 
-// Repas enregistrés — modèles multi-aliments réutilisables en 1 tap.
-// Client typé : `saved_meals`/`saved_meal_items` et les RPC figurent dans
-// supabase/types.ts (plus de client « loose »).
-//
-// `useCreateSavedMeal`/`useUpdateSavedMeal`/`useDuplicateSavedMeal`
-// passent par des RPC Supabase (`create_saved_meal`,
-// `update_saved_meal`, `duplicate_saved_meal`) qui gèrent
-// de façon atomique côté serveur les lignes `saved_meal_items` liées — le
-// sync engine offline générique ne sait rejouer que des `.upsert()`/
-// `.update()`/`.delete()` sur une table, pas un appel RPC. Dupliquer cette
-// logique métier côté client serait de la sur-ingénierie hors périmètre :
-// ces 3 hooks restent donc en ligne uniquement (même raisonnement que
-// `useDuplicateRecipe`/`useReanalyzeRecipe` dans `useRecipes.ts`).
-//
-// En revanche `useSavedMeals()` (lecture simple) et `useDeleteSavedMeal()`
-// (suppression simple) sont offline-first (cf. src/lib/offline/), même
-// pattern que `useRecipes.ts`. La lecture hors ligne n'a pas la jointure
-// `saved_meal_items` (disponible seulement en ligne) — `saved_meal_items`
-// est donc optionnel sur `SavedMeal`. Noter un repas enregistré passe par le
-// frigo (`lib/nutrition/fridge.ts`), donc par le journal hors ligne.
+// Repas enregistrés, offline-first de bout en bout (29/12/2026). Les aliments vivent dans la ligne du
+// repas (`saved_meals.items`) : un repas est une seule opération de la file, jamais un repas sans ses
+// aliments. La table `saved_meal_items` n'est plus qu'une copie tenue par la base.
 
-type SavedMealItem = {
-  id: string;
-  food_id: string | null;
-  name: string;
-  calories: number | null;
-  proteins: number | null;
-  carbs: number | null;
-  fats: number | null;
-  base_calories: number | null;
-  base_proteins: number | null;
-  base_carbs: number | null;
-  base_fats: number | null;
-  serving_count: number | null;
-  consumed_quantity: number | null;
-  consumed_unit: string | null;
-  consumed_grams_per_unit: number | null;
-  sort_order: number;
-};
-
-export type SavedMeal = {
-  id: string;
-  name: string;
-  meal: string | null;
-  /** Jointure `saved_meal_items` — présente seulement quand récupérée en ligne. */
-  saved_meal_items?: SavedMealItem[];
-};
-
-/** Ligne locale brute (sans jointure). */
-type SavedMealRow = Tables<"saved_meals">;
-
-const savedMealsRepo = createOfflineRepository("saved_meals");
-
-type NewSavedMealItem = {
+export type SavedMealItem = {
   food_id?: string | null;
   name: string;
   calories: number | null;
@@ -72,11 +22,19 @@ type NewSavedMealItem = {
   base_proteins?: number | null;
   base_carbs?: number | null;
   base_fats?: number | null;
-  serving_count?: number;
+  serving_count?: number | null;
   consumed_quantity?: number | null;
   consumed_unit?: string | null;
   consumed_grams_per_unit?: number | null;
 };
+
+export type SavedMeal = Omit<Tables<"saved_meals">, "items"> & { items: SavedMealItem[] };
+
+type SavedMealInput = { name: string; meal: string | null; items: SavedMealItem[] };
+
+const savedMealsRepo = createOfflineRepository("saved_meals");
+
+const asJson = (items: SavedMealItem[]) => items as unknown as NonNullable<Json>;
 
 export function useSavedMeals() {
   const { user } = useAuth();
@@ -89,46 +47,40 @@ export function useSavedMeals() {
     staleTime: 60_000,
     queryFn: async (): Promise<SavedMeal[]> => {
       if (!userId) return [];
-
-      if (getIsOnline()) {
-        const marker = readMarker();
-        try {
-          const { data, error } = await supabase
-            .from("saved_meals")
-            .select(
-              "id, name, meal, saved_meal_items(id, food_id, name, calories, proteins, carbs, fats, base_calories, base_proteins, base_carbs, base_fats, serving_count, consumed_quantity, consumed_unit, consumed_grams_per_unit, sort_order)",
-            )
-            .eq("user_id", userId)
-            .order("created_at", { ascending: false });
-          if (!error && data) {
-            const rows = (data as Array<SavedMeal & { saved_meal_items?: unknown }>).map(
-              ({ saved_meal_items: _items, ...rest }) => rest,
-            );
-            await hydrateEntitiesFromServer("saved_meals", userId, rows as SavedMealRow[], {
-              marker,
-            });
-            return data as SavedMeal[];
-          }
-        } catch {
-          // Hors ligne ou erreur réseau : on continue avec le store local.
-        }
-      }
-
-      const local = await savedMealsRepo.list(userId);
-      return [...local].sort((a, b) => b.created_at.localeCompare(a.created_at));
+      await savedMealsRepo.refresh(
+        userId,
+        async () => ({
+          data: await fetchAllRows<Tables<"saved_meals">>(
+            () =>
+              supabase
+                .from("saved_meals")
+                .select("*", { count: "exact" })
+                .eq("user_id", userId)
+                .order("created_at", { ascending: false })
+                .order("id"),
+            { label: "saved_meals" },
+          ),
+          error: null,
+          // Tous ses repas, total vérifié : un repas supprimé sur un autre appareil disparaît ici aussi.
+          complete: true,
+        }),
+        // Une ligne gardée sur l'appareil avant ce chantier n'a pas ses aliments.
+        (meal) => Array.isArray(meal.items),
+      );
+      return (await savedMealsRepo.list(userId))
+        .map((row) => ({
+          ...row,
+          items: Array.isArray(row.items) ? (row.items as unknown as SavedMealItem[]) : [],
+        }))
+        .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
     },
   });
 }
 
 export function useCreateSavedMeal() {
   return useUserMutation(
-    async (_userId, input: { name: string; meal: string | null; items: NewSavedMealItem[] }) => {
-      const { error } = await supabase.rpc("create_saved_meal", {
-        p_name: input.name,
-        p_meal: input.meal ?? undefined,
-        p_items: input.items as unknown as Json,
-      });
-      if (error) throw error;
+    async (userId, { name, meal, items }: SavedMealInput) => {
+      await savedMealsRepo.create(userId, { name, meal, items: asJson(items), sort_order: 0 });
     },
     { success: "Repas enregistré", invalidates: [["saved_meals"]] },
   );
@@ -136,22 +88,8 @@ export function useCreateSavedMeal() {
 
 export function useUpdateSavedMeal() {
   return useUserMutation(
-    async (
-      _userId,
-      input: {
-        id: string;
-        name: string;
-        meal: string | null;
-        items: NewSavedMealItem[];
-      },
-    ) => {
-      const { error } = await supabase.rpc("update_saved_meal", {
-        p_id: input.id,
-        p_name: input.name,
-        p_meal: input.meal ?? undefined,
-        p_items: input.items as unknown as Json,
-      });
-      if (error) throw error;
+    async (userId, { id, name, meal, items }: SavedMealInput & { id: string }) => {
+      await savedMealsRepo.update(id, userId, { name, meal, items: asJson(items) });
     },
     { success: "Repas mis à jour", invalidates: [["saved_meals"]] },
   );
@@ -159,9 +97,16 @@ export function useUpdateSavedMeal() {
 
 export function useDuplicateSavedMeal() {
   return useUserMutation(
-    async (_userId, id: string) => {
-      const { error } = await supabase.rpc("duplicate_saved_meal", { p_id: id });
-      if (error) throw error;
+    async (userId, id: string) => {
+      const source = await savedMealsRepo.get(id);
+      if (!source) throw new Error("Ce repas n'existe plus.");
+      const { name, meal, items } = source;
+      await savedMealsRepo.create(userId, {
+        name: `${name} (copie)`,
+        meal,
+        items,
+        sort_order: 0,
+      });
     },
     { success: "Repas dupliqué", invalidates: [["saved_meals"]] },
   );

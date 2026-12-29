@@ -176,6 +176,14 @@ une image absente un jour le resterait. Tout exercice que l'app propose d'elle-m
 → `src/lib/fitness/exerciseLibrary.ts`, `scripts/generate-sw.mjs` (cache `exercise-images`)
 → vérifié par `exerciseLibrary.test.ts`, `scripts/generate-sw.test.mjs`
 
+### 1.15 Un repas enregistré est une seule ligne
+
+`saved_meals.items` porte les aliments du repas ; `saved_meal_items` n'est qu'une copie tenue par la base, que l'app
+n'écrit jamais. Le moteur rejoue une ligne à la fois : deux tables, ce serait un repas sans ses aliments au premier
+échec entre les deux envois.
+→ `src/hooks/use-saved-meals.ts`, trigger `copy_saved_meal_items`
+→ vérifié par `offline/savedMealsOffline.test.tsx`
+
 ---
 
 ## 2. Séance : unicité, numérotation, clôture

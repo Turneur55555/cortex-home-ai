@@ -132,10 +132,13 @@ Même avec cette preuve, une ligne locale n'est retirée que si :
 Les enfants d'une séance prouvée supprimée sont inclus dans le périmètre
 (`ON DELETE CASCADE` côté serveur) : pas d'orphelins locaux.
 
+`saved_meals` l'est aussi depuis le 29/12/2026 : lecture paginée jusqu'au total exact
+(`fetchAllRows`), que l'appelant affirme par `complete: true` dans `refresh`.
+
 ### Tables NON réconciliées (comportement inchangé, volontairement)
 
 Toutes les autres hydratations (`recipes`, `recipe_ingredients`, `nutrition`,
-`shopping_list`, `meal_plans`, `saved_meals`, `nutrition_favorites`,
+`shopping_list`, `meal_plans`, `nutrition_favorites`,
 `food_custom_foods`, `supplements`, `physical_goals`, `recipe_collections`,
 `workout_templates` et ses enfants, `workout_analyses`, `weekly_plan_days` — cette
 dernière plafonnée à `limit(100)`, très au-dessus de ses 7 lignes) restent **additives**.

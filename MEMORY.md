@@ -19,6 +19,22 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-29 — Enregistrer un repas sans réseau
+
+Demande de Nathan. Créer, modifier et dupliquer un repas passaient par des fonctions serveur, donc échouaient hors ligne ;
+et hors ligne, les repas déjà enregistrés s'affichaient sans leurs aliments (la jointure n'était pas gardée).
+
+- **Une ligne, un repas** : `saved_meals.items` (jsonb) porte les aliments. Le moteur rejoue une ligne à la fois : le repas
+  part entier ou pas du tout. `saved_meal_items` devient une copie tenue par trigger (`copy_saved_meal_items`), pour
+  l'export, `log_saved_meal` et les versions de l'app en cache ; les fonctions serveur écrivent désormais `items`.
+- **`use-saved-meals.ts`** passe tout par `createOfflineRepository`. L'écran lit toujours le store local : un repas pas
+  encore parti reste visible une fois en ligne.
+- **`refresh` accepte `complete: true`** (lecture prouvée complète) : un repas supprimé ailleurs disparaît aussi ici.
+- **Reprise vérifiée en production** : 29 repas, 125 aliments, aucun écart.
+- **À savoir** : le workflow « RLS Regression Tests » est rouge depuis au moins le 26/12, faute de secrets GitHub
+  (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). L'isolation entre comptes a été testée à la main sur
+  un Postgres local.
+
 ## 2026-12-29 — « Ajouter un aliment » devient Le frigo
 
 Choix de Nathan sur trois maquettes (À la carte, Ton assiette, Le frigo). L'ancienne bibliothèque montrait 60 lignes avec

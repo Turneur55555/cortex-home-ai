@@ -70,7 +70,7 @@ beforeEach(() => {
       id: "glace",
       name: "Ma glace",
       meal: "gouter",
-      saved_meal_items: [
+      items: [
         { ...row(1, "Skyr", 100, 10), food_id: "catalogue-1" },
         { ...row(1, "Skyr", 50, 10), food_id: "catalogue-1" },
       ],

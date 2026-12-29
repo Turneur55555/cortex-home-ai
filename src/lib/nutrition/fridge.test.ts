@@ -104,15 +104,15 @@ describe("buildFridge — les boîtes", () => {
       {
         id: "a",
         name: "Mon plat",
-        saved_meal_items: [
+        items: [
           item("Blanc de poulet cru", 200),
           item("Riz blanc, cru", 60),
           item("Harissa (sauce)", 40),
           item("Carottes", 100),
         ],
       },
-      { id: "b", name: "Glace maison", saved_meal_items: [item("Skyr", 200)] },
-      { id: "c", name: "Hors connexion" },
+      { id: "b", name: "Glace maison", items: [item("Skyr", 200)] },
+      { id: "c", name: "Hors connexion", items: [] },
     ];
     const fridge = build({ savedMeals });
     expect(fridge.boxes[0]).toMatchObject({ name: "Carottes", savedId: "a" });
@@ -147,7 +147,7 @@ describe("buildFridge — les étagères", () => {
   it("une ligne dont le poids ne redonne pas les calories reste une portion", () => {
     const history = [{ ...row(1, "gouter", "Skyr", 100), calories: 200 }];
     const boxes = build({
-      savedMeals: [{ id: "s", name: "S", saved_meal_items: history }],
+      savedMeals: [{ id: "s", name: "S", items: history }],
     }).otherBoxes;
     expect(boxes[0].foods[0]).toMatchObject({ grams: null });
     expect(boxes[0].calories).toBe(200);

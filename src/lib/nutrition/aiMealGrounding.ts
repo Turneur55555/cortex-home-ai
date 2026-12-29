@@ -412,7 +412,7 @@ export function defaultSavedMealName(items: ReadonlyArray<AiMealItem>): string {
   return joined.length > 60 ? `${joined.slice(0, 59).trimEnd()}…` : joined;
 }
 
-/** Ligne de repas enregistré (`create_saved_meal`), au contrat du journal. */
+/** Aliment d'un repas enregistré (`saved_meals.items`), au contrat du journal. */
 interface SavedMealItemDraft {
   food_id: null;
   name: string;

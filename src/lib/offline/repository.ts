@@ -182,10 +182,12 @@ interface OfflineRepository<T extends BaseRow, NewRow = Omit<T, ContractColumn>>
    * N'ATTEND le serveur que si l'appareil n'a rien à montrer. Sinon la main est rendue tout de
    * suite, et l'écran se relit si la réponse apporte du neuf (`localDataChanges.ts`).
    * `shown` précise ce que l'écran montre (les repas d'UN jour, par exemple).
+   * `complete: true` affirme que `data` contient TOUTES les lignes de l'utilisateur, total exact à
+   * l'appui (`fetchAllRows`) : ce qui n'y est plus a été supprimé ailleurs (`reconcileWithin`).
    */
   refresh(
     userId: string,
-    read: () => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+    read: () => PromiseLike<{ data: unknown[] | null; error: unknown; complete?: boolean }>,
     shown?: (row: T) => boolean,
   ): Promise<void>;
 }
@@ -212,9 +214,12 @@ export function createOfflineRepository<T extends BaseRow>(
       const fetchAndHydrate = async () => {
         const marker = readMarker();
         try {
-          const { data, error } = await read();
+          const { data, error, complete } = await read();
           if (!error && data)
-            await hydrateEntitiesFromServer(table, userId, data as T[], { marker });
+            await hydrateEntitiesFromServer(table, userId, data as T[], {
+              marker,
+              reconcileWithin: complete ? () => true : undefined,
+            });
         } catch {
           // Hors ligne ou erreur réseau : le store local fait foi.
         }
