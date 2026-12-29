@@ -17,7 +17,7 @@ import {
  * `lib/nutrition/habits.ts`. Rien n'est stocké : tout se recalcule à la
  * lecture.
  *
- * Lecture serveur, comme `useUsedFoods` : le store local ne contient que les
+ * Lecture serveur, comme `useUsedFoodsSearch` : le store local ne contient que les
  * journées déjà ouvertes sur l'appareil, pas l'historique. Hors connexion, la
  * dernière réponse reste en cache ; sans elle, l'app propose simplement
  * l'ajout manuel (aucune suggestion inventée).

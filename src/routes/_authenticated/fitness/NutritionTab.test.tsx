@@ -71,7 +71,7 @@ const sheet = vi.hoisted(() => (name: string) => (props: { initialMeal?: string 
 vi.mock("@/components/BarcodeScannerSheet", () => ({ BarcodeScannerSheet: sheet("code-barres") }));
 vi.mock("@/components/fitness/MealScanSheet", () => ({ MealScanSheet: sheet("photo") }));
 vi.mock("@/components/fitness/VoiceLogSheet", () => ({ VoiceLogSheet: sheet("voix") }));
-vi.mock("@/components/fitness/FoodLibrarySheet", () => ({ FoodLibrarySheet: sheet("aliments") }));
+vi.mock("@/components/fitness/fridge/FridgeScreen", () => ({ FridgeScreen: sheet("aliments") }));
 vi.mock("@/components/fitness/GoalsSheet", () => ({ GoalsSheet: sheet("objectifs") }));
 vi.mock("@/components/fitness/NutritionAnalysisSheet", () => ({
   NutritionAnalysisSheet: sheet("analyse"),
@@ -187,7 +187,7 @@ describe("NutritionTab — noter un repas", () => {
     expect(holder.addMeal.mock.calls[0][2]).toHaveLength(1);
   });
 
-  it("un repas sans habitude ouvre la bibliothèque sur ce repas", () => {
+  it("un repas sans habitude ouvre le frigo sur ce repas", () => {
     render();
     tap("Ajouter un aliment : Goûter");
     expect(holder.opened).toHaveBeenLastCalledWith("aliments", "gouter");

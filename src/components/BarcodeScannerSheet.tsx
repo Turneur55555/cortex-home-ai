@@ -155,7 +155,7 @@ export function BarcodeScannerSheet({ date, onClose }: { date: string; onClose: 
 
   // Poids courant — unique source de vérité pour la quantité consommée.
   const [weightText, setWeightText] = useState("");
-  // Repas — même sélecteur que "Nouvel aliment" (NutritionSheet).
+  // Repas — même sélecteur que le frigo (FridgeScreen).
   const [meal, setMeal] = useState(detectMealFromHour());
 
   const addNutrition = useAddNutrition();

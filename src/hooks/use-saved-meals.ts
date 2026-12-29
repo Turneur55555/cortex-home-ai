@@ -12,21 +12,22 @@ import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 // Client typé : `saved_meals`/`saved_meal_items` et les RPC figurent dans
 // supabase/types.ts (plus de client « loose »).
 //
-// `useCreateSavedMeal`/`useUpdateSavedMeal`/`useDuplicateSavedMeal`/
-// `useLogSavedMeal` passent par des RPC Supabase (`create_saved_meal`,
-// `update_saved_meal`, `duplicate_saved_meal`, `log_saved_meal`) qui gèrent
+// `useCreateSavedMeal`/`useUpdateSavedMeal`/`useDuplicateSavedMeal`
+// passent par des RPC Supabase (`create_saved_meal`,
+// `update_saved_meal`, `duplicate_saved_meal`) qui gèrent
 // de façon atomique côté serveur les lignes `saved_meal_items` liées — le
 // sync engine offline générique ne sait rejouer que des `.upsert()`/
 // `.update()`/`.delete()` sur une table, pas un appel RPC. Dupliquer cette
 // logique métier côté client serait de la sur-ingénierie hors périmètre :
-// ces 4 hooks restent donc en ligne uniquement (même raisonnement que
+// ces 3 hooks restent donc en ligne uniquement (même raisonnement que
 // `useDuplicateRecipe`/`useReanalyzeRecipe` dans `useRecipes.ts`).
 //
 // En revanche `useSavedMeals()` (lecture simple) et `useDeleteSavedMeal()`
 // (suppression simple) sont offline-first (cf. src/lib/offline/), même
 // pattern que `useRecipes.ts`. La lecture hors ligne n'a pas la jointure
 // `saved_meal_items` (disponible seulement en ligne) — `saved_meal_items`
-// est donc optionnel sur `SavedMeal`.
+// est donc optionnel sur `SavedMeal`. Noter un repas enregistré passe par le
+// frigo (`lib/nutrition/fridge.ts`), donc par le journal hors ligne.
 
 type SavedMealItem = {
   id: string;
@@ -163,23 +164,6 @@ export function useDuplicateSavedMeal() {
       if (error) throw error;
     },
     { success: "Repas dupliqué", invalidates: [["saved_meals"]] },
-  );
-}
-
-export function useLogSavedMeal() {
-  return useUserMutation(
-    async (_userId, input: { id: string; date: string; meal?: string | null }) => {
-      const { error } = await supabase.rpc("log_saved_meal", {
-        p_meal_id: input.id,
-        p_date: input.date,
-        p_meal: input.meal ?? undefined,
-      });
-      if (error) throw error;
-    },
-    {
-      success: "Repas ajouté à la journée",
-      invalidates: [["nutrition"]],
-    },
   );
 }
 

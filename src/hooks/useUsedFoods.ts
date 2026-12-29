@@ -14,17 +14,15 @@ interface UsedEntry {
 
 /**
  * Aliments déjà journalisés au moins une fois, triés par usage le plus
- * récent puis par fréquence — alimente l'onglet "Tous" de la bibliothèque
- * avant toute recherche (jamais de page vide, aucune saisie requise).
+ * récent puis par fréquence — alimente la recherche du frigo.
  *
  * N'inclut que les lignes avec un `base_*` /100g valide (seule référence
  * exploitable par WeightSelector/calculateNutritionFromGrams — cf.
  * lib/nutrition/weight.ts) : les entrées favoris/manuelles sans grammage
- * (base_* NULL) n'ont pas de quantité éditable et restent réservées à
- * l'onglet "Mes favoris".
+ * (base_* NULL) n'ont pas de quantité éditable et n'y figurent
+ * pas.
  *
- * Agrégation côté client sur une fenêtre bornée (mêmes principes que
- * useNutritionHistory) plutôt qu'un chargement illimité de l'historique.
+ * Lecture bornée.
  */
 type UsedRow = {
   name: string | null;
@@ -86,18 +84,6 @@ const usedFoods = (limit: number, namePattern = "%") =>
     .not("base_calories", "is", null)
     .order("created_at", { ascending: false })
     .limit(limit);
-
-export function useUsedFoods(rowLimit = 1000, resultLimit = 60) {
-  return useQuery({
-    queryKey: ["used_foods", rowLimit, resultLimit],
-    staleTime: 60_000,
-    queryFn: async (): Promise<FoodSuggestion[]> => {
-      const { data, error } = await usedFoods(rowLimit);
-      if (error) throw error;
-      return aggregateUsedFoods(data, resultLimit);
-    },
-  });
-}
 
 /** Recherche par nom dans TOUT l'historique, pas seulement les saisies récentes. */
 export function useUsedFoodsSearch(query: string) {

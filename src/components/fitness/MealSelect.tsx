@@ -1,7 +1,7 @@
 import { MEAL_OPTIONS, type MealSlug } from "@/lib/nutrition/meals";
 
 // Sélecteur de repas partagé — unique implémentation utilisée par tout point
-// d'entrée qui journalise un aliment (NutritionSheet "Nouvel aliment",
+// d'entrée qui journalise un aliment (FridgeScreen,
 // BarcodeScannerSheet, Favoris, Repas enregistrés, Scan repas, Vocal,
 // Recette, Planning...), pour ne jamais dupliquer ce <select>.
 interface MealSelectProps {
@@ -10,6 +10,8 @@ interface MealSelectProps {
   /** Libellé au-dessus du select ; `null` pour un rendu compact sans libellé (lignes de liste). */
   label?: string | null;
   disabled?: boolean;
+  /** Pour les lecteurs d'écran, quand aucun libellé n'est affiché. */
+  ariaLabel?: string;
   /** Classes du <select> ; par défaut le style plein utilisé par "Nouvel aliment". */
   className?: string;
 }
@@ -22,11 +24,13 @@ export function MealSelect({
   onChange,
   label = "Repas",
   disabled = false,
+  ariaLabel,
   className = DEFAULT_SELECT_CLASSNAME,
 }: MealSelectProps) {
   const select = (
     <select
       value={value}
+      aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value as MealSlug)}
       disabled={disabled}
       className={className}

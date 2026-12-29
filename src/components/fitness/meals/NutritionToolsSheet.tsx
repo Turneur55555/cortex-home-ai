@@ -45,7 +45,7 @@ const SECTIONS: ReadonlyArray<{ title: string; tools: readonly Tool[] }> = [
         key: "manual",
         icon: Apple,
         title: "Ajouter un aliment",
-        description: "Chercher dans la bibliothèque ou créer un aliment.",
+        description: "Ouvrir le frigo, chercher ou créer un aliment.",
       },
       {
         key: "scan",

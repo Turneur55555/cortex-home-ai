@@ -37,7 +37,7 @@ import { DragSheet } from "@/components/shared/DragSheet";
 import { MAIN_BUTTON } from "@/components/shared/noteStyles";
 import { BarcodeScannerSheet } from "@/components/BarcodeScannerSheet";
 import { MealScanSheet } from "@/components/fitness/MealScanSheet";
-import { FoodLibrarySheet } from "@/components/fitness/FoodLibrarySheet";
+import { FridgeScreen } from "@/components/fitness/fridge/FridgeScreen";
 import { GoalsSheet } from "@/components/fitness/GoalsSheet";
 import { NutritionAnalysisSheet } from "@/components/fitness/NutritionAnalysisSheet";
 import { WeightEditModal } from "@/components/fitness/WeightEditModal";
@@ -136,8 +136,8 @@ export function NutritionTab({
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState(() => format(subDays(new Date(), 1), "yyyy-MM-dd"));
   const [historyOpen, setHistoryOpen] = useState(false);
-  // Bibliothèque d'aliments : `meal` présent quand on l'ouvre depuis un repas.
-  const [library, setLibrary] = useState<{ meal?: MealSlug } | null>(null);
+  // Le frigo : `meal` présent quand on l'ouvre depuis un repas.
+  const [fridge, setFridge] = useState<{ meal?: MealSlug } | null>(null);
   // Le repas d'où part une analyse IA (photo, voix) : il est pré-sélectionné au lieu d'un repas deviné.
   const [aiSlot, setAiSlot] = useState<MealSlug | null>(initialPhoto ? "diner" : null);
   const [goalsOpen, setGoalsOpen] = useState(false);
@@ -215,9 +215,9 @@ export function NutritionTab({
     if (mode === "scan") setScanOpen(true);
     else setVoiceOpen(true);
   };
-  const openLibrary = (slot: MealSlug | null) => {
+  const openFridge = (slot: MealSlug | null) => {
     setIdeasOpen(false);
-    setLibrary(slot ? { meal: slot } : {});
+    setFridge(slot ? { meal: slot } : {});
   };
   /** Photo, Dicter, Chercher : pour un repas précis, ou pour celui de l'heure qu'il est (`null`). */
   const quickAdd = (slot: MealSlug | null) => (
@@ -225,7 +225,7 @@ export function NutritionTab({
       meal={slot ? MEAL_LABELS[slot] : undefined}
       onPhoto={() => openAi(slot, "scan")}
       onDictate={() => openAi(slot, "voice")}
-      onSearch={() => openLibrary(slot)}
+      onSearch={() => openFridge(slot)}
     />
   );
 
@@ -233,7 +233,7 @@ export function NutritionTab({
     setIdeasOpen(false);
     addMeal(date, "diner", dinnerEntries(idea));
   };
-  /** Ce que la ligne montre, en un appui — annulable. Rien à montrer : la bibliothèque. */
+  /** Ce que la ligne montre, en un appui — annulable. Rien à montrer : le frigo. */
   const addOffer = ({ slug, offer, ideas }: DayMeal) => {
     const habit = slug ? habitualMeals[slug] : undefined;
     if (ideas > 0) addDinner(dinners[0]);
@@ -243,7 +243,7 @@ export function NutritionTab({
         slug,
         habit.items.map((item) => item.entry),
       );
-    else openLibrary(slug);
+    else openFridge(slug);
   };
 
   const handleDelete = (m: JournalEntry) => {
@@ -288,7 +288,7 @@ export function NutritionTab({
           onDelete: handleDelete,
         }}
         mealActions={{
-          onAddFood: meal.slug ? () => openLibrary(meal.slug) : undefined,
+          onAddFood: meal.slug ? () => openFridge(meal.slug) : undefined,
           onCopyYesterday: () => copyMeal.mutate({ from: previousDate, to: date, meal: meal.key }),
           onDelete: () => setConfirmDeleteMeal(meal),
           saving: createSavedMeal.isPending,
@@ -318,7 +318,7 @@ export function NutritionTab({
 
   const runTool = (tool: NutritionTool) => {
     setToolsOpen(false);
-    if (tool === "manual") openLibrary(null);
+    if (tool === "manual") openFridge(null);
     else if (tool === "scan" || tool === "voice") openAi(null, tool);
     else if (tool === "barcode") setBarcodeOpen(true);
     else if (tool === "import-recipe") setRecipeImportOpen(true);
@@ -400,17 +400,19 @@ export function NutritionTab({
         onSelect={runTool}
       />
 
-      {library && (
-        <FoodLibrarySheet
-          date={date}
-          initialMeal={library.meal}
-          onClose={() => setLibrary(null)}
-          onQuickAction={(action) => {
-            const slot = library.meal ?? null;
-            setLibrary(null);
-            if (action === "barcode") setBarcodeOpen(true);
-            else openAi(slot, action);
+      {fridge && (
+        <FridgeScreen
+          initialMeal={fridge.meal}
+          loggedMeals={new Set((data ?? []).map((row) => row.meal))}
+          left={{ calories: remainingCalories, proteins: remainingProteins }}
+          pending={addingMeal}
+          onNote={(slot, entries) => addMeal(date, slot, entries, () => setFridge(null))}
+          onOtherWay={(way, slot) => {
+            setFridge(null);
+            if (way === "barcode") setBarcodeOpen(true);
+            else openAi(slot, way);
           }}
+          onClose={() => setFridge(null)}
         />
       )}
       {goalsOpen && <GoalsSheet current={goals ?? null} onClose={() => setGoalsOpen(false)} />}

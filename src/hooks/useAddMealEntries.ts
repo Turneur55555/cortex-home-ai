@@ -3,20 +3,27 @@ import { useAddNutritionBatch, useDeleteNutrition } from "@/hooks/useNutritionDa
 import { vibrate } from "@/lib/haptics";
 import { MEAL_LABELS, type MealSlug } from "@/lib/nutrition/meals";
 
-type Entry = Omit<Parameters<ReturnType<typeof useAddNutritionBatch>["mutate"]>[0][number], "date">;
+export type MealEntry = Omit<
+  Parameters<ReturnType<typeof useAddNutritionBatch>["mutate"]>[0][number],
+  "date"
+>;
 
-/** Ajoute d'un toucher un repas déjà connu (habitude, ancien dîner) — toujours annulable. */
+/**
+ * Ajoute plusieurs aliments d'un coup (habitude, ancien dîner, plateau du frigo) — toujours annulable.
+ * Une ligne qui dit d'où elle vient le garde ; sinon, c'est une habitude.
+ */
 export function useAddMealEntries() {
   const add = useAddNutritionBatch({ silent: true });
   const remove = useDeleteNutrition();
   return {
     isPending: add.isPending,
-    addMeal: (date: string, meal: MealSlug, entries: Entry[]) =>
+    addMeal: (date: string, meal: MealSlug, entries: MealEntry[], onAdded?: () => void) =>
       add.mutate(
-        entries.map((entry) => ({ ...entry, date, meal, entry_source: "habit" })),
+        entries.map((entry) => ({ entry_source: "habit", ...entry, date, meal })),
         {
           onSuccess: (created) => {
             vibrate(30);
+            onAdded?.();
             const plural = created.length > 1 ? "s" : "";
             toast.success(
               `${MEAL_LABELS[meal]} : ${created.length} aliment${plural} ajouté${plural}`,

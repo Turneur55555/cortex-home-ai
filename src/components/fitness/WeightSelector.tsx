@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Scale } from "lucide-react";
 import {
   buildGramPresets,
   calculateNutritionFromGrams,
@@ -54,12 +53,7 @@ export function WeightSelector({ food, value, onChange, quickScale = true }: Pro
   };
 
   return (
-    <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
-      <div className="flex items-center gap-2">
-        <Scale className="h-4 w-4 text-primary" />
-        <span className="text-xs font-semibold uppercase tracking-wider text-primary">Poids</span>
-      </div>
-
+    <div className="space-y-3 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-3.5">
       {/* Chips de poids suggéré — le preset actif est calculé, jamais stocké */}
       <div className="flex flex-wrap gap-1.5">
         {presets.map((p) => {
@@ -71,10 +65,8 @@ export function WeightSelector({ food, value, onChange, quickScale = true }: Pro
               onClick={() => applyPreset(p)}
               title={p.hint}
               className={
-                "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors " +
-                (active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:border-primary/50")
+                "h-11 flex-1 whitespace-nowrap rounded-2xl px-3 text-[13.5px] font-semibold transition-colors " +
+                (active ? "bg-primary-bright text-[#191204]" : "bg-white/[0.09]")
               }
             >
               {p.label}
@@ -88,7 +80,7 @@ export function WeightSelector({ food, value, onChange, quickScale = true }: Pro
         <button
           type="button"
           onClick={() => adjustBy(-10)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-lg font-bold text-foreground active:scale-95 active:bg-muted"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.09] text-xl font-bold active:scale-95"
           aria-label="Diminuer de 10 g"
         >
           −
@@ -102,21 +94,23 @@ export function WeightSelector({ food, value, onChange, quickScale = true }: Pro
           autoComplete="off"
           placeholder="ex. 100"
           className={
-            "w-20 rounded-lg border bg-card px-2 py-2 text-center text-base font-semibold outline-none focus:border-primary " +
-            (errorMsg ? "border-destructive" : "border-border")
+            "h-12 min-w-0 flex-1 rounded-2xl border bg-white/[0.05] px-2 text-center font-card text-2xl font-bold outline-none focus:border-primary-bright " +
+            (errorMsg ? "border-destructive" : "border-white/10")
           }
         />
         <span className="text-sm font-semibold text-muted-foreground">g</span>
         <button
           type="button"
           onClick={() => adjustBy(10)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-lg font-bold text-foreground active:scale-95 active:bg-muted"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.09] text-xl font-bold active:scale-95"
           aria-label="Augmenter de 10 g"
         >
           +
         </button>
         {!errorMsg && calc.totalGrams > 0 && (
-          <span className="text-[11px] text-muted-foreground">{calc.calories ?? "?"} kcal</span>
+          <span className="whitespace-nowrap text-[13px] text-[#c3c3cf]">
+            {calc.calories ?? "?"} kcal
+          </span>
         )}
       </div>
 
@@ -132,7 +126,7 @@ export function WeightSelector({ food, value, onChange, quickScale = true }: Pro
               key={s.label}
               type="button"
               onClick={() => scaleBy(s.f)}
-              className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+              className="h-11 flex-1 rounded-2xl bg-white/[0.09] text-[13.5px] font-semibold active:scale-95"
             >
               {s.label}
             </button>

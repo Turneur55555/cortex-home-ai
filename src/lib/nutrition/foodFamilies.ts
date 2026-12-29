@@ -364,7 +364,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
 
   // Piments, légumes, accompagnements
   ["piment", "harissa", /\bharissa/],
-  ["piment", "sriracha", /\bsriracha/],
+  ["sauce", "sriracha", /\bsriracha/],
   ["piment", "piment", /\bpiment/],
   ["carotte", "carottes", /\bcarotte|\bcarrots?\b/],
   ["patate-douce", "patate douce", /\bpatates? douces?|\bsweet potato/],

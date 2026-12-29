@@ -405,3 +405,116 @@
     stroke: var(--heat-4);
   }
 }
+
+/* « Le frigo » (29/12/2026) : la lampe, la paroi, les étagères de verre et les boîtes. */
+@layer components {
+  .fridge {
+    background:
+      radial-gradient(ellipse 66% 270px at 50% 0, #fff4d0b8, #ffe7a045 40%, transparent 72%),
+      repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 24px),
+      linear-gradient(180deg, #48443a 0, #302e35 15%, #24232b 45%, #1b1a21 100%);
+    box-shadow: 0 -10px 60px -8px #facc1552;
+  }
+  .fridge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    border-radius: 36px 36px 0 0;
+    box-shadow:
+      inset 0 0 0 1.5px #ffffff4d,
+      inset 0 0 0 6px #101015,
+      inset 0 0 26px 6px #0000006b;
+    pointer-events: none;
+  }
+  .fridge::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 7px;
+    z-index: 7;
+    width: 132px;
+    height: 7px;
+    transform: translateX(-50%);
+    border-radius: 0 0 10px 10px;
+    background: #fffdf0;
+    box-shadow: 0 0 30px 9px #fff0bdd9;
+    pointer-events: none;
+  }
+  .fridge-shelf {
+    background: radial-gradient(ellipse 58% 70px at 50% 0, #ffefc21f, transparent 75%);
+  }
+  .fridge-edge {
+    background: linear-gradient(180deg, #121118f5, #17161df5);
+    border-top: 2.5px solid #ffffff73;
+    box-shadow:
+      0 10px 14px -3px #000000c4,
+      inset 0 1px 0 #ffffff24;
+  }
+  .fridge-lit::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -3px;
+    width: 92px;
+    height: 76px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at 50% 58%, #ffe45ccc, #facc154d 42%, transparent 68%);
+  }
+  .fridge-box {
+    position: relative;
+    width: 82px;
+    height: 58px;
+  }
+  .fridge-lid {
+    position: absolute;
+    inset: 0 -1px auto;
+    z-index: 3;
+    height: 11px;
+    border-radius: 5px 5px 3px 3px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--lid) 75%, #fff),
+      var(--lid) 45%,
+      color-mix(in oklab, var(--lid) 72%, #000)
+    );
+    box-shadow: 0 2px 3px #00000073;
+  }
+  .fridge-lid::before,
+  .fridge-lid::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    width: 7px;
+    height: 13px;
+    border-radius: 2px;
+    background: color-mix(in oklab, var(--lid) 80%, #000);
+  }
+  .fridge-lid::before {
+    left: 2px;
+  }
+  .fridge-lid::after {
+    right: 2px;
+  }
+  .fridge-inside,
+  .fridge-glass {
+    position: absolute;
+    inset: 10px 3px 0;
+    border-radius: 3px 3px 12px 12px;
+  }
+  .fridge-inside {
+    overflow: hidden;
+    background: linear-gradient(180deg, #0000004d, #ffffff1f);
+  }
+  .fridge-glass {
+    border: 1.5px solid #ffffff80;
+    border-top: 0;
+    background: linear-gradient(
+      112deg,
+      #ffffff59 0 10%,
+      transparent 11% 22%,
+      #ffffff2e 23% 28%,
+      transparent 29%
+    );
+  }
+}

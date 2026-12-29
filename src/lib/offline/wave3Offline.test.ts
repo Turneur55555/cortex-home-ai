@@ -17,7 +17,7 @@ import {
  * Couverture offline-first de la vague V3 : Meal Plans (`src/hooks/useMealPlan.ts`,
  * table `meal_plans`), lecture/suppression de Saved Meals
  * (`src/hooks/use-saved-meals.ts`, table `saved_meals`) et Custom Foods
- * (`src/hooks/useCustomFoods.ts`/`NutritionSheet.tsx`, table
+ * (`src/hooks/useCustomFoods.ts`/`CreateFoodSheet.tsx`, table
  * `food_custom_foods`) — même infra générique que
  * `nutritionOffline.test.ts`/`shoppingListOffline.test.ts`, mêmes primitives
  * (`createOfflineRepository`, `processSyncQueue`, `resolveConflict`,
@@ -572,7 +572,7 @@ describe("Custom Foods — lecture/écriture hors connexion", () => {
     const repo = createOfflineRepository<CustomFoodRow>("food_custom_foods");
     const created = await repo.create(USER_A, customFoodRow({ name: "Smoothie", calories: 100 }));
 
-    // Reproduit la logique de `NutritionSheet.saveCustomFood` : recherche par
+    // Reproduit la logique de `CreateFoodSheet.saveToMine` : recherche par
     // nom normalisé avant update plutôt que création d'un doublon.
     const existing = await repo.list(USER_A);
     const match = existing.find((r) => r.name === "Smoothie");

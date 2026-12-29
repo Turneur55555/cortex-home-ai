@@ -19,7 +19,17 @@ const toText = (v: number | null | undefined) => (v == null ? "" : formatDecimal
  *   l'historique dans la liste).
  * Les entrées déjà au journal ne sont pas modifiées (elles gardent leur valeur).
  */
-export function EditFoodSheet({ food, onClose }: { food: FoodSuggestion; onClose: () => void }) {
+export function EditFoodSheet({
+  food,
+  onClose,
+  onSaved,
+}: {
+  food: FoodSuggestion;
+  onClose: () => void;
+  onSaved?: (
+    values: { name: string } & Record<"calories" | "proteins" | "carbs" | "fats", number>,
+  ) => void;
+}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [pending, setPending] = useState(false);
@@ -81,6 +91,7 @@ export function EditFoodSheet({ food, onClose }: { food: FoodSuggestion; onClose
       }
       await qc.invalidateQueries({ queryKey: ["custom_foods"] });
       toast.success("Aliment modifié");
+      onSaved?.(patch);
       onClose();
     } catch {
       toast.error("Impossible d'enregistrer la modification.");

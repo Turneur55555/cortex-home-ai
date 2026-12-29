@@ -19,6 +19,28 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-29 — « Ajouter un aliment » devient Le frigo
+
+Choix de Nathan sur trois maquettes (À la carte, Ton assiette, Le frigo). L'ancienne bibliothèque montrait 60 lignes avec
+la même pomme grise ; mesuré en décembre, 13 aliments font 81 % des saisies, toujours à la même quantité ou presque, et
+l'onglet le plus utile (« Repas ») était le dernier des quatre.
+
+- **Le frigo** (`components/fitness/fridge/`, `lib/nutrition/fridge.ts`) : les plats en boîtes en haut, les aliments par
+  étagère dessous, chacun à sa quantité habituelle. Un toucher sort, « Noter » écrit le tout ; garder le doigt change la
+  quantité ou ouvre la boîte. Tout se déduit du journal (60 jours) : un aliment oublié deux mois quitte son étagère et
+  reste dans la recherche. Une boîte est un plat mangé au moins deux jours ; déjeuner et dîner partagent les leurs.
+- **La boîte du soir** : celle qui comble le mieux les protéines manquantes sans dépasser les calories s'allume et passe
+  devant, tant que le repas n'est pas noté.
+- **Rien de perdu** : favoris (dernière étagère), « Mes aliments » (recherche vide), repas enregistrés (modifier,
+  dupliquer, supprimer dans la boîte ; « Composer un repas » en bas), création, photo, code-barres, dictée.
+- **Défaut corrigé** : ouvert depuis le dîner, un repas enregistré se proposait au déjeuner. Le repas se choisit
+  maintenant une fois, en titre.
+- **Hors connexion** : un repas enregistré se note désormais par le journal local, plus par la RPC `log_saved_meal`
+  (gardée en base, plus appelée).
+- **Retirés** : `FoodLibrarySheet`, `SavedMealsList`, `NutritionSheet`, `useUsedFoods`, `useLogSavedMeal`. La sriracha
+  prend le flacon de sauce, pour ne plus se confondre avec la harissa. `WeightSelector` passe au style récent, partout.
+- **Pas vu** : un vrai iPhone. « Composer un repas » (`MealEditor`) garde l'ancien style.
+
 ## 2026-12-29 — La collection, Ta main, Mes sagas
 Trois choix de Nathan sur maquettes : « je veux la collection », « je veux ta main », « je veux mes sagas avec la
 possibilité d'ajouter série, film, etc. ».
