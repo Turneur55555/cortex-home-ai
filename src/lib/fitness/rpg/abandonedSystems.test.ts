@@ -90,7 +90,7 @@ const FORBIDDEN: ForbiddenPattern[] = [
   { label: "familles de rang", pattern: /\b(Mortel|Guerrier|Olympien)\b/ },
 
   // ── Dressing ────────────────────────────────────────────────────
-  { label: "données du Dressing", pattern: /\buse(Wardrobe|OutfitGenerator)/ },
+  { label: "données du Dressing", pattern: /\buse(Wardrobe|OutfitGenerator)|\bwardrobe_items\b/ },
   { label: "adresse du Dressing", pattern: /["'`]\/dressing\b/ },
 
   // ── Séances de cardio, d'HYROX, de course ───────────────────────

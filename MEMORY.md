@@ -34,8 +34,10 @@ aux nouvelles. Choix sur trois maquettes par écran, avec ses chiffres.
 - **Musculation seulement** : cardio, HYROX, course, blocs et activités libres ne se lancent plus. « Tous les exercices »
   ouvre le catalogue d'un toucher. Le Lagree reste (cours encadré). Les anciennes séances se relisent
   (`lib/fitness/pastSession.ts`) ; `workout_segments` reste lue, synchronisée, exportée et effacée avec sa séance.
-- **Dressing supprimé** : code, puis fonction serveur, photos et tables. Recherche faite sur GitHub avant : rien qui
-  justifie de le garder, il ne s'en servait pas.
+- **Dressing supprimé** : code, puis photos (48, 107 Mo), bucket et fonction serveur par un passage unique de la CI, puis
+  tables, règles d'accès et compteurs (`20261229131142_drop_wardrobe`) : `public` passe de 75 à 70 tables. Recherche
+  faite sur GitHub avant : rien qui justifie de le garder, il ne s'en servait pas. Les sauvegardes du dimanche
+  gardent la liste des vêtements, sans photo, le temps d'expirer (huit semaines).
 - **Défaut trouvé, la masse grasse au mètre** : la formule U.S. Navy recevait des pouces au lieu de centimètres, soit
   6 points de moins chez un homme. Formule contrôlée contre le calcul officiel américain ; la migration
   `20261229130000` refait les lignes déjà calculées ainsi (INVARIANTS §9.2).

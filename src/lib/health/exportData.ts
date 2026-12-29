@@ -60,20 +60,12 @@ export const EXPORTED_TABLES = {
   xp_events: "id",
 } as const;
 
-/**
- * Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresse qui reçoit les pesées. Et les
- * tables du Dressing, supprimé le 29/12/2026, jusqu'à leur effacement en base.
- */
+/** Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresse qui reçoit les pesées. */
 export const NOT_EXPORTED = [
   "ai_cache",
   "data_backups",
   "error_logs",
-  "outfit_feedback",
-  "outfit_items",
-  "outfits",
   "rate_limits",
-  "wardrobe_items",
-  "wardrobe_preferences",
   "weigh_in_links",
 ] as const;
 
