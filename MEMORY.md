@@ -41,6 +41,8 @@ aux nouvelles. Choix sur trois maquettes par écran, avec ses chiffres.
 - **Défaut trouvé, la masse grasse au mètre** : la formule U.S. Navy recevait des pouces au lieu de centimètres, soit
   6 points de moins chez un homme. Formule contrôlée contre le calcul officiel américain ; la migration
   `20261229130000` refait les lignes déjà calculées ainsi (INVARIANTS §9.2).
+- **Une mesure notée après minuit était refusée** jusqu'à 1 h du matin (2 h l'été) : la base compare la date à l'heure
+  UTC. Un jour de marge (`20261229140000`).
 - **Rien d'inventé pendant un chargement** (INVARIANTS §9.1) : « 0 séance » en orange s'affichait deux secondes, le
   temps de lire. Les lignes attendent, sans chiffre.
 - **Retirés** : le « score forme », la comparaison de séances en tableau, l'analyse métabolique en paragraphes, les
