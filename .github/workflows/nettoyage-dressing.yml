@@ -1,0 +1,57 @@
+name: Nettoyage ponctuel (Dressing)
+
+# Une seule exécution, puis ce fichier est retiré : efface les photos, le bucket et la fonction serveur
+# du Dressing, supprimé de l'app le 29/12/2026 à la demande de Nathan. Les fichiers ne s'effacent que
+# par l'API Storage (un trigger refuse le SQL), d'où ce passage par la CI.
+#
+# Le dépôt est public, ses journaux aussi : on n'y écrit que des comptes, jamais un nom de fichier.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/nettoyage-dressing.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  nettoyage:
+    runs-on: ubuntu-latest
+
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.109.1"
+
+      - name: Link Supabase project
+        run: supabase link --project-ref "$PROJECT_REF"
+
+      # Le chemin est écrit en toutes lettres : sans chemin, cette commande viderait TOUS les buckets.
+      - name: Photos et bucket
+        run: |
+          if ! supabase storage rm ss:///wardrobe --recursive --linked --experimental --yes \
+               --output-format json > /tmp/rm.json 2> /tmp/rm.log; then
+            echo "::error::La suppression a échoué"
+            tail -3 /tmp/rm.log | sed -E 's#[0-9a-f]{8}-[^ ]*#(fichier)#g'
+            exit 1
+          fi
+          jq -c '{photos: (.deleted | length), buckets: .buckets_deleted}' /tmp/rm.json
+
+      - name: Fonction serveur
+        run: supabase functions delete analyze-wardrobe-item --project-ref "$PROJECT_REF"
+
+      - name: Contrôle
+        run: |
+          BUCKETS=$(supabase storage ls ss:/// --linked --experimental --output-format json | jq -c '.paths')
+          echo "Buckets restants : $BUCKETS"
+          if echo "$BUCKETS" | grep -q wardrobe; then
+            echo "::error::Le bucket est toujours là"
+            exit 1
+          fi
