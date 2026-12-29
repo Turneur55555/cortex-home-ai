@@ -2455,6 +2455,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          items: NonNullable<Json>
           meal: string | null
           name: string
           sort_order: number
@@ -2465,6 +2466,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          items?: NonNullable<Json>
           meal?: string | null
           name: string
           sort_order?: number
@@ -2474,6 +2476,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          items?: NonNullable<Json>
           meal?: string | null
           name?: string
           sort_order?: number
