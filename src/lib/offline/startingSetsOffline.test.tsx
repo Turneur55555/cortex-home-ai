@@ -155,7 +155,7 @@ beforeEach(async () => {
       name: "Dos",
       icon: "Dumbbell",
       color: "primary",
-      items: [exercise("Tirage horizontal", 3, 10, 75), exercise("Face pull", 2, 10, 27.5)],
+      exercises: [exercise("Tirage horizontal", 3, 10, 75), exercise("Face pull", 2, 10, 27.5)],
     }),
   );
   await run(() =>
@@ -195,7 +195,7 @@ describe("Démarrer un modèle, hors connexion", () => {
         name: "Dos",
         icon: "Dumbbell",
         color: "primary",
-        items: [exercise("Tirage horizontal", 4, 8, 85)],
+        exercises: [exercise("Tirage horizontal", 4, 8, 85)],
       }),
     );
     await run(() => app.start.mutateAsync(app.templates.data![0]));
@@ -215,7 +215,7 @@ describe("Démarrer un modèle, hors connexion", () => {
         name: "Samedi",
         icon: "Dumbbell",
         color: "primary",
-        items: [{ ...exercise("Farmer’s Carry", 2, 1, 24), default_duration_seconds: 45 }],
+        exercises: [{ ...exercise("Farmer’s Carry", 2, 1, 24), default_duration_seconds: 45 }],
       }),
     );
     await run(() => app.start.mutateAsync(samedi()));

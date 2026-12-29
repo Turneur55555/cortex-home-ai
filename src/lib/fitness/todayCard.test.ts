@@ -31,7 +31,6 @@ function template(id: string, name: string, extra: Partial<TemplateSummary> = {}
     id,
     name,
     exerciseCount: 5,
-    blockCount: 0,
     sets: 14,
     setsComplete: true,
     ...extra,

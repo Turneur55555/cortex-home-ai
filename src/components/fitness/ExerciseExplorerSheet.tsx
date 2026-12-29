@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Book,
   BookOpen,
@@ -15,7 +15,6 @@ import {
   Zap,
 } from "lucide-react";
 import { CATALOG_GROUPS, normalize } from "@/lib/fitness/exerciseCatalog";
-import type { DisciplineId } from "@/lib/fitness/engines/types";
 import { defaultWorkoutName } from "@/lib/fitness/config";
 import { findSimilarExercises } from "@/lib/fitness/exerciseSimilar";
 import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
@@ -67,9 +66,6 @@ interface ExerciseExplorerSheetProps {
    *  deux modes : c'est le même écran, pas deux composants qui se
    *  ressemblent. */
   mode: "catalog" | "picker";
-  /** Discipline du catalogue interrogé (Phase B, 2026-07-15) — défaut
-   *  "muscu", comportement inchangé pour tous les appelants existants. */
-  discipline?: DisciplineId;
   onClose: () => void;
   /** Mode picker uniquement : sélection rapide (tap sur une ligne, un
    *  suggestion IA, un exercice récent, ou "créer x"). */
@@ -92,7 +88,6 @@ interface ExerciseExplorerSheetProps {
  */
 export function ExerciseExplorerSheet({
   mode,
-  discipline = "muscu",
   onClose,
   onPick,
   recentExercises = [],
@@ -100,12 +95,12 @@ export function ExerciseExplorerSheet({
   enableScan = false,
   stats,
 }: ExerciseExplorerSheetProps) {
-  const { data: catalog, isLoading } = useFullExerciseCatalog(discipline);
+  const { data: catalog, isLoading } = useFullExerciseCatalog();
   const { data: userPhotos } = useUserExercisePhotos();
-  const addExercise = useAddExercise(discipline);
+  const addExercise = useAddExercise();
   const deleteExercise = useDeleteExercise();
   const updateExercise = useUpdateExercise();
-  const promoteExercise = usePromoteExercise(discipline);
+  const promoteExercise = usePromoteExercise();
   const { data: activeWorkout } = useActiveWorkout();
   const addToActiveWorkout = useAddExerciseToActiveWorkout();
   const startFromTemplate = useStartWorkoutFromTemplate();
@@ -140,7 +135,7 @@ export function ExerciseExplorerSheet({
 
   // Étape 4.5 — identité en priorité : l'id du catalogue EST déjà
   // l'exercise_reference_id (la liste `items` vient directement de
-  // `exercise_reference`, discipline muscu), sauf pour les entrées
+  // `exercise_reference`), sauf pour les entrées
   // "custom__" (résultat de recherche libre sans correspondance catalogue
   // encore créée) où l'on reste sur le filet de compatibilité par nom.
   // Étape 4.6 : clé d'identité partagée (photos + PR/historique) — l'id du

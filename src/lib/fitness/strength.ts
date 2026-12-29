@@ -80,6 +80,13 @@ export function formatTonnage(kg: number): string {
   return `${Math.round(kg)} kg`;
 }
 
+/** Le tonnage en grand chiffre : « 22 t », « 5,1 t », « 640 kg ». Une décimale nulle ne dit rien. */
+export function shortTonnage(kg: number): string {
+  if (kg < 1000) return `${Math.round(kg)} kg`;
+  const digits = kg >= 10_000 ? 0 : 1;
+  return `${(kg / 1000).toLocaleString("fr-FR", { maximumFractionDigits: digits })} t`;
+}
+
 /** Une série détaillée, vue sous l'angle du temps actif (plutôt que du tonnage). */
 type ActiveTimeSet = {
   reps?: number | string | null;

@@ -19,32 +19,18 @@ function recovery(
 }
 
 describe("buildSenseiBriefing", () => {
-  it("déduplique les disciplines récentes en gardant l'ordre (plus récent d'abord), max 3", () => {
+  it("compte les séances des sept derniers jours", () => {
+    const daysAgo = (days: number) =>
+      new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
     const briefing = buildSenseiBriefing({
-      workouts: [
-        { date: "2026-07-07", discipline: "hyrox" },
-        { date: "2026-07-06", discipline: "hyrox" },
-        { date: "2026-07-05", discipline: "muscu" },
-        { date: "2026-07-04", discipline: "course" },
-        { date: "2026-07-03", discipline: "cardio" },
-        { date: "2026-07-02", discipline: "guided" },
-      ],
+      workouts: [{ date: daysAgo(1) }, { date: daysAgo(3) }, { date: daysAgo(12) }],
       bestPR: null,
       recoveryMap: new Map(),
     });
-    expect(briefing.recentDisciplines).toEqual(["hyrox", "muscu", "course"]);
+    expect(briefing.weeklySessions).toBe(2);
   });
 
-  it("traite une discipline absente comme 'muscu' (compatibilité lignes historiques)", () => {
-    const briefing = buildSenseiBriefing({
-      workouts: [{ date: "2026-07-07" }],
-      bestPR: null,
-      recoveryMap: new Map(),
-    });
-    expect(briefing.recentDisciplines).toEqual(["muscu"]);
-  });
-
-  it("résume la récupération musculaire sans jamais l'inventer pour d'autres disciplines", () => {
+  it("résume la récupération musculaire", () => {
     const map = new Map<MuscleId, MuscleRecovery>([
       ["pectoraux", recovery("pectoraux", "Pectoraux", "fatigued", 30)],
       ["dos", recovery("dos", "Dos", "ready", null)],
@@ -60,7 +46,7 @@ describe("buildSenseiBriefing", () => {
     expect(briefing.recovery.mostFatigued).toEqual(["Pectoraux", "Quadriceps"]);
   });
 
-  it("transporte le meilleur PR musculation tel quel (jamais de record inventé pour les autres disciplines)", () => {
+  it("transporte le meilleur record tel quel", () => {
     const briefing = buildSenseiBriefing({
       workouts: [],
       bestPR: { name: "Développé couché", weight: 100 },

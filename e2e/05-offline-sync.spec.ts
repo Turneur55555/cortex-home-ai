@@ -63,8 +63,8 @@ test.describe("Synchronisation offline", () => {
     await page.getByTestId("auth-submit").click();
     await expect(page.getByTestId("nav-home")).toBeVisible();
 
-    await page.goto("/supplements");
-    const addButton = page.getByRole("button", { name: "Ajouter" });
+    await page.goto("/corps");
+    const addButton = page.getByRole("button", { name: "Ajouter un complément" });
     await expect(addButton).toBeVisible();
 
     const writesBefore = stub.writesTo("supplements").length;
@@ -76,8 +76,6 @@ test.describe("Synchronisation offline", () => {
     // ── 3. Création d'un enregistrement syncable ─────────────────────────
     await addButton.click();
     await page.getByPlaceholder("Ex : Créatine").fill(SUPPLEMENT_NAME);
-    // Le bouton de soumission du formulaire porte le même libellé que celui
-    // qui ouvre la feuille : on cible celui DANS le formulaire.
     await page.locator("form").getByRole("button", { name: "Ajouter" }).click();
 
     // ── 4. Rien ne part, l'opération est en file ─────────────────────────

@@ -51,7 +51,8 @@ export function DragSheet({
               onDragEnd={(_, info) => {
                 if (info.offset.y > 120 || info.velocity.y > 600) onClose();
               }}
-              className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-[430px] flex-col rounded-t-3xl border-t border-white/[0.12] bg-[#121118] shadow-elevated"
+              // Posée sur le clavier de l'iPhone, qui recouvre la page (voir keyboardInset.ts).
+              className="fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-50 mx-auto flex max-h-[calc(85dvh_-_var(--keyboard-inset,0px))] w-full max-w-[430px] flex-col rounded-t-3xl border-t border-white/[0.12] bg-[#121118] shadow-elevated"
             >
               <div
                 className="flex shrink-0 cursor-grab touch-none flex-col items-center px-5 pb-3 pt-3 active:cursor-grabbing"

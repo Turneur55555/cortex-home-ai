@@ -1,165 +1,343 @@
-// ============================================================
-// LES CHRONIQUES — refonte premium (23/07/2026, décisions Nathan).
-//
-// Le livre de vie du joueur : rétrospectif (on vient se souvenir, jamais
-// agir), organisé en TROIS modules pairs — Les Légendes (travail par
-// groupe musculaire), La Forge (bibliothèque d'exercices, "pas un
-// créateur de séance"), Progression (tout ce qui raconte l'évolution :
-// records, tendances, chronologie). Aucune quatrième destination. Chaque
-// information vit à UN seul endroit (voir docs/architecture/rpg-chroniques.md).
-//
-// Remplace l'ancien « Livre des Chroniques » (page unique, défilement de
-// 9 sections empilées sans hiérarchie) : même contenu, migré intégralement
-// dans les trois modules ci-dessus. Navigation par sélecteur segmenté (un
-// tap, contenu échangé en place) au lieu d'un long scroll — le pouce reste
-// toujours à portée du sélecteur.
-//
-// Vraie page plein écran, désormais une VRAIE ROUTE (`/chroniques`, E20) :
-// le module actif vit dans l'URL (`?module=`), donc retour arrière du
-// navigateur, lien direct et reprise après rechargement fonctionnent. Aucun
-// modal, aucun drawer pour la navigation entre modules. Le sélecteur
-// d'étages « Arène | Chroniques » remplace l'ancien bouton « Retour ».
-// ============================================================
-
-import { motion, AnimatePresence } from "framer-motion";
-import { Crown, Hammer, TrendingUp } from "lucide-react";
-
-import type { WorkoutRow } from "@/components/fitness/WorkoutCard";
-import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
+import { useMemo, useState } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
+import { ExerciseSheet } from "@/components/fitness/ExerciseSheet";
 import { SeancesStageSwitch } from "@/components/fitness/SeancesStageSwitch";
-import type { ChroniquesModuleKey } from "@/lib/fitness/chroniquesModules";
-import { EASE_OUT } from "@/components/rpg/premium/tokens";
-import { LegendesModule } from "./modules/LegendesModule";
-import { ForgeModule } from "./modules/ForgeModule";
-import { ProgressionModule } from "./modules/ProgressionModule";
+import { BigFacts, type BigFact } from "@/components/fitness/chronique/BigFacts";
+import { DaySheet } from "@/components/fitness/chronique/DaySheet";
+import { FamilyBoard } from "@/components/fitness/chronique/FamilyBoard";
+import { FamilySheet } from "@/components/fitness/chronique/FamilySheet";
+import { RecordRows, type RecordRow } from "@/components/fitness/chronique/RecordRows";
+import { WeekDays } from "@/components/fitness/chronique/WeekDays";
+import { WeekScrubber } from "@/components/fitness/chronique/WeekScrubber";
+import { ClassRow } from "@/components/profile/ClassRow";
+import { SOFT_TEXT } from "@/components/shared/noteStyles";
+import { Row, Rows } from "@/components/shared/Rows";
+import { Skeleton } from "@/components/ui/skeleton";
+import { WeekShare } from "@/components/week/WeekShare";
+import type { TrainingSession } from "@/hooks/use-fitness";
+import { useWeekBook } from "@/hooks/useWeekBook";
+import { addDaysYMD } from "@/lib/dates";
+import type { MuscleFamilyId } from "@/lib/fitness/chronicles";
+import type { ChroniquesRouting } from "@/lib/fitness/chroniquesRouting";
+import { shortTonnage } from "@/lib/fitness/strength";
+import {
+  buildWeekBoard,
+  resolveWeek,
+  type BoardDay,
+  type OverallBoard,
+  type WeekBoard,
+} from "@/lib/fitness/weekBoard";
+import { describeMinutes, isoWeekNumber } from "@/lib/fitness/weeklyReport";
+import { cn } from "@/lib/utils";
+import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 
-type ModuleKey = ChroniquesModuleKey;
+const plural = (count: number, one: string) =>
+  `${count.toLocaleString("fr-FR")} ${one}${count > 1 ? "s" : ""}`;
 
-const MODULES: Array<{
-  key: ModuleKey;
-  label: string;
-  icon: React.ReactNode;
-  /** Rappelle la mission unique du module sous le sélecteur — un
-   *  utilisateur qui ouvre l'onglet pour la première fois doit savoir ce
-   *  qu'il regarde sans avoir à deviner. */
-  mission: string;
-}> = [
-  {
-    key: "legendes",
-    label: "Légendes",
-    icon: <Crown className="h-3.5 w-3.5" />,
-    mission: "Ton travail, groupe musculaire par groupe musculaire.",
-  },
-  {
-    key: "forge",
-    label: "Forge",
-    icon: <Hammer className="h-3.5 w-3.5" />,
-    mission: "La bibliothèque complète de tes exercices.",
-  },
-  {
-    key: "progression",
-    label: "Progression",
-    icon: <TrendingUp className="h-3.5 w-3.5" />,
-    mission: "Tes preuves : records, tendances, chronologie.",
-  },
+/** « juin », avec l'année quand ce n'est plus celle d'aujourd'hui. */
+const monthName = (date: string, today: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", {
+    month: "long",
+    ...(date.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }),
+  });
+
+function weekFacts({ report, plan, isCurrent, weekStart }: WeekBoard): BigFact[] {
+  if (!report) return [];
+  const delta = report.volumeDeltaPercent;
+  const facts: BigFact[] = [
+    ...(report.volumeKg > 0 ? [{ value: shortTonnage(report.volumeKg), label: "soulevées" }] : []),
+    { value: String(report.sets), label: report.sets > 1 ? "séries" : "série" },
+    ...(report.minutes !== null
+      ? [{ value: describeMinutes(report.minutes), label: "à la salle" }]
+      : []),
+  ];
+  // Une semaine en cours ne se compare pas à une semaine entière : elle dit où elle en est.
+  if (isCurrent) {
+    facts.push(
+      plan
+        ? { value: `${plan.done}/${plan.planned}`, label: "prévues faites" }
+        : { value: String(report.sessions), label: report.sessions > 1 ? "séances" : "séance" },
+    );
+  } else if (delta !== null) {
+    facts.push({
+      value: `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${Math.abs(delta)} %`,
+      label: `vs semaine ${isoWeekNumber(addDaysYMD(weekStart, -7))}`,
+      ...(delta > 0 && { tone: "good" as const }),
+    });
+  } else {
+    facts.push({
+      value: String(report.sessions),
+      label: report.sessions > 1 ? "séances" : "séance",
+    });
+  }
+  return facts;
+}
+
+const overallFacts = ({ progress, sets }: OverallBoard<unknown>): BigFact[] => [
+  { value: shortTonnage(progress.tonnageKg), label: "soulevées" },
+  { value: sets.toLocaleString("fr-FR"), label: "séries" },
+  { value: `${Math.round(progress.minutes / 60)} h`, label: "à la salle" },
+  { value: String(progress.records), label: progress.records > 1 ? "records" : "record" },
 ];
 
+/**
+ * LES CHRONIQUES — « La semaine en grand » (choix de Nathan sur maquette, 29/12/2026). Une barre par
+ * semaine ; la semaine touchée s'ouvre en entier : le corps allumé, les chiffres, les jours, les
+ * records. Remplace Les Légendes, La Forge, Progression, « Tes semaines » et la page d'une semaine.
+ *
+ * Purement présentationnel : les règles sont dans `lib/fitness/weekBoard.ts`, la semaine choisie dans
+ * l'URL (`lib/fitness/chroniquesRouting.ts`).
+ */
 export function ChroniquesPage({
-  module: active,
-  onModuleChange,
-  workouts,
+  routing,
   stats,
-  imageUrls,
-  onRepeatLive,
-  onOpenFromTemplate,
-  onSaveAsTemplate,
-  onOpenChronicle,
   onOpenCatalog,
 }: {
-  /** Le module actif — vit dans l'URL (`/chroniques?module=`), jamais dans un état local. */
-  module: ModuleKey;
-  onModuleChange: (module: ModuleKey) => void;
-  workouts: WorkoutRow[];
+  routing: ChroniquesRouting;
   stats: ExerciseStats;
-  imageUrls: Map<string, string> | undefined;
-  onRepeatLive: (w: WorkoutRow) => void;
-  onOpenFromTemplate: (w: WorkoutRow) => void;
-  onSaveAsTemplate: (w: WorkoutRow) => void;
-  onOpenChronicle: (w: WorkoutRow) => void;
   onOpenCatalog: () => void;
 }) {
-  const activeModule = MODULES.find((m) => m.key === active)!;
+  const { isLoading, book } = useWeekBook();
+  const weekStart = resolveWeek(book, routing.week);
+  const board = useMemo(() => buildWeekBoard(book, weekStart), [book, weekStart]);
+  const { bars, overall, today } = book;
+  const { progress } = overall;
+
+  const [familyId, setFamilyId] = useState<MuscleFamilyId | null>(null);
+  const [day, setDay] = useState<BoardDay | null>(null);
+  const [record, setRecord] = useState<RecordRow | null>(null);
+
+  const isOverall = routing.overall && progress.startDate !== null;
+  const position = bars.findIndex((bar) => bar.weekStart === weekStart);
+  const currentWeek = bars.at(-1)!.weekStart;
+  const since = progress.startDate ? `Depuis ${monthName(progress.startDate, today)}` : "";
+  const families = isOverall ? overall.families : board.families;
+
+  const openSession = (id: string) => {
+    setDay(null);
+    routing.onSessionOpen(id, "push");
+  };
+  const openDay = (opened: BoardDay) =>
+    opened.sessions.length === 1 ? openSession(opened.sessions[0].id) : setDay(opened);
+
+  if (isLoading) {
+    return (
+      <section className="flex flex-col gap-5">
+        <SeancesStageSwitch active="chroniques" />
+        <Skeleton className="h-[560px] w-full rounded-3xl" aria-busy="true" />
+      </section>
+    );
+  }
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: EASE_OUT }}
-      className="flex flex-col gap-5 pb-4"
-    >
-      {/* ── Couverture du livre + sélecteur segmenté — collants ─────────── */}
-      <div className="sticky top-0 z-30 -mx-1 flex flex-col gap-3 bg-background/80 px-1 pb-3 pt-2 backdrop-blur-xl">
-        <SeancesStageSwitch active="chroniques" />
+    <section className="flex flex-col">
+      <SeancesStageSwitch active="chroniques" />
 
-        <div className="flex gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1">
-          {MODULES.map((m) => {
-            const isActive = m.key === active;
-            return (
-              <button
-                key={m.key}
-                type="button"
-                onClick={() => onModuleChange(m.key)}
-                className={
-                  "relative flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-semibold transition-colors " +
-                  (isActive ? "text-white" : "text-white/55 hover:text-white/85")
-                }
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="chroniques-segment"
-                    className="absolute inset-0 rounded-full bg-white/[0.14]"
-                    transition={{ type: "spring", stiffness: 400, damping: 34 }}
-                  />
-                )}
-                <span className="relative flex items-center gap-1.5">
-                  {m.icon}
-                  {m.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      {progress.startDate === null ? (
+        <p className={`mt-8 text-center ${SOFT_TEXT}`}>
+          Ta première séance terminée ouvrira tes Chroniques.
+        </p>
+      ) : (
+        <>
+          <WeekScrubber
+            bars={bars}
+            selected={isOverall ? null : weekStart}
+            currentWeek={currentWeek}
+            maxWeekKg={book.maxWeekKg}
+            onSelect={routing.onWeekChange}
+          />
 
-        <p className="px-1 text-[11px] leading-snug text-white/50">{activeModule.mission}</p>
+          <header className="mt-3 flex items-center">
+            <Step
+              label="Semaine précédente"
+              hidden={isOverall}
+              target={bars[position - 1]?.weekStart}
+              onStep={routing.onWeekChange}
+            >
+              <ChevronLeft aria-hidden className="h-[22px] w-[22px]" />
+            </Step>
+            <h1
+              aria-live="polite"
+              className="min-w-0 flex-1 text-center font-card text-[clamp(44px,14.4vw,58px)] font-black leading-[0.95]"
+            >
+              {isOverall ? since : `Semaine ${board.number}`}
+            </h1>
+            <Step
+              label="Semaine suivante"
+              hidden={isOverall}
+              target={bars[position + 1]?.weekStart}
+              onStep={routing.onWeekChange}
+            >
+              <ChevronRight aria-hidden className="h-[22px] w-[22px]" />
+            </Step>
+          </header>
+          <p className="mt-2 text-center text-[14px] leading-5 text-[#c3c3cf]">
+            {isOverall
+              ? `${plural(overall.trainedWeeks, "semaine")} à la salle, ${plural(progress.sessions, "séance")}`
+              : board.range}
+          </p>
+
+          <div role="group" aria-label="Période" className="mt-3.5 flex justify-center gap-1.5">
+            <Period active={!isOverall} onChoose={() => routing.onOverallChange(false)}>
+              {board.isCurrent ? "Cette semaine" : "La semaine"}
+            </Period>
+            <Period active={isOverall} onChoose={() => routing.onOverallChange(true)}>
+              {since}
+            </Period>
+          </div>
+
+          <FamilyBoard families={families} onFamily={setFamilyId} />
+
+          {isOverall ? (
+            <BigFacts facts={overallFacts(overall)} />
+          ) : (
+            <Week board={board} maxDayKg={book.maxDayKg} onDay={openDay} onRecord={setRecord} />
+          )}
+        </>
+      )}
+
+      <div className="mt-7">
+        <Rows>
+          {!isOverall && board.report && (
+            <WeekShare report={board.report} families={board.families} />
+          )}
+          {isOverall && <ClassRow workouts={allSessions(book.sessionsByWeek)} />}
+          <Row
+            icon={TrendingUp}
+            title="Progrès"
+            detail={
+              progress.sessions > 0
+                ? `${plural(progress.sessions, "séance")}, ${plural(progress.records, "record")}`
+                : undefined
+            }
+            link={{ to: "/progression" }}
+          />
+          <Row
+            icon={BookOpen}
+            title="Tous les exercices"
+            detail="Le catalogue de musculation"
+            onClick={onOpenCatalog}
+          />
+        </Rows>
       </div>
 
-      {/* ── Contenu du module actif ──────────────────────────────────────
-          Les trois modules sont des PAIRS (pas de push/retour entre eux) :
-          on échange le contenu en place. Les drill-down (fiche de groupe,
-          Chronique de séance) restent, eux, de vraies pages plein écran. */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={active}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.22, ease: EASE_OUT }}
-        >
-          {active === "legendes" && <LegendesModule workouts={workouts} stats={stats} />}
-          {active === "forge" && <ForgeModule onOpenCatalog={onOpenCatalog} />}
-          {active === "progression" && (
-            <ProgressionModule
-              workouts={workouts}
-              stats={stats}
-              imageUrls={imageUrls}
-              onRepeatLive={onRepeatLive}
-              onOpenFromTemplate={onOpenFromTemplate}
-              onSaveAsTemplate={onSaveAsTemplate}
-              onOpenChronicle={onOpenChronicle}
-            />
-          )}
-        </motion.div>
-      </AnimatePresence>
-    </motion.section>
+      <FamilySheet
+        family={families.find((family) => family.id === familyId) ?? null}
+        sessions={
+          isOverall ? allSessions(book.sessionsByWeek) : (book.sessionsByWeek.get(weekStart) ?? [])
+        }
+        overall={isOverall}
+        period={isOverall ? since.toLocaleLowerCase("fr-FR") : `du ${board.range}`}
+        stats={stats}
+        onClose={() => setFamilyId(null)}
+      />
+      <DaySheet day={day} onOpenSession={openSession} onClose={() => setDay(null)} />
+      {record && (
+        <ExerciseSheet
+          exerciseName={stats.nameByKey.get(record.key) ?? record.name}
+          exerciseKey={record.key}
+          stats={stats}
+          onClose={() => setRecord(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+const allSessions = (sessionsByWeek: ReadonlyMap<string, TrainingSession[]>) =>
+  [...sessionsByWeek.values()].flat();
+
+function Week({
+  board,
+  maxDayKg,
+  onDay,
+  onRecord,
+}: {
+  board: WeekBoard;
+  maxDayKg: number;
+  onDay: (day: BoardDay) => void;
+  onRecord: (record: RecordRow) => void;
+}) {
+  const { report, days, isCurrent } = board;
+  const isEmpty = days.every((day) => day.sessions.length === 0);
+  const records = report?.records ?? [];
+  return (
+    <>
+      {report ? (
+        <BigFacts facts={weekFacts(board)} />
+      ) : (
+        <p className="mt-4 border-y border-white/[0.08] py-4 text-center text-[14px] text-[#c3c3cf]">
+          {isEmpty
+            ? isCurrent
+              ? "Rien pour l'instant cette semaine."
+              : "Pas de séance cette semaine-là."
+            : isCurrent
+              ? "Pas encore de musculation cette semaine."
+              : "Pas de musculation cette semaine-là."}
+        </p>
+      )}
+      {!isEmpty && <WeekDays days={days} maxDayKg={maxDayKg} onOpen={onDay} />}
+      {records.length > 0 && (
+        <section aria-labelledby="records-battus" className="mt-7">
+          <h2 id="records-battus" className="mb-2 text-[19px] font-extrabold tracking-tight">
+            {plural(records.length, "record")} battu{records.length > 1 ? "s" : ""}
+          </h2>
+          <RecordRows records={records} onOpen={onRecord} />
+        </section>
+      )}
+    </>
+  );
+}
+
+function Step({
+  label,
+  hidden,
+  target,
+  onStep,
+  children,
+}: {
+  label: string;
+  hidden: boolean;
+  target: string | undefined;
+  onStep: (weekStart: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={!target}
+      onClick={() => target && onStep(target)}
+      className={cn(
+        "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.11] active:scale-95 disabled:opacity-30",
+        hidden && "invisible",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Period({
+  active,
+  onChoose,
+  children,
+}: {
+  active: boolean;
+  onChoose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onChoose}
+      className={cn(
+        "relative h-[34px] rounded-xl px-[15px] text-[13px] font-semibold after:absolute after:-inset-y-[5px] after:inset-x-0",
+        active ? "bg-white/[0.11] text-foreground" : "text-[#a3a3b3]",
+      )}
+    >
+      {children}
+    </button>
   );
 }

@@ -19,7 +19,6 @@ const DOS: PilotTemplate = {
     { id: "x2", name: "Face pull", position: 1, planned_sets: sets(2, 10, 27.5) },
     { id: "x1", name: "Tirage horizontal", position: 0, planned_sets: sets(3, 10, 80) },
   ],
-  segments: [],
 };
 const LAGREE: PilotTemplate = {
   ...DOS,
@@ -134,13 +133,6 @@ describe("describePilotDay — la séance prévue", () => {
       title: "Séance supprimée",
       primary: { action: { type: "choose" } },
     });
-  });
-
-  it("une séance avec un bloc : le bloc a sa ligne, sans fausses séries", () => {
-    const hybrid = { ...DOS, segments: [{ id: "s1", label: "Rameur", position: 2 }] };
-    const view = show(MONDAY, MONDAY, [], { templates: [hybrid] });
-    expect(view?.detail).toBe("5 séries, 1 bloc");
-    expect(view?.rows.at(-1)).toEqual({ key: "s1", name: "Rameur", sets: [] });
   });
 });
 

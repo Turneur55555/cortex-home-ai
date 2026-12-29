@@ -20,11 +20,10 @@ const femme = (overrides: Partial<NavyMeasurementsInput>): NavyMeasurementsInput
 });
 
 describe("estimateBodyFatFromMeasurements — formule homme (§25 du brief)", () => {
-  it("cas nominal : 70in taille / 35in taille / 15in cou → calculé via la formule documentée (≈12-13 %)", () => {
-    // 495 / (1.0324 - 0.19077·log10(35-15) + 0.15456·log10(70)) - 450, dataset en inches.
+  it("cas nominal : 177,8 cm de haut, 88,9 de taille, 38,1 de cou → 19,3 %", () => {
     const result = estimateBodyFatFromMeasurements(homme({}));
     expect(result.status).toBe("ok");
-    expect(result.bodyFatPercent).toBeCloseTo(12.9, 0);
+    expect(result.bodyFatPercent).toBe(19.3);
   });
 
   it("gère les décimales sans erreur", () => {
@@ -35,15 +34,19 @@ describe("estimateBodyFatFromMeasurements — formule homme (§25 du brief)", ()
     expect(result.bodyFatPercent).not.toBeNull();
   });
 
-  it("conversion d'unités correcte : cm équivalents à des pouces ronds donnent le même résultat qu'un calcul manuel en pouces", () => {
-    // 177.8cm=70in / 88.9cm=35in / 38.1cm=15in — vérifie qu'aucun mélange
-    // d'unités n'est appliqué (coefficients calibrés en pouces).
-    const cmResult = estimateBodyFatFromMeasurements(
-      homme({ heightCm: 70 * 2.54, waistCm: 35 * 2.54, neckCm: 15 * 2.54 }),
-    );
-    const manualIn =
-      495 / (1.0324 - 0.19077 * Math.log10(35 - 15) + 0.15456 * Math.log10(70)) - 450;
-    expect(cmResult.bodyFatPercent).toBeCloseTo(Math.round(manualIn * 10) / 10, 5);
+  it("retombe sur le calcul officiel de la Défense américaine, écrit en pouces", () => {
+    for (const [heightCm, waistCm, neckCm] of [
+      [177.8, 88.9, 38.1],
+      [165, 80, 36],
+      [190, 110, 44],
+    ]) {
+      const [height, waist, neck] = [heightCm / 2.54, waistCm / 2.54, neckCm / 2.54];
+      const official = 86.01 * Math.log10(waist - neck) - 70.041 * Math.log10(height) + 36.76;
+      const { bodyFatPercent } = estimateBodyFatFromMeasurements(
+        homme({ heightCm, waistCm, neckCm }),
+      );
+      expect(Math.abs(bodyFatPercent! - official)).toBeLessThan(0.5);
+    }
   });
 
   it("waist proche de neck → résultat élevé mais valide", () => {
@@ -71,11 +74,13 @@ describe("estimateBodyFatFromMeasurements — formule homme (§25 du brief)", ()
 });
 
 describe("estimateBodyFatFromMeasurements — formule femme (§26 du brief)", () => {
-  it("cas nominal calculé via la formule documentée", () => {
+  it("cas nominal, et accord avec le calcul officiel en pouces", () => {
     const result = estimateBodyFatFromMeasurements(femme({}));
     expect(result.status).toBe("ok");
-    expect(result.bodyFatPercent).not.toBeNull();
-    expect(result.bodyFatPercent!).toBeGreaterThan(0);
+    const official =
+      163.205 * Math.log10((76.2 + 96.5 - 33) / 2.54) - 97.684 * Math.log10(165.1 / 2.54) - 78.387;
+    expect(official).toBeGreaterThan(28);
+    expect(Math.abs(result.bodyFatPercent! - official)).toBeLessThan(0.5);
   });
 
   it("gère les décimales", () => {

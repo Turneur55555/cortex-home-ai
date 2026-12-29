@@ -3,7 +3,7 @@
 
 import { addDaysYMD } from "@/lib/dates";
 
-export type BodyField =
+type BodyField =
   | "chest"
   | "waist"
   | "hips"
@@ -132,61 +132,4 @@ export function detectPlateau(
   const mean = weights.reduce((sum, weight) => sum + weight, 0) / weights.length;
   const variance = weights.reduce((sum, weight) => sum + (weight - mean) ** 2, 0) / weights.length;
   return Math.sqrt(variance) < PLATEAU_MAX_SPREAD_KG;
-}
-
-/**
- * Score forme global (0-100), à but motivationnel — pas médical.
- * Combine régularité de saisie + tendance favorable MG/MM.
- */
-export function computeFormScore(
-  rows: ReadonlyArray<{
-    date: string;
-    weight: number | null;
-    body_fat: number | null;
-    muscle_mass: number | null;
-  }>,
-): number {
-  if (rows.length === 0) return 0;
-
-  // 1) Consistency: nombre de semaines (sur 4) avec au moins une mesure (40 pts max)
-  const now = new Date();
-  const weeks = new Set<string>();
-  for (const r of rows) {
-    const d = new Date(r.date + "T00:00:00");
-    const diffDays = (now.getTime() - d.getTime()) / 86400000;
-    if (diffDays >= 0 && diffDays <= 28) {
-      const wk = Math.floor(diffDays / 7);
-      weeks.add(String(wk));
-    }
-  }
-  const consistency = Math.min(40, weeks.size * 10);
-
-  // 2) Body fat trend (30 pts) — comparer dernière vs il y a ~30j
-  const sortedDesc = [...rows].sort((a, b) => b.date.localeCompare(a.date));
-  const bfRecent = sortedDesc.find((r) => r.body_fat != null)?.body_fat ?? null;
-  const bfOld =
-    sortedDesc.find((r) => {
-      const d = new Date(r.date + "T00:00:00");
-      const diff = (now.getTime() - d.getTime()) / 86400000;
-      return diff >= 21 && r.body_fat != null;
-    })?.body_fat ?? null;
-  let bodyFat = 15; // neutre si pas de données
-  if (bfRecent != null && bfOld != null) {
-    bodyFat = bfRecent < bfOld ? 30 : bfRecent === bfOld ? 15 : 5;
-  }
-
-  // 3) Muscle mass trend (30 pts)
-  const mmRecent = sortedDesc.find((r) => r.muscle_mass != null)?.muscle_mass ?? null;
-  const mmOld =
-    sortedDesc.find((r) => {
-      const d = new Date(r.date + "T00:00:00");
-      const diff = (now.getTime() - d.getTime()) / 86400000;
-      return diff >= 21 && r.muscle_mass != null;
-    })?.muscle_mass ?? null;
-  let muscle = 15;
-  if (mmRecent != null && mmOld != null) {
-    muscle = mmRecent > mmOld ? 30 : mmRecent === mmOld ? 15 : 5;
-  }
-
-  return Math.round(consistency + bodyFat + muscle);
 }

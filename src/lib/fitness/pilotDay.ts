@@ -44,10 +44,9 @@ export interface PilotTemplate {
     exercise_reference_id?: string | null;
     planned_sets: PerformedSet[];
   }[];
-  segments: { id: string; label: string; position: number }[];
 }
 
-/** Une ligne de l'écran. `sets` est vide pour un bloc (course, HYROX…) : il n'a pas de séries. */
+/** Une ligne de l'écran. */
 export interface PilotDayRow {
   key: string;
   name: string;
@@ -113,14 +112,9 @@ function pastDay(date: string, today: string): string {
 }
 
 function templateRows(template: PilotTemplate): PilotDayRow[] {
-  const { exercises, segments } = template;
-  // Exercices et blocs partagent les mêmes positions : l'ordre réel de la séance.
-  return [
-    ...exercises.map((e) => ({ at: e.position, key: e.id, name: e.name, sets: e.planned_sets })),
-    ...segments.map((s) => ({ at: s.position, key: s.id, name: s.label, sets: [] })),
-  ]
-    .sort((a, b) => a.at - b.at)
-    .map(({ key, name, sets }) => ({ key, name, sets }));
+  return [...template.exercises]
+    .sort((a, b) => a.position - b.position)
+    .map((e) => ({ key: e.id, name: e.name, sets: e.planned_sets }));
 }
 
 function templateMarks(template: PilotTemplate, workouts: readonly SourceWorkout[]): SessionMark[] {
@@ -144,11 +138,7 @@ function describeLoad(
   today: string,
 ): string {
   const sets = countSets(rows);
-  const blocks = rows.filter((row) => row.sets.length === 0).length;
-  const parts = [
-    ...(sets > 0 ? [plural(sets, "série")] : []),
-    ...(blocks > 0 ? [plural(blocks, "bloc")] : []),
-  ];
+  const parts = sets > 0 ? [plural(sets, "série")] : [];
   const duration = defaultDoneSessionDuration(workouts, name, addDaysYMD(today, 1));
   if (duration?.from.kind === "same-name") {
     const when = pastDay(duration.from.date, today);

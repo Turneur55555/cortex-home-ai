@@ -3,6 +3,7 @@ import {
   type CalorieStrategyGoal,
   type TargetRate,
 } from "@/lib/fitness/calorieStrategy";
+import { cn } from "@/lib/utils";
 
 export const GOAL_LABELS: Record<CalorieStrategyGoal, string> = {
   fat_loss: "Perte de gras",
@@ -10,29 +11,28 @@ export const GOAL_LABELS: Record<CalorieStrategyGoal, string> = {
   muscle_gain: "Prise de masse",
 };
 
-/** Rangée de choix exclusifs, option active en dégradé. */
+/** Rangée de choix exclusifs. */
 export function Segmented<T extends string>({
   options,
   value,
   onChange,
 }: {
-  options: Record<T, string>;
+  options: Partial<Record<T, string>>;
   value: T;
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex rounded-xl border border-border bg-card/50 p-0.5">
+    <div className="flex rounded-2xl bg-white/[0.06] p-1">
       {(Object.entries(options) as Array<[T, string]>).map(([option, label]) => (
         <button
           key={option}
           type="button"
+          aria-pressed={value === option}
           onClick={() => onChange(option)}
-          className={
-            "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors " +
-            (value === option
-              ? "bg-gradient-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground")
-          }
+          className={cn(
+            "min-h-[38px] min-w-0 flex-1 rounded-xl px-1 text-[13px] font-semibold",
+            value === option ? "bg-white/[0.14] text-foreground" : "text-[#a3a3b3]",
+          )}
         >
           {label}
         </button>
@@ -47,7 +47,7 @@ export function RatePicker({
   value,
   onChange,
   disabled,
-  className = "",
+  className,
 }: {
   goal: CalorieStrategyGoal;
   value: TargetRate | null;
@@ -57,19 +57,20 @@ export function RatePicker({
 }) {
   if (goal === "maintenance") return null;
   return (
-    <div className={`flex gap-1.5 ${className}`}>
+    <div role="group" aria-label="Rythme" className={cn("flex gap-1.5", className)}>
       {Object.entries(CALORIE_STRATEGY_RATES[goal]).map(([rate, { label }]) => (
         <button
           key={rate}
           type="button"
+          aria-pressed={value === rate}
           onClick={() => onChange(rate as TargetRate)}
           disabled={disabled}
-          className={
-            "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-60 " +
-            (value === rate
-              ? "border-primary bg-primary/10 text-foreground"
-              : "border-border bg-surface text-muted-foreground")
-          }
+          className={cn(
+            "min-h-[42px] flex-1 rounded-2xl border px-2 text-[13px] font-semibold disabled:opacity-60",
+            value === rate
+              ? "border-primary-glow/60 bg-primary/15 text-foreground"
+              : "border-white/10 text-[#a3a3b3]",
+          )}
         >
           {label}
         </button>

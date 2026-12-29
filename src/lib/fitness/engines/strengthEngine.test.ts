@@ -14,8 +14,7 @@ const ANSWERS: SenseiAnswers = {
   equipment: "salle complète",
 };
 const PROFILE = inferSenseiAutoProfile([]);
-const generate = (training_mode?: string) =>
-  generateStrengthSession({ ...ANSWERS, training_mode }, PROFILE);
+const generate = () => generateStrengthSession(ANSWERS, PROFILE);
 
 beforeEach(() => {
   invoke.mockResolvedValue({
@@ -44,30 +43,27 @@ describe("STRENGTH_QUESTIONS", () => {
     ]);
   });
 
-  it("force pure par défaut, blocs course ou HYROX en option", () => {
-    expect(byId("training_mode")?.defaultValue).toBe("force");
-    expect(byId("training_mode")?.options?.map((o) => o.value)).toEqual([
-      "force",
-      "force_cardio",
-      "hyrox_prep",
+  it("que de la musculation : aucune question ne propose d'ajouter du cardio ou du HYROX", () => {
+    expect(STRENGTH_QUESTIONS.map((q) => q.id)).toEqual([
+      "muscles",
+      "gym_location",
+      "duration_minutes",
+      "equipment",
     ]);
   });
 });
 
 describe("generateStrengthSession", () => {
-  it("force pure : exercices et notes de l'IA, aucun bloc", async () => {
-    for (const session of [await generate(), await generate("force")]) {
-      expect(session.gymLocation).toBe("Keep Cool");
-      expect(session.blockDiscipline).toBeUndefined();
-      expect(session.template.segments).toBeUndefined();
-      expect(session.template.notes).toBe(
-        "Muscles sollicités : pectoraux, triceps.\nÉchauffe bien les épaules.",
-      );
-      expect(session.template.exercises).toEqual([
-        { name: "Développé couché", sets: "4", reps: "8", weight: "60", image_path: null },
-        { name: "Pompes", sets: "3", reps: "15", weight: "", image_path: null },
-      ]);
-    }
+  it("exercices et notes de l'IA, dans la salle choisie", async () => {
+    const template = await generate();
+    expect(template.gym_location).toBe("Keep Cool");
+    expect(template.notes).toBe(
+      "Muscles sollicités : pectoraux, triceps.\nÉchauffe bien les épaules.",
+    );
+    expect(template.exercises).toEqual([
+      { name: "Développé couché", sets: "4", reps: "8", weight: "60", image_path: null },
+      { name: "Pompes", sets: "3", reps: "15", weight: "", image_path: null },
+    ]);
   });
 
   it("transmet les réponses et le profil déduit à la fonction de génération", async () => {
@@ -81,21 +77,6 @@ describe("generateStrengthSession", () => {
         goal: PROFILE.goal,
       }),
     });
-  });
-
-  it("+ course : un bloc Running en plus de la force", async () => {
-    const { template, blockDiscipline } = await generate("force_cardio");
-    expect(blockDiscipline).toBe("course");
-    expect(template.exercises).toHaveLength(2);
-    expect(template.segments?.map((s) => s.label)).toEqual(["Running"]);
-  });
-
-  it("+ HYROX : course et deux postes, aux standards HYROX", async () => {
-    const { template, blockDiscipline } = await generate("hyrox_prep");
-    expect(blockDiscipline).toBe("hyrox");
-    expect(template.segments).toHaveLength(3);
-    expect(template.segments?.[0].label).toBe("Running");
-    for (const segment of template.segments ?? []) expect(segment.stats).not.toHaveLength(0);
   });
 
   it("remonte l'erreur renvoyée par la fonction", async () => {

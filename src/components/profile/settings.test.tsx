@@ -123,6 +123,6 @@ describe("Réglages › Tes données", () => {
     holder.backup = { createdAt: "2026-03-08T03:00:00Z", late: true };
     show();
     expect(container.textContent).toContain("Sauvegarde du dimanche8 mars");
-    expect(container.querySelector(".text-destructive")?.textContent).toBe("8 mars");
+    expect(container.querySelector(".text-warning")?.textContent).toBe("8 mars");
   });
 });

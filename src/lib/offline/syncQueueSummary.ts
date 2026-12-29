@@ -59,7 +59,7 @@ function plural(count: number, singular: string, pluralForm: string): string {
 
 /**
  * CHANTIER FINAL (AUD-05) — libellé du signal discret porté par la barre de
- * navigation (`BottomNav`, onglet Profil).
+ * navigation (`BottomNav`, onglet Corps).
  *
  * Le point coloré est purement visuel : sans ce texte, un lecteur d'écran
  * n'annonce RIEN. On réutilise ici les tournures déjà employées par

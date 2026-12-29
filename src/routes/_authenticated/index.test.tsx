@@ -28,7 +28,7 @@ vi.mock("@/components/profile/ProfileHeroCard", () => ({
   ProfileHeroCard: () => <section data-testid="character-sheet" />,
 }));
 vi.mock("@/components/home/CorpsShortcutTile", () => ({
-  CorpsShortcutTile: () => <a data-testid="corps-tile" href="/profil" />,
+  CorpsShortcutTile: () => <a data-testid="corps-tile" href="/corps" />,
 }));
 
 import { Route } from "./index";

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
-import type { DisciplineId } from "@/lib/fitness/engines/types";
 
 export type DbCatalogRow = {
   id: string;
@@ -26,6 +25,9 @@ export type DbCatalogRow = {
 };
 
 const USER_CATALOG_TABLE = "user_exercise_reference";
+
+/** Le seul catalogue proposé : la musculation (29/12/2026). */
+const DISCIPLINE = "muscu";
 
 const CACHE_KEY = ["fitness", "exercise-catalog"] as const;
 const FULL_CACHE_KEY = ["fitness", "exercise-catalog-full"] as const;
@@ -63,22 +65,13 @@ function toCatalogRow(row: CatalogSelectRow, owned: boolean): DbCatalogRow {
 }
 
 // ── Catalogue complet = DB + exercices custom (pour la sheet de gestion) ─────
-// Phase B (2026-07-15) : paramétré par discipline (défaut "muscu",
-// comportement identique à avant pour tous les appelants existants) — voir
-// docs/architecture/phase-b-carte-exercice-unique.md. La fusion avec les
-// exercices "custom" de la table `exercises` (2e requête ci-dessous) reste
-// muscu-only : cette table ne contient QUE des occurrences musculation
-// (voir exercise-central-architecture.md section 2.3), aucun équivalent
-// pour les autres disciplines à ce jour.
 /**
  * Lecture serveur du catalogue complet, extraite du hook pour être
  * testable isolément (cf. `lib/supabase/referentialReadBounds.test.ts`, qui prouve
  * le comportement AU-DELÀ du plafond `max-rows` — un test qui passerait
  * avec les seuls volumes actuels ne démontrerait rien).
  */
-export async function fetchFullExerciseCatalog(
-  discipline: DisciplineId = "muscu",
-): Promise<DbCatalogRow[]> {
+export async function fetchFullExerciseCatalog(): Promise<DbCatalogRow[]> {
   // Catalogue partagé : lecture seule depuis CTX-06. Paginé : 1 477 lignes
   // muscu dépassent le plafond `max-rows` de PostgREST, qui tronquait la
   // réponse SANS erreur — environ un tiers du catalogue n'arrivait jamais.
@@ -87,7 +80,7 @@ export async function fetchFullExerciseCatalog(
       supabase
         .from("exercise_reference")
         .select(CATALOG_COLUMNS, { count: "exact" })
-        .eq("discipline_id", discipline)
+        .eq("discipline_id", DISCIPLINE)
         .eq("is_active", true)
         .order("category")
         .order("sort_order")
@@ -105,7 +98,7 @@ export async function fetchFullExerciseCatalog(
       supabase
         .from(USER_CATALOG_TABLE)
         .select("id, name, category, sort_order, created_at", { count: "exact" })
-        .eq("discipline_id", discipline)
+        .eq("discipline_id", DISCIPLINE)
         .order("category")
         .order("sort_order")
         .order("name")
@@ -120,8 +113,6 @@ export async function fetchFullExerciseCatalog(
     ownNames.add(r.name.toLowerCase());
     if (!sharedNames.has(r.name.toLowerCase())) rows.push({ ...r, owned: true });
   }
-
-  if (discipline !== "muscu") return rows;
 
   // Noms des exercices déjà pratiqués (table `exercises`, RLS
   // propriétaire) — sert uniquement à proposer « Mes exercices ».
@@ -164,10 +155,10 @@ export async function fetchFullExerciseCatalog(
   return rows;
 }
 
-export function useFullExerciseCatalog(discipline: DisciplineId = "muscu") {
+export function useFullExerciseCatalog() {
   return useQuery({
-    queryKey: [...FULL_CACHE_KEY, discipline],
-    queryFn: () => fetchFullExerciseCatalog(discipline),
+    queryKey: FULL_CACHE_KEY,
+    queryFn: fetchFullExerciseCatalog,
     staleTime: 2 * 60 * 1000,
   });
 }
@@ -200,24 +191,24 @@ function useCatalogMutation<T>(mutationFn: (input: T) => Promise<void>) {
   });
 }
 
-async function insertExercise({ name, category }: PersonalExercise, discipline: DisciplineId) {
+async function insertExercise({ name, category }: PersonalExercise) {
   const { error } = await supabase.from(USER_CATALOG_TABLE).insert({
     user_id: await currentUserId(),
     name: name.trim(),
     category,
-    discipline_id: discipline,
+    discipline_id: DISCIPLINE,
   });
   if (error) throw error;
 }
 
-export function useAddExercise(discipline: DisciplineId = "muscu") {
-  return useCatalogMutation((exercise: PersonalExercise) => insertExercise(exercise, discipline));
+export function useAddExercise() {
+  return useCatalogMutation(insertExercise);
 }
 
 /** Ajoute à son catalogue un exercice venu d'ailleurs ; déjà présent, rien ne change. */
-export function usePromoteExercise(discipline: DisciplineId = "muscu") {
+export function usePromoteExercise() {
   return useCatalogMutation((exercise: PersonalExercise) =>
-    insertExercise(exercise, discipline).catch((error: { message: string }) => {
+    insertExercise(exercise).catch((error: { message: string }) => {
       if (!error.message.includes("duplicate")) throw error;
     }),
   );

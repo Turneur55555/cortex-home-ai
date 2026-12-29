@@ -5,7 +5,7 @@ import { PaliersSection } from "@/components/progress/PaliersSection";
 import { SheetSection } from "@/components/progress/SheetSection";
 import { KICKER, NOTE_CARD, PLAIN_CARD, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTrainingHistory } from "@/hooks/use-fitness";
+import { useTrainingHistory, type TrainingSession } from "@/hooks/use-fitness";
 import { usePlayerCard } from "@/hooks/usePlayerCard";
 import { computeForgotten, computePlateaus } from "@/lib/fitness/chronicles";
 import {
@@ -20,34 +20,21 @@ import {
   type PlayerCardModel,
   type PlayerGroup,
 } from "@/lib/fitness/rpg/playerCard";
-import { formatTonnage, workoutTonnage } from "@/lib/fitness/strength";
+import { shortTonnage, workoutTonnage } from "@/lib/fitness/strength";
 import { cn } from "@/lib/utils";
-
-export type ProgressSession = NonNullable<ReturnType<typeof useTrainingHistory>["data"]>[number];
 
 const GROUPS: readonly PlayerGroup[] = ["pec", "dos", "epaules", "bras", "jambes", "abdos"];
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
-/** « 520 t » : à cette échelle, la décimale n'apprend rien. */
-const tons = (kg: number) =>
-  kg >= 10_000 ? `${Math.round(kg / 1000).toLocaleString("fr-FR")} t` : formatTonnage(kg);
 const longDate = (ymd: string) =>
   new Date(`${ymd}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 
 /**
  * PROGRÈS — la seule page qui dit où tu en es (choix de Nathan sur maquette, 25/12/2026). Elle
  * remplace la fiche, la progression, la chronologie et les liens vers les bilans : les totaux depuis
- * le départ, les muscles sur 30 jours avec une consigne, les mois ; le reste se déplie dessous.
- *
- * Deux portes y mènent (`/progression` et Chroniques › Progression), le contenu est le même.
- * `renderSession` laisse les Chroniques afficher leurs cartes complètes à la place d'une ligne.
+ * le départ, les muscles sur 30 jours avec une consigne, les mois ; le reste se déplie dessous. Les
+ * semaines, elles, sont dans les Chroniques.
  */
-export function ProgressView({
-  title,
-  renderSession,
-}: {
-  title: ReactNode;
-  renderSession?: (session: ProgressSession, progress: Progress<ProgressSession>) => ReactNode;
-}) {
+export function ProgressView({ title }: { title: ReactNode }) {
   const { data, isLoading } = useTrainingHistory();
   const { card } = usePlayerCard();
   const progress = useMemo(() => buildProgress(sessionsSinceStart(data ?? [])), [data]);
@@ -74,7 +61,7 @@ export function ProgressView({
             className={`${NOTE_CARD} grid grid-cols-3 gap-1.5 text-center`}
           >
             <Total value={progress.sessions.toLocaleString("fr-FR")} label="séances" />
-            <Total value={tons(progress.tonnageKg)} label="soulevées" />
+            <Total value={shortTonnage(progress.tonnageKg)} label="soulevées" />
             <Total
               value={progress.records.toLocaleString("fr-FR")}
               label="records"
@@ -82,7 +69,7 @@ export function ProgressView({
             />
           </section>
           {card && <Muscles card={card} />}
-          <Months progress={progress} renderSession={renderSession} />
+          <Months progress={progress} />
         </>
       )}
 
@@ -97,7 +84,6 @@ export function ProgressView({
       <Fold title="Ta fiche" detail="Attributs, radar, courbe, rapport de l'entraîneur">
         <SheetSection minutes={progress.minutes} />
       </Fold>
-      <Row to="/semaine" title="Tes semaines" detail="Le bilan de chaque semaine" />
     </div>
   );
 }
@@ -176,13 +162,7 @@ function Advice({ card }: { card: PlayerCardModel }) {
   );
 }
 
-function Months({
-  progress,
-  renderSession,
-}: {
-  progress: Progress<ProgressSession>;
-  renderSession?: (session: ProgressSession, progress: Progress<ProgressSession>) => ReactNode;
-}) {
+function Months({ progress }: { progress: Progress<TrainingSession> }) {
   const [openMonth, setOpenMonth] = useState<string | null>(null);
   const busiest = Math.max(...progress.months.map((month) => month.sessions.length));
   return (
@@ -219,22 +199,13 @@ function Months({
               </span>
             </button>
             {open && (
-              <ul
-                className={cn(
-                  "mb-2 mt-2",
-                  renderSession ? "flex flex-col gap-3" : "divide-y divide-white/[0.07]",
-                )}
-              >
+              <ul className="mb-2 mt-2 divide-y divide-white/[0.07]">
                 {month.sessions.map((session) => (
                   <li key={session.id}>
-                    {renderSession ? (
-                      renderSession(session, progress)
-                    ) : (
-                      <SessionRow
-                        session={session}
-                        records={progress.recordsBySession.get(session.id) ?? 0}
-                      />
-                    )}
+                    <SessionRow
+                      session={session}
+                      records={progress.recordsBySession.get(session.id) ?? 0}
+                    />
                   </li>
                 ))}
               </ul>
@@ -246,10 +217,10 @@ function Months({
   );
 }
 
-function MonthFacts({ month }: { month: ProgressMonth<ProgressSession> }) {
+function MonthFacts({ month }: { month: ProgressMonth<TrainingSession> }) {
   return (
     <span className="shrink-0 whitespace-nowrap text-[13px] text-[#c3c3cf]">
-      {plural(month.sessions.length, "séance")} · {tons(month.tonnageKg)} ·{" "}
+      {plural(month.sessions.length, "séance")} · {shortTonnage(month.tonnageKg)} ·{" "}
       <b className={month.records > 0 ? "text-primary-glow" : "text-[#a9a9b8]"}>
         {plural(month.records, "record")}
       </b>
@@ -257,10 +228,10 @@ function MonthFacts({ month }: { month: ProgressMonth<ProgressSession> }) {
   );
 }
 
-function SessionRow({ session, records }: { session: ProgressSession; records: number }) {
+function SessionRow({ session, records }: { session: TrainingSession; records: number }) {
   const tonnage = workoutTonnage(session.exercises ?? []);
   const facts = [
-    tonnage > 0 ? formatTonnage(tonnage) : null,
+    tonnage > 0 ? shortTonnage(tonnage) : null,
     records > 0 ? plural(records, "record") : null,
   ].filter(Boolean);
   const day = new Date(`${session.date}T12:00:00`).toLocaleDateString("fr-FR", {
@@ -283,7 +254,7 @@ function SessionRow({ session, records }: { session: ProgressSession; records: n
   );
 }
 
-function ToRevive({ sessions }: { sessions: ProgressSession[] }) {
+function ToRevive({ sessions }: { sessions: TrainingSession[] }) {
   const { forgotten, plateaus } = useMemo(
     () => ({ forgotten: computeForgotten(sessions), plateaus: computePlateaus(sessions) }),
     [sessions],
@@ -339,20 +310,5 @@ function Fold({ title, detail, children }: { title: string; detail: string; chil
       </button>
       {open && <div className="pb-4 pt-1">{children}</div>}
     </section>
-  );
-}
-
-function Row({ to, title, detail }: { to: "/semaine"; title: string; detail: string }) {
-  return (
-    <Link
-      to={to}
-      className={cn(PLAIN_CARD, "flex min-h-[60px] items-center gap-3 py-0 active:scale-[0.99]")}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold">{title}</span>
-        <span className="block text-xs text-[#a9a9b8]">{detail}</span>
-      </span>
-      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[#a9a9b8]" />
-    </Link>
   );
 }

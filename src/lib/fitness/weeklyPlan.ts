@@ -24,7 +24,7 @@ import { groupBy } from "@/lib/groupBy";
 
 /**
  * Les 6 familles du plan. Ce sont EXACTEMENT les `id` de
- * `SPECIALIZATION_GROUPS` (chronicles.ts) — jamais un second vocabulaire de
+ * `MUSCLE_FAMILIES` (chronicles.ts) — jamais un second vocabulaire de
  * muscles — et la liste autorisée par le CHECK de la migration
  * `20260930120000_weekly_plan_days.sql`. Le test `weeklyPlan.test.ts`
  * verrouille ces trois endroits ensemble : en ajouter une famille ici sans
@@ -193,7 +193,7 @@ export type PlanDayInput =
  * « repos » doit effacer `template_id` DANS LE MÊME PATCH que le changement de
  * `kind`. Un patch partiel laisserait un repos portant un `template_id`, que le
  * CHECK `weekly_plan_days_template_only_check` refuserait — soit une opération
- * `blocked`, donc le point d'attention du Profil, pour un simple changement de
+ * `blocked`, donc le point d'attention de Corps, pour un simple changement de
  * planning.
  */
 interface PlanRowContent {
@@ -432,15 +432,12 @@ export interface TemplateLike {
   id: string;
   name: string;
   exercises: readonly { default_sets: number | null }[];
-  segments?: readonly unknown[];
 }
 
 export interface TemplateSummary {
   id: string;
   name: string;
   exerciseCount: number;
-  /** Blocs métriques (course, HYROX…) d'un modèle hybride — ce ne sont pas des séries. */
-  blockCount: number;
   /** Somme des séries connues. */
   sets: number;
   /**
@@ -465,7 +462,6 @@ export function summarizeTemplate(template: TemplateLike): TemplateSummary {
     id: template.id,
     name: template.name,
     exerciseCount: template.exercises.length,
-    blockCount: template.segments?.length ?? 0,
     sets,
     setsComplete: template.exercises.length > 0 && known === template.exercises.length,
   };
@@ -527,7 +523,7 @@ export function plannedWeeklyLoad(
 
 // ── Libellés ────────────────────────────────────────────────────────────
 
-/** « 16 séries · 5 exos », « 12+ séries · 4 exos », « 2 blocs » — jamais un chiffre inventé. */
+/** « 16 séries · 5 exos », « 12+ séries · 4 exos » — jamais un chiffre inventé. */
 export function describeTemplateLoad(summary: TemplateSummary): string {
   const parts: string[] = [];
   if (summary.sets > 0) {
@@ -537,9 +533,6 @@ export function describeTemplateLoad(summary: TemplateSummary): string {
   }
   if (summary.exerciseCount > 0) {
     parts.push(`${summary.exerciseCount} exo${summary.exerciseCount > 1 ? "s" : ""}`);
-  }
-  if (summary.blockCount > 0) {
-    parts.push(`${summary.blockCount} bloc${summary.blockCount > 1 ? "s" : ""}`);
   }
   return parts.join(" · ");
 }

@@ -2,6 +2,11 @@
 
 **Statut : document d'architecture officiel du projet ICORTEX.** Sections 1 à 11 : état final de la migration "exercice-central" (Phases 0 à 4.6), close le 2026-07-13. Sections 12 et 13 : règles de conception et vision long terme pour toutes les évolutions futures (Phase 5 et au-delà). Toute évolution du domaine Fitness doit s'y conformer, ou faire l'objet d'une décision explicite documentée ici.
 
+> ⚠️ **Depuis le 29/12/2026, seule la musculation se génère et se lance** (`docs/INVARIANTS.md` §3.4). Le registre
+> `ENGINE_REGISTRY`, les moteurs cardio, HYROX, course et les séances par blocs décrits plus bas n'existent plus. Les
+> disciplines restent en base, pour les cours encadrés et pour relire les anciennes séances
+> (`src/lib/fitness/pastSession.ts`). L'identité des exercices, elle, n'a pas changé.
+
 Projet Supabase : `bcwfvpwxzlmkxobvbtzp`. Dépôt : `github.com/Turneur55555/cortex-home-ai`.
 
 ---

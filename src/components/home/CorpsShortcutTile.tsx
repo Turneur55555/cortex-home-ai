@@ -8,7 +8,7 @@ import { relativeDaysLabel } from "@/lib/fitness/todayCard";
 import { formatWeightKg } from "@/lib/fitness/weightLog";
 
 /**
- * Raccourci vers ton cap (Profil), sur l'Accueil — gardé à la demande de Nathan (30/09/2026).
+ * Raccourci vers Corps, sur l'Accueil — gardé à la demande de Nathan (30/09/2026).
  *
  * Dit le dernier poids et sa date, rien d'autre. « −0,5 kg depuis 7 semaines » comparait le poids de
  * départ à une pesée vieille de 7 semaines : un progrès annoncé sans aucune mesure (25/12/2026).
@@ -16,7 +16,7 @@ import { formatWeightKg } from "@/lib/fitness/weightLog";
  * `useBodyMeasurements` lit le serveur directement (il n'est pas offline-first) :
  * hors connexion la requête échoue et `data` reste vide. Ce n'est PAS « aucune
  * mesure » — dire « Ajoute ta première mesure » à quelqu'un qui en a cent serait
- * faux. Sans réponse, la tuile se contente de mener à Profil.
+ * faux. Sans réponse, la tuile se contente de mener à Corps.
  */
 export function CorpsShortcutTile() {
   const { data, isLoading } = useBodyMeasurements();
@@ -27,7 +27,7 @@ export function CorpsShortcutTile() {
 
   return (
     <Link
-      to="/profil"
+      to="/corps"
       className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 active:scale-[0.99]"
     >
       <span

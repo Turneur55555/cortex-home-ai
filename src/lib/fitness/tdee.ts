@@ -22,7 +22,7 @@ interface TDEEComponents {
 
 type TDEEStatus = "complete" | "incomplete";
 
-export interface DailyTDEE {
+interface DailyTDEE {
   /** Somme des 4 composantes, ou `null` si `status === "incomplete"`. */
   totalKcal: number | null;
   components: TDEEComponents;

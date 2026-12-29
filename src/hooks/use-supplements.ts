@@ -5,6 +5,7 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+import { addDaysYMD, localDateYMD } from "@/lib/dates";
 
 /**
  * `supplements` (catalogue perso, id + updated_at) est offline-first (cf.
@@ -147,47 +148,73 @@ export function useDeleteSupplement() {
   );
 }
 
-/** Journal de prise (`supplement_logs`) — online-only, cf. note d'en-tête. */
-export function useToggleSupplementLog(date: string) {
-  return useUserMutation(
-    async (userId, { supplement_id, taken }: { supplement_id: string; taken: boolean }) => {
-      const logs = supabase.from("supplement_logs");
-      const { error } = taken
-        ? await logs.upsert(
-            { user_id: userId, supplement_id, date, taken: true },
-            { onConflict: "user_id,supplement_id,date" },
-          )
-        : await logs
-            .delete()
-            .eq("user_id", userId)
-            .eq("supplement_id", supplement_id)
-            .eq("date", date);
-      if (error) throw error;
-    },
-    {
-      optimistic: {
-        queryKey: ["supplements", date],
-        update: (supplements: SupplementWithLog[], { supplement_id, taken }) =>
-          supplements.map((s) => (s.id === supplement_id ? { ...s, taken } : s)),
-      },
-    },
-  );
+interface IntakeInput {
+  supplement_id: string;
+  taken: boolean;
 }
 
-export function useSupplementHistory(days = 30) {
+/** Note ou efface une prise. Online-only, cf. note d'en-tête. */
+async function writeIntake(
+  userId: string,
+  { supplement_id, taken, date }: IntakeInput & { date: string },
+) {
+  const logs = supabase.from("supplement_logs");
+  const { error } = taken
+    ? await logs.upsert(
+        { user_id: userId, supplement_id, date, taken: true },
+        { onConflict: "user_id,supplement_id,date" },
+      )
+    : await logs.delete().eq("user_id", userId).eq("supplement_id", supplement_id).eq("date", date);
+  if (error) throw error;
+}
+
+/** Les prises du jour, dans Nutrition. */
+export function useToggleSupplementLog(date: string) {
+  return useUserMutation((userId, input: IntakeInput) => writeIntake(userId, { ...input, date }), {
+    optimistic: {
+      queryKey: ["supplements", date],
+      update: (supplements: SupplementWithLog[], { supplement_id, taken }) =>
+        supplements.map((s) => (s.id === supplement_id ? { ...s, taken } : s)),
+    },
+    invalidates: [INTAKES_KEY],
+  });
+}
+
+const INTAKES_KEY = ["supplements", "intakes"] as const;
+const INTAKES_DAYS = 30;
+/** Une ligne par complément et par jour : trente compléments sur trente jours. */
+const INTAKES_READ_LIMIT = 900;
+
+type Intake = Pick<SupplementLog, "supplement_id" | "date">;
+
+/** Les prises des trente derniers jours, tous compléments confondus. */
+export function useSupplementIntakes() {
   return useQuery({
-    queryKey: ["supplements", "history", days],
-    queryFn: async () => {
-      const since = new Date();
-      since.setDate(since.getDate() - days);
-      const isoSince = since.toISOString().slice(0, 10);
+    queryKey: INTAKES_KEY,
+    queryFn: async (): Promise<Intake[]> => {
       const { data, error } = await supabase
         .from("supplement_logs")
-        .select("*, supplements(name, dosage, unit)")
-        .gte("date", isoSince)
-        .order("date", { ascending: false });
+        .select("supplement_id, date")
+        .eq("taken", true)
+        .gte("date", addDaysYMD(localDateYMD(), 1 - INTAKES_DAYS))
+        .order("date", { ascending: false })
+        .limit(INTAKES_READ_LIMIT);
       if (error) throw error;
-      return data ?? [];
+      return data;
     },
+  });
+}
+
+/** Une prise de n'importe quel jour, dans Corps. */
+export function useSetIntake() {
+  return useUserMutation(writeIntake, {
+    optimistic: {
+      queryKey: INTAKES_KEY,
+      update: (intakes: Intake[], { supplement_id, date, taken }) => [
+        ...intakes.filter((i) => i.supplement_id !== supplement_id || i.date !== date),
+        ...(taken ? [{ supplement_id, date }] : []),
+      ],
+    },
+    invalidates: [["supplements"]],
   });
 }

@@ -16,7 +16,7 @@ function makeReport(over: Partial<WeeklyReport> = {}): WeeklyReport {
   return {
     weekStart: "2026-09-21",
     weekNumber: 39,
-    label: "Semaine 39 · 21 → 27 septembre",
+    range: "21 au 27 septembre",
     headline: "Ta meilleure semaine",
     sessions: 5,
     others: null,
@@ -49,66 +49,39 @@ afterEach(() => {
   container.remove();
 });
 
-const show = (report: WeeklyReport) => act(() => root.render(<WeekShareCard report={report} />));
+const show = (report: WeeklyReport) =>
+  act(() => root.render(<WeekShareCard report={report} families={[]} />));
 const text = () => (container.textContent ?? "").replace(/\u00a0/g, " ");
 
 describe("WeekShareCard — les faits du bilan, tels quels", () => {
-  it("titre, chiffres, records et phrase", () => {
+  it("titre, chiffres et records", () => {
     show(makeReport());
     const t = text();
-    expect(t).toContain("Semaine 39 · 21 → 27 septembre");
+    expect(t).toContain("Semaine 39");
+    expect(t).toContain("21 au 27 septembre");
     expect(t).toContain("Ta meilleure semaine");
-    expect(t).toContain("5/ 5 prévues");
-    expect(t).toContain("18 420kg");
-    expect(t).toContain("68");
-    expect(t).toContain("4 h 10");
+    expect(t).toContain("18 tsoulevées");
+    expect(t).toContain("68séries");
+    expect(t).toContain("4 h 10à la salle");
     expect(t).toContain("2 records battus");
-    expect(t).toContain("Squat");
-    expect(t).toContain("120 kg");
-    expect(t).toContain("Rythme tenu : 5 séances sur 5, et 2 records battus.");
+    expect(t).toContain("Squat120 kg");
   });
 
-  it("« X / Y prévues » n'apparaît que si la comparaison est vérifiable", () => {
-    show(makeReport({ plannedSessions: null }));
-    expect(text()).not.toContain("prévues");
+  it("une semaine sans rien de remarquable ne s'invente pas de titre", () => {
+    show(makeReport({ headline: "Ta semaine", records: [] }));
+    expect(text()).not.toContain("Ta semaine");
   });
 
-  it("un volume nul n'est jamais écrit « 0 kg »", () => {
-    show(
-      makeReport({ volumeKg: 0, previousVolumeKg: null, volumeDeltaPercent: null, records: [] }),
-    );
-    expect(text()).not.toMatch(/0\s*kg/);
-    expect(text()).toContain("—");
+  it("un volume nul n'est jamais écrit « 0 kg », une durée inconnue n'est pas affichée", () => {
+    show(makeReport({ volumeKg: 0, minutes: null, records: [] }));
+    expect(text()).not.toContain("soulevées");
+    expect(text()).not.toContain("à la salle");
+    expect(text()).toContain("68séries");
   });
 
-  it("sans durée connue : pas de tuile Temps, et les séries prennent toute la largeur", () => {
-    show(makeReport({ minutes: null }));
-    expect(text()).not.toContain("Temps");
-    const sets = [...container.querySelectorAll("div")].find((d) =>
-      d.textContent?.startsWith("Séries"),
-    );
-    expect(sets?.className).toContain("col-span-2");
-  });
-
-  describe("comparaison de volume", () => {
-    it("hausse : signe plus", () => {
-      show(makeReport({ volumeDeltaPercent: 35 }));
-      expect(text()).toContain("+35 % de volume sur la semaine précédente");
-    });
-
-    it("baisse : vrai signe moins, et sobre — jamais en rouge", () => {
-      show(makeReport({ volumeDeltaPercent: -12 }));
-      expect(text()).toContain("−12 % de volume");
-      const line = [...container.querySelectorAll("p")].find((p) =>
-        p.textContent?.includes("−12 %"),
-      );
-      expect(line?.className).not.toMatch(/red|destructive/);
-    });
-
-    it("sans semaine précédente : aucune comparaison", () => {
-      show(makeReport({ previousVolumeKg: null, volumeDeltaPercent: null }));
-      expect(text()).not.toContain("semaine précédente");
-    });
+  it("une baisse ne se partage pas, une comparaison non plus", () => {
+    show(makeReport({ volumeDeltaPercent: -12 }));
+    expect(text()).not.toMatch(/12\s?%/);
   });
 
   describe("records", () => {
@@ -139,10 +112,5 @@ describe("WeekShareCard — les faits du bilan, tels quels", () => {
       expect(text()).toContain("5 records battus");
       expect(text()).toContain("et 2 autres");
     });
-  });
-
-  it("sans phrase fondée sur un fait : aucune phrase générique", () => {
-    show(makeReport({ sentence: null }));
-    expect(container.querySelector("p.italic")).toBeNull();
   });
 });

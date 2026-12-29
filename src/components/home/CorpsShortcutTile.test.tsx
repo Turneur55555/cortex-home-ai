@@ -43,9 +43,9 @@ afterEach(() => {
 const show = () => act(() => root.render(<CorpsShortcutTile />));
 
 describe("CorpsShortcutTile", () => {
-  it("mène à Profil, où vit ton cap", () => {
+  it("mène à Corps", () => {
     show();
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/profil");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/corps");
   });
 
   it("le nom accessible du lien porte le fait affiché : aucun aria-label ne l'écrase", () => {
@@ -95,14 +95,14 @@ describe("CorpsShortcutTile", () => {
     expect(container.textContent).not.toMatch(/%|objectif|plateau/i);
   });
 
-  it("en erreur (hors ligne) : ne prétend PAS qu'il n'y a aucune mesure, mène simplement à Profil", () => {
+  it("en erreur (hors ligne) : ne prétend PAS qu'il n'y a aucune mesure, mène simplement à Corps", () => {
     // `useBodyMeasurements` lit le serveur : hors connexion `data` est vide, ce
     // n'est pas « première mesure ».
     holder.measures = { data: undefined, isLoading: false, isError: true };
     show();
     expect(container.textContent).toContain("Voir mes mesures");
     expect(container.textContent).not.toContain("Ajoute ta première mesure");
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/profil");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/corps");
   });
 
   it("pendant le chargement : un squelette, pas de « première mesure » trompeur", () => {

@@ -4,6 +4,7 @@ import {
   formatSignedKg,
   formatWeightKg,
   latestBodyFat,
+  measureSeries,
   parseWeightKg,
   silenceDays,
   smoothWeighIns,
@@ -32,6 +33,21 @@ describe("parseWeightKg", () => {
     expect(parseWeightKg("71,7")).toBe(71.7);
     expect(parseWeightKg(" 71.74 ")).toBe(71.7);
     for (const bad of ["", "abc", "7", "717", "71,7,1"]) expect(parseWeightKg(bad)).toBeNull();
+  });
+});
+
+describe("measureSeries", () => {
+  it("n'importe quelle mesure : une valeur par jour, la dernière saisie gagne", () => {
+    const rows = [
+      { date: "2027-02-02", waist: 90, created_at: "2027-02-02T08:00:00Z" },
+      { date: "2027-02-02", waist: 89.5, created_at: "2027-02-02T09:00:00Z" },
+      { date: "2027-02-01", waist: 91, created_at: null },
+      { date: "2027-02-03", waist: null, created_at: null },
+    ];
+    expect(measureSeries(rows, "waist")).toEqual([
+      { date: "2027-02-01", value: 91 },
+      { date: "2027-02-02", value: 89.5 },
+    ]);
   });
 });
 

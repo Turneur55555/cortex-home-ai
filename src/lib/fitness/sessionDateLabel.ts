@@ -19,5 +19,5 @@ export function sessionDateLabel(date: string, createdAt?: string | null): strin
   const started = new Date(createdAt);
   if (Number.isNaN(started.getTime())) return day;
   if (format(started, "yyyy-MM-dd") !== date) return day;
-  return `${day} • ${format(started, "HH'h'mm")}`;
+  return `${day}, ${format(started, "H 'h' mm")}`;
 }

@@ -24,7 +24,7 @@ export type DocModule =
 export const MODULE_LABELS: Record<DocModule, string> = {
   alimentation: "Alimentation",
   pharmacie: "Santé / Pharmacie",
-  habits: "Garde-robe",
+  habits: "Vêtements",
   menager: "Ménager",
   nutrition: "Nutrition",
   fitness: "Séances",

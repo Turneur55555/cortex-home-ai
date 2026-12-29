@@ -126,7 +126,7 @@ export function useCreatePhysicalGoal() {
         completed_at: null,
       });
     },
-    { success: "Objectif physique enregistré", invalidates: [["physical_goals"]] },
+    { success: "Objectif enregistré", invalidates: [["physical_goals"]] },
   );
 }
 
@@ -162,7 +162,7 @@ export function useCancelPhysicalGoal() {
     async (userId, id: string) => {
       await physicalGoalsRepo.update(id, userId, { status: "cancelled" });
     },
-    { success: "Objectif annulé", invalidates: [["physical_goals"]] },
+    { success: "Objectif abandonné", invalidates: [["physical_goals"]] },
   );
 }
 
@@ -175,6 +175,6 @@ export function useCompletePhysicalGoal() {
         completed_at: new Date().toISOString(),
       });
     },
-    { success: "Objectif marqué comme atteint", invalidates: [["physical_goals"]] },
+    { success: "Objectif atteint", invalidates: [["physical_goals"]] },
   );
 }

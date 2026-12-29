@@ -1,6 +1,6 @@
 // ============================================================
-// Génération d'une séance de Musculation par Sensei^IA : questions posées, appel de l'edge function
-// `coach-workout`, puis blocs course / HYROX éventuels.
+// Génération d'une séance de Musculation par Sensei^IA : questions posées, puis appel de l'edge
+// function `coach-workout`.
 //
 // Niveau et objectif ne sont pas demandés : le profil d'entraînement est déduit de l'historique
 // (senseiAutoProfile.ts), comme la récupération musculaire.
@@ -9,8 +9,7 @@
 import { callFunction } from "@/lib/callFunction";
 import { GYMS } from "@/lib/fitness/config";
 import { buildSenseiExplanation, type SenseiAutoProfile } from "./senseiAutoProfile";
-import { buildCardioRunSegment, buildHyroxPrepSegments } from "./hyroxEngine";
-import type { DisciplineId, SenseiAnswers, SenseiQuestionSpec, WorkoutTemplate } from "./types";
+import type { SenseiAnswers, SenseiQuestionSpec, WorkoutTemplate } from "./types";
 
 export const STRENGTH_QUESTIONS: SenseiQuestionSpec[] = [
   {
@@ -42,26 +41,7 @@ export const STRENGTH_QUESTIONS: SenseiQuestionSpec[] = [
     ],
     defaultValue: "salle complète",
   },
-  {
-    id: "training_mode",
-    prompt: "Envie d'ajouter autre chose à ta séance ?",
-    type: "single-choice",
-    options: [
-      { value: "force", label: "Uniquement musculation" },
-      { value: "force_cardio", label: "🏃 + Cardio / course" },
-      { value: "hyrox_prep", label: "🔥 + Préparation HYROX" },
-    ],
-    defaultValue: "force",
-  },
 ];
-
-/** Données calculées par l'app, jamais demandées à l'utilisateur. */
-export interface GeneratedSession {
-  template: WorkoutTemplate;
-  gymLocation: string | undefined;
-  /** Discipline des blocs de `template.segments`, absente d'une séance de force pure. */
-  blockDiscipline: DisciplineId | undefined;
-}
 
 interface CoachWorkoutResponse {
   name: string;
@@ -90,7 +70,7 @@ function toWorkoutTemplate(result: CoachWorkoutResponse): WorkoutTemplate {
 export async function generateStrengthSession(
   answers: SenseiAnswers,
   autoProfile: SenseiAutoProfile,
-): Promise<GeneratedSession> {
+): Promise<WorkoutTemplate> {
   const { level, goal, ...training_profile } = autoProfile;
   const answer = await callFunction<CoachWorkoutResponse>("coach-workout", {
     muscles: answers.muscles,
@@ -101,23 +81,10 @@ export async function generateStrengthSession(
     training_profile,
   });
   const template = toWorkoutTemplate(answer);
+  if (typeof answers.gym_location === "string") template.gym_location = answers.gym_location;
   template.explanation = buildSenseiExplanation(
     autoProfile,
     template.exercises.map((e) => e.name),
   );
-
-  let blockDiscipline: DisciplineId | undefined;
-  if (answers.training_mode === "force_cardio") {
-    template.segments = buildCardioRunSegment();
-    blockDiscipline = "course";
-  } else if (answers.training_mode === "hyrox_prep") {
-    template.segments = buildHyroxPrepSegments(level);
-    blockDiscipline = "hyrox";
-  }
-
-  return {
-    template,
-    gymLocation: typeof answers.gym_location === "string" ? answers.gym_location : undefined,
-    blockDiscipline,
-  };
+  return template;
 }

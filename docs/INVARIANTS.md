@@ -58,7 +58,7 @@ envoyer la même opération. Aucun prédicat préalable ne remplace ce claim.
 
 Les effets du moteur (poll, retour réseau) sont portés par `OfflineSyncDriver`, monté **une seule
 fois** au niveau authentifié. `runSyncQueueOnce` porte le verrou de passe unique. L'UI de
-synchronisation est purement lectrice, et vit **uniquement** dans les Réglages, derrière Profil — elle ne
+synchronisation est purement lectrice, et vit **uniquement** dans les Réglages, derrière Corps — elle ne
 s'impose jamais par-dessus l'écran courant.
 → `src/lib/offline/syncRuntime.ts`, `src/hooks/useOfflineSync.ts`
 → vérifié par `components/profile/syncUiPlacement.test.ts` (garde-fou de convention),
@@ -77,7 +77,7 @@ jour peut être créé hors ligne sur deux appareils. Deux règles en découlent
 
 - **Aucune contrainte `UNIQUE (user_id, day_of_week)`.** Une violation d'unicité que le moteur ne
   connaît pas est classée _définitive_ (`classifyUniqueViolation`) : l'opération passerait `blocked`
-  et allumerait le point d'attention du Profil pour un simple changement de planning. Le doublon se
+  et allumerait le point d'attention de Corps pour un simple changement de planning. Le doublon se
   départage **à la lecture** (`resolveWeeklyPlan` : la ligne valide la plus récente gagne) et
   l'écriture le nettoie au passage.
 - **L'état fait / à faire n'est jamais stocké.** Il se dérive à la lecture des séances de
@@ -225,7 +225,7 @@ joueur.
 clôture »), `ActiveWorkoutView.closure.test.tsx` (« récap de clôture »)
 
 Le Pilote clôt **seul** une séance finie, sans récap, à une condition : il ne reste rien à trancher.
-Toutes les séries validées, aucun bloc en attente, une séance préparée d'avance (une séance
+Toutes les séries validées, une séance préparée d'avance (une séance
 construite en route n'a pas de fin connue), une durée plausible. La durée enregistrée est celle
 **affichée** pendant le compte à rebours, et un toucher le repousse. Dans tout autre cas,
 « Terminer » passe par le récap.
@@ -298,7 +298,7 @@ Il ne verse ni séance muscu, ni série, ni progression d'exercice.
 `supabase/migrations/20261104150000_course_templates_and_xp.sql`
 → vérifié par `src/lib/fitness/courses.test.ts` (« économie du cours », scan de la migration)
 
-### 3.4 Trois systèmes abandonnés, jamais réintroduits
+### 3.4 Cinq systèmes abandonnés, jamais réintroduits
 
 - **RPE / RIR** — supprimé le 02/07/2026 (colonne `exercise_sets.rpe` droppée, aucune valeur non
   nulle). CORTEX ne collecte que charge, répétitions et série validée. Ni champ de saisie, ni
@@ -309,6 +309,11 @@ Il ne verse ni séance muscu, ni série, ni progression d'exercice.
 - **Rang, grades, rang par exercice et XP à l'écran** — retirés le 25/12/2026 à la demande de Nathan :
   la carte joueur (§3.6) est la seule progression montrée. La base garde tables, triggers et montants
   (`user_stats`, `xp_events`, `rank_promotions`) : rien n'est effacé, l'export les contient toujours.
+- **Dressing** — supprimé le 29/12/2026 à la demande de Nathan : écrans, fonction serveur, tables et photos.
+- **Séances de cardio, d'HYROX et de course** — retirées le 29/12/2026 : il ne fait que de la musculation, et
+  « Tous les exercices » ouvre le catalogue sans rien demander avant. Rameur, SkiErg et tapis y restent des
+  exercices comme les autres. Les anciennes séances se relisent (`lib/fitness/pastSession.ts`). Les cours
+  encadrés (Lagree, §3.3) ne sont pas concernés.
 
 → `supabase/migrations/20260702100030_seances_status_completed_drop_rpe.sql`,
 `supabase/migrations/20260930090000_drop_seasons_and_dead_tables.sql`
@@ -499,6 +504,27 @@ l'empreinte. Elle ne donne rien à lire. En créer une autre annule la précéde
 L'app disait « une pesée par semaine suffit », et le calcul des calories refusait ce rythme. Se peser
 quand « À noter » le demande doit toujours suffire à `computeAdaptiveTdee`.
 → `src/lib/home/toNote.ts` (`WEIGH_IN_EVERY_DAYS`) → vérifié par `toNote.test.ts`
+
+---
+
+## 9. Corps
+
+### 9.1 Ce qui n'est pas lu ne se chiffre pas
+
+Une séance, un repas ou une prise pas encore lus (chargement, hors connexion) ne valent pas zéro : la ligne
+attend, son compte reste vide, et la dépense ne s'affiche qu'une fois le profil, les séances du mois et l'objectif
+lus. Un « 0 jour sur 7 » en orange pendant deux secondes accuse à tort. Même règle pour une mesure jamais prise :
+« ? », jamais 0.
+→ `src/hooks/useCorps.ts` (`null` n'est pas vide), `src/lib/fitness/sevenDays.ts`
+→ vérifié par `components/corps/CorpsPage.test.tsx` (« quand on ne sait pas, on ne l'invente pas »)
+
+### 9.2 Le calcul au mètre reçoit des centimètres
+
+Les coefficients publiés de la méthode U.S. Navy sont faits pour des centimètres. Jusqu'au 29/12/2026 l'app
+convertissait d'abord en pouces : 6 points de moins chez un homme, 20 chez une femme, sans rien qui le montre.
+Une formule reprise d'une publication se vérifie contre un **second calcul indépendant**, jamais contre elle-même.
+→ `src/lib/fitness/bodyFatMeasurements.ts`
+→ vérifié par `bodyFatMeasurements.test.ts` (accord avec le calcul officiel de la Défense américaine)
 
 ---
 

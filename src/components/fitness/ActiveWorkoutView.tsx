@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  BookOpen,
-  CheckCircle2,
-  Layers,
-  Loader2,
-  MoreVertical,
-  Trophy,
-  XCircle,
-} from "lucide-react";
+import { BookOpen, CheckCircle2, Loader2, MoreVertical, Trophy, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { Sheet } from "@/components/shared/FormComponents";
 import type { ActiveExercise, ActiveWorkout } from "@/hooks/use-fitness";
 import {
   useAddExerciseToActiveWorkout,
@@ -37,26 +28,9 @@ import { Portal } from "@/components/Portal";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useUserExercisePhotos, resolveCustomExerciseMuscles } from "@/hooks/useUserExercisePhotos";
 import { useBodyweightKg } from "@/hooks/useBodyTracking";
-// Musculation hybride (2026-08-04) — blocs métriques (course/cardio/HYROX/
-// autre) ajoutés à l'intérieur de la séance active Musculation. Réutilise
-// intégralement l'architecture de la séance active générique (workout_segments,
-// ActiveExerciseCard kind="generic", ExercisePickerSheet) — voir
-// useActiveWorkoutSegments (useGenericActiveSession.ts) pour le contrat de
-// partage de cache qui rend ceci possible sans dupliquer les mutations.
-import {
-  HYBRID_BLOCKS_KEY,
-  useActiveWorkoutSegments,
-  useAddGenericSegment,
-} from "@/hooks/useGenericActiveSession";
-import { groupByExerciseLabel } from "@/lib/fitness/segmentStats";
-import { BLOCK_ENGINES } from "@/lib/fitness/engines/registry";
-import type { DisciplineId } from "@/lib/fitness/engines/types";
-import { DisciplineIcon } from "./session/DisciplineIcon";
-import { SegmentAnalysisSheet } from "./session/SegmentAnalysisSheet";
 import { SessionGoalBar } from "./session/SessionGoalBar";
 import { SessionClosureSheet } from "./session/SessionClosureSheet";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
-import { useAuth } from "@/hooks/use-auth";
 import { detectSessionRecord, liveBestByExercise } from "@/lib/fitness/sessionRecord";
 import {
   applyClosureDecision,
@@ -90,41 +64,6 @@ export function ActiveWorkoutView({
   const addExercise = useAddExerciseToActiveWorkout();
   const reorderExercises = useReorderActiveExercises();
   const { data: allWorkouts } = useWorkouts();
-
-  // ── Musculation hybride : blocs métriques de CETTE séance ──────────────
-  const { data: hybridWorkout } = useActiveWorkoutSegments(
-    workout.id ? { id: workout.id, discipline: "muscu" } : null,
-  );
-  const addBlock = useAddGenericSegment();
-  const sortedBlocks = useMemo(
-    () => [...(hybridWorkout?.segments ?? [])].sort((a, b) => a.position - b.position),
-    [hybridWorkout],
-  );
-  const blockGroups = useMemo(() => groupByExerciseLabel(sortedBlocks), [sortedBlocks]);
-  const [blockDiscipline, setBlockDiscipline] = useState<DisciplineId>(BLOCK_ENGINES[0].id);
-  // Simplification UX (2026-08-06) : plus de barre de pastilles permanente
-  // "Cardio | HYROX | Course | Activité accompagnée | Autre" — un seul
-  // bouton "Ajouter un bloc" ouvre ce choix compact, puis enchaîne sur le
-  // même ExercisePickerSheet qu'avant (pipeline hybride inchangé).
-  const [blockTypePickerOpen, setBlockTypePickerOpen] = useState(false);
-  const [blockPickerOpen, setBlockPickerOpen] = useState(false);
-  const [blockStats, setBlockStats] = useState<{ label: string; discipline: DisciplineId } | null>(
-    null,
-  );
-
-  const handlePickBlock = async (picked: PickedExercise) => {
-    setBlockPickerOpen(false);
-    const label = picked.name.trim();
-    if (!label) return;
-    await addBlock.mutateAsync({
-      workoutId: workout.id,
-      label,
-      metrics: {},
-      position: sortedBlocks.length,
-      discipline: blockDiscipline,
-      cacheKey: HYBRID_BLOCKS_KEY,
-    });
-  };
 
   const { data: userPhotos } = useUserExercisePhotos();
 
@@ -309,7 +248,6 @@ export function ActiveWorkoutView({
     try {
       await finish.mutateAsync({
         ...workout,
-        segments: hybridWorkout?.segments ?? [],
         closure: { ...decision, durationMinutes },
       });
     } catch {
@@ -349,7 +287,6 @@ export function ActiveWorkoutView({
           history={history}
           bodyweightKg={bodyweightKg}
           pictures={pictures}
-          openBlocks={sortedBlocks.filter((block) => !block.completed).length}
           busy={closureBusy}
           covered={closureReviewOpen || confirmCancel || pickerOpen || statsTarget !== null}
           recentExercises={recentExercises}
@@ -476,7 +413,6 @@ export function ActiveWorkoutView({
                 const exImage = exerciseThumbnail(ex.name, photoOf(ex));
                 return (
                   <ActiveExerciseCard
-                    kind="muscu"
                     key={ex.id}
                     exercise={ex}
                     imageUrl={exImage}
@@ -517,51 +453,6 @@ export function ActiveWorkoutView({
               </button>
             )}
           </div>
-
-          {/* ── Blocs hybrides (course/cardio/HYROX/autre) ──────────────────────
-              Séance Musculation nativement hybride (2026-08-04) : force et
-              blocs métriques cohabitent dans la même séance, sans écran de
-              choix "Musculation / HYROX / Hybride" — l'utilisateur ajoute
-              simplement ce dont il a besoin. `discipline` reste "muscu" en
-              base (voir useFinishWorkout) ; chaque bloc porte SA propre
-              discipline (workout_segments.discipline), jamais comptée
-              dans la carte joueur (réservée aux exercices de musculation). ── */}
-          {blockGroups.length > 0 && (
-            <div className="flex flex-col gap-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-                <Layers className="h-3.5 w-3.5" />
-                Blocs
-              </p>
-              {blockGroups.map((g) => {
-                const groupDiscipline: DisciplineId = g.instances[0]?.discipline ?? "autre";
-                return (
-                  <ActiveExerciseCard
-                    kind="generic"
-                    key={g.key}
-                    group={g}
-                    workoutId={workout.id}
-                    discipline={groupDiscipline}
-                    nextPosition={sortedBlocks.length}
-                    cacheKey={HYBRID_BLOCKS_KEY}
-                    onOpenStats={(rawLabel) =>
-                      setBlockStats({ label: rawLabel, discipline: groupDiscipline })
-                    }
-                  />
-                );
-              })}
-            </div>
-          )}
-
-          {/* ── Ajouter un bloc — un seul bouton, le choix du type (course/
-              cardio/HYROX/activité accompagnée/autre) se fait dans un sheet
-              compact au clic, puis enchaîne sur le même ExercisePickerSheet
-              qu'avant (pipeline hybride inchangé : workout_segments,
-              HYBRID_BLOCKS_KEY, Exercise-Central, mutations génériques). ── */}
-          <AddExerciseButton
-            label="Ajouter un bloc"
-            onClick={() => setBlockTypePickerOpen(true)}
-            disabled={addBlock.isPending}
-          />
         </>
       )}
 
@@ -585,52 +476,6 @@ export function ActiveWorkoutView({
           pending={closureBusy}
           onCancel={() => setConfirmCancel(false)}
           onConfirm={handleCancel}
-        />
-      )}
-
-      {blockTypePickerOpen && (
-        <Sheet title="Type de bloc" onClose={() => setBlockTypePickerOpen(false)}>
-          <div className="grid grid-cols-2 gap-3">
-            {BLOCK_ENGINES.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                onClick={() => {
-                  setBlockDiscipline(e.id);
-                  setBlockTypePickerOpen(false);
-                  setBlockPickerOpen(true);
-                }}
-                className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-4 text-center transition-colors hover:border-primary/40"
-              >
-                <span
-                  className={
-                    "flex h-11 w-11 items-center justify-center rounded-xl bg-white/5 " +
-                    e.accentClassName
-                  }
-                >
-                  <DisciplineIcon icon={e.icon} className="h-5 w-5" />
-                </span>
-                <span className="text-xs font-semibold text-foreground">{e.label}</span>
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
-
-      {blockPickerOpen && (
-        <ExercisePickerSheet
-          discipline={blockDiscipline}
-          recentExercises={[]}
-          onSelect={handlePickBlock}
-          onClose={() => setBlockPickerOpen(false)}
-        />
-      )}
-
-      {blockStats && (
-        <SegmentAnalysisSheet
-          rawLabel={blockStats.label}
-          discipline={blockStats.discipline}
-          onClose={() => setBlockStats(null)}
         />
       )}
 

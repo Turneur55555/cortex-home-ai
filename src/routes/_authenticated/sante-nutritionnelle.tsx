@@ -4,6 +4,6 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 // continue de fonctionner : elle est redirigée avant même le rendu — un lien existant ne casse jamais.
 export const Route = createFileRoute("/_authenticated/sante-nutritionnelle")({
   beforeLoad: () => {
-    throw redirect({ to: "/corps", search: { onglet: "sante" }, replace: true });
+    throw redirect({ to: "/corps", search: { ouvre: "objectif" }, replace: true });
   },
 });

@@ -2,7 +2,7 @@
 // lui-même la rotation EXIF au décodage : ne jamais la corriger une seconde fois.
 
 /** Décode une image ; abandonne au bout de 15 s (HEIC très lourd sur iPhone). */
-export async function loadImage(source: Blob): Promise<HTMLImageElement> {
+async function loadImage(source: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(source);
   try {
     return await new Promise((resolve, reject) => {
@@ -43,7 +43,7 @@ export function computeCoverDimensions(
 }
 
 /** Dessine dans un canvas et l'exporte. */
-export function renderImage(
+function renderImage(
   size: { width: number; height: number },
   draw: (ctx: CanvasRenderingContext2D) => void,
   type: string,

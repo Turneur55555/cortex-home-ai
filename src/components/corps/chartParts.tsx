@@ -34,7 +34,13 @@ export function Axes({ plot }: { plot: WeightPlot }) {
 }
 
 /** Trait plein là où tu t'es pesé, pointillé sur les silences. */
-export function MeasuredLine({ plot, points }: { plot: WeightPlot; points: readonly WeighIn[] }) {
+export function MeasuredLine({
+  plot,
+  points,
+}: {
+  plot: Pick<WeightPlot, "x" | "y">;
+  points: readonly WeighIn[];
+}) {
   const { x, y } = plot;
   const path = linePath(x, y);
   const parts = splitAtGaps(points);

@@ -44,7 +44,6 @@ export function PilotDone({
   sets,
   effort,
   autoClose,
-  note,
   busy,
   onEffort,
   onOtherEffort,
@@ -59,8 +58,6 @@ export function PilotDone({
   /** La dernière série validée. */
   effort: { planned: Effort; done: Effort } | null;
   autoClose: boolean;
-  /** Ce qu'il reste à faire ailleurs (des blocs), à la place du compte à rebours. */
-  note: string | null;
   busy: boolean;
   onEffort: (effort: Effort) => void;
   onOtherEffort: () => void;
@@ -112,11 +109,8 @@ export function PilotDone({
             onOther={onOtherEffort}
           />
         )}
-        <p
-          role={note ? undefined : "timer"}
-          className="min-h-5 text-center text-[15px] leading-5 text-muted-foreground"
-        >
-          {note ?? (left !== null ? `S'enregistre toute seule dans ${left} s` : "")}
+        <p role="timer" className="min-h-5 text-center text-[15px] leading-5 text-muted-foreground">
+          {left !== null ? `S'enregistre toute seule dans ${left} s` : ""}
         </p>
         <div className="flex gap-2">
           <button

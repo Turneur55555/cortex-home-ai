@@ -1,5 +1,4 @@
 // Porte d'entrée unique « Nouvelle séance » : séance libre, modèle enregistré ou Sensei.
-// Cardio, HYROX, Course… s'ajoutent comme blocs dans une séance de Musculation (ActiveWorkoutView).
 
 import { ChevronRight, ListChecks, Sparkles, Zap } from "lucide-react";
 import { Sheet } from "@/components/shared/FormComponents";
@@ -25,7 +24,7 @@ export function NewSessionSheet({
     {
       Icon: ListChecks,
       title: "Modèle",
-      description: "Repars d'une séance sauvegardée (Push, Jambes, HYROX Force...).",
+      description: "Repars d'une séance sauvegardée (Dos, Pectoraux, Lagree...).",
       onChoose: onChooseSaved,
     },
     {

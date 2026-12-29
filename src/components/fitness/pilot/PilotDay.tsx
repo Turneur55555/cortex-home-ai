@@ -218,13 +218,15 @@ function ExerciseLine({ row }: { row: PilotDayRow }) {
     <li className="flex min-h-8 items-center gap-2.5 border-t border-white/[0.07] py-1">
       <span className="min-w-0 flex-1 text-[15px] font-medium leading-[19px]">{row.name}</span>
       {row.sets.length > 0 && (
-        <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">
-          {describeSets(row.sets)}
-        </span>
+        <>
+          <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">
+            {describeSets(row.sets)}
+          </span>
+          <span className="min-w-[62px] shrink-0 text-right font-card text-[19px] font-bold leading-none">
+            {describeLoad(row.sets)}
+          </span>
+        </>
       )}
-      <span className="min-w-[62px] shrink-0 text-right font-card text-[19px] font-bold leading-none">
-        {row.sets.length > 0 ? describeLoad(row.sets) : "bloc"}
-      </span>
     </li>
   );
 }

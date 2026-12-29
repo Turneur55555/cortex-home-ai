@@ -1,35 +1,30 @@
-import { useRef, useState } from "react";
-import { format } from "date-fns";
-import { Camera, ImagePlus, X } from "lucide-react";
+import { useState } from "react";
+import { Camera, Loader2, X } from "lucide-react";
+import { Facts } from "@/components/corps/Facts";
 import { Field, Sheet } from "@/components/shared/FormComponents";
-import { photoToBase64 } from "@/lib/image";
+import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import {
   useEstimateBodyFatFromPhotos,
   useSaveBodyPhotoAnalysis,
   type PhotoPayload,
 } from "@/hooks/useBodyPhotoEstimate";
+import { localDateYMD } from "@/lib/dates";
 import {
   computeFatMassRange,
   computeLeanMassRange,
   type PhotoBodyFatEstimate,
 } from "@/lib/fitness/bodyFatPhotoEstimate";
-import { CONFIDENCE_LABELS } from "@/lib/fitness/bodyComposition";
+import { formatWeightKg, parseWeightKg } from "@/lib/fitness/weightLog";
+import { photoToBase64 } from "@/lib/image";
 
-type ViewKey = "front" | "side" | "back";
+const VIEWS = { front: "De face", side: "De profil", back: "De dos, si tu veux" } as const;
+type View = keyof typeof VIEWS;
 
-interface PickedPhoto {
-  previewUrl: string;
-  payload: PhotoPayload;
-}
+const range = (min: number, max: number) => `${formatWeightKg(min)} à ${formatWeightKg(max)}`;
 
 /**
- * Sheet "Estimer avec des photos" (Phase 6C). Flux : sélection (face +
- * profil obligatoires, dos optionnel, §8/§9 du brief) → consentement
- * explicite via le bouton "Analyser mes photos" (jamais automatique dès
- * qu'une photo est choisie, §7) → preview de la fourchette avant tout
- * enregistrement (§24/§25) → "Enregistrer" upload les photos dans le
- * bucket PRIVÉ et crée la mesure ; "Recommencer" efface tout sans rien
- * envoyer au serveur.
+ * La masse grasse estimée en photos : toujours une fourchette. Rien ne part avant « Analyser mes
+ * photos », rien n'est gardé avant « Enregistrer ».
  */
 export function EstimatePhotoBodyFatSheet({
   onClose,
@@ -38,293 +33,191 @@ export function EstimatePhotoBodyFatSheet({
   onClose: () => void;
   latestWeightKg: number | null;
 }) {
-  const estimate = useEstimateBodyFatFromPhotos();
+  const analyze = useEstimateBodyFatFromPhotos();
   const save = useSaveBodyPhotoAnalysis();
+  const today = localDateYMD();
+  const [photos, setPhotos] = useState<Partial<Record<View, PhotoPayload>>>({});
+  const [date, setDate] = useState(today);
+  const [weight, setWeight] = useState(
+    latestWeightKg === null ? "" : formatWeightKg(latestWeightKg),
+  );
+  const [estimate, setEstimate] = useState<PhotoBodyFatEstimate | null>(null);
+  const { front, side, back = null } = photos;
 
-  const [photos, setPhotos] = useState<Partial<Record<ViewKey, PickedPhoto>>>({});
-  const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [weight, setWeight] = useState(latestWeightKg != null ? String(latestWeightKg) : "");
-  const [result, setResult] = useState<PhotoBodyFatEstimate | null>(null);
-
-  const camRefs: Record<ViewKey, React.RefObject<HTMLInputElement | null>> = {
-    front: useRef<HTMLInputElement>(null),
-    side: useRef<HTMLInputElement>(null),
-    back: useRef<HTMLInputElement>(null),
+  const pick = async (view: View, file: File) => {
+    const photo = await photoToBase64(file);
+    setPhotos((known) => ({ ...known, [view]: photo }));
   };
-  const fileRefs: Record<ViewKey, React.RefObject<HTMLInputElement | null>> = {
-    front: useRef<HTMLInputElement>(null),
-    side: useRef<HTMLInputElement>(null),
-    back: useRef<HTMLInputElement>(null),
-  };
-
-  const onPick = async (view: ViewKey, file: File | undefined) => {
-    if (!file) return;
-    const { b64, mime } = await photoToBase64(file);
-    setPhotos((p) => ({
-      ...p,
-      [view]: { previewUrl: `data:${mime};base64,${b64}`, payload: { b64, mime } },
-    }));
-    setResult(null);
-  };
-
-  const removePhoto = (view: ViewKey) => {
-    setPhotos((p) => {
-      const next = { ...p };
-      delete next[view];
-      return next;
-    });
-    setResult(null);
-  };
-
-  const canAnalyze = photos.front != null && photos.side != null && !estimate.isPending;
-
-  const runAnalysis = async () => {
-    if (!photos.front || !photos.side) return;
-    const r = await estimate.mutateAsync({
-      front: photos.front.payload,
-      side: photos.side.payload,
-      back: photos.back?.payload ?? null,
-    });
-    setResult(r);
-  };
-
   const restart = () => {
     setPhotos({});
-    setResult(null);
+    setEstimate(null);
   };
 
-  const weightKg = weight.trim() === "" ? null : Number(weight);
-  const fatRange =
-    result?.status === "success"
-      ? computeFatMassRange(weightKg, result.minPercent, result.maxPercent)
-      : null;
-  const leanRange =
-    result?.status === "success"
-      ? computeLeanMassRange(weightKg, result.minPercent, result.maxPercent)
-      : null;
+  if (estimate && estimate.status !== "success") {
+    return (
+      <Sheet title="En photos" onClose={onClose}>
+        <p role="alert" className="text-[15px] font-bold">
+          {estimate.status === "insufficient_quality"
+            ? "Ces photos ne suffisent pas pour une estimation."
+            : "L'analyse n'a pas abouti."}
+        </p>
+        {estimate.warnings[0] && <p className={`mt-1.5 ${SOFT_TEXT}`}>{estimate.warnings[0]}</p>}
+        <button type="button" onClick={restart} className={`${SOFT_BUTTON} mt-4 w-full`}>
+          Reprendre les photos
+        </button>
+      </Sheet>
+    );
+  }
 
-  const handleSave = async () => {
-    if (!result || result.status !== "success" || !photos.front || !photos.side) return;
-    await save.mutateAsync({
-      date,
-      weightKg,
-      estimate: result,
-      front: photos.front.payload,
-      side: photos.side.payload,
-      back: photos.back?.payload ?? null,
-    });
-    onClose();
-  };
-
-  const VIEWS: Array<{ key: ViewKey; label: string; instruction: string }> = [
-    {
-      key: "front",
-      label: "Face",
-      instruction: "Corps entier visible, posture naturelle, bras légèrement écartés du corps.",
-    },
-    {
-      key: "side",
-      label: "Profil",
-      instruction: "De côté, corps entier, même distance/hauteur de caméra que la photo de face.",
-    },
-    {
-      key: "back",
-      label: "Dos (optionnel)",
-      instruction: "De dos, corps entier — améliore la précision mais n'est pas obligatoire.",
-    },
-  ];
+  if (estimate && front && side) {
+    const weightKg = parseWeightKg(weight);
+    const { minPercent, maxPercent, warnings } = estimate;
+    const fat = computeFatMassRange(weightKg, minPercent, maxPercent);
+    const lean = computeLeanMassRange(weightKg, minPercent, maxPercent);
+    return (
+      <Sheet title="En photos" onClose={onClose}>
+        <p className="font-card text-[46px] font-extrabold leading-[0.95] text-primary-glow">
+          {range(minPercent!, maxPercent!)} %
+        </p>
+        <p className={`mt-2 ${SOFT_TEXT}`}>
+          Une fourchette à l'œil, moins sûre que le mètre ou un examen. {warnings.join(" ")}
+        </p>
+        {fat.minKg !== null && lean.minKg !== null && (
+          <div className="mt-2">
+            <Facts
+              facts={[
+                { label: "Gras", value: `${range(fat.minKg, fat.maxKg!)} kg` },
+                {
+                  label: "Le reste",
+                  detail: "Muscle, os, eau",
+                  value: `${range(lean.minKg, lean.maxKg!)} kg`,
+                },
+              ]}
+            />
+          </div>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <Field
+            id="photos-poids"
+            label="Poids ce jour-là (kg)"
+            inputMode="decimal"
+            value={weight}
+            onChange={setWeight}
+          />
+          <Field
+            id="photos-date"
+            label="Date"
+            type="date"
+            value={date}
+            max={today}
+            onChange={setDate}
+            required
+          />
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button type="button" onClick={restart} className={`${SOFT_BUTTON} flex-1`}>
+            Recommencer
+          </button>
+          <button
+            type="button"
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate({ date, weightKg, estimate, front, side, back }, { onSuccess: onClose })
+            }
+            className={`${MAIN_BUTTON} flex-[1.6]`}
+          >
+            Enregistrer
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
-    <Sheet title="Estimer avec des photos" onClose={onClose}>
-      <div className="space-y-5">
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Cette estimation utilise une analyse visuelle par IA pour donner une FOURCHETTE indicative
-          de Body Fat — jamais une mesure exacte. Elle peut différer d'une DEXA, d'une balance à
-          impédancemétrie ou d'une estimation par mensurations. Tes photos restent privées : elles
-          ne sont accessibles qu'à toi et jamais partagées.
-        </p>
-
-        {!result && (
-          <>
-            <div className="rounded-xl border border-border bg-card/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
-              <p className="mb-1 font-semibold text-foreground">Pour un résultat fiable :</p>
-              <ul className="space-y-0.5">
-                <li>
-                  • Éclairage homogène, évite les angles très plongeants ou contre-plongeants.
-                </li>
-                <li>• Caméra à peu près à hauteur du torse.</li>
-                <li>
-                  • Si possible, mêmes conditions à chaque nouvelle analyse pour pouvoir comparer.
-                </li>
-              </ul>
-            </div>
-
-            <div className="space-y-4">
-              {VIEWS.map((v) => (
-                <div key={v.key}>
-                  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {v.label}
-                  </p>
-                  {photos[v.key] ? (
-                    <div className="relative w-28">
-                      <img
-                        src={photos[v.key]!.previewUrl}
-                        alt={v.label}
-                        className="h-36 w-28 rounded-xl border border-border object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removePhoto(v.key)}
-                        aria-label="Supprimer"
-                        className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-destructive text-white shadow"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => camRefs[v.key].current?.click()}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-card/50 py-3 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
-                      >
-                        <Camera className="h-3.5 w-3.5" /> Photo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => fileRefs[v.key].current?.click()}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-card/50 py-3 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
-                      >
-                        <ImagePlus className="h-3.5 w-3.5" /> Galerie
-                      </button>
-                      <input
-                        ref={camRefs[v.key]}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="hidden"
-                        onChange={(e) => onPick(v.key, e.target.files?.[0])}
-                      />
-                      <input
-                        ref={fileRefs[v.key]}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => onPick(v.key, e.target.files?.[0])}
-                      />
-                    </div>
-                  )}
-                  <p className="mt-1 text-[10px] text-muted-foreground">{v.instruction}</p>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={runAnalysis}
-              disabled={!canAnalyze}
-              className="w-full rounded-xl bg-gradient-primary py-3 text-sm font-semibold text-primary-foreground shadow-glow disabled:opacity-50"
-            >
-              {estimate.isPending ? "Analyse en cours…" : "Analyser mes photos"}
-            </button>
-          </>
-        )}
-
-        {result && result.status !== "success" && (
-          <div className="rounded-2xl border border-dashed border-border bg-card/40 p-4 text-center">
-            <p className="text-xs font-medium text-muted-foreground">
-              {result.status === "insufficient_quality"
-                ? "Photos insuffisamment exploitables pour une estimation."
-                : "L'analyse a échoué."}
-            </p>
-            {result.warnings[0] && (
-              <p className="mt-1 text-[11px] text-muted-foreground/70">{result.warnings[0]}</p>
-            )}
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-3 text-[11px] font-semibold text-primary"
-            >
-              Reprendre les photos
-            </button>
-          </div>
-        )}
-
-        {result && result.status === "success" && (
-          <div className="space-y-4">
-            <Field label="Date" type="date" value={date} onChange={setDate} required />
-            <Field
-              label="Poids au moment de la mesure (kg)"
-              type="number"
-              step="0.1"
-              value={weight}
-              onChange={setWeight}
-            />
-
-            <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 p-4 shadow-card">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Body Fat estimé
-              </p>
-              <p className="mt-1 text-2xl font-bold text-primary">
-                {result.minPercent}–{result.maxPercent} %
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Référence ≈ {result.referencePercent} %
-              </p>
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <span className="font-medium text-foreground">Estimation photo</span>
-                <span>·</span>
-                <span>{CONFIDENCE_LABELS[result.confidence!]}</span>
-              </div>
-
-              {fatRange?.minKg != null && leanRange?.minKg != null && (
-                <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Masse grasse estimée
-                    </p>
-                    <p className="text-sm font-bold">
-                      {fatRange.minKg}–{fatRange.maxKg} kg
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Masse maigre estimée
-                    </p>
-                    <p className="text-sm font-bold">
-                      {leanRange.minKg}–{leanRange.maxKg} kg
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {result.warnings.length > 0 && (
-                <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                  {result.warnings.join(" ")}
-                </p>
-              )}
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={restart}
-                className="flex-1 rounded-xl border border-border bg-card py-2.5 text-[12px] font-semibold text-foreground"
-              >
-                Recommencer
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={save.isPending}
-                className="flex-[2] inline-flex h-12 items-center justify-center rounded-xl bg-gradient-primary text-sm font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
-              >
-                {save.isPending ? "Enregistrement…" : "Enregistrer"}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+    <Sheet title="En photos" onClose={onClose}>
+      <p className={SOFT_TEXT}>
+        Le corps en entier, bien éclairé, l'appareil à hauteur du torse. L'IA donne une fourchette,
+        jamais un chiffre exact.
+      </p>
+      <ul className="mt-4 grid grid-cols-3 gap-2">
+        {(Object.keys(VIEWS) as View[]).map((view) => (
+          <PhotoTile
+            key={view}
+            label={VIEWS[view]}
+            photo={photos[view]}
+            onPick={(file) => void pick(view, file)}
+            onRemove={() => setPhotos(({ [view]: _removed, ...others }) => others)}
+          />
+        ))}
+      </ul>
+      <button
+        type="button"
+        disabled={!front || !side || analyze.isPending}
+        onClick={() => {
+          if (front && side) analyze.mutate({ front, side, back }, { onSuccess: setEstimate });
+        }}
+        className={`${MAIN_BUTTON} mt-4 h-12 w-full gap-2`}
+      >
+        {analyze.isPending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+        {analyze.isPending ? "L'IA regarde tes photos" : "Analyser mes photos"}
+      </button>
+      <p className="mt-3 text-[12.5px] leading-snug text-[#a3a3b3]">
+        Tes photos ne partent qu'à l'IA qui les analyse, et ne sont gardées que si tu enregistres.
+        Personne d'autre n'y a accès.
+      </p>
     </Sheet>
+  );
+}
+
+function PhotoTile({
+  label,
+  photo,
+  onPick,
+  onRemove,
+}: {
+  label: string;
+  photo: PhotoPayload | undefined;
+  onPick: (file: File) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <li className="relative">
+      <label className="flex aspect-[3/4] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-white/20 bg-white/[0.04] focus-within:border-primary-glow/60">
+        <span className="sr-only">Photo {label.toLowerCase()}</span>
+        {photo ? (
+          <img
+            src={`data:${photo.mime};base64,${photo.b64}`}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <Camera aria-hidden className="h-6 w-6 text-primary-bright" />
+        )}
+        {/* Sans `capture` : le téléphone propose l'appareil photo ET la photothèque. */}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) onPick(file);
+          }}
+        />
+      </label>
+      {photo && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Retirer la photo ${label.toLowerCase()}`}
+          className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 after:absolute after:-inset-1.5"
+        >
+          <X aria-hidden className="h-4 w-4" />
+        </button>
+      )}
+      <p aria-hidden className="mt-1.5 text-center text-[12.5px] leading-tight text-[#c3c3cf]">
+        {label}
+      </p>
+    </li>
   );
 }

@@ -5,8 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 
 /**
  * E20 — « Séances » a deux étages, chacun une VRAIE route : l'Arène (`/seances`) et les
- * Chroniques (`/chroniques`). `SeancesTab` ne possède plus aucun état « Chroniques ouvertes » :
- * le module actif et la Chronique ouverte lui viennent de l'URL, via le contrat `ChroniquesRouting`.
+ * Chroniques (`/chroniques`). `SeancesTab` ne possède aucun état « Chroniques ouvertes » : la
+ * semaine et la séance ouverte lui viennent de l'URL, via le contrat `ChroniquesRouting`.
  *
  * Les enfants lourds sont remplacés par des marqueurs qui exposent ce qu'on teste : leurs props
  * et leurs callbacks.
@@ -20,7 +20,7 @@ const WORKOUT_B = { id: "w-b", name: "Dos", date: "2026-09-30", exercises: [] };
 const state = vi.hoisted(() => ({
   workouts: { data: [] as unknown[] | undefined, isLoading: false, error: null as Error | null },
   active: { data: null as unknown, isLoading: false },
-  generic: { data: null as unknown, isLoading: false },
+  course: { data: null as unknown, isLoading: false },
   startFromTemplate: vi.fn(),
 }));
 
@@ -30,19 +30,14 @@ vi.mock("@/hooks/use-fitness", () => ({
   useActiveWorkout: () => state.active,
   useExerciseImageUrls: () => ({ data: new Map() }),
   useStartWorkoutFromTemplate: () => ({ mutate: state.startFromTemplate, isPending: false }),
-  useStartHybridStrengthWorkout: () => ({ mutate: () => undefined, isPending: false }),
 }));
-vi.mock("@/hooks/useGenericActiveSession", () => ({
-  useActiveGenericWorkout: () => state.generic,
-  useStartGenericActiveWorkout: () => ({ mutate: () => undefined, isPending: false }),
-}));
+vi.mock("@/hooks/useOpenCourse", () => ({ useOpenCourse: () => state.course }));
 vi.mock("@/hooks/useRecoveryMap", () => ({ useRecoveryMap: () => ({ data: null }) }));
 
 const stub = vi.hoisted(() => (name: string) => ({
   [name]: () => <div data-testid={`stub-${name}`} />,
 }));
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
-vi.mock("@/components/fitness/WorkoutCard", () => ({ WorkoutCard: () => <div /> }));
 vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
 vi.mock("@/components/fitness/StartWorkoutSheet", () => stub("StartWorkoutSheet"));
 vi.mock("@/components/fitness/templates/NewSessionSheet", () => stub("NewSessionSheet"));
@@ -51,9 +46,7 @@ vi.mock("@/components/fitness/templates/TemplateEditorSheet", () => stub("Templa
 vi.mock("@/components/fitness/ExerciseCatalogSheet", () => stub("ExerciseCatalogSheet"));
 vi.mock("@/components/fitness/session/SessionRewardScreen", () => stub("SessionRewardScreen"));
 vi.mock("@/components/fitness/session/SessionRecapScreen", () => stub("SessionRecapScreen"));
-vi.mock("@/components/fitness/session/ActiveGenericSessionView", () =>
-  stub("ActiveGenericSessionView"),
-);
+vi.mock("@/components/fitness/session/OpenCourseCard", () => stub("OpenCourseCard"));
 vi.mock("@/components/fitness/pilot/PilotDay", () => stub("PilotDay"));
 vi.mock("@/components/fitness/SeancesStageSwitch", () => stub("SeancesStageSwitch"));
 vi.mock("@/components/fitness/LastSessionRow", () => stub("LastSessionRow"));
@@ -95,28 +88,26 @@ vi.mock("@/components/fitness/ActiveWorkoutView", () => ({
 }));
 
 vi.mock("@/components/fitness/chronique/ChroniquesPage", () => ({
-  ChroniquesPage: (props: {
-    module: string;
-    onModuleChange: (m: string) => void;
-    onOpenChronicle: (w: unknown) => void;
-    onRepeatLive: (w: unknown) => void;
-  }) => (
-    <div data-testid="chroniques-page" data-module={props.module}>
-      <button onClick={() => props.onModuleChange("forge")}>vers-forge</button>
-      <button onClick={() => props.onOpenChronicle(WORKOUT_A)}>ouvrir-chronique</button>
-      <button onClick={() => props.onRepeatLive({ ...WORKOUT_A, exercises: [] })}>refaire</button>
+  ChroniquesPage: ({ routing }: { routing: ChroniquesRouting }) => (
+    <div data-testid="chroniques-page" data-week={routing.week}>
+      <button onClick={() => routing.onWeekChange("2026-09-21")}>semaine-39</button>
+      <button onClick={() => routing.onSessionOpen("w-a", "push")}>ouvrir-seance</button>
     </div>
   ),
 }));
-vi.mock("@/components/fitness/chronique/ChroniquePage", () => ({
-  ChroniquePage: (props: {
+vi.mock("@/components/fitness/chronique/SessionPage", () => ({
+  SessionPage: (props: {
     workout: { id: string };
+    copies: { onRepeatLive: () => void };
     onBack: () => void;
-    onNavigate: (w: unknown) => void;
+    onOpen: (id: string) => void;
+    onDeleted: () => void;
   }) => (
-    <div data-testid="chronique-page" data-id={props.workout.id}>
+    <div data-testid="session-page" data-id={props.workout.id}>
       <button onClick={props.onBack}>retour</button>
-      <button onClick={() => props.onNavigate(WORKOUT_B)}>suivante</button>
+      <button onClick={() => props.onOpen("w-b")}>suivante</button>
+      <button onClick={props.onDeleted}>supprimer</button>
+      <button onClick={props.copies.onRepeatLive}>refaire</button>
     </div>
   ),
 }));
@@ -126,25 +117,25 @@ import { SeancesTab } from "./SeancesTab";
 
 let container: HTMLDivElement;
 let root: Root;
-let routing: {
-  module: ChroniquesRouting["module"];
-  chronicleId: string | undefined;
-  onModuleChange: Mock<ChroniquesRouting["onModuleChange"]>;
-  onChronicleOpen: Mock<ChroniquesRouting["onChronicleOpen"]>;
-  onChronicleClose: Mock<ChroniquesRouting["onChronicleClose"]>;
+let routing: ChroniquesRouting & {
+  onWeekChange: Mock<ChroniquesRouting["onWeekChange"]>;
+  onSessionOpen: Mock<ChroniquesRouting["onSessionOpen"]>;
+  onSessionClose: Mock<ChroniquesRouting["onSessionClose"]>;
 };
 
 beforeEach(() => {
   state.workouts = { data: [WORKOUT_A, WORKOUT_B], isLoading: false, error: null };
   state.active = { data: null, isLoading: false };
-  state.generic = { data: null, isLoading: false };
+  state.course = { data: null, isLoading: false };
   state.startFromTemplate.mockReset();
   routing = {
-    module: "legendes",
-    onModuleChange: vi.fn<ChroniquesRouting["onModuleChange"]>(),
-    chronicleId: undefined,
-    onChronicleOpen: vi.fn<ChroniquesRouting["onChronicleOpen"]>(),
-    onChronicleClose: vi.fn<ChroniquesRouting["onChronicleClose"]>(),
+    week: undefined,
+    overall: false,
+    sessionId: undefined,
+    onWeekChange: vi.fn<ChroniquesRouting["onWeekChange"]>(),
+    onOverallChange: vi.fn(),
+    onSessionOpen: vi.fn<ChroniquesRouting["onSessionOpen"]>(),
+    onSessionClose: vi.fn<ChroniquesRouting["onSessionClose"]>(),
   };
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -177,87 +168,93 @@ describe("SeancesTab — l'Arène, premier étage", () => {
 });
 
 describe("SeancesTab — les Chroniques, second étage (route /chroniques)", () => {
-  it("affiche la page des Chroniques sur le module de l'URL, pas la vue Arène", () => {
-    render({ module: "progression" });
-    expect(q("chroniques-page")?.getAttribute("data-module")).toBe("progression");
+  it("affiche la semaine de l'URL, pas la vue Arène", () => {
+    render({ week: "2026-09-28" });
+    expect(q("chroniques-page")?.getAttribute("data-week")).toBe("2026-09-28");
     expect(q("stub-PilotDay")).toBeNull();
     expect(q("stub-BodyMap")).toBeNull();
   });
 
-  it("changer de module passe par l'URL (contrat de routage), jamais par un état local", () => {
-    render();
-    click(button("vers-forge"));
-    expect(routing.onModuleChange).toHaveBeenCalledWith("forge");
-    // Aucun état local : tant que la route ne change pas, le module affiché reste celui de l'URL.
-    expect(q("chroniques-page")?.getAttribute("data-module")).toBe("legendes");
+  it("changer de semaine passe par l'URL (contrat de routage), jamais par un état local", () => {
+    render({ week: "2026-09-28" });
+    click(button("semaine-39"));
+    expect(routing.onWeekChange).toHaveBeenCalledWith("2026-09-21");
+    // Aucun état local : tant que la route ne change pas, la semaine affichée reste celle de l'URL.
+    expect(q("chroniques-page")?.getAttribute("data-week")).toBe("2026-09-28");
   });
 
-  it("ouvrir une Chronique ajoute une entrée d'historique (push)", () => {
+  it("ouvrir une séance ajoute une entrée d'historique (push)", () => {
     render();
-    click(button("ouvrir-chronique"));
-    expect(routing.onChronicleOpen).toHaveBeenCalledWith("w-a", "push");
+    click(button("ouvrir-seance"));
+    expect(routing.onSessionOpen).toHaveBeenCalledWith("w-a", "push");
   });
 });
 
-describe("SeancesTab — la Chronique immersive (?seance=)", () => {
-  it("l'identifiant de l'URL ouvre la Chronique de CETTE séance, à la place de la liste", () => {
-    render({ chronicleId: "w-b" });
-    expect(q("chronique-page")?.getAttribute("data-id")).toBe("w-b");
+describe("SeancesTab — une séance passée (?seance=)", () => {
+  it("l'identifiant de l'URL ouvre CETTE séance, à la place des semaines", () => {
+    render({ sessionId: "w-b" });
+    expect(q("session-page")?.getAttribute("data-id")).toBe("w-b");
     expect(q("chroniques-page")).toBeNull();
   });
 
   it("« Retour » referme via la route ; « suivante » REMPLACE l'entrée (le retour ne rejoue pas chaque pas)", () => {
-    render({ chronicleId: "w-a" });
+    render({ sessionId: "w-a" });
     click(button("suivante"));
-    expect(routing.onChronicleOpen).toHaveBeenCalledWith("w-b", "replace");
+    expect(routing.onSessionOpen).toHaveBeenCalledWith("w-b", "replace");
     click(button("retour"));
-    expect(routing.onChronicleClose).toHaveBeenCalledTimes(1);
-    expect(routing.onChronicleClose).toHaveBeenCalledWith(); // sans option : la route décide (retour arrière)
+    expect(routing.onSessionClose).toHaveBeenCalledTimes(1);
+    expect(routing.onSessionClose).toHaveBeenCalledWith(); // sans option : la route décide (retour arrière)
   });
 
-  it("historique en cours de chargement : un chargement, ni la liste (qui clignoterait) ni fermeture", () => {
+  it("historique en cours de chargement : un chargement, ni les semaines (qui clignoteraient) ni fermeture", () => {
     state.workouts = { data: undefined, isLoading: true, error: null };
-    render({ chronicleId: "w-a" });
+    render({ sessionId: "w-a" });
     expect(q("chronique-loading")).not.toBeNull();
     expect(q("chroniques-page")).toBeNull();
-    expect(q("chronique-page")).toBeNull();
-    expect(routing.onChronicleClose).not.toHaveBeenCalled();
+    expect(q("session-page")).toBeNull();
+    expect(routing.onSessionClose).not.toHaveBeenCalled();
   });
 
   it("identifiant introuvable (séance supprimée, lien périmé) : fermeture par REMPLACEMENT, une seule fois", () => {
-    render({ chronicleId: "inconnu" });
-    expect(routing.onChronicleClose).toHaveBeenCalledTimes(1);
-    expect(routing.onChronicleClose).toHaveBeenCalledWith({ replace: true });
+    render({ sessionId: "inconnu" });
+    expect(routing.onSessionClose).toHaveBeenCalledTimes(1);
+    expect(routing.onSessionClose).toHaveBeenCalledWith({ replace: true });
     // Re-rendu avec les mêmes données : pas de seconde navigation.
-    render({ chronicleId: "inconnu" });
-    expect(routing.onChronicleClose).toHaveBeenCalledTimes(1);
+    render({ sessionId: "inconnu" });
+    expect(routing.onSessionClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("séance supprimée depuis sa page : fermeture par remplacement, le retour n'y ramène pas", () => {
+    render({ sessionId: "w-a" });
+    click(button("supprimer"));
+    expect(routing.onSessionClose).toHaveBeenCalledWith({ replace: true });
   });
 
   it("identifiant connu : jamais de fermeture", () => {
-    render({ chronicleId: "w-a" });
-    expect(routing.onChronicleClose).not.toHaveBeenCalled();
+    render({ sessionId: "w-a" });
+    expect(routing.onSessionClose).not.toHaveBeenCalled();
   });
 
-  it("l'historique arrive après coup : la Chronique s'ouvre, sans avoir été fermée entre-temps", () => {
+  it("l'historique arrive après coup : la séance s'ouvre, sans avoir été fermée entre-temps", () => {
     state.workouts = { data: undefined, isLoading: true, error: null };
-    render({ chronicleId: "w-a" });
+    render({ sessionId: "w-a" });
     state.workouts = { data: [WORKOUT_A], isLoading: false, error: null };
-    render({ chronicleId: "w-a" });
-    expect(q("chronique-page")?.getAttribute("data-id")).toBe("w-a");
-    expect(routing.onChronicleClose).not.toHaveBeenCalled();
+    render({ sessionId: "w-a" });
+    expect(q("session-page")?.getAttribute("data-id")).toBe("w-a");
+    expect(routing.onSessionClose).not.toHaveBeenCalled();
   });
 });
 
 describe("SeancesTab — ce que les Chroniques déclenchent doit être visible (défaut mesuré avant E20)", () => {
-  it("« Refaire en live » depuis les Chroniques ouvre la confirmation (avant : 0 dialogue visible)", () => {
-    render();
+  it("« Refaire » depuis une séance passée ouvre la confirmation (avant : 0 dialogue visible)", () => {
+    render({ sessionId: "w-a" });
     expect(q("repeat-dialog")).toBeNull();
     click(button("refaire"));
     expect(q("repeat-dialog")?.textContent).toContain("Refaire « Jambes » en live ?");
   });
 
   it("confirmer démarre la séance refaite", () => {
-    render();
+    render({ sessionId: "w-a" });
     click(button("refaire"));
     click(button("confirmer"));
     expect(state.startFromTemplate).toHaveBeenCalledTimes(1);
@@ -294,8 +291,18 @@ describe("SeancesTab — la séance en cours prime sur les deux étages", () => 
       data: { id: "w-live", name: "Push Day", created_at: "2026-10-01T08:00:00Z", exercises: [] },
       isLoading: false,
     };
-    render({ module: "forge" });
+    render({ week: "2026-09-21" });
     expect(q("active-view")).not.toBeNull();
     expect(q("chroniques-page")).toBeNull();
+  });
+
+  it("un cours resté ouvert s'affiche à la place, pour être gardé ou annulé", () => {
+    state.course = { data: { id: "c-1", name: "Lagree" }, isLoading: false };
+    render();
+    expect(q("stub-OpenCourseCard")).not.toBeNull();
+    expect(q("chroniques-page")).toBeNull();
+    renderArene();
+    expect(q("stub-OpenCourseCard")).not.toBeNull();
+    expect(q("stub-PilotDay")).toBeNull();
   });
 });

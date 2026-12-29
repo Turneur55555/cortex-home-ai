@@ -67,6 +67,6 @@ export function useUpsertMetabolicProfile() {
       );
       if (error) throw error;
     },
-    { success: "Profil métabolique enregistré", invalidates: [["metabolic_profile"]] },
+    { success: "Profil enregistré", invalidates: [["metabolic_profile"]] },
   );
 }

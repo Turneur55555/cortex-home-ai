@@ -23,7 +23,7 @@ const SESSION_PATH_FILES = [
   "src/components/fitness/pilot/PilotCamera.tsx",
   "src/components/fitness/pilot/PilotSuggestions.tsx",
   "src/components/fitness/pilot/NumberPad.tsx",
-  "src/components/fitness/session/ActiveGenericSessionView.tsx",
+  "src/components/fitness/session/OpenCourseCard.tsx",
   "src/components/fitness/session/SessionClosureSheet.tsx",
   "src/components/fitness/exerciseCard/ActiveExerciseCard.tsx",
   "src/components/fitness/RestTimerInline.tsx",
@@ -36,7 +36,7 @@ const SESSION_PATH_FILES = [
 const SEANCES_TAB_EAGER = [
   "PilotDay",
   "ActiveWorkoutView",
-  "ActiveGenericSessionView",
+  "OpenCourseCard",
   "SessionRewardScreen",
   "SessionRecapScreen",
   "StartWorkoutSheet",

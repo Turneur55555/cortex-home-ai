@@ -124,7 +124,7 @@ interface AdaptiveTdeeNutrition {
   averageCalories: number | null;
 }
 
-export interface AdaptiveTdeeResult {
+interface AdaptiveTdeeResult {
   status: AdaptiveTdeeStatus;
   /** kcal/j, `null` si `status === "insufficient_data"`. */
   observedTdeeKcal: number | null;

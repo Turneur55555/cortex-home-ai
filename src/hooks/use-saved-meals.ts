@@ -178,7 +178,7 @@ export function useLogSavedMeal() {
     },
     {
       success: "Repas ajouté à la journée",
-      invalidates: (_result, vars) => [["nutrition", vars.date]],
+      invalidates: [["nutrition"]],
     },
   );
 }

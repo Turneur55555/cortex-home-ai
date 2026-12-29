@@ -11,19 +11,20 @@ import {
   resolveBodyFatMethod,
   type BodyFatMethod,
 } from "@/lib/fitness/bodyComposition";
+import { cn } from "@/lib/utils";
 
 const GROUPS = [
   {
     title: "Composition corporelle",
-    subtitle: "Données globales",
+    subtitle: undefined,
     columns: "grid-cols-3",
-    fields: { weight: "Poids (kg)", muscle_mass: "MM (kg)", body_fat: "MG (%)" },
+    fields: { weight: "Poids (kg)", muscle_mass: "Muscle (kg)", body_fat: "Gras (%)" },
   },
   {
     title: "Tronc",
     subtitle: "Tour en cm",
-    columns: "grid-cols-3",
-    fields: { chest: "Poitrine", waist: "Taille", hips: "Hanches" },
+    columns: "grid-cols-2",
+    fields: { chest: "Poitrine", waist: "Taille", hips: "Hanches", neck: "Cou" },
   },
   {
     title: "Bras",
@@ -57,22 +58,21 @@ export function BodyFatMethodPicker({
   onChange: (method: BodyFatMethod | null) => void;
 }) {
   return (
-    <div>
-      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <div className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label={label}>
+      <p className="mb-1.5 text-[13px] text-[#c3c3cf]">{label}</p>
+      <div className="flex gap-1.5">
         {BODY_FAT_DIRECT_ENTRY_METHODS.map((m) => (
           <button
             key={m}
             type="button"
+            aria-pressed={value === m}
             onClick={() => onChange(value === m ? null : m)}
-            className={
-              "rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors " +
-              (value === m
-                ? "bg-gradient-primary text-primary-foreground"
-                : "border border-border bg-card/50 text-muted-foreground hover:text-foreground")
-            }
+            className={cn(
+              "min-h-[42px] flex-1 rounded-2xl border px-1 text-[12.5px] font-semibold",
+              value === m
+                ? "border-primary-glow/60 bg-primary/15 text-foreground"
+                : "border-white/10 text-[#a3a3b3]",
+            )}
           >
             {BODY_FAT_METHOD_LABELS[m]}
           </button>
@@ -134,7 +134,7 @@ export function BodyMeasurementSheet({
             {"body_fat" in group.fields && hasBodyFat && (
               <div className="mt-3">
                 <BodyFatMethodPicker
-                  label="Méthode de mesure du Body Fat"
+                  label="Masse grasse mesurée avec"
                   value={method}
                   onChange={setMethod}
                 />

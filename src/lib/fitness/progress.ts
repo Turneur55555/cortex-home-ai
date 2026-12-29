@@ -94,23 +94,39 @@ export function buildProgress<W extends WorkoutLike>(sessions: readonly W[]): Pr
   };
 }
 
-/** Le tonnage de la séance d'AVANT du même nom : Épaule se compare à Épaule, jamais à Dos. */
-export function previousTonnageBySession(workouts: readonly WorkoutLike[]): Map<string, number> {
-  const last = new Map<string, number>();
-  const previous = new Map<string, number>();
-  const oldestFirst = workouts
-    .filter(isMuscu)
-    .sort(
-      (a, b) =>
-        a.date.localeCompare(b.date) || (a.created_at ?? "").localeCompare(b.created_at ?? ""),
-    );
-  for (const workout of oldestFirst) {
-    const name = workout.name.trim().toLocaleLowerCase("fr-FR");
-    const known = last.get(name);
-    if (known !== undefined) previous.set(workout.id, known);
-    last.set(name, Math.round(workoutTonnage(workout.exercises ?? [])));
-  }
-  return previous;
+export interface SameSession {
+  id: string;
+  date: string;
+  tonnageKg: number;
+}
+
+/**
+ * Les séances du même nom autour de celle-ci, la plus ancienne d'abord : Épaule se compare à Épaule,
+ * jamais à Dos. Elle est toujours dans la liste, avec deux séances d'après au plus. Une seule séance de
+ * ce nom, ou aucune charge : rien à comparer.
+ */
+export function sameSessions(
+  workouts: readonly WorkoutLike[],
+  workout: WorkoutLike,
+  limit = 8,
+): SameSession[] {
+  const nameOf = (w: WorkoutLike) => w.name.trim().toLocaleLowerCase("fr-FR");
+  const all = workouts
+    .filter((w) => isMuscu(w) && nameOf(w) === nameOf(workout))
+    .map((w) => ({
+      id: w.id,
+      date: w.date,
+      at: w.created_at ?? "",
+      tonnageKg: Math.round(workoutTonnage(w.exercises ?? [])),
+    }))
+    .filter((w) => w.tonnageKg > 0)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
+  const index = all.findIndex((w) => w.id === workout.id);
+  if (index < 0 || all.length < 2) return [];
+  const start = Math.max(0, Math.min(all.length - limit, index - (limit - 3)));
+  return all
+    .slice(start, start + limit)
+    .map(({ id, date, tonnageKg }) => ({ id, date, tonnageKg }));
 }
 
 /** « 45 min », « 12 h », « 12 h 05 ». */

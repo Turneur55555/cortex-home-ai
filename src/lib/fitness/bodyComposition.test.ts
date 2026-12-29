@@ -3,7 +3,7 @@ import {
   computeFatMass,
   computeLeanMass,
   getBodyFatConfidence,
-  describeBodyFatProvenance,
+  describeBodyFatSource,
   isKnownBodyFatMethod,
   isValidBodyFatPercent,
   resolveBodyFatMethod,
@@ -137,18 +137,21 @@ describe("resolveBodyFatMethod (Phase 10 §1)", () => {
   });
 });
 
-describe("describeBodyFatProvenance (Phase 10 — correctif de clôture §3)", () => {
-  it("aucun document source lié → provenance 'direct_entry'", () => {
-    expect(describeBodyFatProvenance(false)).toBe("direct_entry");
+describe("describeBodyFatSource", () => {
+  it("dit la méthode en toutes lettres", () => {
+    expect(
+      describeBodyFatSource({ body_fat_method: "bioimpedance", source_document_id: null }),
+    ).toBe("lue sur ta balance");
   });
-  it("document source lié → provenance 'imported_document', jamais une marque/appareil inventé", () => {
-    expect(describeBodyFatProvenance(true)).toBe("imported_document");
+  it("un chiffre tiré d'un document le dit, sans inventer d'appareil", () => {
+    expect(describeBodyFatSource({ body_fat_method: "manual", source_document_id: "doc" })).toBe(
+      "lue dans une analyse",
+    );
   });
-  it("la provenance reste indépendante de la méthode/confiance (Phase 6A inchangée)", () => {
-    // Une méthode "manual" peut avoir n'importe quelle provenance sans que
-    // la confiance associée (toujours "low" pour manual) ne change.
-    expect(getBodyFatConfidence("manual")).toBe("low");
-    expect(describeBodyFatProvenance(true)).toBe("imported_document");
-    expect(describeBodyFatProvenance(false)).toBe("direct_entry");
+  it("une provenance inconnue se tait", () => {
+    expect(describeBodyFatSource({ body_fat_method: null, source_document_id: null })).toBeNull();
+    expect(
+      describeBodyFatSource({ body_fat_method: "inconnue", source_document_id: null }),
+    ).toBeNull();
   });
 });

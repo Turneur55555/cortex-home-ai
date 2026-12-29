@@ -18,7 +18,7 @@ import { WeekShare } from "./WeekShare";
 const REPORT: WeeklyReport = {
   weekStart: "2026-09-21",
   weekNumber: 39,
-  label: "Semaine 39 · 21 → 27 septembre",
+  range: "21 au 27 septembre",
   headline: "Ta meilleure semaine",
   sessions: 5,
   others: null,
@@ -48,7 +48,7 @@ afterEach(() => {
   container.remove();
 });
 
-const show = () => act(() => root.render(<WeekShare report={REPORT} />));
+const show = () => act(() => root.render(<WeekShare report={REPORT} families={[]} />));
 const button = () => container.querySelector("button") as HTMLButtonElement;
 // Le nœud d'export est hors écran et masqué (aria-hidden) : c'est lui qui est capturé.
 const exported = () => container.querySelector('div[aria-hidden="true"]') as HTMLElement;
@@ -68,10 +68,11 @@ describe("WeekShare — « Partager ma semaine »", () => {
     });
   });
 
-  it("le nœud d'export porte la carte de la semaine et la signature « Cortex »", () => {
+  it("le nœud d'export porte la carte de la semaine, le corps et la signature « Cortex »", () => {
     show();
     expect(exported().textContent).toContain("Ta meilleure semaine");
     expect(exported().textContent).toContain("Cortex");
+    expect(exported().querySelectorAll("svg.rbh").length).toBe(2);
   });
 
   it("aucun rang ni grade sur l'image", () => {
@@ -80,16 +81,9 @@ describe("WeekShare — « Partager ma semaine »", () => {
     expect(exported().textContent).not.toMatch(/\brang\b|\bgrade\b/i);
   });
 
-  it("pendant la capture : bouton désactivé et occupé — pas de double partage", () => {
+  it("pendant la capture : la ligne le dit", () => {
     busy.value = "share";
     show();
-    expect(button().disabled).toBe(true);
-    expect(button().getAttribute("aria-busy")).toBe("true");
-  });
-
-  it("au repos : bouton actif", () => {
-    show();
-    expect(button().disabled).toBe(false);
-    expect(button().getAttribute("aria-busy")).toBe("false");
+    expect(button().textContent).toContain("Création de l'image");
   });
 });

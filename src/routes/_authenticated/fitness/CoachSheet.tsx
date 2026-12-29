@@ -5,16 +5,10 @@ import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { Sheet } from "@/components/shared/FormComponents";
-import { DisciplineIcon } from "@/components/fitness/session/DisciplineIcon";
 import type { MuscleId } from "@/lib/fitness/muscleMapping";
 import type { MuscleRecovery } from "@/lib/fitness/recovery";
-import { ENGINE_REGISTRY } from "@/lib/fitness/engines/registry";
-import {
-  STRENGTH_QUESTIONS,
-  generateStrengthSession,
-  type GeneratedSession,
-} from "@/lib/fitness/engines/strengthEngine";
-import type { SenseiAnswers } from "@/lib/fitness/engines/types";
+import { STRENGTH_QUESTIONS, generateStrengthSession } from "@/lib/fitness/engines/strengthEngine";
+import type { SenseiAnswers, WorkoutTemplate } from "@/lib/fitness/engines/types";
 import {
   QuestionRenderer,
   formatAnswerForSummary,
@@ -30,13 +24,7 @@ const DEFAULT_ANSWERS: SenseiAnswers = Object.fromEntries(
   STRENGTH_QUESTIONS.filter((q) => q.defaultValue !== undefined).map((q) => [q.id, q.defaultValue]),
 );
 
-const {
-  label: MUSCU_LABEL,
-  icon: MUSCU_ICON,
-  accentClassName: MUSCU_ACCENT,
-} = ENGINE_REGISTRY.muscu;
-
-type Step = "intro" | "question" | "summary";
+type Step = "question" | "summary";
 
 export function CoachSheet({
   onClose,
@@ -44,7 +32,7 @@ export function CoachSheet({
   recoveryMap,
 }: {
   onClose: () => void;
-  onResult: (session: GeneratedSession) => void;
+  onResult: (session: WorkoutTemplate) => void;
   recoveryMap: Map<MuscleId, MuscleRecovery>;
 }) {
   // Historique long, réservé au profil d'entraînement transmis à la génération.
@@ -55,18 +43,11 @@ export function CoachSheet({
   const question = STRENGTH_QUESTIONS[questionIndex];
   const isLastQuestion = questionIndex === STRENGTH_QUESTIONS.length - 1;
 
-  const restart = () => {
-    setAnswers(DEFAULT_ANSWERS);
-    setQuestionIndex(0);
-    setStep("question");
-  };
-
   const goNext = () => (isLastQuestion ? setStep("summary") : setQuestionIndex(questionIndex + 1));
 
   const goBack = () => {
     if (step === "summary") setStep("question");
-    else if (questionIndex > 0) setQuestionIndex(questionIndex - 1);
-    else setStep("intro");
+    else setQuestionIndex(questionIndex - 1);
   };
 
   const generate = useMutation({
@@ -77,38 +58,21 @@ export function CoachSheet({
       ),
     onSuccess: (session) => {
       toast.success("Séance générée — ajuste-la avant d'enregistrer", {
-        description: session.template.explanation?.length
-          ? session.template.explanation.join(" · ")
-          : undefined,
+        description: session.explanation?.length ? session.explanation.join(" · ") : undefined,
       });
       onResult(session);
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const title = {
-    intro: "Sensei — Quel entraînement aujourd'hui ?",
-    question: `Sensei — ${question.prompt}`,
-    summary: "Sensei — Résumé",
-  }[step];
+  const title = step === "summary" ? "Sensei — Résumé" : `Sensei — ${question.prompt}`;
+  const isFirstScreen = step === "question" && questionIndex === 0;
 
   return (
     <Sheet title={title} onClose={onClose}>
       <div className="space-y-4">
-        {step === "intro" ? (
-          <>
-            <SenseiBriefingPanel recoveryMap={recoveryMap} />
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={restart}
-                className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm font-semibold transition-colors border-border bg-card text-foreground hover:border-primary/40 ${MUSCU_ACCENT}`}
-              >
-                <DisciplineIcon icon={MUSCU_ICON} className="h-5 w-5" />
-                {MUSCU_LABEL}
-              </button>
-            </div>
-          </>
+        {isFirstScreen ? (
+          <SenseiBriefingPanel recoveryMap={recoveryMap} />
         ) : (
           <button
             type="button"
@@ -167,7 +131,7 @@ export function CoachSheet({
   );
 }
 
-/** Repères en lecture seule : dernières disciplines, record, récupération. */
+/** Repères en lecture seule : séances de la semaine, record, récupération. */
 function SenseiBriefingPanel({ recoveryMap }: { recoveryMap: Map<MuscleId, MuscleRecovery> }) {
   const { data: workouts } = useWorkouts();
   const briefing: SenseiBriefing = useMemo(() => {
@@ -182,16 +146,15 @@ function SenseiBriefingPanel({ recoveryMap }: { recoveryMap: Map<MuscleId, Muscl
       recoveryMap,
     });
   }, [workouts, recoveryMap]);
-  const { recentDisciplines, bestPR, recovery } = briefing;
-  if (recentDisciplines.length === 0 && !bestPR && recovery.fatiguedCount === 0) return null;
+  const { weeklySessions, bestPR, recovery } = briefing;
+  if (weeklySessions === 0 && !bestPR && recovery.fatiguedCount === 0) return null;
 
   return (
     <div className="space-y-1.5 rounded-xl border border-border bg-surface/60 p-3 text-[11px] text-muted-foreground">
-      {recentDisciplines.length > 0 && (
+      {weeklySessions > 0 && (
         <p>
-          <span className="font-semibold text-foreground/80">Dernièrement : </span>
-          {recentDisciplines.map((d) => ENGINE_REGISTRY[d].label).join(", ")}
-          {` · ${briefing.totalSessions} séances (${briefing.weeklySessions} cette semaine)`}
+          <span className="font-semibold text-foreground/80">Ces sept derniers jours : </span>
+          {weeklySessions} séance{weeklySessions > 1 ? "s" : ""}
         </p>
       )}
       {bestPR && (

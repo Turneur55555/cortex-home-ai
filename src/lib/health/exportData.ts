@@ -32,9 +32,6 @@ export const EXPORTED_TABLES = {
   nutrition_day_closures: "id",
   nutrition_favorites: "id",
   nutrition_goals: "user_id",
-  outfit_feedback: "id",
-  outfit_items: "id",
-  outfits: "id",
   physical_goals: "id",
   rank_promotions: "id",
   recipe_collection_recipes: "recipe_id",
@@ -52,8 +49,6 @@ export const EXPORTED_TABLES = {
   user_pdfs: "id",
   user_preferences: "id",
   user_stats: "user_id",
-  wardrobe_items: "id",
-  wardrobe_preferences: "user_id",
   weekly_plan_days: "id",
   weekly_reports: "id",
   workout_analyses: "id",
@@ -65,12 +60,20 @@ export const EXPORTED_TABLES = {
   xp_events: "id",
 } as const;
 
-/** Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresse qui reçoit les pesées. */
+/**
+ * Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresse qui reçoit les pesées. Et les
+ * tables du Dressing, supprimé le 29/12/2026, jusqu'à leur effacement en base.
+ */
 export const NOT_EXPORTED = [
   "ai_cache",
   "data_backups",
   "error_logs",
+  "outfit_feedback",
+  "outfit_items",
+  "outfits",
   "rate_limits",
+  "wardrobe_items",
+  "wardrobe_preferences",
   "weigh_in_links",
 ] as const;
 

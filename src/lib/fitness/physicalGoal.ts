@@ -70,33 +70,29 @@ export function validatePhysicalGoalInput(input: PhysicalGoalInput): PhysicalGoa
 
   if (targetWeightKg != null) {
     if (!isValidWeight(targetWeightKg)) {
-      reasons.push("Poids cible invalide.");
+      reasons.push(
+        `Indique un poids entre ${PHYSICAL_GOAL_WEIGHT_RANGE.MIN} et ${PHYSICAL_GOAL_WEIGHT_RANGE.MAX} kg.`,
+      );
     } else if (startingWeightKg != null && isValidWeight(startingWeightKg)) {
       if (input.goal === "fat_loss" && targetWeightKg >= startingWeightKg) {
-        reasons.push(
-          "Un objectif de perte de gras nécessite un poids cible inférieur au poids de départ.",
-        );
+        reasons.push("Pour perdre du gras, vise un poids plus bas que le tien.");
       }
       if (input.goal === "muscle_gain" && targetWeightKg <= startingWeightKg) {
-        reasons.push(
-          "Un objectif de prise de muscle nécessite un poids cible supérieur au poids de départ.",
-        );
+        reasons.push("Pour prendre du muscle, vise un poids plus haut que le tien.");
       }
     }
   }
 
   if (targetBodyFatPercent != null) {
     if (!isValidBodyFatPercent(targetBodyFatPercent)) {
-      reasons.push("Body Fat cible invalide.");
+      reasons.push("Indique un taux de gras plausible, entre 1 et 70 %.");
     } else if (
       startingBodyFatPercent != null &&
       isValidBodyFatPercent(startingBodyFatPercent) &&
       input.goal === "fat_loss" &&
       targetBodyFatPercent >= startingBodyFatPercent
     ) {
-      reasons.push(
-        "Un objectif de perte de gras nécessite un Body Fat cible inférieur au Body Fat de départ.",
-      );
+      reasons.push("Pour perdre du gras, vise un taux plus bas que le tien.");
     }
   }
 

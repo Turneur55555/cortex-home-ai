@@ -27,15 +27,6 @@ import { Route as AuthenticatedSanteNutritionnelleRouteImport } from './routes/_
 import { Route as AuthenticatedSeancesRouteImport } from './routes/_authenticated/seances'
 import { Route as AuthenticatedSupplementsRouteImport } from './routes/_authenticated/supplements'
 import { Route as AuthenticatedAdminExercisesRouteImport } from './routes/_authenticated/admin/exercises'
-import { Route as AuthenticatedDressingIndexRouteImport } from './routes/_authenticated/dressing/index'
-import { Route as AuthenticatedDressingItemIdRouteImport } from './routes/_authenticated/dressing/$itemId'
-import { Route as AuthenticatedDressingAjouterRouteImport } from './routes/_authenticated/dressing/ajouter'
-import { Route as AuthenticatedDressingGenererRouteImport } from './routes/_authenticated/dressing/generer'
-import { Route as AuthenticatedDressingHistoriqueRouteImport } from './routes/_authenticated/dressing/historique'
-import { Route as AuthenticatedDressingImportRouteImport } from './routes/_authenticated/dressing/import'
-import { Route as AuthenticatedDressingRemiseANiveauRouteImport } from './routes/_authenticated/dressing/remise-a-niveau'
-import { Route as AuthenticatedDressingSemaineRouteImport } from './routes/_authenticated/dressing/semaine'
-import { Route as AuthenticatedDressingVestiaireRouteImport } from './routes/_authenticated/dressing/vestiaire'
 import { Route as AuthenticatedFitnessIndexRouteImport } from './routes/_authenticated/fitness/index'
 import { Route as AuthenticatedLivresIndexRouteImport } from './routes/_authenticated/livres/index'
 import { Route as AuthenticatedLivresAjouterRouteImport } from './routes/_authenticated/livres/ajouter'
@@ -137,60 +128,6 @@ const AuthenticatedAdminExercisesRoute =
     path: '/admin/exercises',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedDressingIndexRoute =
-  AuthenticatedDressingIndexRouteImport.update({
-    id: '/dressing/',
-    path: '/dressing/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingItemIdRoute =
-  AuthenticatedDressingItemIdRouteImport.update({
-    id: '/dressing/$itemId',
-    path: '/dressing/$itemId',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingAjouterRoute =
-  AuthenticatedDressingAjouterRouteImport.update({
-    id: '/dressing/ajouter',
-    path: '/dressing/ajouter',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingGenererRoute =
-  AuthenticatedDressingGenererRouteImport.update({
-    id: '/dressing/generer',
-    path: '/dressing/generer',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingHistoriqueRoute =
-  AuthenticatedDressingHistoriqueRouteImport.update({
-    id: '/dressing/historique',
-    path: '/dressing/historique',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingImportRoute =
-  AuthenticatedDressingImportRouteImport.update({
-    id: '/dressing/import',
-    path: '/dressing/import',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingRemiseANiveauRoute =
-  AuthenticatedDressingRemiseANiveauRouteImport.update({
-    id: '/dressing/remise-a-niveau',
-    path: '/dressing/remise-a-niveau',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingSemaineRoute =
-  AuthenticatedDressingSemaineRouteImport.update({
-    id: '/dressing/semaine',
-    path: '/dressing/semaine',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedDressingVestiaireRoute =
-  AuthenticatedDressingVestiaireRouteImport.update({
-    id: '/dressing/vestiaire',
-    path: '/dressing/vestiaire',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedFitnessIndexRoute =
   AuthenticatedFitnessIndexRouteImport.update({
     id: '/fitness/',
@@ -252,17 +189,8 @@ export interface FileRoutesByFullPath {
   '/seances': typeof AuthenticatedSeancesRoute
   '/supplements': typeof AuthenticatedSupplementsRoute
   '/admin/exercises': typeof AuthenticatedAdminExercisesRoute
-  '/dressing/$itemId': typeof AuthenticatedDressingItemIdRoute
-  '/dressing/ajouter': typeof AuthenticatedDressingAjouterRoute
-  '/dressing/generer': typeof AuthenticatedDressingGenererRoute
-  '/dressing/historique': typeof AuthenticatedDressingHistoriqueRoute
-  '/dressing/import': typeof AuthenticatedDressingImportRoute
-  '/dressing/remise-a-niveau': typeof AuthenticatedDressingRemiseANiveauRoute
-  '/dressing/semaine': typeof AuthenticatedDressingSemaineRoute
-  '/dressing/vestiaire': typeof AuthenticatedDressingVestiaireRoute
   '/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
   '/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
-  '/dressing/': typeof AuthenticatedDressingIndexRoute
   '/fitness/': typeof AuthenticatedFitnessIndexRoute
   '/livres/': typeof AuthenticatedLivresIndexRoute
   '/semaine/': typeof AuthenticatedSemaineIndexRoute
@@ -287,17 +215,8 @@ export interface FileRoutesByTo {
   '/supplements': typeof AuthenticatedSupplementsRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/exercises': typeof AuthenticatedAdminExercisesRoute
-  '/dressing/$itemId': typeof AuthenticatedDressingItemIdRoute
-  '/dressing/ajouter': typeof AuthenticatedDressingAjouterRoute
-  '/dressing/generer': typeof AuthenticatedDressingGenererRoute
-  '/dressing/historique': typeof AuthenticatedDressingHistoriqueRoute
-  '/dressing/import': typeof AuthenticatedDressingImportRoute
-  '/dressing/remise-a-niveau': typeof AuthenticatedDressingRemiseANiveauRoute
-  '/dressing/semaine': typeof AuthenticatedDressingSemaineRoute
-  '/dressing/vestiaire': typeof AuthenticatedDressingVestiaireRoute
   '/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
   '/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
-  '/dressing': typeof AuthenticatedDressingIndexRoute
   '/fitness': typeof AuthenticatedFitnessIndexRoute
   '/livres': typeof AuthenticatedLivresIndexRoute
   '/semaine': typeof AuthenticatedSemaineIndexRoute
@@ -324,17 +243,8 @@ export interface FileRoutesById {
   '/_authenticated/supplements': typeof AuthenticatedSupplementsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/exercises': typeof AuthenticatedAdminExercisesRoute
-  '/_authenticated/dressing/$itemId': typeof AuthenticatedDressingItemIdRoute
-  '/_authenticated/dressing/ajouter': typeof AuthenticatedDressingAjouterRoute
-  '/_authenticated/dressing/generer': typeof AuthenticatedDressingGenererRoute
-  '/_authenticated/dressing/historique': typeof AuthenticatedDressingHistoriqueRoute
-  '/_authenticated/dressing/import': typeof AuthenticatedDressingImportRoute
-  '/_authenticated/dressing/remise-a-niveau': typeof AuthenticatedDressingRemiseANiveauRoute
-  '/_authenticated/dressing/semaine': typeof AuthenticatedDressingSemaineRoute
-  '/_authenticated/dressing/vestiaire': typeof AuthenticatedDressingVestiaireRoute
   '/_authenticated/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
   '/_authenticated/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
-  '/_authenticated/dressing/': typeof AuthenticatedDressingIndexRoute
   '/_authenticated/fitness/': typeof AuthenticatedFitnessIndexRoute
   '/_authenticated/livres/': typeof AuthenticatedLivresIndexRoute
   '/_authenticated/semaine/': typeof AuthenticatedSemaineIndexRoute
@@ -361,17 +271,8 @@ export interface FileRouteTypes {
     | '/seances'
     | '/supplements'
     | '/admin/exercises'
-    | '/dressing/$itemId'
-    | '/dressing/ajouter'
-    | '/dressing/generer'
-    | '/dressing/historique'
-    | '/dressing/import'
-    | '/dressing/remise-a-niveau'
-    | '/dressing/semaine'
-    | '/dressing/vestiaire'
     | '/livres/ajouter'
     | '/semaine/$weekStart'
-    | '/dressing/'
     | '/fitness/'
     | '/livres/'
     | '/semaine/'
@@ -396,17 +297,8 @@ export interface FileRouteTypes {
     | '/supplements'
     | '/'
     | '/admin/exercises'
-    | '/dressing/$itemId'
-    | '/dressing/ajouter'
-    | '/dressing/generer'
-    | '/dressing/historique'
-    | '/dressing/import'
-    | '/dressing/remise-a-niveau'
-    | '/dressing/semaine'
-    | '/dressing/vestiaire'
     | '/livres/ajouter'
     | '/semaine/$weekStart'
-    | '/dressing'
     | '/fitness'
     | '/livres'
     | '/semaine'
@@ -432,17 +324,8 @@ export interface FileRouteTypes {
     | '/_authenticated/supplements'
     | '/_authenticated/'
     | '/_authenticated/admin/exercises'
-    | '/_authenticated/dressing/$itemId'
-    | '/_authenticated/dressing/ajouter'
-    | '/_authenticated/dressing/generer'
-    | '/_authenticated/dressing/historique'
-    | '/_authenticated/dressing/import'
-    | '/_authenticated/dressing/remise-a-niveau'
-    | '/_authenticated/dressing/semaine'
-    | '/_authenticated/dressing/vestiaire'
     | '/_authenticated/livres/ajouter'
     | '/_authenticated/semaine/$weekStart'
-    | '/_authenticated/dressing/'
     | '/_authenticated/fitness/'
     | '/_authenticated/livres/'
     | '/_authenticated/semaine/'
@@ -586,69 +469,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminExercisesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/dressing/': {
-      id: '/_authenticated/dressing/'
-      path: '/dressing'
-      fullPath: '/dressing/'
-      preLoaderRoute: typeof AuthenticatedDressingIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/$itemId': {
-      id: '/_authenticated/dressing/$itemId'
-      path: '/dressing/$itemId'
-      fullPath: '/dressing/$itemId'
-      preLoaderRoute: typeof AuthenticatedDressingItemIdRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/ajouter': {
-      id: '/_authenticated/dressing/ajouter'
-      path: '/dressing/ajouter'
-      fullPath: '/dressing/ajouter'
-      preLoaderRoute: typeof AuthenticatedDressingAjouterRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/generer': {
-      id: '/_authenticated/dressing/generer'
-      path: '/dressing/generer'
-      fullPath: '/dressing/generer'
-      preLoaderRoute: typeof AuthenticatedDressingGenererRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/historique': {
-      id: '/_authenticated/dressing/historique'
-      path: '/dressing/historique'
-      fullPath: '/dressing/historique'
-      preLoaderRoute: typeof AuthenticatedDressingHistoriqueRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/import': {
-      id: '/_authenticated/dressing/import'
-      path: '/dressing/import'
-      fullPath: '/dressing/import'
-      preLoaderRoute: typeof AuthenticatedDressingImportRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/remise-a-niveau': {
-      id: '/_authenticated/dressing/remise-a-niveau'
-      path: '/dressing/remise-a-niveau'
-      fullPath: '/dressing/remise-a-niveau'
-      preLoaderRoute: typeof AuthenticatedDressingRemiseANiveauRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/semaine': {
-      id: '/_authenticated/dressing/semaine'
-      path: '/dressing/semaine'
-      fullPath: '/dressing/semaine'
-      preLoaderRoute: typeof AuthenticatedDressingSemaineRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dressing/vestiaire': {
-      id: '/_authenticated/dressing/vestiaire'
-      path: '/dressing/vestiaire'
-      fullPath: '/dressing/vestiaire'
-      preLoaderRoute: typeof AuthenticatedDressingVestiaireRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/fitness/': {
       id: '/_authenticated/fitness/'
       path: '/fitness'
@@ -715,17 +535,8 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSupplementsRoute: typeof AuthenticatedSupplementsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminExercisesRoute: typeof AuthenticatedAdminExercisesRoute
-  AuthenticatedDressingItemIdRoute: typeof AuthenticatedDressingItemIdRoute
-  AuthenticatedDressingAjouterRoute: typeof AuthenticatedDressingAjouterRoute
-  AuthenticatedDressingGenererRoute: typeof AuthenticatedDressingGenererRoute
-  AuthenticatedDressingHistoriqueRoute: typeof AuthenticatedDressingHistoriqueRoute
-  AuthenticatedDressingImportRoute: typeof AuthenticatedDressingImportRoute
-  AuthenticatedDressingRemiseANiveauRoute: typeof AuthenticatedDressingRemiseANiveauRoute
-  AuthenticatedDressingSemaineRoute: typeof AuthenticatedDressingSemaineRoute
-  AuthenticatedDressingVestiaireRoute: typeof AuthenticatedDressingVestiaireRoute
   AuthenticatedLivresAjouterRoute: typeof AuthenticatedLivresAjouterRoute
   AuthenticatedSemaineWeekStartRoute: typeof AuthenticatedSemaineWeekStartRoute
-  AuthenticatedDressingIndexRoute: typeof AuthenticatedDressingIndexRoute
   AuthenticatedFitnessIndexRoute: typeof AuthenticatedFitnessIndexRoute
   AuthenticatedLivresIndexRoute: typeof AuthenticatedLivresIndexRoute
   AuthenticatedSemaineIndexRoute: typeof AuthenticatedSemaineIndexRoute
@@ -747,18 +558,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSupplementsRoute: AuthenticatedSupplementsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminExercisesRoute: AuthenticatedAdminExercisesRoute,
-  AuthenticatedDressingItemIdRoute: AuthenticatedDressingItemIdRoute,
-  AuthenticatedDressingAjouterRoute: AuthenticatedDressingAjouterRoute,
-  AuthenticatedDressingGenererRoute: AuthenticatedDressingGenererRoute,
-  AuthenticatedDressingHistoriqueRoute: AuthenticatedDressingHistoriqueRoute,
-  AuthenticatedDressingImportRoute: AuthenticatedDressingImportRoute,
-  AuthenticatedDressingRemiseANiveauRoute:
-    AuthenticatedDressingRemiseANiveauRoute,
-  AuthenticatedDressingSemaineRoute: AuthenticatedDressingSemaineRoute,
-  AuthenticatedDressingVestiaireRoute: AuthenticatedDressingVestiaireRoute,
   AuthenticatedLivresAjouterRoute: AuthenticatedLivresAjouterRoute,
   AuthenticatedSemaineWeekStartRoute: AuthenticatedSemaineWeekStartRoute,
-  AuthenticatedDressingIndexRoute: AuthenticatedDressingIndexRoute,
   AuthenticatedFitnessIndexRoute: AuthenticatedFitnessIndexRoute,
   AuthenticatedLivresIndexRoute: AuthenticatedLivresIndexRoute,
   AuthenticatedSemaineIndexRoute: AuthenticatedSemaineIndexRoute,

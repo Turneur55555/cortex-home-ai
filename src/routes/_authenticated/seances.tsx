@@ -1,13 +1,12 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { CHRONIQUES_MODULE_KEYS } from "@/lib/fitness/chroniquesModules";
 import { SeancesTab } from "./fitness/SeancesTab";
 
-// Les Chroniques ont désormais leur propre route (`/chroniques`, E20). L'ancien lien
-// `/seances?chroniques=<module>` (Légendes/Forge/Progression) continue de fonctionner : il est
-// redirigé avant même le rendu — un lien existant ne casse jamais.
-const chroniquesModuleSchema = z.enum(CHRONIQUES_MODULE_KEYS);
+// Les Chroniques ont leur propre route (`/chroniques`, E20). L'ancien lien
+// `/seances?chroniques=<module>` continue de fonctionner : il est redirigé avant même le rendu, et
+// `/chroniques` sait quoi faire de l'ancien module — un lien existant ne casse jamais.
+const chroniquesModuleSchema = z.string().min(1);
 
 // `?demarrer=nouvelle` : la Carte du jour de l'Accueil renvoie ici pour ouvrir
 // « Choisir une épreuve » (le parcours de séance vit tout entier sur cet écran).
@@ -26,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/seances")({
     ],
   }),
   validateSearch: z.object({
-    chroniques: chroniquesModuleSchema.optional(),
+    chroniques: chroniquesModuleSchema.optional().catch(undefined),
     demarrer: demarrerSchema.optional(),
     refaire: refaireSchema.optional().catch(undefined),
   }),

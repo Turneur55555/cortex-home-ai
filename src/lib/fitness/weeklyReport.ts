@@ -19,10 +19,7 @@
  * ── Les chiffres, comme ailleurs dans l'app ──
  * Séries et volume viennent de `buildSessionRecap` — les mêmes que la carte récap de fin
  * de séance et la Carte du jour. Les records viennent de `computeRecordsBySession` — les
- * mêmes que la Chronique de chaque séance : une séance affiche les mêmes records dans sa
- * Chronique et ici. Limite héritée, non introduite ici : l'historique chargé est borné
- * (les 60 séances les plus récentes), donc un record peut être surestimé si une charge
- * plus lourde existe au-delà.
+ * mêmes que la page de chaque séance : une séance affiche les mêmes records sur sa page et ici.
  *
  * ── « X / Y prévues » : seulement quand c'est VÉRIFIABLE ──
  * Le plan (B06) est un état courant, pas un historique : il ne dit pas ce qui était prévu
@@ -78,8 +75,8 @@ export interface WeeklyReport {
   weekStart: string;
   /** 1..53, semaine ISO. */
   weekNumber: number;
-  /** « Semaine 39 · 21 → 27 septembre ». */
-  label: string;
+  /** « 21 au 27 septembre ». */
+  range: string;
   /** « Ta meilleure semaine », « Ta meilleure semaine depuis juin », « Ta première semaine », « Ta semaine ». */
   headline: string;
   sessions: number;
@@ -100,20 +97,10 @@ export interface WeeklyReport {
   sentence: string | null;
 }
 
-/** Résumé d'une semaine, pour la liste des semaines passées. */
-export interface WeeklyReportSummary {
-  weekStart: string;
-  label: string;
-  sessions: number;
-  others: string | null;
-  volumeKg: number;
-  recordCount: number;
-}
-
 export interface WeekReportTeaser {
   weekStart: string;
   title: string;
-  /** « Semaine 39 · 5 séances, 3 records ». */
+  /** « Semaine 39 : 5 séances, 3 records ». */
   subtitle: string;
 }
 
@@ -157,20 +144,16 @@ const dayMonth = (ymd: string, withMonth: boolean) =>
     withMonth ? { day: "numeric", month: "long" } : { day: "numeric" },
   );
 
-/** « 21 → 27 septembre » ; à cheval sur deux mois : « 28 septembre → 4 octobre ». */
+/** « 21 au 27 septembre » ; à cheval sur deux mois : « 28 septembre au 4 octobre ». */
 export function weekRangeLabel(weekStart: string): string {
   const end = weekEndOf(weekStart);
   const sameMonth = toDate(weekStart).getMonth() === toDate(end).getMonth();
-  return `${dayMonth(weekStart, !sameMonth)} → ${dayMonth(end, true)}`;
+  return `${dayMonth(weekStart, !sameMonth)} au ${dayMonth(end, true)}`;
 }
 
 /** L'année où tombe la fin de la semaine : celle qu'on lit après « 27 décembre ». */
 export function weekYear(weekStart: string): number {
   return toDate(weekEndOf(weekStart)).getFullYear();
-}
-
-export function weekLabel(weekStart: string): string {
-  return `Semaine ${isoWeekNumber(weekStart)} · ${weekRangeLabel(weekStart)}`;
 }
 
 function monthWithYear(weekStart: string, referenceWeekStart: string): string {
@@ -398,7 +381,7 @@ function reportFrom(
   return {
     weekStart,
     weekNumber: isoWeekNumber(weekStart),
-    label: weekLabel(weekStart),
+    range: weekRangeLabel(weekStart),
     headline: headlineFor(weekStart, week.volumeKg, earlier),
     sessions: week.workouts.length,
     others: describeOthers(week.others),
@@ -421,30 +404,24 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport | null
   );
 }
 
-/**
- * Les semaines passées qui ont un rapport, de la plus récente à la plus ancienne. La semaine
- * EN COURS n'en fait pas partie : un bilan se lit quand la semaine est finie.
- */
-export function listWeeklyReports(input: {
+/** Les rapports de toutes les semaines qui en ont un depuis `from` (un lundi), par lundi. */
+export function buildWeeklyReports({
+  workouts,
+  planRows,
+  from,
+}: {
   workouts: readonly ReportWorkout[];
   planRows: readonly ReportPlanRow[];
-  todayDate: string;
-}): WeeklyReportSummary[] {
-  const history = prepareHistory(input.workouts);
-  const current = weekStartOf(input.todayDate);
-  return [...history.byWeek.keys()]
-    .filter((weekStart) => weekStart < current)
-    .sort((a, b) => b.localeCompare(a))
-    .map((weekStart) => reportFrom(history, weekStart, input.workouts, input.planRows))
-    .filter((report): report is WeeklyReport => report !== null)
-    .map((report) => ({
-      weekStart: report.weekStart,
-      label: report.label,
-      sessions: report.sessions,
-      others: report.others,
-      volumeKg: report.volumeKg,
-      recordCount: report.records.length,
-    }));
+  from: string;
+}): Map<string, WeeklyReport> {
+  const history = prepareHistory(workouts);
+  const reports = new Map<string, WeeklyReport>();
+  for (const weekStart of history.byWeek.keys()) {
+    if (weekStart < from) continue;
+    const report = reportFrom(history, weekStart, workouts, planRows);
+    if (report) reports.set(weekStart, report);
+  }
+  return reports;
 }
 
 /**
@@ -470,7 +447,7 @@ export function weekReportTeaser(input: {
   return {
     weekStart: previousWeekStart,
     title: "Ta semaine est prête",
-    subtitle: `Semaine ${report.weekNumber} · ${parts.join(", ")}`,
+    subtitle: `Semaine ${report.weekNumber} : ${parts.join(", ")}`,
   };
 }
 

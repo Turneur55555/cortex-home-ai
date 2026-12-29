@@ -19,6 +19,33 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-29 — Corps et Chroniques refaits, tout en musculation, Dressing supprimé
+Demande de Nathan : « je ne veux pas d'allègement mais une refonte ». Les pages d'avant décembre ne ressemblaient plus
+aux nouvelles. Choix sur trois maquettes par écran, avec ses chiffres.
+- **Corps, « Sur la balance »** (`/corps`, `components/corps/CorpsPage.tsx`, `hooks/useCorps.ts`,
+  `lib/fitness/bodyBoard.ts`) : Profil, Objectif, Mesures, Santé et Compléments ne font plus qu'une page. Le corps
+  debout sur sa balance avec ses six tours, son année de poids, ce qu'il mange et brûle, ses sept derniers jours
+  (`sevenDays.ts`, compléments compris). Le reste s'ouvre en feuilles ; les anciennes adresses mènent ici.
+- **« Faire le point »** (`lib/fitness/checkIn.ts`) : poids et tours, une mesure à la fois, avec l'endroit où poser le
+  mètre. Une seule ligne écrite, un brouillon qui survit à une fermeture.
+- **Chroniques, « La semaine en grand »** (`components/fitness/chronique/`, `lib/fitness/weekBoard.ts`) : Semaines, Les
+  Légendes, La Forge et Progression ne font plus qu'une page. Une barre par semaine depuis juin, on glisse le doigt,
+  tout suit : corps allumé, chiffres, jours, records. Une séance passée s'ouvre par-dessus.
+- **Musculation seulement** : cardio, HYROX, course, blocs et activités libres ne se lancent plus. « Tous les exercices »
+  ouvre le catalogue d'un toucher. Le Lagree reste (cours encadré). Les anciennes séances se relisent
+  (`lib/fitness/pastSession.ts`) ; `workout_segments` reste lue, synchronisée, exportée et effacée avec sa séance.
+- **Dressing supprimé** : code, puis fonction serveur, photos et tables. Recherche faite sur GitHub avant : rien qui
+  justifie de le garder, il ne s'en servait pas.
+- **Défaut trouvé, la masse grasse au mètre** : la formule U.S. Navy recevait des pouces au lieu de centimètres, soit
+  6 points de moins chez un homme. Formule contrôlée contre le calcul officiel américain ; la migration
+  `20261229130000` refait les lignes déjà calculées ainsi (INVARIANTS §9.2).
+- **Rien d'inventé pendant un chargement** (INVARIANTS §9.1) : « 0 séance » en orange s'affichait deux secondes, le
+  temps de lire. Les lignes attendent, sans chiffre.
+- **Retirés** : le « score forme », la comparaison de séances en tableau, l'analyse métabolique en paragraphes, les
+  onglets de Corps, 29 000 lignes en tout.
+- **Vu** avec une copie de ses données en 402 × 874 et 375 × 667, compte vide et clavier ouvert compris. **Pas vu** : un
+  vrai iPhone.
+
 ## 2026-12-28 — Algues, foie gras et mayonnaise ont leur dessin
 Demande de Nathan. Trois familles de plus (`algue`, `foie-gras`, `mayonnaise`), qui empruntaient le dessin des herbes,
 de la viande et de la sauce (un flacon rouge pour une mayonnaise). La règle des algues passe avant celle de la salade :

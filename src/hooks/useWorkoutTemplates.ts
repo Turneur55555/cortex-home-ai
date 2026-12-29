@@ -8,20 +8,16 @@ import { getIsOnline } from "@/lib/offline/networkStatus";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
 import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
-import type { DisciplineId } from "@/lib/fitness/engines/types";
-import { GENERIC_ACTIVE_KEY, HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
 import { courseOfTemplate, templateSessionShape } from "@/lib/fitness/courses";
 import {
   indexExerciseHistory,
   livingTemplateExercise,
   type LivingTemplateExercise,
 } from "@/lib/fitness/startingSets";
-import { orderedTemplateItems as orderedTemplateItemsPure } from "@/lib/fitness/workoutTemplates";
 import {
   ACTIVE_KEY,
   completeWorkout,
   createExerciseWithSets,
-  createWorkoutSegments,
   readWorkoutHistory,
   refreshAfterCompletion,
   refreshWorkoutsLocalFirst,
@@ -42,33 +38,17 @@ import { groupBy } from "@/lib/groupBy";
 // son id, pas un modèle nommé par l'utilisateur.
 //
 // Offline-first (CLAUDE.md) — `workout_templates` / `workout_template_exercises`
-// / `workout_template_segments` migrées vers `createOfflineRepository`, même
+// migrées vers `createOfflineRepository`, même
 // pattern que use-fitness.ts / useRecipes.ts. Démarrer une séance depuis un
 // modèle déjà synchronisé localement fonctionne hors connexion (la séance
 // créée réutilise workoutsRepo/exercisesRepo/exerciseSetsRepo du module
-// Cœur Fitness). Les blocs métriques (`workout_segments`, seedés par un
-// modèle hybride) sont offline-first via `workoutSegmentsRepo` (audit
-// offline 28/08/2026) — même garantie que useGenericActiveSession.ts.
+// Cœur Fitness). Un modèle ne contient que des exercices de musculation : les blocs de course et de
+// HYROX ont été retirés le 29/12/2026 (`workout_template_segments` était vide).
 // ============================================================
 
 const TEMPLATES_KEY = ["fitness", "workout_templates"];
 
 type WorkoutTemplateExerciseRow = Tables<"workout_template_exercises">;
-
-/** Musculation hybride (2026-08-19) — bloc métrique (course/HYROX/cardio)
- *  d'un modèle, pendant de `WorkoutTemplateExerciseRow` pour les blocs.
- *  `position` partage le même espace de valeurs que celui des exercices du
- *  même modèle (voir migration `20260819090000_hybrid_workout_templates.sql`)
- *  — c'est ce qui permet de reconstruire l'ordre RÉEL (force + blocs
- *  entremêlés) en fusionnant les deux listes, voir `orderedTemplateItems`
- *  (lib/fitness/workoutTemplates.ts). */
-type WorkoutTemplateSegmentRow = Omit<
-  Tables<"workout_template_segments">,
-  "metrics" | "discipline" | "metric_key"
-> & {
-  metrics: Record<string, number | string>;
-  discipline: DisciplineId | null;
-};
 
 export interface WorkoutTemplateRow {
   id: string;
@@ -83,14 +63,11 @@ export interface WorkoutTemplateRow {
   /** Chaque exercice porte ses valeurs À JOUR (`lib/fitness/startingSets.ts`) : celles de la
    *  dernière fois, sauf si le modèle a été réglé depuis. */
   exercises: LivingTemplateExercise<WorkoutTemplateExerciseRow>[];
-  /** Vide pour tout modèle force-only classique — comportement 100%
-   *  inchangé pour les templates existants (aucune ligne en base). */
-  segments: WorkoutTemplateSegmentRow[];
 }
 
 /** Entrée éditable d'un exercice de modèle — utilisée pour créer/mettre à
  *  jour un modèle depuis l'éditeur (position dérivée de l'ordre du tableau). */
-interface TemplateExerciseInput {
+export interface TemplateExerciseInput {
   name: string;
   superset_group?: number | null;
   default_sets?: number | null;
@@ -101,60 +78,8 @@ interface TemplateExerciseInput {
   notes?: string | null;
 }
 
-/** Musculation hybride (2026-08-19) — entrée éditable d'un bloc métrique de
- *  modèle (voir WorkoutTemplateSegmentRow). */
-interface TemplateSegmentInput {
-  label: string;
-  discipline: DisciplineId;
-  metrics?: Record<string, number | string>;
-}
-
-/** Musculation hybride (2026-08-19) — un modèle est désormais une liste
- *  ORDONNÉE d'items hétérogènes (force ou bloc), discriminée par `kind` —
- *  c'est cet ordre unique qui porte la position réelle "Bench Press, Course
- *  1000m, Sled Push, Pull-ups, Row 1000m" au lieu de deux listes séparées
- *  sans relation d'ordre. `useCreateWorkoutTemplate`/`useUpdateWorkoutTemplate`
- *  éclatent ce tableau vers les deux tables, `position` = index dans CE
- *  tableau (voir replaceTemplateItems). Un modèle force-only classique n'a
- *  que des items `kind: "exercise"` — strictement le même appel qu'avant
- *  l'ajout des blocs (TemplateEditorSheet ne change rien à ce chemin). */
-export type TemplateItemInput =
-  | ({ kind: "exercise" } & TemplateExerciseInput)
-  | ({ kind: "segment" } & TemplateSegmentInput);
-
-/** Reconstruit la liste ordonnée `TemplateItemInput[]` d'un modèle déjà
- *  chargé — utilisée pour dupliquer un modèle (position réelle préservée)
- *  et par TemplateEditorSheet pour initialiser l'éditeur en mode édition.
- *  Fine couche d'adaptation au-dessus de `orderedTemplateItems` (domaine
- *  pur, lib/fitness/workoutTemplates.ts) vers la forme attendue par
- *  replaceTemplateItems. */
-export function orderedTemplateItems(template: WorkoutTemplateRow): TemplateItemInput[] {
-  return orderedTemplateItemsPure(template).map((item) =>
-    item.kind === "exercise"
-      ? {
-          kind: "exercise",
-          name: item.name,
-          superset_group: item.superset_group,
-          default_sets: item.default_sets,
-          default_reps: item.default_reps,
-          default_weight: item.default_weight,
-          default_duration_seconds: item.default_duration_seconds,
-          notes: item.notes,
-        }
-      : {
-          kind: "segment",
-          label: item.label,
-          discipline: item.discipline as DisciplineId,
-          metrics: item.metrics,
-        },
-  );
-}
-
 const templatesRepo = createOfflineRepository("workout_templates");
 const templateExercisesRepo = createOfflineRepository("workout_template_exercises");
-const templateSegmentsRepo = createOfflineRepository<WorkoutTemplateSegmentRow>(
-  "workout_template_segments",
-);
 
 /** Rapatrie les modèles. Chaque lecture étant prouvée complète, un exercice retiré d'un modèle sur
  *  un autre appareil l'est aussi ici : sans cela, « Dos » démarrait avec 14 exercices sur
@@ -163,7 +88,7 @@ const templateSegmentsRepo = createOfflineRepository<WorkoutTemplateSegmentRow>(
 async function refreshTemplatesFromServer(userId: string): Promise<void> {
   if (!getIsOnline()) return;
   const hydrate = async (
-    table: "workout_templates" | "workout_template_exercises" | "workout_template_segments",
+    table: "workout_templates" | "workout_template_exercises",
     readAll: () => Promise<{ id: string }[]>,
   ) => {
     const marker = readMarker();
@@ -181,15 +106,6 @@ async function refreshTemplatesFromServer(userId: string): Promise<void> {
       fetchAllRows(() =>
         supabase
           .from("workout_template_exercises")
-          .select("*", complete)
-          .eq("user_id", userId)
-          .order("id"),
-      ),
-    );
-    await hydrate("workout_template_segments", () =>
-      fetchAllRows(() =>
-        supabase
-          .from("workout_template_segments")
           .select("*", complete)
           .eq("user_id", userId)
           .order("id"),
@@ -222,15 +138,13 @@ export function useWorkoutTemplates() {
       if (!userId) return [];
       // Les séances d'abord : ce sont elles qui mettent les charges des modèles à jour.
       await Promise.all([refreshTemplatesLocalFirst(userId), refreshWorkoutsLocalFirst(userId)]);
-      const [templates, exercises, segments, workouts] = await Promise.all([
+      const [templates, exercises, workouts] = await Promise.all([
         templatesRepo.list(userId),
         templateExercisesRepo.list(userId),
-        templateSegmentsRepo.list(userId),
         readWorkoutHistory(userId),
       ]);
       const history = indexExerciseHistory(workouts);
       const exercisesByTemplate = groupBy(exercises, (row) => row.template_id);
-      const segmentsByTemplate = groupBy(segments, (row) => row.template_id);
       return [...templates]
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
         .map((t) => ({
@@ -244,67 +158,41 @@ export function useWorkoutTemplates() {
           exercises: [...(exercisesByTemplate.get(t.id) ?? [])]
             .sort((a, b) => a.position - b.position)
             .map((exercise) => livingTemplateExercise(exercise, t.name, history)),
-          segments: [...(segmentsByTemplate.get(t.id) ?? [])]
-            .sort((a, b) => a.position - b.position)
-            .map((s) => ({
-              ...s,
-              discipline: (s.discipline as DisciplineId | null) ?? null,
-              metrics: (s.metrics ?? {}) as Record<string, number | string>,
-            })),
         }));
     },
   });
 }
 
-/** Supprime les exercices et blocs d'un modèle dans le store local (le serveur le fait par cascade). */
-async function deleteTemplateItems(templateId: string, userId: string) {
-  for (const repo of [templateExercisesRepo, templateSegmentsRepo]) {
-    for (const row of await repo.list(userId)) {
-      if (row.template_id === templateId) await repo.remove(row.id, userId);
-    }
+/** Supprime les exercices d'un modèle dans le store local (le serveur le fait par cascade). */
+async function deleteTemplateExercises(templateId: string, userId: string) {
+  for (const row of await templateExercisesRepo.list(userId)) {
+    if (row.template_id === templateId) await templateExercisesRepo.remove(row.id, userId);
   }
 }
 
-/** Remplace le contenu d'un modèle par `items` : une liste ordonnée unique, répartie entre les deux
- *  tables, où `position` = index dans la liste. */
-async function replaceTemplateItems(
+/** Remplace les exercices d'un modèle : `position` = index dans la liste. */
+async function replaceTemplateExercises(
   templateId: string,
   userId: string,
-  items: TemplateItemInput[],
+  exercises: readonly TemplateExerciseInput[],
 ) {
-  await deleteTemplateItems(templateId, userId);
+  await deleteTemplateExercises(templateId, userId);
   const exerciseIds = await resolveExerciseIds(
-    items.map((item) =>
-      item.kind === "exercise"
-        ? { discipline: "muscu", label: item.name }
-        : { discipline: item.discipline, label: item.label },
-    ),
+    exercises.map(({ name }) => ({ discipline: "muscu", label: name })),
   );
-  for (const [position, item] of items.entries()) {
-    const link = {
+  for (const [position, exercise] of exercises.entries()) {
+    await templateExercisesRepo.create(userId, {
       template_id: templateId,
       position,
       exercise_reference_id: exerciseIds[position],
-    };
-    if (item.kind === "exercise") {
-      await templateExercisesRepo.create(userId, {
-        ...link,
-        name: item.name,
-        superset_group: item.superset_group ?? null,
-        default_sets: item.default_sets ?? null,
-        default_reps: item.default_reps ?? null,
-        default_weight: item.default_weight ?? null,
-        default_duration_seconds: item.default_duration_seconds ?? null,
-        notes: item.notes ?? null,
-      });
-    } else {
-      await templateSegmentsRepo.create(userId, {
-        ...link,
-        label: item.label,
-        discipline: item.discipline,
-        metrics: item.metrics ?? {},
-      });
-    }
+      name: exercise.name,
+      superset_group: exercise.superset_group ?? null,
+      default_sets: exercise.default_sets ?? null,
+      default_reps: exercise.default_reps ?? null,
+      default_weight: exercise.default_weight ?? null,
+      default_duration_seconds: exercise.default_duration_seconds ?? null,
+      notes: exercise.notes ?? null,
+    });
   }
 }
 
@@ -316,7 +204,7 @@ export function useCreateWorkoutTemplate() {
         name: string;
         icon: string;
         color: string;
-        items: TemplateItemInput[];
+        exercises: TemplateExerciseInput[];
       },
     ) => {
       if (!input.name.trim()) throw new Error("Le modèle doit avoir un nom");
@@ -328,7 +216,7 @@ export function useCreateWorkoutTemplate() {
         source_document_id: null,
       });
 
-      await replaceTemplateItems(template.id, userId, input.items);
+      await replaceTemplateExercises(template.id, userId, input.exercises);
       return template.id;
     },
     { success: "Modèle créé", invalidates: [TEMPLATES_KEY] },
@@ -344,7 +232,7 @@ export function useUpdateWorkoutTemplate() {
         name: string;
         icon: string;
         color: string;
-        items: TemplateItemInput[];
+        exercises: TemplateExerciseInput[];
       },
     ) => {
       if (!input.name.trim()) throw new Error("Le modèle doit avoir un nom");
@@ -355,7 +243,7 @@ export function useUpdateWorkoutTemplate() {
         color: input.color,
       });
 
-      await replaceTemplateItems(input.id, userId, input.items);
+      await replaceTemplateExercises(input.id, userId, input.exercises);
     },
     { success: "Modèle mis à jour", invalidates: [TEMPLATES_KEY] },
   );
@@ -364,7 +252,7 @@ export function useUpdateWorkoutTemplate() {
 export function useDeleteWorkoutTemplate() {
   return useUserMutation(
     async (userId, templateId: string) => {
-      await deleteTemplateItems(templateId, userId);
+      await deleteTemplateExercises(templateId, userId);
       await templatesRepo.remove(templateId, userId);
     },
     { success: "Modèle supprimé", invalidates: [TEMPLATES_KEY] },
@@ -382,7 +270,7 @@ export function useDuplicateWorkoutTemplate() {
         ...(source.course_key ? { course_key: source.course_key } : {}),
       });
 
-      await replaceTemplateItems(copy.id, userId, orderedTemplateItems(source));
+      await replaceTemplateExercises(copy.id, userId, source.exercises);
       return copy.id;
     },
     { success: "Modèle dupliqué", invalidates: [TEMPLATES_KEY] },
@@ -394,10 +282,8 @@ export function useDuplicateWorkoutTemplate() {
  * (exercices, ordre, supersets, notes), séries préparées aux charges de la
  * dernière fois (`planned_sets`, `lib/fitness/startingSets.ts`). Offline-first
  * dès lors que le modèle est déjà synchronisé localement : réutilise
- * workoutsRepo/exercisesRepo/exerciseSetsRepo/workoutSegmentsRepo
- * (use-fitness.ts, même garantie "une seule séance active" — voir
- * assertNoActiveWorkout). Les blocs métriques du modèle (`workout_segments`)
- * sont désormais offline-first eux aussi (voir doc en tête de fichier).
+ * workoutsRepo/exercisesRepo/exerciseSetsRepo (use-fitness.ts, même garantie
+ * "une seule séance active" — voir assertNoActiveWorkout).
  */
 export function useStartWorkoutFromSavedTemplate() {
   return useUserMutation(
@@ -432,23 +318,9 @@ export function useStartWorkoutFromSavedTemplate() {
         );
       }
 
-      await createWorkoutSegments(
-        userId,
-        workout.id,
-        [...template.segments]
-          .sort((a, b) => a.position - b.position)
-          .map((s) => ({
-            label: s.label,
-            metrics: s.metrics,
-            discipline: s.discipline ?? "autre",
-          })),
-      );
-
       return workout.id;
     },
-    {
-      invalidates: [ACTIVE_KEY, HYBRID_BLOCKS_KEY, GENERIC_ACTIVE_KEY],
-    },
+    { invalidates: [ACTIVE_KEY] },
   );
 }
 

@@ -21,7 +21,6 @@ const BACK = {
   id: "dos",
   name: "Dos + Avant-bras",
   course_key: null,
-  segments: [],
   exercises: [
     {
       id: "e1",
@@ -38,7 +37,6 @@ const LAGREE = {
   id: "lagree",
   name: "Lagree",
   course_key: "lagree",
-  segments: [],
   exercises: [],
 };
 vi.mock("@/hooks/useWeekPlanView", () => ({ useWeekPlanView: () => h.view }));

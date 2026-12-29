@@ -93,7 +93,7 @@ interface CortexBodyFatPhotoInput {
   referencePercent: number;
 }
 
-export interface CortexBodyFatEstimate {
+interface CortexBodyFatEstimate {
   /** `null` si `methodCount === 0` — jamais une valeur fabriquée. */
   referencePercent: number | null;
   minPercent: number | null;

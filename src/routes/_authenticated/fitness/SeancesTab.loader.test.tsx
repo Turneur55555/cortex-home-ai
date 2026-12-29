@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
  * LE LOADER RESTE AFFICHÉ TANT QUE LA SÉANCE ACTIVE N'EST PAS CONNUE.
  *
  * La régression que ce test empêche est précise et a déjà eu lieu : la
- * condition était `(activeLoading || activeGenericLoading) && isLoading`,
+ * condition était `(activeLoading || openCourseLoading) && isLoading`,
  * c'est-à-dire qu'elle exigeait que l'HISTORIQUE soit lui aussi en cours de
  * chargement. Or `isLoading` (useWorkouts) est servi par le store local et
  * retombe à `false` presque immédiatement, hors ligne y compris : dans le cas
@@ -31,7 +31,7 @@ import { createRoot, type Root } from "react-dom/client";
 const state = vi.hoisted(() => ({
   workouts: { data: [] as unknown[], isLoading: false, error: null as Error | null },
   active: { data: null as unknown, isLoading: false },
-  generic: { data: null as unknown, isLoading: false },
+  course: { data: null as unknown, isLoading: false },
 }));
 
 const noopMutation = vi.hoisted(() => () => ({
@@ -46,13 +46,9 @@ vi.mock("@/hooks/use-fitness", () => ({
   useActiveWorkout: () => state.active,
   useExerciseImageUrls: () => ({ data: new Map() }),
   useStartWorkoutFromTemplate: noopMutation,
-  useStartHybridStrengthWorkout: noopMutation,
 }));
 
-vi.mock("@/hooks/useGenericActiveSession", () => ({
-  useActiveGenericWorkout: () => state.generic,
-  useStartGenericActiveWorkout: noopMutation,
-}));
+vi.mock("@/hooks/useOpenCourse", () => ({ useOpenCourse: () => state.course }));
 
 vi.mock("@/hooks/useRecoveryMap", () => ({ useRecoveryMap: () => ({ data: null }) }));
 
@@ -63,7 +59,6 @@ const stub = vi.hoisted(() => (name: string) => ({
   [name]: () => <div data-testid={`stub-${name}`} />,
 }));
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
-vi.mock("@/components/fitness/WorkoutCard", () => ({ WorkoutCard: () => <div /> }));
 vi.mock("@/components/fitness/RepeatLiveConfirmDialog", () => stub("RepeatLiveConfirmDialog"));
 vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
 vi.mock("@/components/fitness/StartWorkoutSheet", () => stub("StartWorkoutSheet"));
@@ -73,13 +68,11 @@ vi.mock("@/components/fitness/templates/TemplateEditorSheet", () => stub("Templa
 vi.mock("@/components/fitness/ActiveWorkoutView", () => ({
   ActiveWorkoutView: () => <div data-testid="stub-ActiveWorkoutView" />,
 }));
-vi.mock("@/components/fitness/session/ActiveGenericSessionView", () => ({
-  ActiveGenericSessionView: () => <div data-testid="stub-ActiveGenericSessionView" />,
-}));
+vi.mock("@/components/fitness/session/OpenCourseCard", () => stub("OpenCourseCard"));
 vi.mock("@/components/fitness/ExerciseCatalogSheet", () => stub("ExerciseCatalogSheet"));
 vi.mock("@/components/fitness/session/SessionRewardScreen", () => stub("SessionRewardScreen"));
 vi.mock("@/components/fitness/session/SessionRecapScreen", () => stub("SessionRecapScreen"));
-vi.mock("@/components/fitness/chronique/ChroniquePage", () => stub("ChroniquePage"));
+vi.mock("@/components/fitness/chronique/SessionPage", () => stub("SessionPage"));
 vi.mock("@/components/fitness/chronique/ChroniquesPage", () => stub("ChroniquesPage"));
 // E20 : le sélecteur d'étages est fait de liens, qui exigent un routeur — sans rapport avec la
 // décision d'affichage testée ici (voir SeancesStageSwitch.test.tsx).
@@ -103,7 +96,7 @@ let root: Root;
 beforeEach(() => {
   state.workouts = { data: [], isLoading: false, error: null };
   state.active = { data: null, isLoading: false };
-  state.generic = { data: null, isLoading: false };
+  state.course = { data: null, isLoading: false };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -135,8 +128,8 @@ describe("SeancesTab — le loader couvre la séance active (AUD-09, test 1)", (
     expect(container.querySelector('[data-testid="stub-PilotDay"]')).toBeNull();
   });
 
-  it("séance active GÉNÉRIQUE en cours de chargement → loader affiché", () => {
-    state.generic = { data: null, isLoading: true };
+  it("cours ouvert en cours de chargement → loader affiché", () => {
+    state.course = { data: null, isLoading: true };
     render();
 
     expect(container.querySelector(LOADER)).not.toBeNull();
@@ -145,7 +138,7 @@ describe("SeancesTab — le loader couvre la séance active (AUD-09, test 1)", (
 
   it("les deux chargements terminés → le loader disparaît, la vue s'affiche", () => {
     state.active = { data: null, isLoading: false };
-    state.generic = { data: null, isLoading: false };
+    state.course = { data: null, isLoading: false };
     render();
 
     expect(container.querySelector(LOADER)).toBeNull();
@@ -233,9 +226,9 @@ describe("SeancesTab — ouverture d'office de « Choisir une épreuve » (Carte
     expect(container.querySelector('[data-testid="stub-PilotDay"]')).not.toBeNull();
   });
 
-  it("séance GÉNÉRIQUE en cours → rien ne s'ouvre non plus", () => {
-    state.generic = {
-      data: { id: "g-1", name: "Footing", created_at: "2026-09-07T08:00:00Z", segments: [] },
+  it("cours resté ouvert → rien ne s'ouvre non plus", () => {
+    state.course = {
+      data: { id: "c-1", name: "Lagree" },
       isLoading: false,
     };
     render({ initialNewSession: true });
@@ -314,10 +307,10 @@ describe("SeancesTab — « Refaire » demandé par la Carte du jour (?refaire=<
     expect(container.querySelector('[data-testid="stub-PilotDay"]')).not.toBeNull();
   });
 
-  it("séance GÉNÉRIQUE en cours : rien ne s'ouvre non plus", () => {
+  it("cours resté ouvert : rien ne s'ouvre non plus", () => {
     state.workouts = { data: [past], isLoading: false, error: null };
-    state.generic = {
-      data: { id: "g-1", name: "Footing", created_at: "2026-09-07T08:00:00Z", segments: [] },
+    state.course = {
+      data: { id: "c-1", name: "Lagree" },
       isLoading: false,
     };
     render({ initialRepeatWorkoutId: "w-9" });

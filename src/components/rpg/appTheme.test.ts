@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_THEME, glowShadow, relief, ringInset, surfaceShadow } from "./appTheme";
@@ -17,11 +17,14 @@ describe("appTheme — un seul or, dans styles.css et dans les styles inline", (
   // Un gris écrit `oklch(L 0 0)` porte la teinte 0, le rouge : mélangé en oklch, il tire l'or vers le
   // bordeaux (toutes les cartes de l'app, corrigé le 26/12/2026). En oklab, un gris n'a pas de teinte.
   it("l'or ne se mélange jamais à un gris en oklch", () => {
-    const plate = readFileSync(
-      resolve(process.cwd(), "src/components/profile/ClassCard.tsx"),
-      "utf-8",
-    );
-    expect(css + plate).not.toMatch(/color-mix\(in oklch,[^;`]*oklch\([\d.]+ 0 0/);
+    const components = resolve(process.cwd(), "src/components");
+    const sources = (readdirSync(components, { recursive: true }) as string[])
+      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+      .map((file) => readFileSync(resolve(components, file), "utf-8"));
+    expect(sources.length).toBeGreaterThan(100);
+    for (const source of [css, ...sources]) {
+      expect(source).not.toMatch(/color-mix\(in oklch,[^;`]*oklch\([\d.]+ 0 0/);
+    }
     expect(token("--card")).toContain("in oklab");
   });
 

@@ -8,6 +8,7 @@ const formatDate = (options: Intl.DateTimeFormatOptions) => (ymd: string) =>
   new Date(`${ymd}T12:00:00`).toLocaleDateString("fr-FR", options).replace(/^1 /, "1er ");
 export const longDate = formatDate({ day: "numeric", month: "long" });
 export const shortDate = formatDate({ day: "numeric", month: "short" });
+export const monthLong = formatDate({ month: "long" });
 
 /** Cinq repères de mois au plus : au-delà, les libellés se touchent sur un iPhone. */
 export function monthTicks(from: string, to: string): Array<{ date: string; label: string }> {

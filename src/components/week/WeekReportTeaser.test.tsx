@@ -7,22 +7,19 @@ import { createRoot, type Root } from "react-dom/client";
 
 const holder = vi.hoisted(() => ({ value: { isLoading: false, teaser: null as unknown } }));
 
-vi.mock("@/hooks/useWeekReport", () => ({ useWeekReportTeaser: () => holder.value }));
+vi.mock("@/hooks/useWeekBook", () => ({ useWeekReportTeaser: () => holder.value }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
-    params,
+    search,
     children,
     ...rest
   }: {
     to: string;
-    params?: Record<string, string>;
+    search: Record<string, string>;
     children: React.ReactNode;
   }) => (
-    <a
-      href={Object.entries(params ?? {}).reduce((acc, [k, v]) => acc.replace(`$${k}`, v), to)}
-      {...rest}
-    >
+    <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>
       {children}
     </a>
   ),
@@ -61,22 +58,22 @@ describe("WeekReportTeaser", () => {
       {
         weekStart: "2026-09-28",
         title: "Ta semaine est prête",
-        subtitle: "Semaine 40 · 3 séances",
+        subtitle: "Semaine 40 : 3 séances",
       },
       true,
     );
     expect(container.innerHTML).toBe("");
   });
 
-  it("le bandeau : titre, sous-titre, et un lien vers le bilan de CETTE semaine", () => {
+  it("le bandeau : titre, sous-titre, et un lien vers CETTE semaine", () => {
     show({
       weekStart: "2026-09-28",
       title: "Ta semaine est prête",
-      subtitle: "Semaine 40 · 3 séances, 2 records",
+      subtitle: "Semaine 40 : 3 séances, 2 records",
     });
     const link = container.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("/semaine/2026-09-28");
+    expect(link?.getAttribute("href")).toBe("/chroniques?semaine=2026-09-28");
     expect(link?.textContent).toContain("Ta semaine est prête");
-    expect(link?.textContent).toContain("Semaine 40 · 3 séances, 2 records");
+    expect(link?.textContent).toContain("Semaine 40 : 3 séances, 2 records");
   });
 });

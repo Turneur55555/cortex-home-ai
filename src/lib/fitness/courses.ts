@@ -18,7 +18,7 @@
 
 import { MUSCLE_META, type MuscleId } from "./muscleMapping";
 
-export type CourseKey = "lagree";
+type CourseKey = "lagree";
 
 export interface Course {
   key: CourseKey;

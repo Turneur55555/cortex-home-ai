@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SPECIALIZATION_GROUPS } from "./chronicles";
+import { MUSCLE_FAMILIES } from "./chronicles";
 import {
   DAY_INITIALS,
   DAY_NAMES,
@@ -68,8 +68,8 @@ function planOf(entries: Partial<Record<number, PlanDay>>): WeeklyPlan {
 }
 
 describe("vocabulaire — un seul, verrouillé à trois endroits", () => {
-  it("les familles du plan sont EXACTEMENT les id de SPECIALIZATION_GROUPS", () => {
-    expect([...PLAN_GROUP_IDS].sort()).toEqual(SPECIALIZATION_GROUPS.map((g) => g.id).sort());
+  it("les familles du plan sont EXACTEMENT les id de MUSCLE_FAMILIES", () => {
+    expect([...PLAN_GROUP_IDS].sort()).toEqual(MUSCLE_FAMILIES.map((g) => g.id).sort());
   });
 
   it("les familles du plan sont EXACTEMENT celles que le CHECK de la migration autorise", () => {
@@ -549,16 +549,6 @@ describe("summarizeTemplate — le nombre de séries, jamais plus précis que ce
     });
     expect(s).toMatchObject({ sets: 0, setsComplete: false });
   });
-
-  it("compte les blocs métriques à part : ce ne sont pas des séries", () => {
-    const s = summarizeTemplate({
-      id: "t",
-      name: "Hybride",
-      exercises: [{ default_sets: 3 }],
-      segments: [{}, {}],
-    });
-    expect(s).toMatchObject({ sets: 3, blockCount: 2 });
-  });
 });
 
 describe("describeTemplateLoad", () => {
@@ -566,7 +556,6 @@ describe("describeTemplateLoad", () => {
     id: "t",
     name: "x",
     exerciseCount: 5,
-    blockCount: 0,
     sets: 16,
     setsComplete: true,
   };
@@ -588,26 +577,11 @@ describe("describeTemplateLoad", () => {
   it("n'invente aucun chiffre quand les séries sont inconnues", () => {
     expect(describeTemplateLoad({ ...base, sets: 0, setsComplete: false })).toBe("5 exos");
   });
-
-  it("ajoute les blocs d'un modèle hybride", () => {
-    expect(
-      describeTemplateLoad({
-        ...base,
-        exerciseCount: 0,
-        sets: 0,
-        setsComplete: false,
-        blockCount: 2,
-      }),
-    ).toBe("2 blocs");
-  });
 });
 
 describe("resolveTemplateRef", () => {
   const known = new Map<string, TemplateSummary>([
-    [
-      "tpl-1",
-      { id: "tpl-1", name: "A", exerciseCount: 1, blockCount: 0, sets: 3, setsComplete: true },
-    ],
+    ["tpl-1", { id: "tpl-1", name: "A", exerciseCount: 1, sets: 3, setsComplete: true }],
   ]);
 
   it("un jour qui n'est pas une séance sauvegardée est sans objet", () => {
@@ -638,18 +612,9 @@ describe("resolveTemplateRef", () => {
 
 describe("plannedWeeklyLoad", () => {
   const templates = new Map<string, TemplateSummary>([
-    [
-      "a",
-      { id: "a", name: "Dos A", exerciseCount: 4, blockCount: 0, sets: 15, setsComplete: true },
-    ],
-    [
-      "b",
-      { id: "b", name: "Épaules A", exerciseCount: 4, blockCount: 0, sets: 14, setsComplete: true },
-    ],
-    [
-      "c",
-      { id: "c", name: "Partiel", exerciseCount: 3, blockCount: 0, sets: 7, setsComplete: false },
-    ],
+    ["a", { id: "a", name: "Dos A", exerciseCount: 4, sets: 15, setsComplete: true }],
+    ["b", { id: "b", name: "Épaules A", exerciseCount: 4, sets: 14, setsComplete: true }],
+    ["c", { id: "c", name: "Partiel", exerciseCount: 3, sets: 7, setsComplete: false }],
   ]);
 
   it("somme les séries des séances sauvegardées complètes ; « complet » quand tout est connu", () => {
@@ -733,7 +698,6 @@ describe("describePlanDay — un seul endroit pour afficher un jour", () => {
         id: "tpl-1",
         name: "Jambes A",
         exerciseCount: 5,
-        blockCount: 0,
         sets: 16,
         setsComplete: true,
       },
@@ -785,10 +749,7 @@ describe("describePlanDay — un seul endroit pour afficher un jour", () => {
 
   it("un modèle sans série connue n'affiche aucun détail inventé", () => {
     const bare = new Map<string, TemplateSummary>([
-      [
-        "t",
-        { id: "t", name: "Vide", exerciseCount: 0, blockCount: 0, sets: 0, setsComplete: false },
-      ],
+      ["t", { id: "t", name: "Vide", exerciseCount: 0, sets: 0, setsComplete: false }],
     ]);
     expect(
       describePlanDay({ dayOfWeek: 1, kind: "template", templateId: "t" }, bare),

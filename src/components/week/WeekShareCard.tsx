@@ -1,149 +1,105 @@
-import { APP_THEME as theme, glowShadow, textGlow } from "@/components/rpg/appTheme";
-import { formatKg } from "@/lib/fitness/todayCard";
+import { APP_THEME as theme, glowShadow } from "@/components/rpg/appTheme";
+import { BodyHeat } from "@/components/fitness/BodyHeat";
+import { shortTonnage } from "@/lib/fitness/strength";
+import type { HeatedFamily } from "@/lib/fitness/weekBoard";
 import { describeMinutes, type WeeklyReport } from "@/lib/fitness/weeklyReport";
 
 /** Combien de records on nomme sur l'image : une carte reste une carte, pas une liste. */
 const MAX_RECORDS = 3;
 
 /**
- * G28 — la carte partageable d'UNE SEMAINE (F26), rendue dans le cadre d'export 9:16.
+ * G28 — la carte partageable d'UNE SEMAINE, rendue dans le cadre d'export 9:16 : la même semaine que
+ * dans les Chroniques, le corps allumé compris.
  *
- * Purement présentationnelle, et que des faits : chaque chiffre vient du bilan déjà affiché sur la
- * page de la semaine (`buildWeeklyReport`) — rien n'est recalculé ici. Un bloc dont le fait
- * manque n'apparaît pas (pas de volume nul, pas de comparaison sans semaine précédente, pas de
- * phrase sans fait) ; une baisse de volume reste sobre, jamais en rouge.
+ * Purement présentationnelle, et que des faits : rien n'est recalculé ici. Un bloc dont le fait manque
+ * n'apparaît pas (ni volume nul, ni durée inconnue), et une baisse ne se partage pas.
  */
-export function WeekShareCard({ report }: { report: WeeklyReport }) {
-  const delta = report.volumeDeltaPercent;
+export function WeekShareCard({
+  report,
+  families,
+}: {
+  report: WeeklyReport;
+  families: readonly HeatedFamily[];
+}) {
+  const facts = [
+    ...(report.volumeKg > 0 ? [[shortTonnage(report.volumeKg), "soulevées"]] : []),
+    [String(report.sets), report.sets > 1 ? "séries" : "série"],
+    ...(report.minutes !== null ? [[describeMinutes(report.minutes), "à la salle"]] : []),
+  ];
   const shown = report.records.slice(0, MAX_RECORDS);
   const hidden = report.records.length - shown.length;
+  const isRemarkable = report.headline !== "Ta semaine";
 
   return (
     <div
-      className="relative isolate w-full overflow-hidden rounded-[26px] border border-white/10 px-6 py-7"
+      className="relative isolate w-full overflow-hidden rounded-[34px] border border-white/10 px-7 pb-8 pt-9 text-white"
       style={{
         background: [
-          `radial-gradient(120% 70% at 50% 0%, ${theme.glow} 0%, transparent 62%)`,
-          "linear-gradient(180deg, #161311 0%, #0b0a09 100%)",
+          `radial-gradient(110% 55% at 50% 0%, ${theme.glow} 0%, transparent 66%)`,
+          "#0b0a10",
         ].join(", "),
         boxShadow: glowShadow(theme.glow, -10, 60, -28),
       }}
     >
       <header className="text-center">
-        <p
-          className="text-[13px] font-black uppercase tracking-[0.22em]"
-          style={{ color: theme.secondary }}
-        >
-          {report.label}
-        </p>
-        <h2
-          className="mt-3 font-serif text-[36px] font-semibold italic leading-[1.1] tracking-wide text-white"
-          style={{ textShadow: textGlow(theme.glow, 16) }}
-        >
-          {report.headline}
+        <h2 className="font-card text-[88px] font-black leading-[0.86]">
+          Semaine {report.weekNumber}
         </h2>
+        <p className="mt-3 text-[18px] text-white/75">{report.range}</p>
+        {isRemarkable && (
+          <p className="mt-1.5 text-[18px] font-bold" style={{ color: theme.secondary }}>
+            {report.headline}
+          </p>
+        )}
       </header>
 
-      <div className="mt-6 grid grid-cols-2 gap-2.5">
-        <Stat label="Séances">
-          {report.sessions}
-          {report.plannedSessions !== null && (
-            <small className="ml-1 text-[13px] font-semibold text-white/50">
-              / {report.plannedSessions} prévues
-            </small>
-          )}
-          {report.others && (
-            <small className="ml-1.5 text-[13px] font-semibold text-white/50">
-              + {report.others}
-            </small>
-          )}
-        </Stat>
-        <Stat label="Volume">
-          {report.volumeKg > 0 ? (
-            <>
-              {formatKg(report.volumeKg)}
-              <small className="ml-1 text-[13px] font-semibold text-white/50">kg</small>
-            </>
-          ) : (
-            <span className="text-white/40">—</span>
-          )}
-        </Stat>
-        <Stat label="Séries" wide={report.minutes === null}>
-          {report.sets}
-        </Stat>
-        {report.minutes !== null && <Stat label="Temps">{describeMinutes(report.minutes)}</Stat>}
+      <div className="mx-auto mt-7 w-[290px]">
+        <BodyHeat families={families} />
       </div>
 
-      {delta !== null && (
-        <p className="mt-3 text-center text-[13px] font-bold text-white/70">
-          {delta > 0 ? "+" : delta < 0 ? "−" : ""}
-          {Math.abs(delta)} % de volume sur la semaine précédente
-        </p>
-      )}
+      <dl className="mt-7 flex border-y border-white/10 py-4">
+        {facts.map(([value, label], index) => (
+          <div
+            key={label}
+            className={`flex-1 text-center ${index > 0 ? "border-l border-white/10" : ""}`}
+          >
+            <dd className="font-card text-[42px] font-extrabold leading-none">{value}</dd>
+            <dt className="mt-1 text-[14px] text-white/60">{label}</dt>
+          </div>
+        ))}
+      </dl>
 
       {shown.length > 0 && (
-        <section
-          aria-label="Records battus"
-          className="mt-5 rounded-2xl border px-4 py-3.5"
-          style={{ borderColor: `${theme.secondary}55`, background: `${theme.secondary}14` }}
-        >
-          <p
-            className="text-[11px] font-black uppercase tracking-[0.2em]"
-            style={{ color: theme.secondary }}
-          >
+        <section aria-label="Records battus" className="mt-5">
+          <p className="text-[17px] font-extrabold">
             {report.records.length} record{report.records.length > 1 ? "s" : ""} battu
             {report.records.length > 1 ? "s" : ""}
           </p>
-          <ul className="mt-2 flex flex-col gap-1.5">
+          <ul className="mt-2">
             {shown.map((record) => (
               <li
                 key={record.key}
-                className="flex items-baseline justify-between gap-3 text-[14px]"
+                className="flex items-baseline justify-between gap-3 border-t border-white/10 py-2 text-[16px]"
               >
-                <span className="min-w-0 truncate font-semibold text-white">{record.name}</span>
-                <span className="shrink-0 font-extrabold tabular-nums text-white">
-                  {record.weight} kg
+                <span className="min-w-0 truncate font-semibold first-letter:uppercase">
+                  {record.name}
+                </span>
+                <span
+                  className="shrink-0 font-card text-[28px] font-extrabold leading-none"
+                  style={{ color: theme.secondary }}
+                >
+                  {record.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg
                 </span>
               </li>
             ))}
           </ul>
           {hidden > 0 && (
-            <p className="mt-1.5 text-[12px] text-white/50">
+            <p className="mt-1 text-[14px] text-white/60">
               et {hidden} autre{hidden > 1 ? "s" : ""}
             </p>
           )}
         </section>
       )}
-
-      {report.sentence && (
-        <p className="mt-5 text-center font-serif text-[16px] italic leading-relaxed text-white/75">
-          {report.sentence}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  wide,
-  children,
-}: {
-  label: string;
-  wide?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3 py-3.5 text-center ${wide ? "col-span-2" : ""}`}
-    >
-      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/40">{label}</p>
-      <p
-        className="mt-1 text-[30px] font-black leading-none tracking-tight tabular-nums"
-        style={{ color: theme.secondary, textShadow: textGlow(theme.glow, 18) }}
-      >
-        {children}
-      </p>
     </div>
   );
 }

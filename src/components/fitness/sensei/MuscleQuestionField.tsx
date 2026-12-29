@@ -13,7 +13,7 @@ import {
 interface MuscleOption {
   id: string;
   label: string;
-  /** Muscles du domaine sollicités — vide pour le cardio. */
+  /** Muscles du domaine sollicités. */
   muscles: MuscleId[];
 }
 
@@ -33,10 +33,9 @@ const MUSCLE_OPTIONS: MuscleOption[] = [
   muscleOption("fessiers"),
   muscleOption("abdos"),
   { id: "jambes", label: "Jambes", muscles: ["quadriceps", "ischio", "fessiers"] },
-  { id: "cardio", label: "Cardio", muscles: [] },
 ];
 
-// Résout les sélections UI → MuscleId[] du domaine (cardio ignoré, alias étendus).
+// Résout les sélections UI → MuscleId[] du domaine (alias étendus).
 export function resolveMuscleIds(selected: string[]): MuscleId[] {
   return selected.flatMap((id) => MUSCLE_OPTIONS.find((o) => o.id === id)?.muscles ?? []);
 }

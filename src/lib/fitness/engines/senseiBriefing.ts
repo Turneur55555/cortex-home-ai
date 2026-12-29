@@ -1,17 +1,11 @@
-// Repères affichés à l'ouverture de Sensei : dernières disciplines, record, récupération. Purement
+// Repères affichés à l'ouverture de Sensei : séances de la semaine, record, récupération. Purement
 // informatif — aucune réponse n'en est déduite.
 
-import type { DisciplineId } from "./types";
 import type { MuscleId } from "@/lib/fitness/muscleMapping";
 import type { MuscleRecovery } from "@/lib/fitness/recovery";
 
 export interface SenseiBriefing {
-  /** Disciplines pratiquées récemment, les plus récentes en premier, dédupliquées (max 3). */
-  recentDisciplines: DisciplineId[];
-  /** Sur l'échantillon fourni (borné par useWorkouts()), pas un total exact. */
-  totalSessions: number;
   weeklySessions: number;
-  /** Musculation uniquement : seule discipline avec un record chiffré. */
   bestPR: { name: string; weight: number } | null;
   recovery: {
     readyCount: number;
@@ -22,17 +16,12 @@ export interface SenseiBriefing {
 }
 
 interface BuildSenseiBriefingInput {
-  /** Triés du plus récent au plus ancien (ordre natif de useWorkouts()). */
-  workouts: Array<{ date: string; discipline?: string | null }>;
+  workouts: Array<{ date: string }>;
   bestPR: { name: string; weight: number } | null;
   recoveryMap: Map<MuscleId, MuscleRecovery>;
 }
 
 export function buildSenseiBriefing(input: BuildSenseiBriefingInput): SenseiBriefing {
-  const recentDisciplines = [
-    ...new Set(input.workouts.map((w) => (w.discipline as DisciplineId | null) ?? "muscu")),
-  ].slice(0, 3);
-
   const weekStart = new Date();
   weekStart.setDate(weekStart.getDate() - 7);
   const weeklySessions = input.workouts.filter((w) => new Date(w.date) >= weekStart).length;
@@ -53,8 +42,6 @@ export function buildSenseiBriefing(input: BuildSenseiBriefingInput): SenseiBrie
     .map((f) => f.label);
 
   return {
-    recentDisciplines,
-    totalSessions: input.workouts.length,
     weeklySessions,
     bestPR: input.bestPR,
     recovery: { readyCount, fatiguedCount, mostFatigued },

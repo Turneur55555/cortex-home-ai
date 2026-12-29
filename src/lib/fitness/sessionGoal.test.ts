@@ -32,7 +32,6 @@ const template = (name: string, extra: Partial<TemplateSummary> = {}): TemplateS
   id: `t-${name}`,
   name,
   exerciseCount: 5,
-  blockCount: 0,
   sets: 14,
   setsComplete: true,
   ...extra,

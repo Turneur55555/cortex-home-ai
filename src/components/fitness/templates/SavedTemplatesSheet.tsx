@@ -114,10 +114,8 @@ export function SavedTemplatesSheet({
                     </>
                   ) : (
                     <span className="block text-xs text-muted-foreground">
-                      {template.exercises.length} exercice(s)
-                      {/* Musculation hybride (2026-08-19) : indication discrète,
-                        aucune discipline "Hybride" séparée n'est introduite. */}
-                      {template.segments.length > 0 && ` · ${template.segments.length} bloc(s)`}
+                      {template.exercises.length} exercice
+                      {template.exercises.length > 1 ? "s" : ""}
                     </span>
                   )}
                 </span>

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // ============================================================
 // Garde-fou anti-réintroduction — invariant 3.4 (docs/INVARIANTS.md).
 //
-// Trois systèmes ont été retirés de CORTEX sur décision explicite de
+// Cinq systèmes ont été retirés de CORTEX sur décision explicite de
 // Nathan, et ne doivent jamais revenir :
 //
 //  - le RPE / RIR (ressenti d'effort), supprimé le 02/07/2026 — la
@@ -16,17 +16,20 @@ import { describe, expect, it } from "vitest";
 //    production, aucun PS n'a été versé ;
 //  - le rang, les grades, le rang par exercice et l'XP affichée, retirés
 //    le 25/12/2026 : la carte joueur est la seule progression montrée. La
-//    base garde ses tables et ses triggers, seul l'écran a changé.
+//    base garde ses tables et ses triggers, seul l'écran a changé ;
+//  - le Dressing, supprimé le 29/12/2026 (code, tables et photos) ;
+//  - les séances de cardio, d'HYROX et de course, retirées le 29/12/2026 :
+//    Nathan ne fait que de la musculation, « Tous les exercices » ouvre donc
+//    son catalogue sans rien demander. Les anciennes se relisent toujours
+//    (`lib/fitness/pastSession.ts`), les cours (Lagree) ne sont pas concernés.
 //
 // Sans ce test, la seule trace de ces décisions serait de la
 // documentation : un futur chantier pourrait les réintroduire de bonne
 // foi. Ici, toute réapparition dans `src/` fait échouer la suite.
 //
 // ⚠️ Volontairement lexical, et volontairement PRÉCIS : on cherche les
-// identifiants propres à ces systèmes, jamais un mot isolé. « season »
-// seul est un faux positif garanti — le Dressing gère de vraies saisons
-// vestimentaires (`seasons: string[]` sur un vêtement), qui n'ont aucun
-// rapport avec le RPG et doivent continuer d'exister.
+// identifiants propres à ces systèmes, jamais un mot isolé : « cardio » est
+// aussi un groupe du catalogue (rameur, tapis), et « season » un mot courant.
 // ============================================================
 
 const SRC = resolve(process.cwd(), "src");
@@ -67,8 +70,7 @@ const FORBIDDEN: ForbiddenPattern[] = [
   { label: "RIR (répétitions en réserve)", pattern: standaloneTerm("rir") },
 
   // ── Saisons RPG ─────────────────────────────────────────────────
-  // Identifiants de base et de domaine, jamais le mot « season » seul
-  // (cf. Dressing).
+  // Identifiants de base et de domaine, jamais le mot « season » seul.
   { label: "table sp_events (Points de Saison)", pattern: /\bsp_events\b/ },
   { label: "table user_season_progress", pattern: /\buser_season_progress\b/ },
   { label: "fonction compute_season_tier", pattern: /\bcompute_season_tier\b/ },
@@ -86,6 +88,15 @@ const FORBIDDEN: ForbiddenPattern[] = [
   { label: "rang par exercice", pattern: /\bcomputeRankState\b/ },
   { label: "lecture des promotions", pattern: /from\("rank_promotions"\)/ },
   { label: "familles de rang", pattern: /\b(Mortel|Guerrier|Olympien)\b/ },
+
+  // ── Dressing ────────────────────────────────────────────────────
+  { label: "données du Dressing", pattern: /\buse(Wardrobe|OutfitGenerator)/ },
+  { label: "adresse du Dressing", pattern: /["'`]\/dressing\b/ },
+
+  // ── Séances de cardio, d'HYROX, de course ───────────────────────
+  { label: "moteurs de blocs", pattern: /\bBLOCK_ENGINES\b|\bbuildHyroxPrepSegments\b/ },
+  { label: "choix d'une discipline", pattern: /\bDisciplineExerciseLibrarySheet\b/ },
+  { label: "séance mixte", pattern: /\buseStartHybridStrengthWorkout\b/ },
 ];
 
 function listSourceFiles(dir: string): string[] {

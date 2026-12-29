@@ -58,7 +58,7 @@ import { completeDates } from "@/lib/nutrition/dayCompletion";
 export type SanteFacts = ReturnType<typeof useSanteFacts>;
 
 /**
- * Tout ce que montrent Profil et les détails de Corps : données lues et résultats des moteurs,
+ * Tout ce que montrent Corps et ses feuilles : données lues et résultats des moteurs,
  * calculés une seule fois. Applique aussi les ajustements automatiques que la personne a activés.
  */
 export function useSanteFacts() {
@@ -74,11 +74,12 @@ export function useSanteFacts() {
     today,
   );
   const closedDates = useClosedNutritionDates();
-  const goals = useNutritionGoals().data ?? null;
+  const { data: goalsData, isLoading: goalsLoading } = useNutritionGoals();
+  const goals = goalsData ?? null;
   const { data: goalRow, isLoading: goalLoading } = usePhysicalGoal();
   const physicalGoal = goalRow ?? null;
   const { data: workoutRows, isLoading: workoutsLoading } = useWorkouts();
-  const { data: latestActivity } = useLatestActivity();
+  const { data: latestActivity, isLoading: activityLoading } = useLatestActivity();
   const { data: todayActivity, isLoading: todayActivityLoading } = useActivityForDate(today);
   const { data: restingHrHistory } = useRestingHrHistory();
   const applyCalorieGoal = useApplyCalorieGoal();
@@ -345,11 +346,13 @@ export function useSanteFacts() {
   return {
     loading: {
       goal: goalLoading,
+      goals: goalsLoading,
       body: bodyLoading,
       profile: profileLoading || prefsLoading,
       nutrition: nutritionLoading,
       range: rangeLoading,
       workouts: workoutsLoading,
+      activity: activityLoading,
       todayActivity: todayActivityLoading,
     },
     analysisContext,
@@ -366,6 +369,7 @@ export function useSanteFacts() {
     profile: {
       sex,
       age,
+      heightCm,
       activityLevel: profile?.activity_level ?? null,
       incomplete: profileIncomplete,
       activityLevelMissing:

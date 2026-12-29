@@ -103,7 +103,6 @@ const template = (course_key: string | null): WorkoutTemplateRow => ({
   created_at: "2026-11-04T00:00:00Z",
   updated_at: "2026-11-04T00:00:00Z",
   exercises: [],
-  segments: [],
 });
 
 beforeEach(() => {

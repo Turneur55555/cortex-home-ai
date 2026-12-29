@@ -11,13 +11,13 @@
 // (AR 600-9). Choisie plutôt qu'une formule de blog fitness : origine
 // publiée, largement recoupée, coefficients stables et documentés.
 //
-// ⚠️ UNITÉS : la formule originale est calibrée en POUCES (inches) — les
-// coefficients (0.19077, 0.15456, etc.) ne sont PAS valables tels quels
-// avec des centimètres (log10 d'une grandeur change de valeur selon
-// l'unité). Cortex travaille en cm partout ailleurs (voir `poids`/
-// `taille` dans tout le reste de la codebase) — cette fonction convertit
-// donc explicitement cm → inches en interne (1 in = 2.54 cm) AVANT
-// d'appliquer les coefficients originaux, jamais l'inverse.
+// ⚠️ UNITÉS : ces coefficients (1.0324, 0.19077, 0.15456 ; 1.29579, 0.35004,
+// 0.22100) prédisent la DENSITÉ du corps à partir de CENTIMÈTRES ; Siri
+// (495 / densité − 450) la convertit en pourcentage. Jusqu'au 29/12/2026 l'app
+// convertissait d'abord en pouces : le résultat sortait 6 points trop bas chez
+// un homme, 20 chez une femme. Les tests comparent maintenant au calcul officiel
+// du ministère américain de la Défense, qui, lui, est écrit en pouces
+// (Hodgdon & Friedl, NHRC 99-2B). Erreur type annoncée : 3,5 points.
 //
 // PRINCIPE (§ brief Phase 6B) : ceci est une ESTIMATION, pas une mesure
 // exacte — jamais une précision artificielle (arrondie à 1 décimale, pas
@@ -40,8 +40,6 @@ import {
  * seconde formule est ajoutée plus tard (§8 du brief).
  */
 type BodyFatFormula = "navy_v1";
-
-const INCHES_PER_CM = 1 / 2.54;
 
 // ---------------------------------------------------------------------
 // Validation — bornes techniques larges, jamais un diagnostic médical.
@@ -124,36 +122,26 @@ export function estimateBodyFatFromMeasurements(
   const geometryFemme = sex === "femme" ? waistCm + (hipCm as number) - neckCm : null;
   if (sex === "homme" && geometryHomme <= 0) {
     return result("invalid_measurements", null, [
-      "Le tour de taille doit être strictement supérieur au tour de cou pour cette formule.",
+      "Le tour de taille doit dépasser le tour de cou : vérifie tes mesures.",
     ]);
   }
   if (sex === "femme" && geometryFemme != null && geometryFemme <= 0) {
     return result("invalid_measurements", null, [
-      "La somme tour de taille + tour de hanches doit être strictement supérieure au tour de cou pour cette formule.",
+      "Taille et hanches doivent dépasser le tour de cou : vérifie tes mesures.",
     ]);
   }
 
-  // Conversion cm → inches — JAMAIS appliquer les coefficients ci-dessous à des centimètres bruts.
-  const heightIn = heightCm * INCHES_PER_CM;
-  const waistIn = waistCm * INCHES_PER_CM;
-  const neckIn = neckCm * INCHES_PER_CM;
-  const hipIn = hipCm != null ? hipCm * INCHES_PER_CM : null;
-
-  let bodyFatPercent: number;
-  if (sex === "homme") {
-    const denom = 1.0324 - 0.19077 * Math.log10(waistIn - neckIn) + 0.15456 * Math.log10(heightIn);
-    bodyFatPercent = 495 / denom - 450;
-  } else {
-    const denom =
-      1.29579 -
-      0.35004 * Math.log10(waistIn + (hipIn as number) - neckIn) +
-      0.221 * Math.log10(heightIn);
-    bodyFatPercent = 495 / denom - 450;
-  }
+  const density =
+    sex === "homme"
+      ? 1.0324 - 0.19077 * Math.log10(waistCm - neckCm) + 0.15456 * Math.log10(heightCm)
+      : 1.29579 -
+        0.35004 * Math.log10(waistCm + (hipCm as number) - neckCm) +
+        0.221 * Math.log10(heightCm);
+  const bodyFatPercent = 495 / density - 450;
 
   if (!Number.isFinite(bodyFatPercent)) {
     return result("invalid_measurements", null, [
-      "Calcul impossible avec ces mensurations — vérifie les valeurs saisies.",
+      "Calcul impossible avec ces mesures : vérifie-les.",
     ]);
   }
 
@@ -162,7 +150,7 @@ export function estimateBodyFatFromMeasurements(
 
   if (!isValidBodyFatPercent(rounded)) {
     return result("invalid_measurements", null, [
-      `Résultat hors de la plage plausible (${rounded} %) — vérifie tes mensurations.`,
+      `${String(rounded).replace(".", ",")} %, ce n'est pas plausible : vérifie tes mesures.`,
     ]);
   }
 

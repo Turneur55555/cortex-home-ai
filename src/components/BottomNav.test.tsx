@@ -11,7 +11,7 @@ import {
 
 /**
  * CHANTIER 4 (AMEL-04), étendu par le CHANTIER FINAL (AUD-05) — le point
- * discret sur l'onglet Profil. `useSyncAttentionIndicator` est mocké : ce
+ * discret sur l'onglet Corps. `useSyncAttentionIndicator` est mocké : ce
  * test vérifie le RENDU (présence / absence du point, et le texte que
  * l'assistance vocale annonce), pas la lecture du store partagé (couverte
  * par `hooks/useSyncAttentionIndicator.test.ts`).
@@ -62,13 +62,13 @@ async function render(initialPath = "/") {
 }
 
 describe("BottomNav — signal discret « une décision vous attend » (AMEL-04 / AUD-05)", () => {
-  it("rien à arbitrer → aucun point sur l'onglet Profil", async () => {
+  it("rien à arbitrer → aucun point sur l'onglet Corps", async () => {
     attention.current = { conflictCount: 0, blockedCount: 0, total: 0 };
     await render();
     expect(container.querySelector('[data-testid="nav-attention-dot"]')).toBeNull();
   });
 
-  it("un conflit → point visible sur l'onglet Profil", async () => {
+  it("un conflit → point visible sur l'onglet Corps", async () => {
     attention.current = { conflictCount: 1, blockedCount: 0, total: 1 };
     await render();
     expect(container.querySelector('[data-testid="nav-attention-dot"]')).not.toBeNull();
@@ -87,11 +87,11 @@ describe("BottomNav — signal discret « une décision vous attend » (AMEL-04 
     expect(label?.textContent).toBe("Synchronisation : 2 actions attendent ta décision.");
   });
 
-  it("AUD-05 — le signal est porté par l'onglet Profil, et par lui seul", async () => {
+  it("AUD-05 — le signal est porté par l'onglet Corps, et par lui seul", async () => {
     attention.current = { conflictCount: 1, blockedCount: 1, total: 2 };
     await render();
-    const profil = container.querySelector('[data-testid="nav-profil"]');
-    expect(profil?.querySelector('[data-testid="nav-attention-dot"]')).not.toBeNull();
+    const corps = container.querySelector('[data-testid="nav-corps"]');
+    expect(corps?.querySelector('[data-testid="nav-attention-dot"]')).not.toBeNull();
     // Aucune autre entrée de la barre ne porte le signal : la
     // synchronisation ne s'impose jamais par-dessus l'écran courant.
     expect(container.querySelectorAll('[data-testid="nav-attention-dot"]')).toHaveLength(1);
@@ -107,11 +107,10 @@ describe("BottomNav — l'onglet allumé (E20 : Séances porte deux étages)", (
   it.each([
     ["/", ["nav-home"]],
     ["/seances", ["nav-seances"]],
-    ["/chroniques?module=forge", ["nav-seances"]],
-    ["/semaine/2026-09-28", ["nav-seances"]],
+    ["/chroniques?semaine=2026-09-28", ["nav-seances"]],
     ["/nutrition", ["nav-nutrition"]],
-    ["/profil", ["nav-profil"]],
-    ["/corps?onglet=sante", ["nav-profil"]], // Corps est rangé dans Profil (E19)
+    ["/corps?ouvre=objectif", ["nav-corps"]],
+    ["/reglages", ["nav-corps"]],
   ])("sur %s : %j", async (path, expected) => {
     await render(path);
     expect(current()).toEqual(expected);

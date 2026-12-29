@@ -101,7 +101,6 @@ function Harness({ initial, ...props }: { initial: ActiveExercise[] } & Record<s
       history={HISTORY}
       bodyweightKg={73}
       pictures={new Map()}
-      openBlocks={0}
       busy={false}
       covered={false}
       recentExercises={[]}
@@ -457,7 +456,6 @@ describe("PilotView — la fin", () => {
 
   it.each([
     ["séance construite en route", lastSet(["2026-12-28T17:00:00Z", "2026-12-28T17:20:00Z"]), {}],
-    ["blocs pas encore faits", lastSet(), { openBlocks: 1 }],
     ["une feuille ouverte par-dessus", lastSet(), { covered: true }],
   ])("%s : jamais de clôture toute seule", (_label, exercises, props) => {
     start(exercises, props);

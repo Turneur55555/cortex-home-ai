@@ -1,9 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WeekReportList } from "@/components/week/WeekReportList";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** L'ancienne liste des semaines : les Chroniques les montrent toutes. */
 export const Route = createFileRoute("/_authenticated/semaine/")({
-  head: () => ({
-    meta: [{ title: "ICORTEX — Tes semaines" }],
-  }),
-  component: WeekReportList,
+  beforeLoad: () => {
+    throw redirect({ to: "/chroniques", replace: true });
+  },
 });

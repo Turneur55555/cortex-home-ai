@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { BookOpen, ChevronRight } from "lucide-react";
-import { useWeekReportTeaser } from "@/hooks/useWeekReport";
+import { useWeekReportTeaser } from "@/hooks/useWeekBook";
 
 /**
  * « Ta semaine est prête » — sur l'Accueil le lundi et le mardi, quand la semaine qui vient
@@ -12,8 +12,8 @@ export function WeekReportTeaser() {
 
   return (
     <Link
-      to="/semaine/$weekStart"
-      params={{ weekStart: teaser.weekStart }}
+      to="/chroniques"
+      search={{ semaine: teaser.weekStart }}
       className="mb-4 flex items-center gap-3 rounded-[18px] border border-primary/40 bg-gradient-to-r from-primary/20 to-primary/[0.04] px-3.5 py-3 active:scale-[0.99]"
     >
       <BookOpen aria-hidden className="h-5 w-5 shrink-0 text-primary" />

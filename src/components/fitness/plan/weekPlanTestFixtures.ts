@@ -54,16 +54,6 @@ export function makeWeekPlanView(
   };
 }
 
-export function template(
-  id: string,
-  name: string,
-  sets: Array<number | null>,
-  blocks = 0,
-): TemplateLike {
-  return {
-    id,
-    name,
-    exercises: sets.map((default_sets) => ({ default_sets })),
-    segments: Array.from({ length: blocks }, () => ({})),
-  };
+export function template(id: string, name: string, sets: Array<number | null>): TemplateLike {
+  return { id, name, exercises: sets.map((default_sets) => ({ default_sets })) };
 }

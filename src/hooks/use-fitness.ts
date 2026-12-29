@@ -12,12 +12,8 @@ import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offlin
 import { createPendingIdResolver } from "@/lib/offline/pendingOptimisticId";
 import { logActivity } from "@/lib/activity";
 import { localDateYMD } from "@/lib/dates";
-import type { DisciplineId, SessionSegment } from "@/lib/fitness/engines/types";
-import { formatLiveSegments } from "@/lib/fitness/engines/registry";
 import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
 import { identityKey } from "@/lib/fitness/recentExercises";
-import type { ActiveGenericSegment } from "@/hooks/useGenericActiveSession";
-import { HYBRID_BLOCKS_KEY } from "@/hooks/useGenericActiveSession";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
 import { allocateSetNumber, nextSetNumber } from "@/lib/fitness/setNumberAllocation";
@@ -65,7 +61,6 @@ export { useNutritionGoals, useUpsertNutritionGoals } from "./useNutritionGoals"
 export {
   useBodyMeasurements,
   useAddBodyMeasurement,
-  useDeleteBodyMeasurement,
   useUpdateBodyMeasurement,
 } from "./useBodyTracking";
 
@@ -77,11 +72,8 @@ type ExerciseRow = Tables<"exercises">;
 
 type ExerciseSetRow = Tables<"exercise_sets">;
 
-/** Segment générique (Course/Hyrox/hybride + blocs métriques d'une séance
- *  hôte muscu) — voir `useGenericActiveSession.ts`. Même table que le
- *  pilote online-only historique (`workout_segments`), désormais offline-
- *  first via `createOfflineRepository`, exactement comme workouts/
- *  exercises/exercise_sets ci-dessus. */
+/** Blocs des anciennes séances de cardio, HYROX et course (`workout_segments`). Plus rien n'en crée
+ *  depuis le 29/12/2026 ; la table reste lue, synchronisée et effacée avec sa séance. */
 export type WorkoutSegmentRow = Omit<Tables<"workout_segments">, "metrics" | "metric_key"> & {
   metrics: Record<string, number | string>;
 };
@@ -99,9 +91,9 @@ export const workoutSegmentsRepo = createOfflineRepository<WorkoutSegmentRow>("w
  *
  *  CHANTIER 4 (MAJ-04) — les 4 lectures ci-dessous passent désormais par une
  *  fenêtre de fraîcheur partagée (`workoutsServerRefreshGate`) :
- *  - deux queries qui rafraîchissent en même temps (jusqu'à 4 sont montées
+ *  - deux queries qui rafraîchissent en même temps (plusieurs sont montées
  *    pendant une séance : useWorkouts, useActiveWorkout,
- *    useActiveGenericWorkout, useActiveWorkoutSegments) partagent le MÊME
+ *    useOpenCourse) partagent le MÊME
  *    aller-retour au lieu d'en faire un chacune ;
  *  - une invalidation qui suit une écriture locale déjà connue du store
  *    (validation d'une série, typiquement) ne relit plus le serveur pour rien.
@@ -378,15 +370,12 @@ export async function assertNoActiveWorkout(userId: string): Promise<void> {
 }
 
 /** Cascade locale des enfants d'une séance (exercises + exercise_sets +
- *  workout_segments — blocs hybrides éventuels) — le serveur le fait déjà
+ *  workout_segments) — le serveur le fait déjà
  *  via ON DELETE CASCADE, ici on nettoie juste le store local (même pattern
  *  que `useRecipes.useDeleteRecipe` pour les ingrédients) pour ne pas
  *  laisser d'entités orphelines. `repo.remove` annule proprement toute
  *  création encore en attente (jamais de sync orpheline) et enfile un
- *  `delete` idempotent sinon. Réutilisée par `useCancelWorkout` (muscu) ET
- *  `useCancelGenericActiveWorkout` (Course/Hyrox/hybride, voir
- *  useGenericActiveSession.ts) — un seul point de cascade pour toute
- *  discipline. */
+ *  `delete` idempotent sinon. */
 async function cascadeDeleteWorkoutChildren(userId: string, workoutId: string): Promise<void> {
   const localExercises = (await exercisesRepo.list(userId)).filter(
     (e) => e.workout_id === workoutId,
@@ -473,28 +462,6 @@ function createExerciseSet(
     duration_seconds: null,
     ...set,
   });
-}
-
-/** Écrit les blocs métriques d'une séance, dans l'ordre reçu, rattachés à leur exercice. */
-export async function createWorkoutSegments(
-  userId: string,
-  workoutId: string,
-  segments: ReadonlyArray<
-    Pick<WorkoutSegmentRow, "label" | "metrics"> & { discipline: DisciplineId }
-  >,
-): Promise<void> {
-  const exerciseIds = await resolveExerciseIds(segments);
-  for (const [position, { label, metrics, discipline }] of segments.entries()) {
-    await workoutSegmentsRepo.create(userId, {
-      workout_id: workoutId,
-      position,
-      label,
-      metrics,
-      completed: false,
-      discipline,
-      exercise_id: exerciseIds[position],
-    });
-  }
 }
 
 /** Position du prochain exercice ajouté à une séance : toujours en dernier. */
@@ -597,6 +564,8 @@ export async function readWorkoutHistory(userId: string, limit?: number) {
 }
 
 type WorkoutHistory = Awaited<ReturnType<typeof readWorkoutHistory>>;
+/** Une séance de l'historique, avec ses exercices et leurs séries. */
+export type TrainingSession = WorkoutHistory[number];
 const recentWorkouts = (all: WorkoutHistory) => all.slice(0, WORKOUTS_SHOWN);
 const allWorkouts = (all: WorkoutHistory) => all;
 
@@ -648,12 +617,6 @@ export function useAddWorkout() {
         duration_minutes?: number | null;
         notes?: string | null;
         gym_location?: string;
-        // Fondation moteurs (phase 1) : discipline + metadata sont additifs,
-        // par défaut 'muscu'/{} pour tout appelant existant. Réservé aux
-        // futurs moteurs (HYROX, Course, Cardio...) qui n'écrivent jamais
-        // dans exercises/exercise_sets — voir src/lib/fitness/engines/types.ts.
-        discipline?: DisciplineId;
-        metadata?: Record<string, unknown>;
         exercises: Array<{
           name: string;
           sets?: number | null;
@@ -668,21 +631,6 @@ export function useAddWorkout() {
         }>;
       },
     ) => {
-      const discipline = input.discipline ?? "muscu";
-
-      // Phase 3, Étape 4 (centralisation, 2026-07-12) — résolution
-      // exercise_id pour les segments génériques, AVANT l'insertion.
-      // Best-effort (jamais bloquant, y compris hors connexion — voir
-      // resolveExerciseIdsByLabel).
-      const rawSegments = Array.isArray(
-        (input.metadata as { segments?: unknown } | undefined)?.segments,
-      )
-        ? (input.metadata as { segments: SessionSegment[] }).segments
-        : null;
-      const segmentIds = await resolveExerciseIds(
-        (rawSegments ?? []).map(({ label }) => ({ discipline, label })),
-      );
-
       // `status` n'est jamais passé explicitement ici — colonne DB par
       // défaut 'completed' (une séance enregistrée directement, pas une
       // séance active). Offline-first : on doit le fixer nous-mêmes pour
@@ -697,13 +645,6 @@ export function useAddWorkout() {
           notes: input.notes ?? null,
           gym_location: input.gym_location ?? "Salle inconnue",
           status: "completed",
-          discipline,
-          metadata: {
-            ...input.metadata,
-            ...(segmentIds.length > 0 && {
-              segments: rawSegments?.map((s, i) => ({ ...s, exerciseId: segmentIds[i] })),
-            }),
-          },
         }),
       );
 
@@ -970,12 +911,8 @@ function toActiveExercise(ex: ExerciseRow, sets: ExerciseSetRow[]): ActiveExerci
 
 // ---------- Active Workout hooks ----------
 
-/** Retourne la séance commencée aujourd'hui non encore terminée, ou null.
- *  C3 : la séance active est identifiée par status='active' (colonne
- *  dédiée). Phase pilote Course (2026-07-09) : filtre explicite sur
- *  discipline 'muscu' — sans ça, une séance active générique (course,
- *  HYROX... voir useGenericActiveSession.ts) serait AUSSI remontée ici et
- *  rendue par erreur avec des exercises vides. */
+/** La séance de musculation en cours, ou `null`. Un cours resté ouvert (`useOpenCourse.ts`) est une
+ *  autre discipline : il ne doit jamais s'afficher ici avec une liste d'exercices vide. */
 export function useActiveWorkout() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -1029,80 +966,6 @@ export function useStartWorkout() {
   );
 }
 
-/** Musculation hybride générée par le Sensei (2026-08-05) — démarre une
- *  séance active "muscu" directement seedée avec force ET blocs métriques.
- *  Offline-first de bout en bout (audit offline 28/08/2026) : partie force
- *  (exercises/exercise_sets) ET blocs (workout_segments) passent toutes
- *  deux par les repositories locaux — même garantie que
- *  useGenericActiveSession.ts. */
-export function useStartHybridStrengthWorkout() {
-  return useUserMutation(
-    async (
-      userId,
-      {
-        name,
-        gym_location,
-        exercises,
-        segments,
-        blockDiscipline,
-      }: {
-        name: string;
-        gym_location?: string;
-        exercises: Array<{ name: string; sets: string; reps: string; weight: string }>;
-        segments: SessionSegment[];
-        blockDiscipline: DisciplineId;
-      },
-    ) => {
-      const workout = await startActiveWorkout(userId, {
-        name,
-        gym_location: gym_location ?? "Salle inconnue",
-      });
-
-      // Exercices de force — mêmes colonnes/résolution que useAddWorkout,
-      // séries détaillées expansées depuis sets×{reps,weight}, non validées
-      // par défaut.
-      const validExercises = exercises.filter((e) => e.name.trim());
-      const exerciseIds = await resolveExerciseIds(
-        validExercises.map((e) => ({ discipline: "muscu", label: e.name })),
-      );
-      for (const [position, e] of validExercises.entries()) {
-        const reps = e.reps ? Number(e.reps) : null;
-        const weight = e.weight ? Number(e.weight) : null;
-        await createExerciseWithSets(
-          userId,
-          {
-            workout_id: workout.id,
-            name: e.name,
-            sets: e.sets ? Number(e.sets) : null,
-            reps,
-            weight,
-            exercise_reference_id: exerciseIds[position],
-            position,
-          },
-          Array.from({ length: e.sets ? Math.max(1, Math.round(Number(e.sets))) : 0 }, () => ({
-            reps,
-            weight,
-            completed: false,
-          })),
-        );
-      }
-
-      await createWorkoutSegments(
-        userId,
-        workout.id,
-        segments.map((s) => ({
-          label: s.label,
-          metrics: s.metrics ?? {},
-          discipline: blockDiscipline,
-        })),
-      );
-
-      return workout.id;
-    },
-    { invalidates: [ACTIVE_KEY, HYBRID_BLOCKS_KEY] },
-  );
-}
-
 /** Termine la séance active : calcule la durée et la sauvegarde — écriture
  *  de donnée pure, offline-first (voir doc en tête de fichier pour le
  *  trigger XP serveur). */
@@ -1138,7 +1001,6 @@ export function useFinishWorkout() {
     async (
       userId,
       workout: ActiveWorkout & {
-        segments?: ActiveGenericSegment[];
         /** Récap de clôture (`lib/fitness/closureReview.ts`) : séries en suspens tranchées par
          *  le joueur, et durée qu'il a confirmée ou corrigée. Absent = comportement historique. */
         closure?: ClosureDecision & { durationMinutes?: number };
@@ -1165,14 +1027,6 @@ export function useFinishWorkout() {
           await exerciseSetsRepo.remove(realId, userId);
         }
 
-        // Blocs d'une séance hybride : résumé d'affichage dans `metadata.segments`.
-        const segments = workout.segments ?? [];
-        const metadata = segments.length > 0 && {
-          ...(await workoutsRepo.get(workout.id))?.metadata,
-          segments: formatLiveSegments(segments, (segment) => segment.discipline ?? "autre"),
-          sessionType: "hybrid",
-        };
-
         const { exercises: localExercises, exerciseSets: localSets } = await readLocalSets(userId);
 
         // Durée : `lib/fitness/sessionDuration.ts`. Une séance restée ouverte avant ou après
@@ -1195,10 +1049,7 @@ export function useFinishWorkout() {
                 ),
               });
 
-        await completeWorkout(userId, workout.id, {
-          duration_minutes: durationMin,
-          ...(metadata && { metadata }),
-        });
+        await completeWorkout(userId, workout.id, { duration_minutes: durationMin });
 
         // H2 : synchronise les colonnes résumé `exercises.sets/reps/weight`
         // depuis les séries réelles — offline-first au même titre que tout

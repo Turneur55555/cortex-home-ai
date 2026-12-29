@@ -13,8 +13,8 @@ test.describe("Navigation principale", () => {
     await page.getByTestId("nav-nutrition").click();
     await expect(page).toHaveURL(/\/nutrition/);
 
-    await page.getByTestId("nav-profil").click();
-    await expect(page).toHaveURL(/\/profil/);
+    await page.getByTestId("nav-corps").click();
+    await expect(page).toHaveURL(/\/corps/);
 
     await page.getByTestId("nav-home").click();
     await expect(page).toHaveURL(/\/$/);

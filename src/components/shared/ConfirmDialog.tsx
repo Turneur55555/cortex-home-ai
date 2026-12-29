@@ -1,5 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { Portal } from "@/components/Portal";
+import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
+import { cn } from "@/lib/utils";
 
 /** Demande de confirmation : un titre, une phrase, Annuler et l'action. */
 export function ConfirmDialog({
@@ -25,7 +27,7 @@ export function ConfirmDialog({
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-[75] flex items-end justify-center bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-[75] flex items-end justify-center bg-black/65 px-4"
         onClick={(e) => {
           // Un clic traverse les portails React : sans cela, il fermerait aussi la feuille du dessous.
           e.stopPropagation();
@@ -35,28 +37,23 @@ export function ConfirmDialog({
         <div
           role="alertdialog"
           aria-label={title}
-          className="mb-20 w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-elevated"
+          className="mb-[calc(1.25rem+env(safe-area-inset-bottom))] w-full max-w-sm rounded-3xl border border-white/[0.12] bg-[#1b1a23] p-5 shadow-elevated"
           onClick={(e) => e.stopPropagation()}
         >
-          <p className="mb-1 text-sm font-semibold">{title}</p>
-          <p className="mb-4 text-xs text-muted-foreground">{message}</p>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="flex-1 rounded-xl border border-border py-2.5 text-sm font-medium"
-            >
+          <p className="text-[17px] font-extrabold leading-snug">{title}</p>
+          <p className={`mt-1.5 ${SOFT_TEXT}`}>{message}</p>
+          <div className="mt-4 flex gap-2">
+            <button type="button" onClick={onCancel} className={cn(SOFT_BUTTON, "flex-1")}>
               {cancelLabel}
             </button>
             <button
               type="button"
               onClick={onConfirm}
               disabled={pending}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold disabled:opacity-60 ${
-                destructive
-                  ? "bg-destructive text-white"
-                  : "bg-gradient-primary text-primary-foreground"
-              }`}
+              className={cn(
+                destructive ? [SOFT_BUTTON, "bg-destructive text-white"] : MAIN_BUTTON,
+                "flex-1 gap-1.5",
+              )}
             >
               {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {confirmLabel}

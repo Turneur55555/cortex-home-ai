@@ -1,28 +1,19 @@
 /**
  * Les quatre onglets de la barre du bas, et les écrans qui appartiennent à chacun.
  *
- * Logique PURE (zéro React). « Profil » porte tout ce qui s'ouvre depuis lui : les détails du corps,
- * les réglages, Progrès, le dressing, la bibliothèque, les documents. « Séances » porte deux étages —
- * Arène (`/seances`) et Chroniques (`/chroniques`) — et les bilans de semaine (`/semaine`) sont des
- * pages des Chroniques : l'onglet reste actif sur tous, sans quoi il s'éteindrait en pleine lecture
- * de ses propres Chroniques.
+ * Logique PURE (zéro React). « Corps » porte ce qui s'ouvre depuis lui : les analyses, les réglages et
+ * ce qu'ils contiennent. « Séances » porte deux étages — Arène (`/seances`) et Chroniques
+ * (`/chroniques`) — et Progrès, qui s'ouvre des Chroniques. L'onglet reste actif sur tous, sans quoi il
+ * s'éteindrait en pleine lecture.
  */
 
-export type TabRoute = "/" | "/seances" | "/nutrition" | "/profil";
+export type TabRoute = "/" | "/seances" | "/nutrition" | "/corps";
 
 const OWNED_ROUTES: Record<TabRoute, readonly string[]> = {
   "/": ["/"],
-  "/seances": ["/seances", "/chroniques", "/semaine"],
-  "/nutrition": ["/nutrition", "/supplements"],
-  "/profil": [
-    "/profil",
-    "/corps",
-    "/reglages",
-    "/progression",
-    "/dressing",
-    "/livres",
-    "/documents",
-  ],
+  "/seances": ["/seances", "/chroniques", "/progression"],
+  "/nutrition": ["/nutrition"],
+  "/corps": ["/corps", "/documents", "/reglages", "/livres"],
 };
 
 /** Vrai si `pathname` est `route` ou une sous-page de `route` (jamais un simple préfixe de texte). */

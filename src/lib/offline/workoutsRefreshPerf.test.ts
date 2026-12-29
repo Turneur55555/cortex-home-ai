@@ -20,7 +20,7 @@ import {
  *
  * Mesure AVANT ce chantier (même scénarios, code de `main`) :
  *   - montage d'une séance active : 4 queries montées (useWorkouts,
- *     useActiveWorkout, useActiveGenericWorkout, useActiveWorkoutSegments)
+ *     useActiveWorkout, et deux autres disparues depuis)
  *     × 4 tables = 16 lectures ;
  *   - validation d'UNE série : invalidation de la clé séance active → 1
  *     refetch → 4 lectures ; 10 séries = 40 lectures ;
@@ -155,8 +155,8 @@ describe("MAJ-04 — coût réseau de refreshWorkoutsFromServer", () => {
     await Promise.all([
       refreshWorkoutsFromServer(USER), // useWorkouts
       refreshWorkoutsFromServer(USER), // useActiveWorkout
-      refreshWorkoutsFromServer(USER), // useActiveGenericWorkout
-      refreshWorkoutsFromServer(USER), // useActiveWorkoutSegments
+      refreshWorkoutsFromServer(USER), // useOpenCourse
+      refreshWorkoutsFromServer(USER), // useTrainingHistory
     ]);
     expect(totalReads()).toBe(TABLES_PER_ROUND_TRIP);
   });

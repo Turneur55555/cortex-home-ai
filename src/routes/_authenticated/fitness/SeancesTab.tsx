@@ -11,7 +11,6 @@ import { DeferredPart } from "@/components/shared/DeferredPart";
 import { lazyWithPreload, preloadWhenIdle } from "@/components/shared/lazyWithPreload";
 import { Loader2, AlertCircle } from "lucide-react";
 import { BodyMap } from "@/components/fitness/BodyMap";
-import { type WorkoutRow } from "@/components/fitness/WorkoutCard";
 import { LastSessionRow } from "@/components/fitness/LastSessionRow";
 import { RepeatLiveConfirmDialog } from "@/components/fitness/RepeatLiveConfirmDialog";
 import { StartWorkoutSheet } from "@/components/fitness/StartWorkoutSheet";
@@ -19,34 +18,28 @@ import { NewSessionSheet } from "@/components/fitness/templates/NewSessionSheet"
 import { SavedTemplatesSheet } from "@/components/fitness/templates/SavedTemplatesSheet";
 import { TemplateEditorSheet } from "@/components/fitness/templates/TemplateEditorSheet";
 import { ActiveWorkoutView } from "@/components/fitness/ActiveWorkoutView";
-import { ActiveGenericSessionView } from "@/components/fitness/session/ActiveGenericSessionView";
+import { OpenCourseCard } from "@/components/fitness/session/OpenCourseCard";
 import { SessionRewardScreen } from "@/components/fitness/session/SessionRewardScreen";
 import { SessionRecapScreen } from "@/components/fitness/session/SessionRecapScreen";
-import { ChroniquePage } from "@/components/fitness/chronique/ChroniquePage";
 import { ChroniquesPage } from "@/components/fitness/chronique/ChroniquesPage";
+import { SessionPage } from "@/components/fitness/chronique/SessionPage";
 import type { ChroniquesRouting } from "@/lib/fitness/chroniquesRouting";
 import { SeancesStageSwitch } from "@/components/fitness/SeancesStageSwitch";
 import { SectionReveal } from "@/components/fitness/SectionReveal";
 import { PilotDay } from "@/components/fitness/pilot/PilotDay";
 import {
-  useExerciseImageUrls,
   useTrainingHistory,
   useActiveWorkout,
   useStartWorkoutFromTemplate,
-  useStartHybridStrengthWorkout,
+  type TrainingSession,
 } from "@/hooks/use-fitness";
-import { useActiveGenericWorkout } from "@/hooks/useGenericActiveSession";
+import { useOpenCourse } from "@/hooks/useOpenCourse";
 import { useRecoveryMap } from "@/hooks/useRecoveryMap";
 
 import { computePRs } from "@/utils/fitness/exercise-stats";
-import type { GeneratedSession } from "@/lib/fitness/engines/strengthEngine";
 import type { WorkoutTemplate } from "@/lib/fitness/engines/types";
 import { workoutToTemplateSeed, type TemplateSeedExercise } from "@/lib/fitness/workoutTemplates";
-import {
-  buildGenericSessionRecap,
-  buildSessionRecap,
-  type SessionRecap,
-} from "@/lib/fitness/rpg/sessionRecap";
+import { buildSessionRecap, type SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 import { computeRecordsBySession } from "@/lib/fitness/chronicles";
 
 // ── Chargement différé (`components/shared/DeferredPart.tsx`) ─────────────────
@@ -82,8 +75,6 @@ const DEFERRED_PRELOADS: ReadonlyArray<() => Promise<unknown>> = [
   WorkoutSheet.preload,
   CoachSheet.preload,
   () => import("@/components/fitness/exercise-sheet/ExerciseProgressionSection"),
-  () => import("@/components/fitness/WorkoutProgressCharts"),
-  () => import("@/components/fitness/session/SegmentMetricChart"),
 ];
 
 // ── Composant principal ─────────────────────────────────────────────────────────
@@ -106,16 +97,10 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   const routing = props.view === "chroniques" ? props.chroniques : null;
   const { data, isLoading, error } = useTrainingHistory();
   const { data: activeWorkout, isLoading: activeLoading } = useActiveWorkout();
-  // Phase pilote Course (2026-07-09) : séance active générique (segments
-  // éditables live, voir useGenericActiveSession.ts) — musculation et
-  // générique ne sont jamais actives simultanément (garde côté hook).
-  const { data: activeGeneric, isLoading: activeGenericLoading } = useActiveGenericWorkout();
-  // Musculation hybride générée par le Sensei (2026-08-05) — voir
-  // handleCoachResult.
-  const startHybridStrength = useStartHybridStrengthWorkout();
+  // Un cours resté ouvert bloque toute nouvelle séance : il s'affiche à la place, pour être clos.
+  const { data: openCourse, isLoading: openCourseLoading } = useOpenCourse();
   const recoveryMap = useRecoveryMap(data);
-  // RECORDS de la carte récap : réutilise le système existant (Hall of Fame,
-  // ChroniquePage) — jamais de nouvelle logique de détection de PR.
+  // RECORDS de la carte récap : la même règle que les Chroniques.
   const muscuWorkouts = useMemo(
     () => (data ?? []).filter((w) => ((w.discipline as string | undefined) ?? "muscu") === "muscu"),
     [data],
@@ -137,10 +122,10 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   const pendingAutoOpen = useRef(initialNewSession === true);
   useEffect(() => {
     if (!pendingAutoOpen.current) return;
-    if (activeLoading || activeGenericLoading) return;
+    if (activeLoading || openCourseLoading) return;
     pendingAutoOpen.current = false;
-    if (!activeWorkout && !activeGeneric) setNewSessionSheetOpen(true);
-  }, [activeLoading, activeGenericLoading, activeWorkout, activeGeneric]);
+    if (!activeWorkout && !openCourse) setNewSessionSheetOpen(true);
+  }, [activeLoading, openCourseLoading, activeWorkout, openCourse]);
   const [savedTemplatesOpen, setSavedTemplatesOpen] = useState(false);
   const [open, setOpen] = useState(false);
   // La séance clôturée vit ici pour que sa récompense survive au démontage de la séance active.
@@ -162,67 +147,37 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     exercises: TemplateSeedExercise[];
   } | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
-  // Les Chroniques sont une VRAIE ROUTE (`/chroniques`, E20) : ni état local « ouvert / fermé »,
-  // ni Chronique ouverte retenue en mémoire — tout vient de l'URL, via `routing`. Le retour
-  // arrière du navigateur, le lien direct et la reprise après rechargement fonctionnent donc.
-  // Refonte Chroniques (23/07/2026) : troisième pilier de la page, trois modules pairs — Légendes,
-  // Forge, Progression (voir docs/architecture/rpg-chroniques.md).
-  const chroniquesView = routing !== null;
-  const chronicleId = routing?.chronicleId;
-  // LOT C1 — module immersif « Chronique » : toucher une chronique de musculation (depuis la
-  // Chronologie du module Progression) ouvre une page plein écran dédiée (ChroniquePage).
-  const chronicleWorkout = useMemo(
-    () => (chronicleId ? ((data ?? []).find((w) => w.id === chronicleId) ?? null) : null),
-    [chronicleId, data],
+  // Les Chroniques sont une VRAIE ROUTE (`/chroniques`, E20) : la semaine choisie et la séance ouverte
+  // viennent de l'URL, via `routing`, jamais d'un état local. Le retour arrière du navigateur, le lien
+  // direct et la reprise après rechargement fonctionnent donc.
+  const sessionId = routing?.sessionId;
+  const openedSession = useMemo(
+    () => (sessionId ? ((data ?? []).find((w) => w.id === sessionId) ?? null) : null),
+    [sessionId, data],
   );
   // Le contrat de routage est relu à travers une ref : la route le reconstruit à chaque rendu, et
   // l'effet ci-dessous ne doit pas se relancer pour autant (il pourrait naviguer deux fois).
   const routingRef = useRef(routing);
   routingRef.current = routing;
-  const openChronicle = useCallback(
-    (w: WorkoutRow) => routingRef.current?.onChronicleOpen(w.id, "push"),
-    [],
-  );
-  // Un identifiant de Chronique qui ne correspond à aucune séance (séance supprimée, lien périmé) :
-  // on retombe sur la liste des Chroniques plutôt que de rester sur un écran vide. On attend que
-  // l'historique soit lu — sinon chaque chargement fermerait la Chronique qu'on vient d'ouvrir.
+  // Un identifiant qui ne correspond à aucune séance (supprimée, lien périmé) : on retombe sur les
+  // Chroniques plutôt que de rester sur un écran vide. On attend que l'historique soit lu — sinon
+  // chaque chargement fermerait la séance qu'on vient d'ouvrir.
   useEffect(() => {
-    if (!chronicleId || isLoading || !data) return;
-    if (data.some((w) => w.id === chronicleId)) return;
-    routingRef.current?.onChronicleClose({ replace: true });
-  }, [chronicleId, isLoading, data]);
-  // Partagé entre le module Forge (Chroniques) et l'accès pendant une
-  // séance active (ActiveWorkoutView) — une seule porte pour le catalogue
-  // musculation, quel que soit le point d'entrée.
+    if (!sessionId || isLoading || !data) return;
+    if (data.some((w) => w.id === sessionId)) return;
+    routingRef.current?.onSessionClose({ replace: true });
+  }, [sessionId, isLoading, data]);
+  // Le même catalogue depuis les Chroniques et pendant une séance.
   const [catalogOpen, setCatalogOpen] = useState(false);
 
   const stats = useMemo(() => computePRs(data ?? []), [data]);
 
-  // Les URLs signées des photos d'exercices ne sont résolues que quand les
-  // Chroniques sont ouvertes (même optimisation que l'ancien accordéon déplié).
-  const allImagePaths = useMemo(
-    () =>
-      chroniquesView
-        ? (data ?? []).flatMap((w) => (w.exercises ?? []).map((ex) => ex.image_path))
-        : [],
-    [data, chroniquesView],
-  );
-  const { data: listImageUrls } = useExerciseImageUrls(allImagePaths);
-
   // H1 : « Refaire » démarre une séance LIVE pré-remplie.
   const startFromTemplate = useStartWorkoutFromTemplate();
-  // Étape 0.3 (U3, confirmation légère) : « Refaire en live » démarre
-  // immédiatement une séance active — une confirmation évite un
-  // déclenchement accidentel (double-tap, clic hâtif dans la liste
-  // repliée). Centralisé ici : couvre les deux points d'entrée (↻ de la
-  // liste repliée ci-dessous, et WorkoutCard.tsx dont le bouton/menu
-  // "Refaire" appelle ce même callback via onRepeatLive). Phase C, lot V1
-  // (P1-6) : le window.confirm() natif (hors charte, bloquait les onglets
-  // de test Phase B) cède la place au dialogue custom partagé
-  // RepeatLiveConfirmDialog — même comportement, même garde isPending.
-  const [repeatCandidate, setRepeatCandidate] = useState<WorkoutRow | null>(null);
+  // Une confirmation évite un déclenchement accidentel : la séance active démarre aussitôt.
+  const [repeatCandidate, setRepeatCandidate] = useState<TrainingSession | null>(null);
   const repeatLive = useCallback(
-    (w: WorkoutRow) => {
+    (w: TrainingSession) => {
       if (startFromTemplate.isPending) return;
       setRepeatCandidate(w);
     },
@@ -235,20 +190,12 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   useEffect(() => {
     const wantedId = pendingRepeat.current;
     if (!wantedId) return;
-    if (isLoading || activeLoading || activeGenericLoading) return;
+    if (isLoading || activeLoading || openCourseLoading) return;
     pendingRepeat.current = null;
-    if (activeWorkout || activeGeneric) return;
+    if (activeWorkout || openCourse) return;
     const target = data?.find((w) => w.id === wantedId);
     if (target) repeatLive(target);
-  }, [
-    isLoading,
-    activeLoading,
-    activeGenericLoading,
-    activeWorkout,
-    activeGeneric,
-    data,
-    repeatLive,
-  ]);
+  }, [isLoading, activeLoading, openCourseLoading, activeWorkout, openCourse, data, repeatLive]);
   const confirmRepeatLive = useCallback(() => {
     const w = repeatCandidate;
     setRepeatCandidate(null);
@@ -261,7 +208,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   }, [repeatCandidate, startFromTemplate]);
 
   // Saisie rétroactive (ancien « Refaire ») — accessible via le menu ⋮ d'une séance.
-  const openFromTemplate = useCallback((w: WorkoutRow) => {
+  const openFromTemplate = useCallback((w: TrainingSession) => {
     if (!w.id || !w.exercises) return;
     setTemplate({
       name: w.name || "Séance sans nom",
@@ -279,33 +226,19 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // Crée un NOUVEAU modèle réutilisable à partir d'une séance passée —
   // accessible via le menu ⋮ d'une séance, distinct et sans impact sur
   // openFromTemplate ci-dessus.
-  const saveAsTemplate = useCallback((w: WorkoutRow) => {
+  const saveAsTemplate = useCallback((w: TrainingSession) => {
     setTemplateSeed({
       name: w.name || "",
       exercises: workoutToTemplateSeed(w.exercises ?? []),
     });
   }, []);
 
-  const handleCoachResult = useCallback(
-    ({ template: generated, gymLocation, blockDiscipline }: GeneratedSession) => {
-      setCoachOpen(false);
-      if (blockDiscipline && generated.segments) {
-        // Séance hybride (force + blocs course / HYROX) : démarre directement en séance active.
-        startHybridStrength.mutate({
-          name: generated.name,
-          gym_location: gymLocation,
-          exercises: generated.exercises,
-          segments: generated.segments,
-          blockDiscipline,
-        });
-      } else {
-        // Force pure : relue dans WorkoutSheet avant enregistrement.
-        setTemplate(generated);
-        setOpen(true);
-      }
-    },
-    [startHybridStrength],
-  );
+  /** Séance préparée par Sensei : relue dans WorkoutSheet avant enregistrement. */
+  const handleCoachResult = useCallback((generated: WorkoutTemplate) => {
+    setCoachOpen(false);
+    setTemplate(generated);
+    setOpen(true);
+  }, []);
 
   // CHANTIER 9 (B3) — CE LOADER NE CONCERNE QUE LA SÉANCE ACTIVE.
   //
@@ -314,7 +247,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // immédiatement remplacé par la séance active dès la réponse — l'écran
   // clignote.
   //
-  // La condition était `(activeLoading || activeGenericLoading) && isLoading`
+  // La condition était `(activeLoading || openCourseLoading) && isLoading`
   // : elle exigeait que l'HISTORIQUE soit AUSSI en cours de chargement pour
   // couvrir la séance active. Or `isLoading` (useWorkouts) est servi par le
   // store local et retombe donc à `false` presque tout de suite, y compris
@@ -324,7 +257,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   //
   // L'historique, lui, a déjà son propre indicateur dans la vue (le squelette
   // de `PilotDay`) : le sortir d'ici n'enlève aucun retour visuel.
-  if (activeLoading || activeGenericLoading) {
+  if (activeLoading || openCourseLoading) {
     return (
       <div
         className="flex h-40 items-center justify-center"
@@ -363,21 +296,12 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       />
     ));
 
-  // ── VUE SÉANCE ACTIVE GÉNÉRIQUE (phase pilote Course, 2026-07-09) ────────
-  // Vérifiée AVANT activeWorkout : les deux requêtes sont mutuellement
-  // exclusives (garde côté useStartGenericActiveWorkout/useStartWorkout),
-  // mais on privilégie explicitement la vue musculation si jamais les deux
-  // étaient renvoyées (comportement identique à avant ce chantier).
-  if (!activeWorkout && activeGeneric) {
+  // ── UN COURS RESTÉ OUVERT ─────────────────────────────────────────────────
+  if (!activeWorkout && openCourse) {
     return (
-      <section className="flex flex-col gap-4">
-        <ActiveGenericSessionView
-          workout={activeGeneric}
-          onFinished={(w) =>
-            finishSession(w.id, w.created_at, buildGenericSessionRecap(w.segments ?? []))
-          }
-        />
-        {/* Montée aussi ici pour survivre à la transition séance active → historique. */}
+      <section className="flex flex-col gap-5">
+        <SeancesStageSwitch active={routing ? "chroniques" : "arene"} />
+        <OpenCourseCard course={openCourse} />
         {postClose}
       </section>
     );
@@ -406,11 +330,9 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   }
 
   // ── BLOCS PARTAGÉS PAR LES DEUX ÉTAGES ─────────────────────────────────────
-  // Feuilles déclenchées depuis l'historique (« Refaire en live », « Enregistrer comme séance
-  // passée », « Enregistrer comme séance sauvegardée ») et écrans de récompense de fin de séance.
-  // Les Chroniques les déclenchent aussi : montés SEULEMENT dans l'Arène, un appui sur « Refaire »
-  // depuis les Chroniques ne montrait rien (mesuré : 0 dialogue visible) — et une séance terminée
-  // depuis `/chroniques` aurait perdu son écran de récompense en changeant de vue.
+  // Feuilles ouvertes depuis une séance passée (« Refaire en direct », « La noter après coup », « En
+  // faire un modèle ») et écrans de récompense : montés partout, sinon un appui depuis les Chroniques
+  // ne montrerait rien.
   const sharedSheets = (
     <>
       {open && (
@@ -432,8 +354,6 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         />
       )}
 
-      {/* Phase C, lot V1 (P1-6) : confirmation "Refaire en live" custom,
-          partagée avec GenericHistoryCard — plus aucun window.confirm. */}
       {repeatCandidate && (
         <RepeatLiveConfirmDialog
           workoutName={repeatCandidate.name || "cette séance"}
@@ -446,13 +366,12 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     </>
   );
 
-  // ── VUE CHRONIQUE IMMERSIVE (LOT C1) ────────────────────────────────────────
-  // Ouverte depuis la Chronologie du module Progression (`/chroniques?seance=`). Vraie page plein
-  // écran. « Retour » referme (retour arrière du navigateur), précédent / suivant remplace.
-  // Vérifiée AVANT la liste : tant que l'historique charge ou que l'identifiant n'est pas résolu,
-  // on affiche un chargement, jamais la liste qui clignoterait avant la Chronique.
-  if (routing && chronicleId) {
-    if (!chronicleWorkout) {
+  // ── UNE SÉANCE PASSÉE (`/chroniques?seance=`) ──────────────────────────────
+  // « Retour » referme (retour arrière du navigateur), précédente / suivante remplace. Vérifiée AVANT
+  // les semaines : tant que l'historique charge ou que l'identifiant n'est pas résolu, on affiche un
+  // chargement, jamais les semaines qui clignoteraient avant la séance.
+  if (routing && sessionId) {
+    if (!openedSession) {
       return (
         <div className="flex h-40 items-center justify-center" data-testid="chronique-loading">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -460,42 +379,40 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       );
     }
     return (
-      <ChroniquePage
-        workout={chronicleWorkout}
-        allWorkouts={data ?? []}
-        stats={stats}
-        onBack={() => routing.onChronicleClose()}
-        onNavigate={(w) => routing.onChronicleOpen(w.id, "replace")}
-      />
+      <>
+        <SessionPage
+          key={openedSession.id}
+          workout={openedSession}
+          workouts={data ?? []}
+          stats={stats}
+          copies={{
+            onRepeatLive: () => repeatLive(openedSession),
+            onSaveAsTemplate: () => saveAsTemplate(openedSession),
+            onLogAgain: () => openFromTemplate(openedSession),
+          }}
+          onBack={() => routing.onSessionClose()}
+          onOpen={(id) => routing.onSessionOpen(id, "replace")}
+          onDeleted={() => routing.onSessionClose({ replace: true })}
+        />
+        {sharedSheets}
+      </>
     );
   }
 
-  // ── VUE « LES CHRONIQUES » — second étage de Séances (`/chroniques`) ────────
-  // Trois modules pairs (Légendes, Forge, Progression) derrière un sélecteur segmenté, sous le
-  // sélecteur d'étages « Arène | Chroniques ».
+  // ── LES CHRONIQUES (`/chroniques`) ─────────────────────────────────────────
   if (routing) {
     return (
-      <section className="flex flex-col gap-4">
+      <>
         <ChroniquesPage
-          module={routing.module}
-          onModuleChange={routing.onModuleChange}
-          workouts={data ?? []}
+          routing={routing}
           stats={stats}
-          imageUrls={listImageUrls}
-          onRepeatLive={repeatLive}
-          onOpenFromTemplate={openFromTemplate}
-          onSaveAsTemplate={saveAsTemplate}
-          onOpenChronicle={openChronicle}
           onOpenCatalog={() => setCatalogOpen(true)}
         />
-        {/* Le catalogue musculation (module Forge) partage la même porte que
-            l'accès pendant une séance active — un seul ExerciseCatalogSheet
-            monté pour toute l'app. */}
         {catalogOpen && (
           <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} stats={stats} />
         )}
         {sharedSheets}
-      </section>
+      </>
     );
   }
 

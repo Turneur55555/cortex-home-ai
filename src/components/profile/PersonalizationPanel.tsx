@@ -9,12 +9,11 @@ import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/useProfile";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
+import { HEIGHT_CM, parseHeightCm } from "@/lib/fitness/metabolism";
 import { isHapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 
 const NAME_MIN = 3;
 const NAME_MAX = 20;
-const HEIGHT_MIN = 100;
-const HEIGHT_MAX = 250;
 
 /** Un iPhone ne sait pas vibrer depuis une page web : l'interrupteur n'y ferait rien. */
 const CAN_VIBRATE = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -101,14 +100,14 @@ export function PersonalizationPanel() {
           label="Ta taille en centimètres"
           initial={prefs.height_cm != null ? String(prefs.height_cm) : ""}
           inputMode="decimal"
-          check={(text) => {
-            const height = parseHeight(text);
-            return height === null || (height >= HEIGHT_MIN && height <= HEIGHT_MAX)
+          check={(text) =>
+            text === "" || parseHeightCm(text) !== null
               ? null
-              : `Indique une taille entre ${HEIGHT_MIN} et ${HEIGHT_MAX} cm.`;
-          }}
+              : `Indique une taille entre ${HEIGHT_CM.min} et ${HEIGHT_CM.max} cm.`
+          }
           onSave={async (text) => {
-            await update({ height_cm: parseHeight(text) });
+            // Vide : la taille s'efface.
+            await update({ height_cm: parseHeightCm(text) });
             close();
           }}
         />
@@ -116,6 +115,3 @@ export function PersonalizationPanel() {
     </>
   );
 }
-
-/** « 173 », « 173,5 » ; vide : `null`, la taille s'efface. */
-const parseHeight = (text: string) => (text === "" ? null : Number(text.replace(",", ".")));

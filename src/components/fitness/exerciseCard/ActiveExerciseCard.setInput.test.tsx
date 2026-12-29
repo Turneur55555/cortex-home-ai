@@ -42,15 +42,6 @@ vi.mock("@/hooks/use-fitness", () => ({
   useDeleteExercises: emptyMutation,
 }));
 vi.mock("@/hooks/useUserExercisePhotos", () => ({ useUpsertExercisePhoto: emptyMutation }));
-vi.mock("@/hooks/useGenericActiveSession", () => ({
-  useAddGenericSegment: emptyMutation,
-  useDeleteGenericSegment: emptyMutation,
-  useReorderGenericSegment: emptyMutation,
-  useUpdateGenericSegment: emptyMutation,
-}));
-vi.mock("@/hooks/useSegmentHistory", () => ({
-  useDisciplineSegmentHistory: () => ({ data: undefined }),
-}));
 vi.mock("@/hooks/useRestTimer", () => ({
   restTimer: { startForExercise: () => undefined },
   useRestTimer: () => ({ remaining: null }),
@@ -94,7 +85,6 @@ function renderExpanded() {
   act(() => {
     root.render(
       <ActiveExerciseCard
-        kind="muscu"
         exercise={EXERCISE}
         imageUrl={null}
         lastSession={null}

@@ -164,52 +164,53 @@ export function computePlateaus(workouts: WorkoutLike[], now: Date = new Date(),
     .slice(0, limit);
 }
 
-// ─── Spécialisations ──────────────────────────────────────────────────────────
+// ─── Familles musculaires ─────────────────────────────────────────────────────
 
-export type Specialization = {
-  id: string;
-  title: string;
+/** Le travail d'une famille musculaire : tonnes soulevées et séries faites. */
+export type FamilyWork = {
+  id: MuscleFamilyId;
+  name: string;
   volume: number;
   sets: number;
 };
 
-// Catégories dérivées des 14 MuscleId du domaine — libellés "univers
-// CORTEX", calcul purement volumétrique. Exporté : Les Légendes (module
-// Chroniques) réutilise la même taxonomie pour filtrer les exercices
-// contributeurs d'une famille (voir ChroniquesPage / FamilyDetailSheet).
-export const SPECIALIZATION_GROUPS: Array<{ id: string; title: string; muscles: MuscleId[] }> = [
-  { id: "dos", title: "Maître du Dos", muscles: ["dos", "trapeze", "lombaires"] },
-  { id: "pecs", title: "Seigneur des Pectoraux", muscles: ["pectoraux"] },
-  {
-    id: "jambes",
-    title: "Pilier des Jambes",
-    muscles: ["quadriceps", "ischio", "fessiers", "mollets"],
-  },
-  { id: "bras", title: "Forgeron des Bras", muscles: ["biceps", "triceps", "avant-bras"] },
-  { id: "epaules", title: "Sentinelle des Épaules", muscles: ["epaules"] },
-  { id: "tronc", title: "Bastion du Tronc", muscles: ["abdos", "obliques"] },
+export type MuscleFamilyId = "dos" | "pecs" | "epaules" | "bras" | "jambes" | "tronc";
+
+/** Les six familles, toujours dans cet ordre à l'écran : d'une semaine à l'autre, chacune garde sa
+ *  place. Leurs identifiants sont ceux du plan de la semaine (`weeklyPlan.ts`). */
+export const MUSCLE_FAMILIES: ReadonlyArray<{
+  id: MuscleFamilyId;
+  name: string;
+  muscles: readonly MuscleId[];
+}> = [
+  { id: "dos", name: "Dos", muscles: ["dos", "trapeze", "lombaires"] },
+  { id: "pecs", name: "Pecs", muscles: ["pectoraux"] },
+  { id: "epaules", name: "Épaules", muscles: ["epaules"] },
+  { id: "bras", name: "Bras", muscles: ["biceps", "triceps", "avant-bras"] },
+  { id: "jambes", name: "Jambes", muscles: ["quadriceps", "ischio", "fessiers", "mollets"] },
+  { id: "tronc", name: "Abdos", muscles: ["abdos", "obliques"] },
 ];
 
 /**
  * LA famille d'un exercice : celle de son muscle principal, le premier de `exerciseToMuscles`. Une
- * série ne compte qu'une fois. Compter chaque muscle travaillé donnait 1 118 t dans Les Légendes
- * pour 532 t soulevées, un curl comptant deux fois dans « Bras » (26/12/2026).
+ * série ne compte qu'une fois. Compter chaque muscle travaillé donnait 1 118 t pour 532 t soulevées,
+ * un curl comptant deux fois dans « Bras » (26/12/2026).
  */
-export function legendFamilyOf(name: string, muscleGroups?: readonly string[] | null) {
+export function familyOfExercise(
+  name: string,
+  muscleGroups?: readonly string[] | null,
+): MuscleFamilyId | undefined {
   const [main = muscleGroups?.[0]] = exerciseToMuscles(name) as string[];
-  return SPECIALIZATION_GROUPS.find((g) => (g.muscles as string[]).includes(main ?? ""))?.id;
+  return MUSCLE_FAMILIES.find((f) => (f.muscles as readonly string[]).includes(main ?? ""))?.id;
 }
 
-// ─── Les Légendes — volume par groupe musculaire (module Chroniques) ─────────
-//
-// Ne filtre JAMAIS une famille : les 6 familles anatomiques sont une constante du domaine, donc
-// toujours affichées ; seul leur volume (0 si jamais entraînée) reflète les vraies séances.
-
-export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[] {
-  const totals = new Map<string, { volume: number; sets: number }>();
+/** Le travail de chaque famille, dans l'ordre de `MUSCLE_FAMILIES` : jamais une famille masquée, son
+ *  zéro est une information. */
+export function computeFamilyWork(workouts: readonly WorkoutLike[]): FamilyWork[] {
+  const totals = new Map<MuscleFamilyId, { volume: number; sets: number }>();
   for (const w of workouts.filter(isMuscu)) {
     for (const row of w.exercises ?? []) {
-      const family = legendFamilyOf(row.name, row.muscle_groups);
+      const family = familyOfExercise(row.name, row.muscle_groups);
       if (!family) continue;
       const entry = totals.get(family) ?? { volume: 0, sets: 0 };
       // Le même calcul que Progrès : les deux écrans annoncent le même total.
@@ -219,10 +220,8 @@ export function computeLegendFamilies(workouts: WorkoutLike[]): Specialization[]
       totals.set(family, entry);
     }
   }
-
-  const cards = SPECIALIZATION_GROUPS.map(({ id, title }) => {
+  return MUSCLE_FAMILIES.map(({ id, name }) => {
     const { volume, sets } = totals.get(id) ?? { volume: 0, sets: 0 };
-    return { id, title, volume: Math.round(volume), sets };
+    return { id, name, volume: Math.round(volume), sets };
   });
-  return cards.sort((a, b) => b.volume - a.volume);
 }

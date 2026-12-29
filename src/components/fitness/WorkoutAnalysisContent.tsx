@@ -108,11 +108,8 @@ export function AnalysisSheetShell({
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  // Portal : appelé depuis des cartes `<li>` premium (overflow-hidden +
-  // backdrop-blur-xl, ex. GenericHistoryCard/WorkoutCard) — sans Portal,
-  // ces ancêtres deviennent le containing block de ce `fixed` (backdrop-filter
-  // + transform créent un containing block, spec CSS) et leur overflow-hidden
-  // rogne la sheet en haut et en bas. Voir Portal.tsx.
+  // Portal : un ancêtre avec `overflow-hidden` ou `backdrop-filter` rognerait cette feuille `fixed`.
+  // Voir Portal.tsx.
   return (
     <Portal>
       <div className="fixed inset-0 z-50 flex items-end justify-center">

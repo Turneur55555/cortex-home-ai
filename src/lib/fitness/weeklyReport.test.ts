@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { addDaysYMD } from "@/lib/dates";
 import {
   buildWeeklyReport,
+  buildWeeklyReports,
   describeMinutes,
   isoWeekNumber,
-  listWeeklyReports,
   planWasInForce,
   weekEndOf,
-  weekLabel,
   weekRangeLabel,
   weekReportTeaser,
   weekStartOf,
@@ -16,7 +15,6 @@ import {
 } from "./weeklyReport";
 
 // Aujourd'hui : jeudi 01/10/2026. Semaine en cours : lundi 28/09. Précédente : lundi 21/09.
-const TODAY = "2026-10-01";
 const CURRENT = "2026-09-28";
 /** Lundi de la semaine située `weeksBefore` semaines avant la semaine en cours. */
 const monday = (weeksBefore: number) => addDaysYMD(CURRENT, -7 * weeksBefore);
@@ -102,9 +100,8 @@ describe("dates de la semaine", () => {
   });
 
   it("libellés : une semaine dans un mois, puis à cheval sur deux", () => {
-    expect(weekRangeLabel("2026-09-21")).toBe("21 → 27 septembre");
-    expect(weekRangeLabel("2026-09-28")).toBe("28 septembre → 4 octobre");
-    expect(weekLabel("2026-09-21")).toBe("Semaine 39 · 21 → 27 septembre");
+    expect(weekRangeLabel("2026-09-21")).toBe("21 au 27 septembre");
+    expect(weekRangeLabel("2026-09-28")).toBe("28 septembre au 4 octobre");
   });
 
   it("describeMinutes : « 45 min », « 4 h 10 », « 2 h », « 2 h 05 »", () => {
@@ -175,7 +172,7 @@ describe("buildWeeklyReport — les chiffres", () => {
     expect(r).toMatchObject({
       weekStart: "2026-09-21",
       weekNumber: 39,
-      label: "Semaine 39 · 21 → 27 septembre",
+      range: "21 au 27 septembre",
       sessions: 3,
       sets: 4,
       volumeKg: 2000 + 1000 + 400,
@@ -497,48 +494,35 @@ describe("buildWeeklyReport — la phrase : des faits, jamais une félicitation 
   });
 });
 
-describe("listWeeklyReports — les semaines passées", () => {
-  it("de la plus récente à la plus ancienne, sans la semaine en cours ni les semaines vides", () => {
+describe("buildWeeklyReports — toutes les semaines d'un coup", () => {
+  const all = (workouts: ReportWorkout[], from = monday(10)) =>
+    buildWeeklyReports({ workouts, planRows: [], from });
+
+  it("une entrée par semaine travaillée, identique au rapport de cette semaine", () => {
     const workouts = [
-      withVolume(day(3, 1), 3000),
-      withVolume(day(1, 1), 5000),
-      withVolume(day(0, 0), 7000), // semaine en cours : pas encore un bilan
+      session(day(3, 1), [{ reps: 5, weight: 100 }], {}, "Squat"),
+      session(day(1, 1), [{ reps: 5, weight: 110 }], {}, "Squat"),
+      withVolume(day(0, 0), 700),
     ];
-    const list = listWeeklyReports({ workouts, planRows: [], todayDate: TODAY });
-    expect(list.map((w) => w.weekStart)).toEqual([monday(1), monday(3)]);
+    const reports = all(workouts);
+    expect([...reports.keys()].sort()).toEqual([monday(3), monday(1), monday(0)]);
+    for (const [weekStart, weekly] of reports) expect(weekly).toEqual(report(weekStart, workouts));
   });
 
-  it("chaque ligne porte ses chiffres", () => {
-    const list = listWeeklyReports({
-      workouts: [
-        session(day(2, 1), [{ reps: 5, weight: 100 }], {}, "Squat"),
-        session(day(1, 1), [{ reps: 5, weight: 110 }], {}, "Squat"),
-        withVolume(day(1, 3), 1000),
-      ],
-      planRows: [],
-      todayDate: TODAY,
-    });
-    expect(list[0]).toEqual({
-      weekStart: monday(1),
-      label: "Semaine 39 · 21 → 27 septembre",
-      sessions: 2,
-      others: null,
-      volumeKg: 550 + 1000,
-      recordCount: 1,
-    });
-    expect(list[1]).toMatchObject({ weekStart: monday(2), sessions: 1, recordCount: 0 });
-  });
-
-  it("aucune séance : liste vide", () => {
-    expect(listWeeklyReports({ workouts: [], planRows: [], todayDate: TODAY })).toEqual([]);
+  it("s'arrête au départ demandé, sans perdre le passé : le titre compare à toute l'histoire", () => {
+    const workouts = [withVolume(day(5, 1), 9000), withVolume(day(1, 1), 1000)];
+    const reports = all(workouts, monday(2));
+    expect([...reports.keys()]).toEqual([monday(1)]);
+    expect(reports.get(monday(1))?.headline).toBe("Ta meilleure semaine depuis août");
   });
 
   it("des séances non comptées (active, course) ne créent pas de semaine", () => {
-    const workouts = [
-      withVolume(day(1, 1), 1000, { status: "active" }),
-      withVolume(day(2, 1), 1000, { discipline: "course" }),
-    ];
-    expect(listWeeklyReports({ workouts, planRows: [], todayDate: TODAY })).toEqual([]);
+    expect(
+      all([
+        withVolume(day(1, 1), 1000, { status: "active" }),
+        withVolume(day(2, 1), 1000, { discipline: "course" }),
+      ]).size,
+    ).toBe(0);
   });
 });
 
@@ -557,7 +541,7 @@ describe("weekReportTeaser — « Ta semaine est prête » : lundi et mardi seul
     expect(at(MONDAY)).toEqual({
       weekStart: "2026-09-28",
       title: "Ta semaine est prête",
-      subtitle: "Semaine 40 · 3 séances",
+      subtitle: "Semaine 40 : 3 séances",
     });
     expect(at("2026-10-06")?.weekStart).toBe("2026-09-28");
   });
@@ -569,7 +553,7 @@ describe("weekReportTeaser — « Ta semaine est prête » : lundi et mardi seul
   });
 
   it("une seule séance : singulier", () => {
-    expect(at(MONDAY, [withVolume(day(0, 1), 1000)])?.subtitle).toBe("Semaine 40 · 1 séance");
+    expect(at(MONDAY, [withVolume(day(0, 1), 1000)])?.subtitle).toBe("Semaine 40 : 1 séance");
   });
 
   it("semaine finie sans séance : ni célébration ni reproche (même avec des séances plus anciennes)", () => {
@@ -587,8 +571,8 @@ describe("weekReportTeaser — « Ta semaine est prête » : lundi et mardi seul
     const rowing = (date: string, kg: number) =>
       session(date, [{ reps: 5, weight: kg }], {}, "Rowing");
     const one = [squat(day(1, 1), 100), squat(day(0, 1), 110)];
-    expect(at(MONDAY, one)?.subtitle).toBe("Semaine 40 · 1 séance, 1 record");
+    expect(at(MONDAY, one)?.subtitle).toBe("Semaine 40 : 1 séance, 1 record");
     const two = [...one, rowing(day(1, 2), 50), rowing(day(0, 3), 60)];
-    expect(at(MONDAY, two)?.subtitle).toBe("Semaine 40 · 2 séances, 2 records");
+    expect(at(MONDAY, two)?.subtitle).toBe("Semaine 40 : 2 séances, 2 records");
   });
 });

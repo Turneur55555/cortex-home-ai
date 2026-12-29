@@ -8,12 +8,12 @@ const ROW = "flex min-h-[54px] w-full items-center gap-3 py-2 text-left";
 const VALUE_TONES = {
   plain: "text-[#c3c3cf]",
   ok: "text-emerald-400",
-  attention: "text-destructive",
+  attention: "text-warning",
 } as const;
 
 export type RowTone = keyof typeof VALUE_TONES;
 
-/** Une carte de lignes (Profil, Réglages, Mesures), avec son titre au-dessus s'il en faut un. */
+/** Une carte de lignes (Corps, Réglages, Chroniques), avec son titre au-dessus s'il en faut un. */
 export function Rows({ title, children }: { title?: string; children: ReactNode }) {
   const card = <div className={`${PLAIN_CARD} divide-y divide-white/[0.07] py-1`}>{children}</div>;
   if (!title) return card;

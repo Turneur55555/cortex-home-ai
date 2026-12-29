@@ -169,7 +169,6 @@ vi.mock("@/integrations/supabase/client", () => ({
 // Imports APRÈS les mocks (vi.mock est hoisté).
 import { fetchFullExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import { fetchExerciseSessions, fetchUserExerciseInstances } from "@/hooks/useExerciseSetHistory";
-import { fetchCourseSegmentInstances } from "@/hooks/useSegmentHistory";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 
@@ -214,20 +213,20 @@ describe("AUD-01 — catalogue d'exercices", () => {
 
   it("rapatrie l'INTÉGRALITÉ du catalogue au-delà du plafond max-rows", async () => {
     seedCatalog();
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     // Avant le chantier : 1 000 lignes seulement, en silence.
     expect(rows).toHaveLength(CATALOG_SIZE);
   });
 
   it("ne perd ni ne duplique aucun exercice", async () => {
     seedCatalog();
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     expect(new Set(rows.map((r) => r.id)).size).toBe(CATALOG_SIZE);
   });
 
   it("préserve le tri existant (catégorie, sort_order, nom)", async () => {
     seedCatalog();
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     const categories = rows.map((r) => r.category);
     // "Dos" avant "Pectoraux" : tri alphabétique par catégorie, inchangé.
     expect(categories[0]).toBe("Dos");
@@ -239,13 +238,13 @@ describe("AUD-01 — catalogue d'exercices", () => {
   it("le résultat NE DÉPEND PAS du plafond serveur", async () => {
     seedCatalog();
     maxRowsByTable = { exercise_reference: 37 };
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     expect(rows).toHaveLength(CATALOG_SIZE);
   });
 
   it("ne demande PLUS description/media/config — payload réduit", async () => {
     seedCatalog();
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     const catalogRequests = requests.filter((r) => r.table === "exercise_reference");
     for (const request of catalogRequests) {
       expect(request.columns).not.toContain("*");
@@ -265,7 +264,7 @@ describe("AUD-01 — catalogue d'exercices", () => {
   it("pagine réellement, en plages contiguës", async () => {
     seedCatalog();
     const pages = requests.length;
-    await fetchFullExerciseCatalog("muscu");
+    await fetchFullExerciseCatalog();
     const catalogPages = requests.filter((r) => r.table === "exercise_reference");
     expect(catalogPages.length).toBeGreaterThan(1);
     expect(pages).toBe(0);
@@ -278,7 +277,7 @@ describe("AUD-01 — catalogue d'exercices", () => {
 
   it("trie par un ordre TOTAL (départage par id)", async () => {
     seedCatalog();
-    await fetchFullExerciseCatalog("muscu");
+    await fetchFullExerciseCatalog();
     const first = requests.find((r) => r.table === "exercise_reference")!;
     expect(first.orders).toEqual(["category", "sort_order", "name", "id"]);
   });
@@ -296,7 +295,7 @@ describe("AUD-01 — catalogue d'exercices", () => {
       },
     ]);
     server.set("exercises", [{ id: "e1", name: "Exercice libre" }]);
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     expect(rows.find((r) => r.name === "Mon exercice")?.owned).toBe(true);
     expect(rows.find((r) => r.name === "Exercice libre")?.category).toBe("Mes exercices");
     expect(rows.find((r) => r.name === "Exercice libre")?.id).toBe("custom__Exercice libre");
@@ -308,7 +307,7 @@ describe("AUD-01 — catalogue d'exercices", () => {
     server.set("user_exercise_reference", [
       { id: "own-1", name: "exercice 00002", category: null, discipline_id: "muscu" },
     ]);
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     expect(rows.map((r) => r.id).sort()).toEqual(["ref-00000", "ref-00002"]);
   });
 
@@ -318,14 +317,14 @@ describe("AUD-01 — catalogue d'exercices", () => {
     // du catalogue sur une erreur transitoire — ce serait une régression.
     seedCatalog(3);
     failTable = "exercises";
-    const rows = await fetchFullExerciseCatalog("muscu");
+    const rows = await fetchFullExerciseCatalog();
     expect(rows).toHaveLength(3);
   });
 
   it("laisse en revanche remonter l'échec du catalogue lui-même", async () => {
     seedCatalog(3);
     failTable = "exercise_reference";
-    await expect(fetchFullExerciseCatalog("muscu")).rejects.toThrow(/réseau coupé/);
+    await expect(fetchFullExerciseCatalog()).rejects.toThrow(/réseau coupé/);
   });
 });
 
@@ -488,62 +487,5 @@ describe("AUD-03 — historique profond (musculation)", () => {
     server.set("workouts", [{ id: "w1", date: "2026-03-01" }]);
     const sessions = await fetchExerciseSessions(instances, "Squat");
     expect(sessions[0].sets).toHaveLength(1);
-  });
-});
-
-describe("AUD-03 — historique profond (segments Course)", () => {
-  it("rapatrie TOUS les segments au-delà du plafond, sur toutes les séances", async () => {
-    const SESSIONS = 1_200;
-    server.set(
-      "workouts",
-      Array.from({ length: SESSIONS }, (_, i) => ({
-        id: `w-${pad(i)}`,
-        date: `2026-01-${pad((i % 28) + 1, 2)}`,
-        user_id: USER,
-        discipline: "course",
-        status: "completed",
-      })),
-    );
-    server.set(
-      "workout_segments",
-      Array.from({ length: SESSIONS }, (_, i) => ({
-        id: `sg-${pad(i)}`,
-        workout_id: `w-${pad(i)}`,
-        label: "400m allure 5 km",
-        metrics: { distance: 400 },
-        completed: true,
-        exercise_id: "ex-1",
-      })),
-    );
-    maxRowsByTable = { workouts: 250, workout_segments: 250 };
-
-    const instances = await fetchCourseSegmentInstances(USER);
-
-    expect(instances).toHaveLength(SESSIONS);
-    expect(new Set(instances.map((i) => i.workoutId)).size).toBe(SESSIONS);
-    // Chaque segment est bien rattaché à la date de SA séance.
-    expect(instances.every((i) => i.date !== "")).toBe(true);
-  });
-
-  it("ne lit que les séances Course terminées de l'utilisateur", async () => {
-    server.set("workouts", [
-      { id: "w1", date: "2026-01-01", user_id: USER, discipline: "course", status: "completed" },
-      { id: "w2", date: "2026-01-02", user_id: USER, discipline: "course", status: "active" },
-      { id: "w3", date: "2026-01-03", user_id: USER, discipline: "muscu", status: "completed" },
-      { id: "w4", date: "2026-01-04", user_id: "autre", discipline: "course", status: "completed" },
-    ]);
-    server.set("workout_segments", [
-      { id: "s1", workout_id: "w1", label: "L", metrics: {}, completed: true, exercise_id: null },
-      { id: "s2", workout_id: "w2", label: "L", metrics: {}, completed: true, exercise_id: null },
-    ]);
-    const instances = await fetchCourseSegmentInstances(USER);
-    expect(instances.map((i) => i.workoutId)).toEqual(["w1"]);
-  });
-
-  it("ne fait aucune lecture de segments sans séance", async () => {
-    server.set("workouts", []);
-    server.set("workout_segments", []);
-    expect(await fetchCourseSegmentInstances(USER)).toEqual([]);
-    expect(requests.filter((r) => r.table === "workout_segments")).toHaveLength(0);
   });
 });

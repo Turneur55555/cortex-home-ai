@@ -10,6 +10,8 @@
 // retirés en Phase 4B : ils produisaient une recommandation concurrente,
 // moins précise, jamais Cortex-native.
 
+import { parseMeasure } from "@/lib/fitness/weightLog";
+
 export type BiologicalSex = "homme" | "femme";
 
 /** Type guard pour une valeur de sexe biologique brute (ex. colonne Supabase `string | null`). */
@@ -24,6 +26,11 @@ export function isBiologicalSex(value: unknown): value is BiologicalSex {
 export function isValidMetabolicAge(age: number): boolean {
   return Number.isInteger(age) && age > 0 && age < 130;
 }
+
+/** Taille plausible, en centimètres. */
+export const HEIGHT_CM = { min: 100, max: 250 } as const;
+/** « 173 », « 173,5 » ; vide ou hors bornes : `null`. */
+export const parseHeightCm = (text: string) => parseMeasure(text, HEIGHT_CM.min, HEIGHT_CM.max);
 
 /**
  * Métabolisme de base (BMR), formule de Mifflin-St Jeor, kcal/jour.

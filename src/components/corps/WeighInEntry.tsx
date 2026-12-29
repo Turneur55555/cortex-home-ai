@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { MAIN_BUTTON, SOFT_BUTTON } from "@/components/shared/noteStyles";
 import { useAddBodyMeasurement } from "@/hooks/useBodyTracking";
 import { parseWeightKg, WEIGHT_MAX_KG, WEIGHT_MIN_KG } from "@/lib/fitness/weightLog";
+import { cn } from "@/lib/utils";
 
 const STEP_KG = 0.1;
 const format = (kg: number) => kg.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
@@ -45,7 +46,7 @@ export function WeighInEntry({
         type="button"
         aria-label="100 grammes de moins"
         onClick={() => step(-1)}
-        className={`${SOFT_BUTTON} w-11 px-0 text-xl`}
+        className={cn(SOFT_BUTTON, "w-11 px-0 text-[22px]")}
       >
         −
       </button>
@@ -61,7 +62,7 @@ export function WeighInEntry({
         type="button"
         aria-label="100 grammes de plus"
         onClick={() => step(1)}
-        className={`${SOFT_BUTTON} w-11 px-0 text-xl`}
+        className={cn(SOFT_BUTTON, "w-11 px-0 text-[22px]")}
       >
         +
       </button>

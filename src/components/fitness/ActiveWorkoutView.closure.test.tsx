@@ -56,12 +56,6 @@ vi.mock("@/hooks/use-fitness", () => ({
   useClosureDurationPreview: () => ({ data: mutations.previewMinutes }),
 }));
 
-vi.mock("@/hooks/useGenericActiveSession", () => ({
-  HYBRID_BLOCKS_KEY: ["fitness", "hybrid_blocks"],
-  useActiveWorkoutSegments: emptyQuery,
-  useAddGenericSegment: emptyMutation,
-}));
-
 vi.mock("@/hooks/useLastExerciseSession", () => ({ useLastExerciseSessions: () => new Map() }));
 vi.mock("@/hooks/useUserExercisePhotos", () => ({
   useUserExercisePhotos: emptyQuery,

@@ -2,7 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { ProgressView } from "@/components/progress/ProgressView";
 
-/** « Progrès » : la page unique de l'évolution, ouverte depuis la carte de l'Accueil et du Profil. */
+/** « Progrès » : la page unique de l'évolution, ouverte depuis la carte de l'Accueil et les Chroniques. */
 export const Route = createFileRoute("/_authenticated/progression")({
   head: () => ({
     meta: [

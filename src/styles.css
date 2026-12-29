@@ -33,6 +33,11 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-glow: var(--primary-glow);
   --color-primary-bright: var(--primary-bright);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
@@ -76,6 +81,13 @@
   /* Grandes surfaces du Pilote, texte sombre dessus : entre la couleur et son éclat. */
   --primary-bright: color-mix(in oklch, var(--primary) 45%, var(--primary-glow));
 
+  /* Charge de travail d'un muscle, de rien à beaucoup (Chroniques, components/fitness/BodyHeat.tsx). */
+  --heat-0: #2a2833;
+  --heat-1: #5a4312;
+  --heat-2: #94700f;
+  --heat-3: #cf9d1c;
+  --heat-4: var(--primary-glow);
+
   /* Accent — cyan electric */
   --accent: oklch(0.75 0.15 200);
   --accent-foreground: oklch(0.15 0.02 280);
@@ -88,7 +100,7 @@
   /* Status */
   --destructive: oklch(0.65 0.22 25);
   --destructive-foreground: oklch(0.99 0.005 280);
-  --warning: oklch(0.75 0.18 65);
+  --warning: #f5a34b;
   --success: oklch(0.7 0.18 155);
   --success-foreground: oklch(0.15 0.02 280);
 
@@ -324,5 +336,29 @@
   }
   .font-poster {
     font-family: "Anton", "Barlow Condensed", "Inter", ui-sans-serif, sans-serif;
+  }
+}
+
+/* Le corps dessiné par react-body-highlighter : un trait de la couleur du muscle adoucit ses coins.
+   La librairie n'écrit que `fill`, en ligne ; le trait se déduit donc de ce style. */
+@layer components {
+  .soft-body polygon {
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  .soft-body polygon[style*="--heat-0"] {
+    stroke: var(--heat-0);
+  }
+  .soft-body polygon[style*="--heat-1"] {
+    stroke: var(--heat-1);
+  }
+  .soft-body polygon[style*="--heat-2"] {
+    stroke: var(--heat-2);
+  }
+  .soft-body polygon[style*="--heat-3"] {
+    stroke: var(--heat-3);
+  }
+  .soft-body polygon[style*="--heat-4"] {
+    stroke: var(--heat-4);
   }
 }

@@ -326,8 +326,9 @@ export function NutritionTab({
     else if (tool === "analysis") setAnalysisOpen(true);
     else if (tool === "history") setHistoryOpen(true);
     else if (tool === "goals") setGoalsOpen(true);
-    else if (tool === "supplements") void navigate({ to: "/supplements" });
-    else if (tool === "copy-day") setCopyOpen(true);
+    else if (tool === "supplements") {
+      void navigate({ to: "/corps", search: { ouvre: "complements" } });
+    } else if (tool === "copy-day") setCopyOpen(true);
     // Une veille incomplète (sans déjeuner ou dîner, ni clôture) recopiée fabriquerait
     // une seconde journée incomplète : on prévient d'abord.
     else if (shouldWarnBeforeCopying(previousCompletion)) {

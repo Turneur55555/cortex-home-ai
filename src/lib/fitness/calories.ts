@@ -44,7 +44,7 @@ interface EstimateCaloriesInput {
   intensity?: WorkoutIntensity;
 }
 
-export function deriveIntensity(volumeKg: number, durationMinutes: number): WorkoutIntensity {
+function deriveIntensity(volumeKg: number, durationMinutes: number): WorkoutIntensity {
   if (durationMinutes <= 0) return "moderate";
   const volPerMin = volumeKg / durationMinutes;
   if (volPerMin >= 120) return "intense";

@@ -76,7 +76,7 @@ function TrustPage() {
 
       <Section title="Contact sécurité">
         Pour toute question de sécurité ou de confidentialité, contactez-nous depuis l'application
-        (onglet Profil) ou par email à l'adresse fournie lors de votre inscription.
+        (Corps, puis Réglages) ou par email à l'adresse fournie lors de votre inscription.
       </Section>
 
       <footer className="pt-4 text-xs text-muted-foreground">

@@ -1,14 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WeekReportPage } from "@/components/week/WeekReportPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** L'ancienne page d'une semaine : elle est dans les Chroniques. */
 export const Route = createFileRoute("/_authenticated/semaine/$weekStart")({
-  head: () => ({
-    meta: [{ title: "ICORTEX — Ta semaine" }],
-  }),
-  component: WeekRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/chroniques", search: { semaine: params.weekStart }, replace: true });
+  },
 });
-
-function WeekRoute() {
-  const { weekStart } = Route.useParams();
-  return <WeekReportPage weekStart={weekStart} />;
-}

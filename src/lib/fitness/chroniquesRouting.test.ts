@@ -20,20 +20,22 @@ function make(over: Partial<ChroniquesRoutingDeps> = {}) {
 }
 
 describe("chroniquesSearchSchema — une valeur invalide est ignorée, jamais fatale", () => {
-  it("accepte les trois modules et un identifiant de séance", () => {
-    expect(chroniquesSearchSchema.parse({ module: "forge", seance: "abc" })).toEqual({
-      module: "forge",
-      seance: "abc",
-    });
+  it("accepte une semaine, la vue d'ensemble et un identifiant de séance", () => {
+    const search = { semaine: "2026-09-21", vue: "tout", seance: "abc" };
+    expect(chroniquesSearchSchema.parse(search)).toEqual(search);
+  });
+
+  it("vue inconnue, valeur vide ou non textuelle → ignorées", () => {
+    expect(chroniquesSearchSchema.parse({ vue: "n-importe-quoi" }).vue).toBeUndefined();
+    expect(chroniquesSearchSchema.parse({ semaine: "" }).semaine).toBeUndefined();
+    expect(chroniquesSearchSchema.parse({ seance: "" }).seance).toBeUndefined();
+    expect(chroniquesSearchSchema.parse({ seance: 42 }).seance).toBeUndefined();
+  });
+
+  it("les anciens modules passent encore : c'est la route qui les redirige", () => {
     for (const module of ["legendes", "forge", "progression"]) {
       expect(chroniquesSearchSchema.parse({ module }).module).toBe(module);
     }
-  });
-
-  it("module inconnu → ignoré ; identifiant vide ou non textuel → ignoré", () => {
-    expect(chroniquesSearchSchema.parse({ module: "n-importe-quoi" }).module).toBeUndefined();
-    expect(chroniquesSearchSchema.parse({ seance: "" }).seance).toBeUndefined();
-    expect(chroniquesSearchSchema.parse({ seance: 42 }).seance).toBeUndefined();
   });
 
   it("aucun paramètre : tout est facultatif", () => {
@@ -42,53 +44,67 @@ describe("chroniquesSearchSchema — une valeur invalide est ignorée, jamais fa
 });
 
 describe("createChroniquesRouting — l'état lu depuis l'URL", () => {
-  it("sans module : Les Légendes ; avec : celui de l'URL", () => {
-    expect(make().routing.module).toBe("legendes");
-    expect(make({ search: { module: "progression" } }).routing.module).toBe("progression");
+  it("la semaine et la séance sont celles de l'URL ; sans elles, rien n'est inventé", () => {
+    expect(make().routing).toMatchObject({ week: undefined, sessionId: undefined, overall: false });
+    expect(make({ search: { semaine: "2026-09-21", seance: "w-1" } }).routing).toMatchObject({
+      week: "2026-09-21",
+      sessionId: "w-1",
+      overall: false,
+    });
   });
 
-  it("l'identifiant de Chronique est celui de l'URL", () => {
-    expect(make().routing.chronicleId).toBeUndefined();
-    expect(make({ search: { seance: "w-1" } }).routing.chronicleId).toBe("w-1");
+  it("`vue=tout` : tout depuis le départ", () => {
+    expect(make({ search: { vue: "tout" } }).routing.overall).toBe(true);
   });
 });
 
-describe("createChroniquesRouting — changer de module", () => {
-  it("REMPLACE l'entrée d'historique (les modules sont des pairs) et ferme la Chronique ouverte", () => {
-    const { routing, setSearch, goBack } = make({ search: { module: "legendes", seance: "w-1" } });
-    routing.onModuleChange("forge");
+describe("createChroniquesRouting — changer de semaine ou de période", () => {
+  it("REMPLACE l'entrée d'historique : glisser sur vingt barres ne doit pas en empiler vingt", () => {
+    const { routing, setSearch, goBack } = make({ search: { vue: "tout" } });
+    routing.onWeekChange("2026-09-14");
     expect(setSearch).toHaveBeenCalledTimes(1);
     const [patch, options] = setSearch.mock.calls[0];
-    // Égalité STRICTE : la route fusionne `{ ...previous, ...patch }` — sans la clé `seance` dans le
-    // correctif, la Chronique ouverte survivrait au changement de module (`toHaveBeenCalledWith`
-    // ignore les propriétés `undefined` et ne le verrait pas).
-    expect(patch).toStrictEqual({ module: "forge", seance: undefined });
+    // Égalité STRICTE : la route fusionne `{ ...previous, ...patch }` — sans la clé `vue` dans le
+    // correctif, la vue d'ensemble survivrait au choix d'une semaine (`toHaveBeenCalledWith` ignore
+    // les propriétés `undefined` et ne le verrait pas).
+    expect(patch).toStrictEqual({ semaine: "2026-09-14", vue: undefined });
     expect(options).toEqual({ replace: true });
     expect(goBack).not.toHaveBeenCalled();
   });
+
+  it("la vue d'ensemble garde la semaine choisie : on y revient d'un toucher", () => {
+    const { routing, setSearch } = make({ search: { semaine: "2026-09-14" } });
+    routing.onOverallChange(true);
+    routing.onOverallChange(false);
+    expect(setSearch.mock.calls.map(([patch]) => patch)).toStrictEqual([
+      { vue: "tout" },
+      { vue: undefined },
+    ]);
+    expect(setSearch.mock.calls.every(([, options]) => options.replace)).toBe(true);
+  });
 });
 
-describe("createChroniquesRouting — ouvrir une Chronique", () => {
+describe("createChroniquesRouting — ouvrir une séance", () => {
   it("push : une entrée d'historique de plus (le retour arrière la referme)", () => {
     const { routing, setSearch } = make();
-    routing.onChronicleOpen("w-1", "push");
+    routing.onSessionOpen("w-1", "push");
     expect(setSearch).toHaveBeenCalledWith({ seance: "w-1" }, { replace: false });
   });
 
-  it("replace : précédent / suivant ne s'empilent pas", () => {
+  it("replace : précédente / suivante ne s'empilent pas", () => {
     const { routing, setSearch } = make({ search: { seance: "w-1" } });
-    routing.onChronicleOpen("w-2", "replace");
+    routing.onSessionOpen("w-2", "replace");
     expect(setSearch).toHaveBeenCalledWith({ seance: "w-2" }, { replace: true });
   });
 });
 
-describe("createChroniquesRouting — refermer une Chronique", () => {
+describe("createChroniquesRouting — refermer une séance", () => {
   it("atteinte depuis les Chroniques : le retour arrière la referme (rien n'est écrit dans l'URL)", () => {
     const { routing, setSearch, goBack } = make({
       search: { seance: "w-1" },
       canGoBack: () => true,
     });
-    routing.onChronicleClose();
+    routing.onSessionClose();
     expect(goBack).toHaveBeenCalledTimes(1);
     expect(setSearch).not.toHaveBeenCalled();
   });
@@ -98,7 +114,7 @@ describe("createChroniquesRouting — refermer une Chronique", () => {
       search: { seance: "w-1" },
       canGoBack: () => false,
     });
-    routing.onChronicleClose();
+    routing.onSessionClose();
     expect(goBack).not.toHaveBeenCalled();
     expect(setSearch.mock.calls[0][0]).toStrictEqual({ seance: undefined });
     expect(setSearch.mock.calls[0][1]).toEqual({ replace: true });
@@ -109,14 +125,14 @@ describe("createChroniquesRouting — refermer une Chronique", () => {
       search: { seance: "inconnu" },
       canGoBack: () => true,
     });
-    routing.onChronicleClose({ replace: true });
+    routing.onSessionClose({ replace: true });
     expect(goBack).not.toHaveBeenCalled();
     expect(setSearch).toHaveBeenCalledWith({ seance: undefined }, { replace: true });
   });
 
   it("`replace: false` explicite se comporte comme l'absence d'option", () => {
     const { routing, goBack } = make({ search: { seance: "w-1" }, canGoBack: () => true });
-    routing.onChronicleClose({ replace: false });
+    routing.onSessionClose({ replace: false });
     expect(goBack).toHaveBeenCalledTimes(1);
   });
 });

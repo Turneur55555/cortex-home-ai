@@ -8,7 +8,7 @@ import {
 
 /**
  * CHANTIER 4 (AMEL-04), étendu par le CHANTIER FINAL (AUD-05) — visibilité,
- * en dehors de Profil, de ce qui attend une DÉCISION de l'utilisateur.
+ * en dehors des Réglages, de ce qui attend une DÉCISION de l'utilisateur.
  *
  * DEUX ÉTATS, UN SEUL SENS
  * ------------------------
@@ -20,7 +20,7 @@ import {
  * Les deux se résolvent au MÊME endroit (Réglages → Synchronisation), et
  * `summarizeSyncQueue` les traite déjà à l'identique (`needsAttention`,
  * ton `attention`). Ne signaler que le premier laissait le second totalement
- * invisible hors de Profil — or une opération bloquée sur une séance RETIENT
+ * invisible hors des Réglages — or une opération bloquée sur une séance RETIENT
  * sa clôture (barrière de dépendance du chantier 1 bis) et donc la
  * récompense XP : l'utilisateur voyait une séance qui n'aboutit pas, sans
  * rien à l'écran pour lui dire qu'une action de sa part était attendue.

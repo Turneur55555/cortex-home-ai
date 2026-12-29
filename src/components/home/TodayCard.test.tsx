@@ -81,7 +81,7 @@ const EPAULES = {
   name: "Épaules A",
   exercises: [{ default_sets: 7 }, { default_sets: 7 }],
 };
-const EPAULES_ROW = { ...EPAULES, segments: [] };
+const EPAULES_ROW = { ...EPAULES };
 
 let container: HTMLDivElement;
 let root: Root;

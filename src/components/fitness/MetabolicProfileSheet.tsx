@@ -1,111 +1,113 @@
-import { useState } from "react";
-import { useUpsertMetabolicProfile } from "@/hooks/useMetabolicProfile";
+import { useState, type FormEvent } from "react";
+import { Segmented } from "@/components/fitness/GoalPickers";
 import { Field, Sheet, SubmitButton } from "@/components/shared/FormComponents";
-import { isValidMetabolicAge, type BiologicalSex } from "@/lib/fitness/metabolism";
+import { SOFT_TEXT } from "@/components/shared/noteStyles";
+import { useUpsertMetabolicProfile } from "@/hooks/useMetabolicProfile";
+import type { SanteFacts } from "@/hooks/useSanteFacts";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 import {
-  isNeatActivityLevel,
-  NEAT_ACTIVITY_LEVEL_OPTIONS,
-  type NeatActivityLevel,
-} from "@/lib/fitness/neat";
+  HEIGHT_CM,
+  isValidMetabolicAge,
+  parseHeightCm,
+  type BiologicalSex,
+} from "@/lib/fitness/metabolism";
+import { NEAT_ACTIVITY_LEVEL_OPTIONS } from "@/lib/fitness/neat";
+import { formatWeightKg } from "@/lib/fitness/weightLog";
+import { cn } from "@/lib/utils";
 
-interface MetabolicProfileSheetProps {
-  current: {
-    sex: BiologicalSex | null;
-    age: number | null;
-    activityLevel: NeatActivityLevel | null;
-  } | null;
+const SEXES: Record<BiologicalSex, string> = { homme: "Homme", femme: "Femme" };
+
+/** « Mon profil » : ce qu'il faut, avec le poids, pour estimer ce que tu brûles. */
+export function MetabolicProfileSheet({
+  current,
+  onClose,
+}: {
+  current: SanteFacts["profile"];
   onClose: () => void;
-}
-
-/**
- * Édition du profil métabolique — âge, sexe biologique et niveau
- * d'activité quotidienne HORS SPORT — ouverte depuis la section
- * Métabolisme de Santé nutritionnelle quand le BMR et/ou le NEAT
- * Cortex-native ne peuvent pas encore être calculés. Poids et taille ne
- * sont jamais redemandés ici : réutilisés depuis body_tracking /
- * user_preferences. Le niveau d'activité ne doit JAMAIS être confondu avec
- * la fréquence d'entraînement (déjà comptabilisée séparément via l'EAT) —
- * voir NEAT_ACTIVITY_LEVEL_OPTIONS. Enregistre une catégorie métier stable
- * (ex. "very_sedentary"), jamais un coefficient numérique — voir
- * lib/fitness/neat.ts pour la correspondance catégorie → coefficient.
- */
-export function MetabolicProfileSheet({ current, onClose }: MetabolicProfileSheetProps) {
+}) {
   const upsert = useUpsertMetabolicProfile();
-  const [sex, setSex] = useState<BiologicalSex>(current?.sex ?? "homme");
-  const [age, setAge] = useState(current?.age != null ? String(current.age) : "");
-  const [activityLevel, setActivityLevel] = useState<NeatActivityLevel | null>(
-    isNeatActivityLevel(current?.activityLevel) ? current!.activityLevel : null,
+  const { update } = useUserPreferences();
+  const [sex, setSex] = useState<BiologicalSex>(current.sex ?? "homme");
+  const [age, setAge] = useState(current.age === null ? "" : String(current.age));
+  const [height, setHeight] = useState(
+    current.heightCm === null ? "" : formatWeightKg(current.heightCm),
   );
+  const [activityLevel, setActivityLevel] = useState(current.activityLevel);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const ageNum = Number(age);
-  const ageValid = age.trim() !== "" && isValidMetabolicAge(ageNum);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ageValid) return;
-    await upsert.mutateAsync({ sex, age: ageNum, activityLevel });
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const years = Number(age);
+    const heightCm = parseHeightCm(height);
+    if (age.trim() === "" || !isValidMetabolicAge(years)) {
+      setProblem("Indique ton âge, en années.");
+      return;
+    }
+    if (heightCm === null) {
+      setProblem(`Indique une taille entre ${HEIGHT_CM.min} et ${HEIGHT_CM.max} cm.`);
+      return;
+    }
+    if (heightCm !== current.heightCm) await update({ height_cm: heightCm });
+    await upsert.mutateAsync({ sex, age: years, activityLevel });
     onClose();
+  };
+  const edit = (set: (text: string) => void) => (text: string) => {
+    set(text);
+    setProblem(null);
   };
 
   return (
-    <Sheet title="Profil métabolique" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <p className="text-xs text-muted-foreground">
-          Ces informations permettent d'estimer ton métabolisme de base (BMR) et ton activité
-          quotidienne hors sport (NEAT). Ton poids et ta taille déjà enregistrés dans Cortex sont
-          réutilisés automatiquement.
-        </p>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Sexe biologique
-          </label>
-          <select
-            value={sex}
-            onChange={(e) => setSex(e.target.value as BiologicalSex)}
-            className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-base outline-none focus:border-primary"
-          >
-            <option value="homme">Homme</option>
-            <option value="femme">Femme</option>
-          </select>
+    <Sheet title="Mon profil" onClose={onClose}>
+      <form noValidate onSubmit={submit} className="space-y-4">
+        <p className={SOFT_TEXT}>Avec ton poids, l'app en déduit ce que tu brûles.</p>
+        <Segmented options={SEXES} value={sex} onChange={setSex} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            id="profil-age"
+            label="Âge"
+            inputMode="numeric"
+            value={age}
+            onChange={edit(setAge)}
+          />
+          <Field
+            id="profil-taille"
+            label="Taille (cm)"
+            inputMode="decimal"
+            value={height}
+            onChange={edit(setHeight)}
+          />
         </div>
-
-        <div>
-          <Field label="Âge" type="number" value={age} onChange={setAge} placeholder="ans" />
-          {age.trim() !== "" && !ageValid && (
-            <p className="mt-1.5 text-[11px] text-destructive">
-              Âge invalide (entre 1 et 129 ans).
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Niveau d'activité quotidienne (hors sport)
-          </label>
-          <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">
-            Décris ton quotidien en dehors de tes séances d'entraînement — celles-ci sont déjà
-            comptabilisées séparément.
-          </p>
-          <div className="space-y-2">
-            {NEAT_ACTIVITY_LEVEL_OPTIONS.map((level) => (
+        <fieldset>
+          <legend className="mb-1.5 text-[13px] text-[#c3c3cf]">
+            Tes journées, en dehors du sport
+          </legend>
+          <div className="flex flex-col gap-2">
+            {NEAT_ACTIVITY_LEVEL_OPTIONS.map(({ value, label, description }) => (
               <button
-                key={level.value}
+                key={value}
                 type="button"
-                onClick={() => setActivityLevel(level.value)}
-                className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                  activityLevel === level.value
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-surface"
-                }`}
+                aria-pressed={activityLevel === value}
+                onClick={() => setActivityLevel(value)}
+                className={cn(
+                  "min-h-[58px] rounded-2xl border px-3.5 py-2 text-left active:scale-[0.99]",
+                  activityLevel === value
+                    ? "border-primary-glow/60 bg-primary/15"
+                    : "border-white/10",
+                )}
               >
-                <p className="text-sm font-medium">{level.label}</p>
-                <p className="text-[11px] text-muted-foreground">{level.description}</p>
+                <span className="block text-[14.5px] font-bold">{label}</span>
+                <span className="block text-[12.5px] leading-snug text-[#a3a3b3]">
+                  {description}
+                </span>
               </button>
             ))}
           </div>
-        </div>
-
+        </fieldset>
+        {problem && (
+          <p role="alert" className="text-[13px] text-destructive">
+            {problem}
+          </p>
+        )}
         <SubmitButton pending={upsert.isPending}>Enregistrer</SubmitButton>
       </form>
     </Sheet>

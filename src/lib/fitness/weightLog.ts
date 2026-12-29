@@ -1,4 +1,4 @@
-// Le poids au fil du temps, pour Profil et Corps — zéro React, zéro réseau.
+// Le poids et les mesures au fil du temps — zéro React, zéro réseau.
 
 import { daysBetweenYMD } from "@/lib/fitness/todayCard";
 
@@ -33,29 +33,46 @@ export const WEIGHT_MIN_KG = 30;
 export const WEIGHT_MAX_KG = 300;
 
 /** « 71,7 », « 71.7 » → 71.7 ; toute saisie inexploitable → `null`, jamais un nombre inventé. */
-export function parseWeightKg(text: string): number | null {
+export function parseMeasure(text: string, min: number, max: number): number | null {
   const value = Number(text.trim().replace(",", "."));
   if (text.trim() === "" || !Number.isFinite(value)) return null;
-  if (value < WEIGHT_MIN_KG || value > WEIGHT_MAX_KG) return null;
-  return round1(value);
+  return value < min || value > max ? null : round1(value);
 }
 
-/** Une pesée par jour (la dernière saisie gagne), de la plus ancienne à la plus récente. */
-export function weighIns(
-  rows: ReadonlyArray<{ date: string; weight: number | null; created_at?: string | null }>,
+export const parseWeightKg = (text: string) => parseMeasure(text, WEIGHT_MIN_KG, WEIGHT_MAX_KG);
+
+export interface DatedValue {
+  date: string;
+  value: number;
+}
+
+/** Une valeur par jour (la dernière saisie gagne), de la plus ancienne à la plus récente. */
+export function measureSeries<Field extends string>(
+  rows: ReadonlyArray<
+    { date: string; created_at?: string | null } & { [K in Field]?: number | null }
+  >,
+  field: Field,
   from = "",
-): WeighIn[] {
-  const byDay = new Map<string, { weightKg: number; at: string }>();
+): DatedValue[] {
+  const byDay = new Map<string, { value: number; at: string }>();
   for (const row of rows) {
-    if (row.weight == null || row.date < from) continue;
+    const value = row[field];
+    if (value == null || row.date < from) continue;
     const at = row.created_at ?? "";
     const known = byDay.get(row.date);
-    if (!known || at > known.at) byDay.set(row.date, { weightKg: row.weight, at });
+    if (!known || at > known.at) byDay.set(row.date, { value, at });
   }
   return [...byDay]
-    .map(([date, { weightKg }]) => ({ date, weightKg }))
+    .map(([date, { value }]) => ({ date, value }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/** Les pesées, une par jour. */
+export const weighIns = (
+  rows: ReadonlyArray<{ date: string; weight: number | null; created_at?: string | null }>,
+  from = "",
+): WeighIn[] =>
+  measureSeries(rows, "weight", from).map(({ date, value }) => ({ date, weightKg: value }));
 
 /** Chaque pesée devient la moyenne de ses 7 derniers jours, au dixième. */
 export function smoothWeighIns(points: readonly WeighIn[]): WeighIn[] {
@@ -92,7 +109,8 @@ export function silenceDays(points: readonly WeighIn[], today: string): number |
 /** Une masse grasse plus vieille que ça ne décrit plus le corps d'aujourd'hui. */
 const BODY_FAT_MAX_AGE_DAYS = 90;
 
-interface BodyFatMeasure {
+export interface BodyFatMeasure {
+  date: string;
   weightKg: number;
   bodyFatPercent: number;
 }
@@ -102,7 +120,7 @@ export function latestBodyFat(
   rows: ReadonlyArray<{ date: string; weight: number | null; body_fat: number | null }>,
   today: string,
 ): BodyFatMeasure | null {
-  let latest: { date: string; weightKg: number; bodyFatPercent: number } | null = null;
+  let latest: BodyFatMeasure | null = null;
   for (const { date, weight, body_fat: bodyFatPercent } of rows) {
     if (weight == null || bodyFatPercent == null) continue;
     if (latest && date <= latest.date) continue;
@@ -113,7 +131,7 @@ export function latestBodyFat(
 
 /** Le poids à `targetPercent` de masse grasse, si la masse maigre ne bouge pas. */
 export function weightAtBodyFat(
-  measure: BodyFatMeasure | null,
+  measure: Omit<BodyFatMeasure, "date"> | null,
   targetPercent: number | null,
 ): number | null {
   if (!measure || targetPercent == null || targetPercent <= 0 || targetPercent >= 60) return null;

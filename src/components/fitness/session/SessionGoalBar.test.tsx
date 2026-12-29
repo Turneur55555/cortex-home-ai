@@ -63,7 +63,6 @@ beforeEach(() => {
         id: "t1",
         name: "Épaules A",
         exercises: [{ default_sets: 7 }, { default_sets: 7 }],
-        segments: [],
       },
     ],
   };
@@ -135,7 +134,6 @@ describe("SessionGoalBar", () => {
           id: "t1",
           name: "Épaules A",
           exercises: [{ default_sets: 6 }, { default_sets: 6 }],
-          segments: [],
         },
       ],
     };

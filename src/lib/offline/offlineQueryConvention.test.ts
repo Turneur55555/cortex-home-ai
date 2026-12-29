@@ -29,7 +29,7 @@ const MARKER = "...OFFLINE_FIRST_QUERY_OPTIONS";
 const ONLINE_ONLY_EXCEPTIONS: Record<string, string> = {
   useNutritionRange:
     "Moteur TDEE observé : n'a de sens que sur des données serveur consolidées (choix documenté dans useNutritionData.ts).",
-  useSupplementHistory:
+  useSupplementIntakes:
     "`supplement_logs` n'a pas de repository offline — historique purement serveur.",
   useRecipeCollections:
     "`recipe_collection_recipes` reste online-only (note d'en-tête useCollections.ts).",
@@ -134,7 +134,7 @@ describe("CRIT-05 — convention offline-first des queries", () => {
     // fichier a été renommé : le test doit le signaler, pas se taire.
     const MODULES: Record<string, string> = {
       Fitness: "use-fitness.ts",
-      "Fitness — séance générique": "useGenericActiveSession.ts",
+      "Fitness — cours resté ouvert": "useOpenCourse.ts",
       "Fitness — modèles": "useWorkoutTemplates.ts",
       "Fitness — bilans": "useWorkoutAnalyses.ts",
       Nutrition: "useNutritionData.ts",

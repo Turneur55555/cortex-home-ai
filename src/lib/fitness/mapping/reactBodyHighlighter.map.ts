@@ -85,3 +85,16 @@ export function recoveryMapToLibData(
 
   return result;
 }
+
+// ─── Charge de travail → lib data ─────────────────────────────────────────────
+
+/** Intensité de 1 à n par muscle : la librairie peint avec `highlightedColors[intensité - 1]`. Zéro :
+ *  le muscle garde la couleur du corps. */
+export function heatToLibData(heatOf: (muscle: MuscleId) => number): LibExerciseData[] {
+  return (Object.keys(MUSCLE_TO_LIB_SLUG) as MuscleId[]).flatMap((muscleId) => {
+    const frequency = heatOf(muscleId);
+    if (frequency <= 0) return [];
+    const raw = MUSCLE_TO_LIB_SLUG[muscleId];
+    return [{ name: muscleId, muscles: Array.isArray(raw) ? raw : [raw], frequency }];
+  });
+}

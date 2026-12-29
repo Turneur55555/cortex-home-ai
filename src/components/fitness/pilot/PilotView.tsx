@@ -101,7 +101,6 @@ export function PilotView({
   history,
   bodyweightKg,
   pictures,
-  openBlocks,
   busy,
   covered,
   recentExercises,
@@ -118,8 +117,6 @@ export function PilotView({
   bodyweightKg: number;
   /** Par id d'exercice. */
   pictures: ReadonlyMap<string, ExercisePicture>;
-  /** Blocs (course, HYROX…) pas encore validés : ils se font dans la vue en liste. */
-  openBlocks: number;
   /** Une clôture est en vol. */
   busy: boolean;
   /** Une feuille de l'écran parent est ouverte par-dessus. */
@@ -429,14 +426,7 @@ export function PilotView({
               workout={workout}
               sets={done}
               effort={question}
-              autoClose={
-                isPlannedSession(exercises) && openBlocks === 0 && sheet === null && !covered
-              }
-              note={
-                openBlocks > 0
-                  ? `Il te reste ${openBlocks} bloc${openBlocks > 1 ? "s" : ""}, dans la vue en liste.`
-                  : null
-              }
+              autoClose={isPlannedSession(exercises) && sheet === null && !covered}
               busy={busy}
               onEffort={correctEffort}
               onOtherEffort={askOther}

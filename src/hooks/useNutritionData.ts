@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserMutation } from "@/hooks/useUserMutation";
@@ -64,14 +64,14 @@ export function useNutrition(date: string) {
  */
 export function useNutritionRange(startDate: string, endDate: string) {
   return useQuery({
-    queryKey: ["nutrition_range", startDate, endDate],
+    queryKey: ["nutrition", "range", startDate, endDate],
     staleTime: 60_000,
     queryFn: () =>
-      fetchAllRows<Pick<JournalEntry, "date" | "meal" | "calories">>(
+      fetchAllRows<Pick<JournalEntry, "date" | "meal" | "calories" | "proteins">>(
         () =>
           supabase
             .from("nutrition")
-            .select("date, meal, calories", { count: "exact" })
+            .select("date, meal, calories, proteins", { count: "exact" })
             .gte("date", startDate)
             .lte("date", endDate)
             .order("id"),
@@ -90,11 +90,7 @@ export function useAddNutrition() {
         logActivity("meal", `Repas ajouté : ${vars.name ?? "aliment"}`, { date: vars.date });
       },
       success: "Repas ajouté",
-      invalidates: (_result, vars) => [
-        ["nutrition", vars.date],
-        ["user_activity"],
-        ["activity_streak"],
-      ],
+      invalidates: [["nutrition"], ["user_activity"], ["activity_streak"]],
     },
   );
 }
@@ -105,7 +101,6 @@ export function useAddNutrition() {
  * l'appelant affiche le sien.
  */
 export function useAddNutritionBatch(options: { silent?: boolean } = {}) {
-  const qc = useQueryClient();
   const silent = options.silent ?? false;
   return useUserMutation(
     async (userId, inputs: NutritionInsert[]): Promise<JournalEntry[]> => {
@@ -128,10 +123,10 @@ export function useAddNutritionBatch(options: { silent?: boolean } = {}) {
           logActivity("meal", `${n} aliment${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}`, {
             date,
           });
-          qc.invalidateQueries({ queryKey: ["nutrition", date] });
         }
       },
       invalidates: [
+        ["nutrition"],
         ["nutrition_habits"],
         ["nutrition_full_history"],
         ["user_activity"],
@@ -165,7 +160,7 @@ export function useUpdateNutrition() {
     ) => {
       await nutritionRepo.update(id, userId, patch as Partial<JournalEntry>);
     },
-    { invalidates: (_result, vars) => [["nutrition", vars.date]] },
+    { invalidates: [["nutrition"]] },
   );
 }
 
@@ -188,7 +183,7 @@ export function useCopyNutritionDay() {
     },
     {
       success: (n) => `${n} repas copiés`,
-      invalidates: (_result, vars) => [["nutrition", vars.to]],
+      invalidates: [["nutrition"]],
     },
   );
 }
@@ -206,7 +201,7 @@ export function useDeleteNutritionMeal() {
     },
     {
       success: (n) => `Repas supprimé (${n} aliment${n > 1 ? "s" : ""})`,
-      invalidates: (_result, vars) => [["nutrition", vars.date], ["nutrition"]],
+      invalidates: [["nutrition"]],
     },
   );
 }
@@ -222,7 +217,7 @@ export function useCopyNutritionMeal() {
     },
     {
       success: (n) => `${n} aliment${n > 1 ? "s" : ""} copié${n > 1 ? "s" : ""}`,
-      invalidates: (_result, vars) => [["nutrition", vars.to]],
+      invalidates: [["nutrition"]],
     },
   );
 }

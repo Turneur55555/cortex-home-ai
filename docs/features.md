@@ -5,30 +5,35 @@
 > 30/09/2026, parce qu'elle décrivait des systèmes supprimés depuis (périodisation, RPE). Pour
 > l'état réel du produit, lire le code et `MEMORY.md`.
 
-## Fitness
-- Suivi des séances d'entraînement
-- Carte de récupération musculaire (MuscleMap SVG)
-- Calcul de récupération par muscle
-- Historique d'entraînement
+## Séances
+- **Arène** (`/seances`) : la séance du jour, le plan de la semaine, le Pilote. Musculation seulement depuis le
+  29/12/2026 ; les cours (Lagree) se notent d'un toucher depuis l'Accueil.
+- **Chroniques** (`/chroniques`, 29/12/2026) : une barre par semaine, la semaine choisie en entier (corps allumé,
+  chiffres, jours, records), ou tout depuis le départ. Règles : `lib/fitness/weekBoard.ts`. Une séance passée s'ouvre
+  par-dessus (`?seance=`). « Tous les exercices » ouvre le catalogue de musculation.
+- **Progrès** (`/progression`), récupération par muscle, catalogue animé (`docs/architecture/exercise-library.md`).
 
 ## Nutrition
 - Suivi des macros alimentaires
 
-## Profil
+## Corps
 
-- **Ton cap** (27/12/2026) : ce que tes calories visées devaient donner depuis le début de l'objectif, contre ta
-  balance (`lib/fitness/goalCap.ts`), puis les repas notés jour par jour (`lib/nutrition/mealJournal.ts`). Les
-  détails du corps (Objectif, Mesures, Santé) restent sur `/corps?onglet=`.
+- **« Sur la balance »** (`/corps`, 29/12/2026) : le corps et ses mesures, l'année de poids, l'énergie, les sept derniers
+  jours, compléments compris. Remplace Profil, Objectif, Mesures, Santé et Compléments, dont les adresses mènent ici.
+  Règles : `lib/fitness/bodyBoard.ts`, `sevenDays.ts`. Un lien ouvre une feuille : `?ouvre=poids`, `point`, `objectif`,
+  `mesures`, `complements`.
+- **Faire le point** (`lib/fitness/checkIn.ts`) : le poids et les tours, une mesure à la fois, en une seule ligne.
+- **Objectif et calories** : le prévu contre la balance (`lib/fitness/goalCap.ts`), le rythme, les macros.
+- **Mes analyses** (`/documents`) : un PDF ou une photo, l'IA range les chiffres.
 - **Réglages** (`/reglages`, derrière la roue) : pesées automatiques, synchronisation, sauvegarde, import et export,
-  photo et nom, taille, compte, crédits.
+  photo et nom, taille, compte, crédits, et la bibliothèque.
 - **Bibliothèque** (`/livres`) : livres lus / en cours / à lire avec couverture (Open Library ou photo perso), note, dates, avis, stats de lecture, et idées de lecture par IA. Espace indépendant, sans XP.
 - Authentification Supabase
 - Profil utilisateur avec pseudo
 
 ## Coach IA — Sensei (corrigé le 30/09/2026)
-- Le Coach IA s'appelle **Sensei** et génère **une séance à la fois**, par discipline, à partir d'un
-  questionnaire déclaré par chaque moteur (`ENGINE_REGISTRY`) — voir `CoachSheet.tsx` et
-  `lib/fitness/engines/`.
+- Le Coach IA s'appelle **Sensei** et génère **une séance de musculation à la fois**, à partir d'un
+  questionnaire — voir `CoachSheet.tsx` et `lib/fitness/engines/`.
 - **Supprimé, ne pas réintroduire** : les programmes multi-semaines à périodisation (linéaire /
   ondulatoire / bloc), l'aperçu de courbe d'intensité, et toute notion de **RPE / RIR**
   (voir `docs/INVARIANTS.md` §3.4). `periodization.ts`, `loadRecommendation.ts`, `usePrograms.ts` et
@@ -54,6 +59,6 @@
 ### À venir (V3)
 - Récap narratif IA mensuel. Import Apple Health : livré (fichier d'export Santé, `lib/health/importAppleHealth.ts`).
 - **Pesées automatiques** (27/12/2026) : balance RENPHO → app Santé → raccourci iPhone → fonction serveur
-  `receive-weigh-in` → `body_tracking`. Réglage dans Profil, roue, « Pesées automatiques » (`WeighInLinkCard.tsx`). Le raccourci envoie du
+  `receive-weigh-in` → `body_tracking`. Réglage dans Corps, roue, « Pesées automatiques » (`WeighInLinkCard.tsx`). Le raccourci envoie du
   JSON : `poids` et `date`, plus `graisse` et `date_graisse` si on veut la masse grasse, une mesure par ligne.
 - **Abandonnés** : comparaison communauté, périodisation adaptative, RPE, Saisons.

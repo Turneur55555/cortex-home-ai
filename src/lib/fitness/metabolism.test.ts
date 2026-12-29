@@ -6,6 +6,7 @@ import {
   computeBMR,
   isBiologicalSex,
   isValidMetabolicAge,
+  parseHeightCm,
 } from "./metabolism";
 
 describe("legacy calorie engine — retiré en Phase 4B, jamais réintroduit", () => {
@@ -119,5 +120,13 @@ describe("computeBMI / bmiCategory", () => {
     expect(bmiCategory(22)).toBe("normal");
     expect(bmiCategory(27)).toBe("surpoids");
     expect(bmiCategory(32)).toBe("obesite");
+  });
+});
+
+describe("parseHeightCm", () => {
+  it("virgule ou point ; vide, illisible ou hors bornes : rien", () => {
+    expect(parseHeightCm("181")).toBe(181);
+    expect(parseHeightCm("181,5")).toBe(181.5);
+    for (const bad of ["", "1,81", "abc", "300"]) expect(parseHeightCm(bad)).toBeNull();
   });
 });

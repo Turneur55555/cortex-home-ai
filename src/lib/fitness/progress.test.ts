@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildProgress, previousTonnageBySession, sessionsSinceStart } from "./progress";
+import { buildProgress, sameSessions, sessionsSinceStart } from "./progress";
 
 const session = (id: string, date: string, name: string, weight: number | null, minutes = 60) => ({
   id,
@@ -54,18 +54,40 @@ describe("progrès depuis le départ", () => {
     expect(progress.minutes).toBe(60 * 3 + 240);
   });
 
-  it("une séance se compare à la précédente du MÊME nom", () => {
-    const previous = previousTonnageBySession(ALL.slice(1));
-    expect(previous.get("c")).toBe(500);
-    expect(previous.get("d")).toBe(300);
-    expect(previous.has("b")).toBe(false);
-  });
-
   it("sans séance détaillée : rien, jamais une date inventée", () => {
     expect(buildProgress(sessionsSinceStart(ALL.slice(0, 1)))).toMatchObject({
       startDate: null,
       sessions: 0,
       months: [],
     });
+  });
+});
+
+describe("sameSessions : Épaule se compare à Épaule, jamais à Dos", () => {
+  const dos = (n: number) => session(`dos${n}`, `2026-09-${String(n).padStart(2, "0")}`, "Dos", n);
+  const twelve = Array.from({ length: 12 }, (_, i) => dos(i + 1));
+  const ids = (workouts: Parameters<typeof sameSessions>[0], index: number) =>
+    sameSessions(workouts, workouts[index]).map((s) => s.id);
+
+  it("que les séances du même nom, avec leur charge, dans l'ordre du temps", () => {
+    expect(sameSessions(ALL, ALL[3])).toEqual([
+      { id: "a", date: "2026-06-16", tonnageKg: 500 },
+      { id: "c", date: "2026-07-02", tonnageKg: 600 },
+    ]);
+  });
+
+  it("huit au plus : la dernière montre les sept d'avant", () => {
+    expect(ids(twelve, 11)).toEqual([5, 6, 7, 8, 9, 10, 11, 12].map((n) => `dos${n}`));
+  });
+
+  it("une ancienne montre aussi ce qui a suivi, sans jamais sortir de la liste", () => {
+    expect(ids(twelve, 6)).toEqual([2, 3, 4, 5, 6, 7, 8, 9].map((n) => `dos${n}`));
+    expect(ids(twelve, 0)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `dos${n}`));
+  });
+
+  it("la première du nom, ou une séance sans charge : rien à comparer", () => {
+    expect(sameSessions([dos(1)], dos(1))).toEqual([]);
+    const empty = session("vide", "2026-09-20", "Dos", null);
+    expect(sameSessions([...twelve, empty], empty)).toEqual([]);
   });
 });

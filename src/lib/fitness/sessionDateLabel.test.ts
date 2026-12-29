@@ -8,7 +8,7 @@ const local = (y: number, m: number, d: number, h: number, min: number) =>
 describe("sessionDateLabel", () => {
   it("affiche l'heure de début, jamais minuit", () => {
     expect(sessionDateLabel("2026-11-04", local(2026, 11, 4, 17, 29))).toBe(
-      "mercredi 4 novembre • 17h29",
+      "mercredi 4 novembre, 17 h 29",
     );
   });
 

@@ -108,7 +108,6 @@ function Session({ initial }: { initial: ActiveExercise[] }) {
       history={new Map()}
       bodyweightKg={73}
       pictures={new Map()}
-      openBlocks={0}
       busy={false}
       covered={false}
       recentExercises={[{ name: "Curl haltères", lastSets: 3, lastReps: 10, lastWeight: 12 }]}

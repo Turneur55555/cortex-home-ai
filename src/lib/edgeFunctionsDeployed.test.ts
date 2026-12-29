@@ -21,7 +21,6 @@ import { describe, expect, it } from "vitest";
 const KNOWN_NOT_IN_CI = new Set([
   "analyze-exercise",
   "analyze-exercise-muscles",
-  "analyze-wardrobe-item",
   "estimate-body-fat-photo",
   "scan-exercise",
 ]);

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { Home, Dumbbell, Apple, User } from "lucide-react";
+import { Home, Dumbbell, Apple, PersonStanding } from "lucide-react";
 import { motion } from "framer-motion";
 import { useSyncAttentionIndicator } from "@/hooks/useSyncAttentionIndicator";
 import { describeSyncAttention } from "@/lib/offline/syncQueueSummary";
@@ -10,7 +10,7 @@ const tabs = [
   { to: "/", label: "Accueil", icon: Home },
   { to: "/seances", label: "Séances", icon: Dumbbell },
   { to: "/nutrition", label: "Nutrition", icon: Apple },
-  { to: "/profil", label: "Profil", icon: User },
+  { to: "/corps", label: "Corps", icon: PersonStanding },
 ] as const;
 
 export function BottomNav() {
@@ -18,8 +18,8 @@ export function BottomNav() {
   const wrapperRef = useRef<HTMLDivElement>(null);
   // AMEL-04, étendu par AUD-05 — un conflit OU une opération bloquée peut
   // survenir pendant n'importe quel écran ; sans ce point discret sur
-  // l'onglet Profil (seul endroit où ils se résolvent), rien ne les fait
-  // découvrir hors de Profil. Une opération bloquée retient en plus la
+  // l'onglet Corps (il mène aux Réglages, seul endroit où ils se
+  // résolvent), rien ne les fait découvrir. Une opération bloquée retient en plus la
   // clôture de la séance qui en dépend : c'est
   // précisément le cas où l'utilisateur DOIT savoir qu'on l'attend.
   // Volontairement minimal : PAS l'ancien indicateur global de
@@ -97,7 +97,7 @@ export function BottomNav() {
                     >
                       <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
                     </motion.span>
-                    {to === "/profil" && attention.total > 0 && (
+                    {to === "/corps" && attention.total > 0 && (
                       <>
                         <span
                           aria-hidden

@@ -56,7 +56,7 @@ export function StartWorkoutSheet({ onClose }: { onClose: () => void }) {
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Push, Jambes, Cardio…"
+              placeholder="Dos, Pectoraux, Jambes…"
               className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground/50 focus:border-primary"
               required
             />

@@ -19,8 +19,7 @@ export const Route = createFileRoute("/_authenticated/")({
 // Accueil : l'ACTION D'ABORD (décision de Nathan, 30/09/2026), puis ta carte.
 //   À noter (dîner d'hier, pesée ; invisible si rien ne manque, 25/12/2026) → Carte du jour (invisible
 //   une fois la journée finie, 26/12/2026) → (bandeau « Ta semaine est prête », lundi et mardi) → ton
-//   rythme, cours compris → ta carte → Corps. La tenue du jour vit dans Dressing, plus ici (Nathan,
-//   25/12/2026).
+//   rythme, cours compris → ta carte → Corps.
 // Ce qui est fait se range, ce qui reste à faire s'affiche : un bloc sans action ne prend pas de place.
 // La carte joueur est la seule progression affichée par l'app ; Nathan l'a voulue
 // SOUS « Ton rythme » : d'abord quoi faire aujourd'hui et cette semaine, puis où l'on en est.
@@ -28,9 +27,7 @@ export const Route = createFileRoute("/_authenticated/")({
 // lib/fitness/todayCard.ts) ; la semaine n'apparaît que si un plan ou un cours existe (sans
 // plan, c'est la Carte du jour qui invite à en créer un).
 //
-// La Classe principale a déménagé en tête du Livre des Chroniques
-// (LivreChroniquesPage), l'identité du joueur (avatar + pseudo) reste sur
-// l'écran Profil uniquement.
+// La Classe se lit dans Chroniques, « Depuis … » ; la photo et le nom se changent dans les Réglages.
 function HomePage() {
   return (
     <main className="flex flex-1 flex-col px-5 pb-4 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.375rem))]">

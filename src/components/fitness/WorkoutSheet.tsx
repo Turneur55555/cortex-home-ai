@@ -58,7 +58,7 @@ export function WorkoutSheet({
     date: format(new Date(), "yyyy-MM-dd"),
     duration_minutes: "",
     notes: template?.notes ?? "",
-    gym_location: "Keep Cool",
+    gym_location: template?.gym_location ?? "Keep Cool",
   });
 
   const [exercises, setExercises] = useState<ExerciseDraft[]>(
@@ -254,7 +254,7 @@ export function WorkoutSheet({
         <form onSubmit={submit} className="space-y-4">
           <Field
             label="Nom"
-            placeholder="Push, Jambes, Cardio…"
+            placeholder="Dos, Pectoraux, Jambes…"
             value={form.name}
             onChange={(v) => setForm({ ...form, name: v })}
             required
