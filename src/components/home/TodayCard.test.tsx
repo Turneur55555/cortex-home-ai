@@ -48,8 +48,8 @@ vi.mock("sonner", () => ({
     error: (...args: unknown[]) => (holder.toastError as (...a: unknown[]) => void)(...args),
   },
 }));
-vi.mock("@/components/fitness/plan/WeeklyPlanSheet", () => ({
-  WeeklyPlanSheet: ({ onClose }: { onClose: () => void }) => (
+vi.mock("@/components/fitness/hand/HomeSessionHand", () => ({
+  HomeSessionHand: ({ onClose }: { onClose: () => void }) => (
     <div data-testid="plan-sheet">
       <button type="button" onClick={onClose}>
         fermer

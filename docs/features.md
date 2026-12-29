@@ -10,7 +10,10 @@
   29/12/2026 ; les cours (Lagree) se notent d'un toucher depuis l'Accueil.
 - **Chroniques** (`/chroniques`, 29/12/2026) : une barre par semaine, la semaine choisie en entier (corps allumé,
   chiffres, jours, records), ou tout depuis le départ. Règles : `lib/fitness/weekBoard.ts`. Une séance passée s'ouvre
-  par-dessus (`?seance=`). « Tous les exercices » ouvre le catalogue de musculation.
+  par-dessus (`?seance=`). « Tous les exercices » ouvre la collection : une carte par exercice déjà fait
+  (record, nombre de séances), les autres en gris ; la même sert à choisir un exercice en séance.
+- **Mes séances, « Ta main »** (`components/fitness/hand/`) : la semaine et les séances sauvegardées en cartes. Toucher
+  lance, glisser sur un jour programme ; séance libre, coach, muscles d'un jour et repos au même endroit.
 - **Progrès** (`/progression`), récupération par muscle, catalogue animé (`docs/architecture/exercise-library.md`).
 
 ## Nutrition
@@ -26,8 +29,8 @@
 - **Objectif et calories** : le prévu contre la balance (`lib/fitness/goalCap.ts`), le rythme, les macros.
 - **Mes analyses** (`/documents`) : un PDF ou une photo, l'IA range les chiffres.
 - **Réglages** (`/reglages`, derrière la roue) : pesées automatiques, synchronisation, sauvegarde, import et export,
-  photo et nom, taille, compte, crédits, et la bibliothèque.
-- **Bibliothèque** (`/livres`) : livres lus / en cours / à lire avec couverture (Open Library ou photo perso), note, dates, avis, stats de lecture, et idées de lecture par IA. Espace indépendant, sans XP.
+  photo et nom, taille, compte, crédits, et Mes sagas.
+- **Mes sagas** (`/sagas`) : livres, séries, films et jeux, chacun sur son chemin (fait, en cours, à suivre, annoncé). Recherche en ligne sans clé, une note, un avis, une photo, des idées de lecture par IA. Table `books` (`kind`, `saga_ref`), hors connexion, sans XP.
 - Authentification Supabase
 - Profil utilisateur avec pseudo
 

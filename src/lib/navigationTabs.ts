@@ -13,7 +13,7 @@ const OWNED_ROUTES: Record<TabRoute, readonly string[]> = {
   "/": ["/"],
   "/seances": ["/seances", "/chroniques", "/progression"],
   "/nutrition": ["/nutrition"],
-  "/corps": ["/corps", "/documents", "/reglages", "/livres"],
+  "/corps": ["/corps", "/documents", "/reglages", "/sagas"],
 };
 
 /** Vrai si `pathname` est `route` ou une sous-page de `route` (jamais un simple préfixe de texte). */

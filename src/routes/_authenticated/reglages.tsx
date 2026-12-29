@@ -38,7 +38,12 @@ function ReglagesPage() {
       <PersonalizationPanel />
       <SecurityPanel />
       <Rows title="Ailleurs">
-        <Row icon={BookOpen} title="Ma bibliothèque" link={{ to: "/livres" }} />
+        <Row
+          icon={BookOpen}
+          title="Mes sagas"
+          detail="Livres, séries, films et jeux"
+          link={{ to: "/sagas" }}
+        />
       </Rows>
 
       <button
@@ -75,6 +80,14 @@ function ReglagesPage() {
             CC BY 4.0
           </a>
           . Textes traduits et adaptés.
+        </p>
+        <p className={`pb-4 ${SOFT_TEXT}`}>
+          Sagas : séries de{" "}
+          <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className="underline">
+            TVmaze
+          </a>{" "}
+          (CC BY-SA), livres de la Bibliothèque nationale de France, d'inventaire.io et d'Open
+          Library, films et jeux de Wikidata et de Wikipédia.
         </p>
       </AppSheet>
     </main>

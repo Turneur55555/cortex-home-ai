@@ -339,6 +339,49 @@
   }
 }
 
+/* La carte à coins coupés (29/12/2026) : la collection d'exercices et la main de séances.
+   Le liseré est le fond de la carte, visible autour de `.cut-card-face`, coupée pareil. */
+@layer components {
+  .cut-card,
+  .cut-card-face {
+    --cut: 18px;
+    --point: 28px;
+    clip-path: polygon(
+      var(--cut) 0,
+      calc(100% - var(--cut)) 0,
+      100% var(--cut),
+      100% calc(100% - var(--point)),
+      50% 100%,
+      0 calc(100% - var(--point)),
+      0 var(--cut)
+    );
+  }
+  .cut-card {
+    padding: 1.5px;
+    background: linear-gradient(165deg, #8a6a1e, #3c3014 55%, #7a5c18);
+  }
+  .cut-card-face {
+    background: radial-gradient(circle at 60% 34%, #3a2f10, #15130f 62%, #0d0c10);
+  }
+  .cut-card[data-tone="bright"] {
+    background: linear-gradient(165deg, #ffe98a, #a87a10 45%, #ffe27a);
+  }
+  .cut-card[data-tone="bright"] > .cut-card-face {
+    background: radial-gradient(circle at 60% 34%, #5d4a12, #1c180e 66%, #0d0c10);
+  }
+  .cut-card[data-tone="violet"] {
+    background: linear-gradient(165deg, #8d7ad6, #362d5c 55%, #7a66c4);
+  }
+  .cut-card[data-tone="violet"] > .cut-card-face {
+    background: radial-gradient(circle at 60% 34%, #352b5e, #16131f 62%, #0d0c10);
+  }
+  .gold-text {
+    background: linear-gradient(170deg, #fff1a0, #d9a01c);
+    background-clip: text;
+    color: transparent;
+  }
+}
+
 /* Le corps dessiné par react-body-highlighter : un trait de la couleur du muscle adoucit ses coins.
    La librairie n'écrit que `fill`, en ligne ; le trait se déduit donc de ce style. */
 @layer components {

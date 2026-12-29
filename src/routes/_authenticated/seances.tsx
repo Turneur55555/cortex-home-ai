@@ -8,9 +8,9 @@ import { SeancesTab } from "./fitness/SeancesTab";
 // `/chroniques` sait quoi faire de l'ancien module — un lien existant ne casse jamais.
 const chroniquesModuleSchema = z.string().min(1);
 
-// `?demarrer=nouvelle` : la Carte du jour de l'Accueil renvoie ici pour ouvrir
-// « Choisir une épreuve » (le parcours de séance vit tout entier sur cet écran).
-const demarrerSchema = z.literal("nouvelle");
+// `?demarrer=nouvelle` ouvre « Mes séances », `?demarrer=coach` le Coach : l'Accueil renvoie ici, le
+// parcours de séance vit tout entier sur cet écran.
+const demarrerSchema = z.enum(["nouvelle", "coach"]);
 
 // `?refaire=<id>` : la Carte du jour propose de refaire une séance de l'historique ; l'écran
 // Séances affiche alors la confirmation « Refaire en live » de cette séance. Un identifiant vide ou
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/seances")({
   }),
   validateSearch: z.object({
     chroniques: chroniquesModuleSchema.optional().catch(undefined),
-    demarrer: demarrerSchema.optional(),
+    demarrer: demarrerSchema.optional().catch(undefined),
     refaire: refaireSchema.optional().catch(undefined),
   }),
   beforeLoad: ({ search }) => {
@@ -42,7 +42,7 @@ function SeancesPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   // `?demarrer=` lu une fois au premier rendu, puis retiré de l'URL : un rafraîchissement ne
   // rouvre pas la feuille.
-  const [initialNewSession] = useState(demarrer === "nouvelle");
+  const [initialOpen] = useState(demarrer);
   const [initialRepeatWorkoutId] = useState(refaire);
   useEffect(() => {
     if (demarrer || refaire) navigate({ search: {}, replace: true });
@@ -51,10 +51,7 @@ function SeancesPage() {
 
   return (
     <main className="flex flex-1 flex-col px-5 pb-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+0.5rem))]">
-      <SeancesTab
-        initialNewSession={initialNewSession}
-        initialRepeatWorkoutId={initialRepeatWorkoutId}
-      />
+      <SeancesTab initialOpen={initialOpen} initialRepeatWorkoutId={initialRepeatWorkoutId} />
     </main>
   );
 }

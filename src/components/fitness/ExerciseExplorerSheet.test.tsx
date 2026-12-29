@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const h = vi.hoisted(() => ({ workouts: [] as unknown[] }));
 const mutation = vi.hoisted(() => () => ({
   mutate: () => undefined,
   mutateAsync: async () => undefined,
@@ -34,6 +35,7 @@ vi.mock("@/hooks/use-fitness", () => ({
   useActiveWorkout: () => ({ data: null }),
   useAddExerciseToActiveWorkout: mutation,
   useStartWorkoutFromTemplate: mutation,
+  useTrainingHistory: () => ({ data: h.workouts, isLoading: false }),
 }));
 vi.mock("@/hooks/useExerciseAnalysis", () => ({
   useExerciseAnalysis: () => ({ analysis: null, sessionCount: 0 }),
@@ -105,4 +107,47 @@ it("un appui dans la fiche ne ferme pas le catalogue, et « Retour » y revient"
   expect(onClose).not.toHaveBeenCalled();
   expect(button("Retour")).toBeUndefined();
   expect(button("Hack squat machine")).toBeTruthy();
+});
+
+it("un exercice déjà fait est une carte avec son record ; le toucher en séance le choisit", () => {
+  h.workouts = [
+    {
+      id: "w1",
+      name: "Jambes",
+      date: "2026-12-01",
+      created_at: "2026-12-01T10:00:00Z",
+      status: "completed",
+      discipline: "muscu",
+      duration_minutes: 30,
+      exercises: [
+        {
+          id: "e1",
+          name: "Hack squat machine",
+          sets: 3,
+          reps: 8,
+          weight: 60,
+          exercise_reference_id: "1",
+        },
+      ],
+    },
+  ];
+  const onPick = vi.fn();
+  const recent = { name: "Hack squat machine", lastSets: 3, lastReps: 8, lastWeight: 60 };
+  act(() =>
+    root.render(
+      <ExerciseExplorerSheet
+        mode="picker"
+        onClose={onClose}
+        onPick={onPick}
+        recentExercises={[recent]}
+      />,
+    ),
+  );
+  const card = document.body.querySelector(".cut-card");
+  expect(card?.textContent).toBe("60kgHack squat machine1 fois");
+  click(card);
+  expect(onPick).toHaveBeenCalledWith(
+    expect.objectContaining({ name: "Hack squat machine", sets: "3", reps: "8", weight: "60" }),
+  );
+  h.workouts = [];
 });

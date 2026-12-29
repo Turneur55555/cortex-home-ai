@@ -1,29 +1,33 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  Book,
   BookOpen,
   Camera,
   Check,
-  Clock,
   Loader2,
   Pencil,
   Plus,
-  Sparkles,
+  Search,
   Star,
   Trash2,
   X,
   Zap,
 } from "lucide-react";
-import { CATALOG_GROUPS, normalize } from "@/lib/fitness/exerciseCatalog";
+import { CATALOG_GROUPS, EXERCISE_CATALOG, normalize } from "@/lib/fitness/exerciseCatalog";
+import { MUSCLE_FAMILIES, familyOfExercise, type MuscleFamilyId } from "@/lib/fitness/chronicles";
 import { defaultWorkoutName } from "@/lib/fitness/config";
+import { buildDeck, deckCore, searchExercises, type DeckCard } from "@/lib/fitness/exerciseDeck";
 import { findSimilarExercises } from "@/lib/fitness/exerciseSimilar";
 import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { exerciseCandidates } from "@/lib/fitness/exerciseCandidates";
 import { photoToBase64 } from "@/lib/image";
 import { suggestExercises, type ExerciseSuggestion } from "@/services/exerciseSuggestion";
-import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
+import { computePRs, type ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { toast } from "sonner";
 import { Portal } from "@/components/Portal";
+import { CardScreen, HeaderButton } from "@/components/fitness/cards/CardScreen";
+import { GhostCard, PlayedCard } from "@/components/fitness/collection/ExerciseCards";
+import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   useFullExerciseCatalog,
   useAddExercise,
@@ -33,17 +37,16 @@ import {
   type DbCatalogRow,
 } from "@/hooks/useExerciseCatalog";
 import { useUserExercisePhotos } from "@/hooks/useUserExercisePhotos";
-import { deriveExerciseBadges } from "@/lib/fitness/exerciseBadges";
 import {
   useActiveWorkout,
   useAddExerciseToActiveWorkout,
   useStartWorkoutFromTemplate,
+  useTrainingHistory,
 } from "@/hooks/use-fitness";
-import { ExerciseListBrowser, type BrowserExercise } from "./ExerciseListBrowser";
 import { ExerciseActionsMenu, type ExerciseMenuAction } from "./ExerciseActionsMenu";
 import { ExerciseSheet, type ExerciseSheetActions } from "./ExerciseSheet";
-import { describeRecent, type RecentExercise } from "@/lib/fitness/recentExercises";
-import { identityKey } from "@/lib/fitness/recentExercises";
+import { describeRecent, identityKey, type RecentExercise } from "@/lib/fitness/recentExercises";
+import { cn } from "@/lib/utils";
 
 export type { RecentExercise };
 
@@ -57,7 +60,24 @@ export type PickedExercise = {
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const ALL_GROUPS = [...CATALOG_GROUPS, "Mes exercices"];
+
+interface CatalogItem {
+  id: string;
+  name: string;
+  group: string;
+  keywords: readonly string[];
+}
+
+/** Cartes montrées avant « Voir tes autres cartes ». */
+const FIRST_CARDS = 8;
+/** Exercices jamais joués montrés d'abord, puis à chaque « Voir la suite ». */
+const FIRST_GHOSTS = 9;
+const MORE_GHOSTS = 30;
+const RECENTS = 12;
+const MENU_TRIGGER =
+  "flex h-11 w-9 items-center justify-center rounded-full text-[#c3c3cf] active:bg-white/10";
+
+const CLASSICS = new Map(EXERCISE_CATALOG.map((name, index) => [normalize(name), index]));
 
 interface ExerciseExplorerSheetProps {
   /** "catalog" : tap principal ouvre la fiche. "picker" : tap principal
@@ -72,8 +92,6 @@ interface ExerciseExplorerSheetProps {
   onPick?: (picked: PickedExercise) => void;
   recentExercises?: RecentExercise[];
   initialQuery?: string;
-  /** Mode picker uniquement : active le scan caméra IA. */
-  enableScan?: boolean;
   /** Historique/records déjà calculés (computePRs) pour la fiche — optionnels,
    *  la fiche dégrade gracieusement si absents (ses propres requêtes internes
    *  restent la source de vérité pour sessionCount/analysis). */
@@ -81,10 +99,10 @@ interface ExerciseExplorerSheetProps {
 }
 
 /**
- * Écran unique du module Exercices — sert à la fois de Catalogue
- * (bibliothèque de référence, tap → fiche) et de Picker (sélection rapide,
- * tap → ajout immédiat). Voir ExerciseCatalogSheet/ExercisePickerSheet
- * (fines coquilles) pour les deux points d'entrée publics.
+ * LA COLLECTION (demande de Nathan, 29/12/2026) : tous les exercices, en cartes. Celles déjà jouées
+ * portent le record ; les autres attendent en gris. Le même écran sert de catalogue (toucher ouvre la
+ * fiche) et de sélecteur pendant une séance (toucher choisit). Voir ExerciseCatalogSheet et
+ * ExercisePickerSheet, ses deux points d'entrée.
  */
 export function ExerciseExplorerSheet({
   mode,
@@ -92,10 +110,9 @@ export function ExerciseExplorerSheet({
   onPick,
   recentExercises = [],
   initialQuery = "",
-  enableScan = false,
   stats,
 }: ExerciseExplorerSheetProps) {
-  const { data: catalog, isLoading } = useFullExerciseCatalog();
+  const { data: catalog, isLoading: catalogLoading } = useFullExerciseCatalog();
   const { data: userPhotos } = useUserExercisePhotos();
   const addExercise = useAddExercise();
   const deleteExercise = useDeleteExercise();
@@ -105,21 +122,24 @@ export function ExerciseExplorerSheet({
   const addToActiveWorkout = useAddExerciseToActiveWorkout();
   const startFromTemplate = useStartWorkoutFromTemplate();
 
+  const { data: workouts, isLoading: historyLoading } = useTrainingHistory();
+
   const [query, setQuery] = useState(initialQuery);
-  const [showAdd, setShowAdd] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newGroup, setNewGroup] = useState(CATALOG_GROUPS[0]);
+  const [searchOpen, setSearchOpen] = useState(mode === "picker" || initialQuery !== "");
+  const [family, setFamily] = useState<MuscleFamilyId | null>(null);
+  const [allCards, setAllCards] = useState(false);
+  const [ghostCount, setGhostCount] = useState(FIRST_GHOSTS);
+  const [addingName, setAddingName] = useState<string | null>(null);
   const [editingExercise, setEditingExercise] = useState<DbCatalogRow | null>(null);
   const [promotingName, setPromotingName] = useState<string | null>(null);
-  const [openExercise, setOpenExercise] = useState<BrowserExercise | null>(null);
+  const [openExercise, setOpenExercise] = useState<CatalogItem | null>(null);
 
-  // Picker uniquement : scan caméra IA.
   const [scanning, setScanning] = useState(false);
   const [suggestions, setSuggestions] = useState<ExerciseSuggestion[] | null>(null);
   const [detectedMachine, setDetectedMachine] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const items: BrowserExercise[] = useMemo(
+  const items: CatalogItem[] = useMemo(
     () =>
       (catalog ?? []).map((r) => ({
         id: r.id,
@@ -142,43 +162,81 @@ export function ExerciseExplorerSheet({
   // catalogue EST l'exercise_reference_id pour une entrée normale, sauf
   // préfixe "custom__" (résultat de recherche libre sans correspondance
   // catalogue encore créée), où l'on reste sur le filet de compatibilité nom.
-  const keyForBrowserExercise = (name: string, id?: string) =>
+  const keyForCatalogItem = (name: string, id?: string) =>
     id && !isCustom(id) ? identityKey({ name, exercise_reference_id: id }) : identityKey({ name });
 
   const getPhoto = (name: string, id?: string) =>
-    exerciseThumbnail(name, userPhotos?.get(keyForBrowserExercise(name, id)));
+    exerciseThumbnail(name, userPhotos?.get(keyForCatalogItem(name, id)));
 
-  // Badges de la ligne du catalogue (groupe/équipement/type de mouvement) — jamais affichés pour un
-  // exercice "custom__" (pas de ligne exercise_reference, donc pas de config).
-  const badgesFor = (ex: BrowserExercise): string[] => {
-    const row = findRow(ex.id);
-    if (!row) return [];
-    return deriveExerciseBadges(ex.name, {
-      category: row.category,
-      equipment: row.config?.equipment,
-    });
-  };
+  const deck = useMemo(() => buildDeck(workouts ?? []), [workouts]);
+  const core = useMemo(() => deckCore(deck), [deck]);
+  const ownStats = useMemo(() => stats ?? computePRs(workouts ?? []), [stats, workouts]);
+
+  /** L'exercice du catalogue derrière chaque carte ; hors catalogue, un exercice personnel. */
+  const cards = useMemo(() => {
+    const byId = new Map(items.map((item) => [`id:${item.id}`, item]));
+    const byName = new Map(items.map((item) => [normalize(item.name), item]));
+    return deck.map((card) => ({
+      card,
+      item: byId.get(card.key) ??
+        byName.get(normalize(card.name)) ?? {
+          id: `custom__${card.name}`,
+          name: card.name,
+          group: "Mes exercices",
+          keywords: [],
+        },
+    }));
+  }, [deck, items]);
+
+  /** Jamais joués : les siens d'abord, puis les classiques de la salle, puis tout le reste. */
+  const ghosts = useMemo(() => {
+    const played = new Set(cards.flatMap(({ card, item }) => [item.id, normalize(card.name)]));
+    const owned = new Set((catalog ?? []).filter((row) => row.owned).map((row) => row.id));
+    const rank = (item: CatalogItem) =>
+      owned.has(item.id) ? -1 : (CLASSICS.get(normalize(item.name)) ?? CLASSICS.size);
+    return items
+      .filter((item) => !played.has(item.id) && !played.has(normalize(item.name)))
+      .map((item) => ({ ...item, family: familyOfExercise(item.name), rank: rank(item) }))
+      .sort((a, b) => a.rank - b.rank);
+  }, [cards, items, catalog]);
 
   const normQuery = normalize(query);
-  const filteredRecents = useMemo(() => {
-    if (!normQuery) return recentExercises;
-    return recentExercises.filter((e) => normalize(e.name).includes(normQuery));
-  }, [recentExercises, normQuery]);
+  const shownCards = useMemo(() => {
+    const kept = cards.filter(({ card }) => family === null || card.family === family);
+    if (!normQuery) return kept;
+    const found = new Set(
+      searchExercises(
+        kept.map(({ item }) => item),
+        query,
+      ),
+    );
+    return kept.filter(({ item }) => found.has(item));
+  }, [cards, family, query, normQuery]);
+  const shownGhosts = useMemo(() => {
+    const kept = ghosts.filter((item) => family === null || item.family === family);
+    return normQuery ? searchExercises(kept, query) : kept;
+  }, [ghosts, family, query, normQuery]);
+  const visibleCards = allCards || normQuery ? shownCards : shownCards.slice(0, FIRST_CARDS);
+  const hiddenCards = shownCards.length - visibleCards.length;
 
-  const exactMatchExists =
-    filteredRecents.some((e) => normalize(e.name) === normQuery) ||
-    items.some((e) => normalize(e.name) === normQuery);
-  const showCreateNew = mode === "picker" && Boolean(normQuery && !exactMatchExists);
+  // Ceux de la séance en cours n'ont encore rien de noté : ils n'apprennent rien ici.
+  const recents =
+    normQuery || family
+      ? []
+      : recentExercises.filter((recent) => describeRecent(recent) !== "").slice(0, RECENTS);
+  const canCreate =
+    normQuery !== "" &&
+    ![...items, ...recentExercises].some(({ name }) => normalize(name) === normQuery);
+  const isLoading = catalogLoading || historyLoading;
 
   // ── Gestion du catalogue (identique dans les deux modes) ───────────────────
 
-  const handleAdd = async () => {
-    if (!newName.trim()) return;
+  const handleAdd = async (name: string, category: string) => {
+    if (!name) return;
     try {
-      await addExercise.mutateAsync({ name: newName.trim(), category: newGroup });
-      toast.success(`"${newName.trim()}" ajouté`);
-      setNewName("");
-      setShowAdd(false);
+      await addExercise.mutateAsync({ name, category });
+      toast.success(`"${name}" ajouté`);
+      setAddingName(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur lors de l'ajout");
     }
@@ -273,15 +331,24 @@ export function ExerciseExplorerSheet({
     else handleStartSession(name);
   };
 
-  const handleRowTap = (ex: BrowserExercise) => {
-    if (mode === "picker") handlePrimaryUseAction(ex.name);
+  const recentOf = (name: string) =>
+    recentExercises.find((recent) => normalize(recent.name) === normalize(name));
+
+  const handleTap = (ex: CatalogItem) => {
+    if (mode === "picker") handlePrimaryUseAction(ex.name, recentOf(ex.name));
     else setOpenExercise(ex);
+  };
+
+  const handleSuggestion = (name: string) => {
+    const item = items.find((i) => normalize(i.name) === normalize(name));
+    if (mode === "catalog" && item) setOpenExercise(item);
+    else handlePrimaryUseAction(name, recentOf(name));
   };
 
   // ── Menu "..." — identique dans les deux modes, actions activées/désactivées
   //    selon le contexte (séance active, exercice custom ou officiel). ───────
 
-  const buildMenuActions = (ex: BrowserExercise): ExerciseMenuAction[] => {
+  const buildMenuActions = (ex: CatalogItem): ExerciseMenuAction[] => {
     const row = findRow(ex.id);
     const custom = isCustom(ex.id);
     const actions: ExerciseMenuAction[] = [
@@ -337,7 +404,7 @@ export function ExerciseExplorerSheet({
     return actions;
   };
 
-  const analysisActionsFor = (ex: BrowserExercise): ExerciseSheetActions => {
+  const analysisActionsFor = (ex: CatalogItem): ExerciseSheetActions => {
     const custom = isCustom(ex.id);
     const row = findRow(ex.id);
     return {
@@ -350,13 +417,13 @@ export function ExerciseExplorerSheet({
     };
   };
 
-  const similarFor = (ex: BrowserExercise) =>
+  const similarFor = (ex: CatalogItem) =>
     findSimilarExercises(
       { name: ex.name, group: ex.group },
       items.map((i) => ({ name: i.name, group: i.group })),
     );
 
-  // ── Scan caméra IA (picker uniquement) ─────────────────────────────────────
+  // ── Scan caméra IA ─────────────────────────────────────────────────────────
 
   const handleScanClick = () => {
     if (scanning) return;
@@ -395,296 +462,379 @@ export function ExerciseExplorerSheet({
     }
   };
 
+  const menuOf = (ex: CatalogItem) => (
+    <ExerciseActionsMenu
+      title={ex.name}
+      actions={buildMenuActions(ex)}
+      triggerClassName={MENU_TRIGGER}
+    />
+  );
+  const chooseFamily = (next: MuscleFamilyId | null) => {
+    setFamily(next);
+    setAllCards(false);
+    setGhostCount(FIRST_GHOSTS);
+  };
+
   return (
-    <Portal>
-      <div className="fixed inset-0 z-[60] flex items-end justify-center" onClick={onClose}>
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-
-        <div
-          className="relative flex h-[92dvh] w-full max-w-[430px] flex-col rounded-t-3xl border-t border-border bg-card shadow-elevated"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Handle */}
-          <div className="flex shrink-0 justify-center pb-1 pt-3">
-            <div className="h-1 w-10 rounded-full bg-white/20" />
-          </div>
-
-          {/* Header — identique dans les deux modes */}
-          <div className="flex shrink-0 items-center justify-between px-5 pb-3">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-5 w-5 text-primary" />
-              <h2 className="text-base font-bold">Catalogue d'exercices</h2>
-              {catalog && (
-                <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                  {catalog.length}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAdd((v) => !v)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-primary transition-colors active:bg-primary/30"
-                aria-label="Ajouter un exercice"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-muted-foreground"
-                aria-label="Fermer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Add form — identique dans les deux modes */}
-          {showAdd && (
-            <div className="mx-4 mb-3 shrink-0 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">
-                Nouvel exercice
-              </p>
-              <input
-                autoFocus
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-                placeholder="Nom de l'exercice…"
-                className="mb-3 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
-              />
-              <GroupPicker value={newGroup} onChange={setNewGroup} />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdd(false)}
-                  className="flex-1 rounded-xl border border-border bg-card py-2.5 text-sm font-semibold text-muted-foreground"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  onClick={handleAdd}
-                  disabled={!newName.trim() || addExercise.isPending}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                >
-                  {addExercise.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                  Ajouter
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Liste — identique dans les deux modes ; seul le tap principal change */}
-          <div className="flex min-h-0 flex-1 flex-col px-4">
-            <ExerciseListBrowser
-              items={items}
-              isLoading={isLoading}
-              query={query}
-              onQueryChange={setQuery}
-              autoFocusSearch={mode === "picker"}
-              groupOrder={ALL_GROUPS}
-              highlightGroups={new Set(["Mes exercices"])}
-              getPhoto={getPhoto}
-              badges={badgesFor}
-              onRowTap={handleRowTap}
-              renderRowMenu={(ex) => (
-                <ExerciseActionsMenu title={ex.name} actions={buildMenuActions(ex)} />
-              )}
-              emptyLabel={query ? "Aucun résultat." : "Catalogue vide — ajoutez des exercices."}
-              trailingSearchSlot={
-                enableScan ? (
-                  <button
-                    type="button"
-                    onClick={handleScanClick}
-                    disabled={scanning}
-                    aria-label="Scanner une machine"
-                    className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-primary transition-colors active:bg-primary/20 disabled:opacity-50"
-                  >
-                    {scanning ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      <Camera className="h-5 w-5" />
-                    )}
-                  </button>
-                ) : undefined
-              }
-              beforeListSlot={
-                mode === "picker" ? (
-                  <>
-                    {suggestions && suggestions.length > 0 && (
-                      <section className="mb-6">
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
-                            <Sparkles className="h-3 w-3" />
-                            Détecté par IA
-                            {detectedMachine && (
-                              <span className="ml-1 normal-case tracking-normal text-muted-foreground">
-                                · {detectedMachine}
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSuggestions(null);
-                              setDetectedMachine(null);
-                            }}
-                            className="text-[11px] text-muted-foreground hover:text-foreground"
-                          >
-                            Masquer
-                          </button>
-                        </div>
-                        <ul className="space-y-1.5">
-                          {suggestions.map((s, i) => (
-                            <li key={`${s.name}-${i}`}>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const recent = recentExercises.find(
-                                    (r) => normalize(r.name) === normalize(s.name),
-                                  );
-                                  handlePrimaryUseAction(s.name, recent);
-                                }}
-                                className="flex w-full items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-left transition-colors active:bg-primary/20"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-sm font-semibold">{s.name}</span>
-                                    <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
-                                      {Math.round(s.confidence * 100)}%
-                                    </span>
-                                  </div>
-                                  <span className="text-[11px] text-muted-foreground">
-                                    {s.group}
-                                    {s.reason ? ` · ${s.reason}` : ""}
-                                  </span>
-                                </div>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    )}
-
-                    {showCreateNew && (
-                      <button
-                        type="button"
-                        onClick={() => handlePrimaryUseAction(query.trim())}
-                        className="mb-5 flex w-full items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-left transition-colors active:bg-primary/20"
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-lg font-bold text-primary">
-                          +
-                        </span>
-                        <div>
-                          <span className="block text-sm font-semibold">
-                            Créer "{query.trim()}"
-                          </span>
-                          <span className="text-[11px] text-muted-foreground">
-                            Exercice personnalisé
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {filteredRecents.length > 0 && (
-                      <section className="mb-6">
-                        <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          <Clock className="h-3 w-3" />
-                          Exercices récents
-                        </div>
-                        <ul className="space-y-1.5">
-                          {filteredRecents.map((r) => (
-                            <li key={r.name}>
-                              <button
-                                type="button"
-                                onClick={() => handlePrimaryUseAction(r.name, r)}
-                                className="flex w-full items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 text-left transition-colors active:bg-surface/60"
-                              >
-                                <span className="text-sm font-medium">{r.name}</span>
-                                <span className="ml-3 shrink-0 text-[11px] text-muted-foreground">
-                                  {describeRecent(r)}
-                                </span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    )}
-
-                    {items.length > 0 && (
-                      <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        <Book className="h-3 w-3" />
-                        {normQuery ? "Catalogue" : "Tous les exercices"}
-                      </div>
-                    )}
-                  </>
-                ) : undefined
-              }
-            />
-          </div>
-
-          {enableScan && (
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={handleFile}
-            />
-          )}
-        </div>
-
-        {/* Fiche d'analyse — page de référence de l'exercice, dans les deux modes */}
-        {openExercise && (
-          <ExerciseSheet
-            exerciseName={openExercise.name}
-            exerciseKey={keyForBrowserExercise(openExercise.name, openExercise.id)}
-            stats={stats}
-            imageUrl={getPhoto(openExercise.name, openExercise.id)}
-            onClose={() => setOpenExercise(null)}
-            actions={analysisActionsFor(openExercise)}
-            similarExercises={similarFor(openExercise)}
-            onSelectSimilar={(name) => {
-              const found = items.find((i) => normalize(i.name) === normalize(name));
-              if (found) setOpenExercise(found);
+    <CardScreen
+      title="Exercices"
+      onClose={onClose}
+      className="z-[60]"
+      actions={
+        <>
+          <HeaderButton label="Scanner une machine" onClick={handleScanClick} disabled={scanning}>
+            {scanning ? (
+              <Loader2 aria-hidden className="h-5 w-5 animate-spin" />
+            ) : (
+              <Camera aria-hidden className="h-5 w-5" />
+            )}
+          </HeaderButton>
+          <HeaderButton
+            label="Rechercher"
+            pressed={searchOpen}
+            onClick={() => {
+              if (searchOpen) setQuery("");
+              setSearchOpen(!searchOpen);
             }}
-          />
-        )}
+          >
+            {searchOpen ? (
+              <X aria-hidden className="h-5 w-5" />
+            ) : (
+              <Search aria-hidden className="h-5 w-5" />
+            )}
+          </HeaderButton>
+        </>
+      }
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={handleFile}
+      />
 
-        {editingExercise && (
-          <ExerciseFormSheet
-            title="Modifier l'exercice"
-            confirmLabel="Sauvegarder"
-            renamable
-            initialName={editingExercise.name}
-            initialGroup={editingExercise.category ?? ""}
-            pending={updateExercise.isPending}
-            onCancel={() => setEditingExercise(null)}
-            onConfirm={handleEditSave}
+      {searchOpen && (
+        <div className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl bg-white/[0.09] px-3.5">
+          <Search aria-hidden className="h-[18px] w-[18px] shrink-0 text-[#a3a3b3]" />
+          <input
+            type="search"
+            inputMode="search"
+            aria-label="Rechercher un exercice"
+            autoFocus={mode === "catalog"}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              // On cherche dans tout le catalogue, pas dans le muscle resté choisi.
+              if (family) chooseFamily(null);
+            }}
+            placeholder="Développé, dos, haltère…"
+            className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-[#a3a3b3] [&::-webkit-search-cancel-button]:hidden"
           />
-        )}
+        </div>
+      )}
 
-        {promotingName != null && (
-          <ExerciseFormSheet
-            title={`Ajouter "${promotingName}" au catalogue`}
-            confirmLabel="Ajouter"
-            initialName={promotingName}
-            initialGroup={CATALOG_GROUPS[0]}
-            pending={promoteExercise.isPending}
-            onCancel={() => setPromotingName(null)}
-            onConfirm={handlePromote}
-          />
+      {suggestions && suggestions.length > 0 && (
+        <section className="mt-4 rounded-3xl border border-primary-glow/40 bg-[#17140c] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-[15px] font-bold leading-snug">
+              {detectedMachine ?? "Voici ce que je reconnais"}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setSuggestions(null);
+                setDetectedMachine(null);
+              }}
+              className="-my-2 min-h-11 shrink-0 text-[13px] font-semibold text-[#c3c3cf]"
+            >
+              Masquer
+            </button>
+          </div>
+          <ul>
+            {suggestions.map((s) => (
+              <li key={s.name} className="border-t border-white/[0.09]">
+                <button
+                  type="button"
+                  onClick={() => handleSuggestion(s.name)}
+                  className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left active:opacity-70"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14.5px] font-semibold leading-snug">{s.name}</span>
+                    <span className="block text-[12.5px] leading-snug text-[#a3a3b3]">
+                      {s.reason || s.group}
+                    </span>
+                  </span>
+                  <span className="font-card text-[22px] font-extrabold text-primary-glow">
+                    {Math.round(s.confidence * 100)} %
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {isLoading ? (
+        <Skeleton className="mt-5 h-[520px] w-full rounded-3xl" aria-busy="true" />
+      ) : (
+        <>
+          {mode === "catalog" && !normQuery && deck.length > 0 && (
+            <DeckHeadline deck={deck} core={core} />
+          )}
+
+          <div
+            role="group"
+            aria-label="Muscle"
+            className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]"
+          >
+            <FamilyPill
+              active={family === null}
+              count={deck.length}
+              onChoose={() => chooseFamily(null)}
+            >
+              Tous
+            </FamilyPill>
+            {MUSCLE_FAMILIES.map(({ id, name }) => (
+              <FamilyPill
+                key={id}
+                active={family === id}
+                count={deck.filter((card) => card.family === id).length}
+                onChoose={() => chooseFamily(id)}
+              >
+                {name}
+              </FamilyPill>
+            ))}
+          </div>
+
+          {recents.length > 0 && (
+            <section className="mt-5">
+              <h2 className="text-[19px] font-extrabold tracking-tight">Les derniers faits</h2>
+              <ul className="-mx-5 mt-2.5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+                {recents.map((recent) => (
+                  <li key={recent.name} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handlePrimaryUseAction(recent.name, recent)}
+                      className="flex h-[74px] w-[150px] flex-col justify-between rounded-2xl bg-white/[0.08] p-3 text-left active:bg-white/[0.14]"
+                    >
+                      <span className="line-clamp-2 text-[13px] font-semibold leading-[1.2]">
+                        {recent.name}
+                      </span>
+                      <span className="truncate text-[12px] text-[#a3a3b3]">
+                        {describeRecent(recent)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() =>
+                mode === "picker"
+                  ? handlePrimaryUseAction(query.trim())
+                  : setAddingName(query.trim())
+              }
+              className={cn(SOFT_BUTTON, "mt-4 w-full gap-2")}
+            >
+              <Plus aria-hidden className="h-[18px] w-[18px] shrink-0" />
+              <span className="truncate">Créer « {query.trim()} »</span>
+            </button>
+          )}
+
+          {visibleCards.length > 0 && (
+            <ul className="mt-4 grid grid-cols-2 gap-[13px]">
+              {visibleCards.map(({ card, item }) => (
+                <PlayedCard
+                  key={card.key}
+                  card={card}
+                  bright={isTopCard(deck, card)}
+                  photo={getPhoto(item.name, item.id)}
+                  menu={menuOf(item)}
+                  onOpen={() => handleTap(item)}
+                />
+              ))}
+            </ul>
+          )}
+          {hiddenCards > 0 && (
+            <button
+              type="button"
+              onClick={() => setAllCards(true)}
+              className={cn(SOFT_BUTTON, "mt-3.5 w-full")}
+            >
+              {hiddenCards === 1 ? "Voir ton autre carte" : `Voir tes ${hiddenCards} autres cartes`}
+            </button>
+          )}
+
+          {shownGhosts.length > 0 && (
+            <section className="mt-7">
+              <h2 className="text-[19px] font-extrabold tracking-tight">Jamais joués</h2>
+              <p className={`mt-0.5 ${SOFT_TEXT}`}>Une série suffit pour gagner la carte.</p>
+              <ul className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-3.5">
+                {shownGhosts.slice(0, ghostCount).map((item) => (
+                  <GhostCard
+                    key={item.id}
+                    name={item.name}
+                    photo={getPhoto(item.name, item.id)}
+                    menu={menuOf(item)}
+                    onOpen={() => handleTap(item)}
+                  />
+                ))}
+              </ul>
+              {shownGhosts.length > ghostCount && (
+                <button
+                  type="button"
+                  onClick={() => setGhostCount(ghostCount + MORE_GHOSTS)}
+                  className={cn(SOFT_BUTTON, "mt-4 w-full")}
+                >
+                  Voir la suite, encore {(shownGhosts.length - ghostCount).toLocaleString("fr-FR")}
+                </button>
+              )}
+            </section>
+          )}
+
+          {shownCards.length === 0 && shownGhosts.length === 0 && (
+            <p className={`mt-10 text-center ${SOFT_TEXT}`}>
+              {normQuery
+                ? "Aucun exercice ne porte ce nom."
+                : "Les exercices s'afficheront ici dès que tu auras du réseau."}
+            </p>
+          )}
+
+          {!normQuery && (
+            <button
+              type="button"
+              onClick={() => setAddingName("")}
+              className={cn(SOFT_BUTTON, "mt-7 w-full gap-2")}
+            >
+              <Plus aria-hidden className="h-[18px] w-[18px]" />
+              Ajouter un exercice à moi
+            </button>
+          )}
+        </>
+      )}
+
+      {/* Fiche d'analyse — page de référence de l'exercice, dans les deux modes */}
+      {openExercise && (
+        <ExerciseSheet
+          exerciseName={openExercise.name}
+          exerciseKey={keyForCatalogItem(openExercise.name, openExercise.id)}
+          stats={ownStats}
+          imageUrl={getPhoto(openExercise.name, openExercise.id)}
+          onClose={() => setOpenExercise(null)}
+          actions={analysisActionsFor(openExercise)}
+          similarExercises={similarFor(openExercise)}
+          onSelectSimilar={(name) => {
+            const found = items.find((i) => normalize(i.name) === normalize(name));
+            if (found) setOpenExercise(found);
+          }}
+        />
+      )}
+
+      {editingExercise && (
+        <ExerciseFormSheet
+          title="Modifier l'exercice"
+          confirmLabel="Sauvegarder"
+          renamable
+          initialName={editingExercise.name}
+          initialGroup={editingExercise.category ?? ""}
+          pending={updateExercise.isPending}
+          onCancel={() => setEditingExercise(null)}
+          onConfirm={handleEditSave}
+        />
+      )}
+
+      {promotingName != null && (
+        <ExerciseFormSheet
+          title={`Ajouter "${promotingName}" au catalogue`}
+          confirmLabel="Ajouter"
+          initialName={promotingName}
+          initialGroup={CATALOG_GROUPS[0]}
+          pending={promoteExercise.isPending}
+          onCancel={() => setPromotingName(null)}
+          onConfirm={handlePromote}
+        />
+      )}
+
+      {addingName != null && (
+        <ExerciseFormSheet
+          title="Nouvel exercice"
+          confirmLabel="Ajouter"
+          renamable
+          initialName={addingName}
+          initialGroup={CATALOG_GROUPS[0]}
+          pending={addExercise.isPending}
+          onCancel={() => setAddingName(null)}
+          onConfirm={handleAdd}
+        />
+      )}
+    </CardScreen>
+  );
+}
+
+const isTopCard = (deck: readonly DeckCard[], card: DeckCard) => deck.indexOf(card) < 3;
+
+/** « 24 exercices font 84 % de ton entraînement », ou le nombre de cartes tant qu'il y en a peu. */
+function DeckHeadline({
+  deck,
+  core,
+}: {
+  deck: readonly DeckCard[];
+  core: ReturnType<typeof deckCore>;
+}) {
+  const count = core?.count ?? deck.length;
+  return (
+    <div className="mt-3 flex items-center gap-3.5">
+      <span className="gold-text shrink-0 font-card text-[92px] font-extrabold leading-[0.95]">
+        {count}
+      </span>
+      <p className="text-[18px] font-semibold leading-[1.35] text-[#c3c3cf]">
+        {core ? (
+          <>
+            exercices font <b className="whitespace-nowrap text-foreground">{core.percent} %</b> de
+            ton entraînement
+          </>
+        ) : count === 1 ? (
+          "carte gagnée"
+        ) : (
+          "cartes gagnées"
         )}
-      </div>
-    </Portal>
+      </p>
+    </div>
+  );
+}
+
+function FamilyPill({
+  active,
+  count,
+  onChoose,
+  children,
+}: {
+  active: boolean;
+  count: number;
+  onChoose: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onChoose}
+      className={cn(
+        "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-bold",
+        active
+          ? "bg-[linear-gradient(100deg,var(--primary),var(--primary-glow))] text-[#191204]"
+          : "bg-white/[0.08] text-[#c3c3cf]",
+      )}
+    >
+      {children}
+      <span className="font-card text-[16px] font-extrabold opacity-75">{count}</span>
+    </button>
   );
 }
 
@@ -697,11 +847,11 @@ function GroupPicker({ value, onChange }: { value: string; onChange: (group: str
           key={g}
           type="button"
           onClick={() => onChange(g)}
-          className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
-            value === g
-              ? "border-primary bg-primary/20 text-primary"
-              : "border-border bg-card/50 text-muted-foreground"
-          }`}
+          aria-pressed={value === g}
+          className={cn(
+            "min-h-11 rounded-2xl px-2 text-[13px] font-semibold",
+            value === g ? "bg-primary-glow text-[#191204]" : "bg-white/[0.07] text-[#c3c3cf]",
+          )}
         >
           {g}
         </button>
@@ -744,36 +894,32 @@ function ExerciseFormSheet({
       >
         <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
         <div
-          className="relative w-full max-w-[430px] rounded-t-3xl border-t border-border bg-card p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-elevated"
+          className="relative w-full max-w-[430px] rounded-t-3xl border-t border-white/[0.12] bg-[#121118] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))] shadow-elevated"
           onClick={(e) => e.stopPropagation()}
         >
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">
-            {title}
-          </p>
+          <h2 className="mb-4 font-card text-[30px] font-extrabold leading-none">{title}</h2>
           {renamable && (
             <input
               autoFocus
               type="text"
+              aria-label="Nom de l'exercice"
+              placeholder="Son nom"
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && onConfirm(name.trim(), group)}
-              className="mb-3 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
+              className="mb-3 h-12 w-full rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 text-base font-semibold outline-none placeholder:font-normal placeholder:text-[#8f8f9e] focus:border-primary/60"
             />
           )}
           <GroupPicker value={group} onChange={setGroup} />
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-muted-foreground"
-            >
+            <button type="button" onClick={onCancel} className={cn(SOFT_BUTTON, "flex-1")}>
               Annuler
             </button>
             <button
               type="button"
               onClick={() => onConfirm(name.trim(), group)}
               disabled={!name.trim() || pending}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              className={cn(MAIN_BUTTON, "flex-1 gap-1.5")}
             >
               <Icon className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
               {confirmLabel}

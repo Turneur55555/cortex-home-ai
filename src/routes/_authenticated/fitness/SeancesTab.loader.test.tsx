@@ -61,9 +61,7 @@ const stub = vi.hoisted(() => (name: string) => ({
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
 vi.mock("@/components/fitness/RepeatLiveConfirmDialog", () => stub("RepeatLiveConfirmDialog"));
 vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
-vi.mock("@/components/fitness/StartWorkoutSheet", () => stub("StartWorkoutSheet"));
-vi.mock("@/components/fitness/templates/NewSessionSheet", () => stub("NewSessionSheet"));
-vi.mock("@/components/fitness/templates/SavedTemplatesSheet", () => stub("SavedTemplatesSheet"));
+vi.mock("@/components/fitness/hand/SessionHand", () => stub("SessionHand"));
 vi.mock("@/components/fitness/templates/TemplateEditorSheet", () => stub("TemplateEditorSheet"));
 vi.mock("@/components/fitness/ActiveWorkoutView", () => ({
   ActiveWorkoutView: () => <div data-testid="stub-ActiveWorkoutView" />,
@@ -169,7 +167,7 @@ describe("SeancesTab — le loader couvre la séance active (AUD-09, test 1)", (
 });
 
 describe("SeancesTab — ouverture d'office de « Choisir une épreuve » (Carte du jour, A01)", () => {
-  const SHEET = '[data-testid="stub-NewSessionSheet"]';
+  const SHEET = '[data-testid="stub-SessionHand"]';
   const activeWorkout = {
     id: "w-1",
     name: "Push Day",
@@ -183,17 +181,17 @@ describe("SeancesTab — ouverture d'office de « Choisir une épreuve » (Carte
   });
 
   it("demandée et aucune séance en cours → la feuille s'ouvre", () => {
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector(SHEET)).not.toBeNull();
   });
 
   it("attend que la séance active soit CONNUE avant de décider", () => {
     state.active = { data: null, isLoading: true };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector(SHEET)).toBeNull();
 
     state.active = { data: null, isLoading: false };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector(SHEET)).not.toBeNull();
   });
 
@@ -201,27 +199,27 @@ describe("SeancesTab — ouverture d'office de « Choisir une épreuve » (Carte
     // Pendant le chargement `data` vaut encore `null` : décider à ce moment-là
     // « aucune séance en cours » armerait la feuille alors qu'une séance existe.
     state.active = { data: null, isLoading: true };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
 
     state.active = { data: activeWorkout, isLoading: false };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector('[data-testid="stub-ActiveWorkoutView"]')).not.toBeNull();
     expect(container.querySelector(SHEET)).toBeNull();
 
     state.active = { data: null, isLoading: false };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector(SHEET)).toBeNull();
   });
 
   it("séance en cours → rien ne s'ouvre, et la feuille ne reste PAS armée pour la clôture", () => {
     state.active = { data: activeWorkout, isLoading: false };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector(SHEET)).toBeNull();
     expect(container.querySelector('[data-testid="stub-ActiveWorkoutView"]')).not.toBeNull();
 
     // La séance se termine : l'écran revient à la vue normale, SANS feuille surgie.
     state.active = { data: null, isLoading: false };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector(SHEET)).toBeNull();
     expect(container.querySelector('[data-testid="stub-PilotDay"]')).not.toBeNull();
   });
@@ -231,7 +229,7 @@ describe("SeancesTab — ouverture d'office de « Choisir une épreuve » (Carte
       data: { id: "c-1", name: "Lagree" },
       isLoading: false,
     };
-    render({ initialNewSession: true });
+    render({ initialOpen: "nouvelle" });
     expect(container.querySelector(SHEET)).toBeNull();
   });
 });

@@ -13,9 +13,7 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { BodyMap } from "@/components/fitness/BodyMap";
 import { LastSessionRow } from "@/components/fitness/LastSessionRow";
 import { RepeatLiveConfirmDialog } from "@/components/fitness/RepeatLiveConfirmDialog";
-import { StartWorkoutSheet } from "@/components/fitness/StartWorkoutSheet";
-import { NewSessionSheet } from "@/components/fitness/templates/NewSessionSheet";
-import { SavedTemplatesSheet } from "@/components/fitness/templates/SavedTemplatesSheet";
+import { SessionHand } from "@/components/fitness/hand/SessionHand";
 import { TemplateEditorSheet } from "@/components/fitness/templates/TemplateEditorSheet";
 import { ActiveWorkoutView } from "@/components/fitness/ActiveWorkoutView";
 import { OpenCourseCard } from "@/components/fitness/session/OpenCourseCard";
@@ -80,10 +78,9 @@ const DEFERRED_PRELOADS: ReadonlyArray<() => Promise<unknown>> = [
 // ── Composant principal ─────────────────────────────────────────────────────────
 
 type SeancesTabProps = {
-  /** Deep-link (`?demarrer=nouvelle`) depuis la Carte du jour de l'Accueil :
-   *  ouvre « Choisir une épreuve » d'office, UNE seule fois, et seulement si
-   *  aucune séance n'est en cours (voir l'effet plus bas). */
-  initialNewSession?: boolean;
+  /** Lien (`?demarrer=`) depuis l'Accueil : ouvre « Mes séances » (`nouvelle`) ou le Coach, UNE seule
+   *  fois, et seulement si aucune séance n'est en cours (voir l'effet plus bas). */
+  initialOpen?: "nouvelle" | "coach";
   /** Deep-link (`?refaire=<id>`) depuis la Carte du jour : ouvre la confirmation « Refaire en
    *  live » de cette séance, UNE seule fois, et seulement si aucune séance n'est en cours. */
   initialRepeatWorkoutId?: string;
@@ -93,7 +90,7 @@ type SeancesTabProps = {
 );
 
 export function SeancesTab(props: SeancesTabProps = {}) {
-  const { initialNewSession, initialRepeatWorkoutId } = props;
+  const { initialOpen, initialRepeatWorkoutId } = props;
   const routing = props.view === "chroniques" ? props.chroniques : null;
   const { data, isLoading, error } = useTrainingHistory();
   const { data: activeWorkout, isLoading: activeLoading } = useActiveWorkout();
@@ -107,26 +104,27 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   );
   const recordsBySession = useMemo(() => computeRecordsBySession(muscuWorkouts), [muscuWorkouts]);
 
-  const [startOpen, setStartOpen] = useState(false);
   // Chargement différé : préchargement en tâche de fond une fois la page affichée (hors tests).
   useEffect(() => {
     if (import.meta.env.MODE === "test") return;
     return preloadWhenIdle(DEFERRED_PRELOADS);
   }, []);
-  const [newSessionSheetOpen, setNewSessionSheetOpen] = useState(false);
+  const [handOpen, setHandOpen] = useState(false);
   // Ouverture demandée par la Carte du jour de l'Accueil : consommée une seule
   // fois, une fois la séance active CONNUE. Ouvrir la feuille d'office à l'état
   // initial la laisserait « armée » derrière la séance en cours, et elle
   // surgirait à la clôture. Si une séance est en cours, on n'ouvre rien : c'est
   // elle qui s'affiche.
-  const pendingAutoOpen = useRef(initialNewSession === true);
+  const pendingAutoOpen = useRef(initialOpen ?? null);
   useEffect(() => {
     if (!pendingAutoOpen.current) return;
     if (activeLoading || openCourseLoading) return;
-    pendingAutoOpen.current = false;
-    if (!activeWorkout && !openCourse) setNewSessionSheetOpen(true);
+    const wanted = pendingAutoOpen.current;
+    pendingAutoOpen.current = null;
+    if (activeWorkout || openCourse) return;
+    if (wanted === "coach") setCoachOpen(true);
+    else setHandOpen(true);
   }, [activeLoading, openCourseLoading, activeWorkout, openCourse]);
-  const [savedTemplatesOpen, setSavedTemplatesOpen] = useState(false);
   const [open, setOpen] = useState(false);
   // La séance clôturée vit ici pour que sa récompense survive au démontage de la séance active.
   const [finished, setFinished] = useState<{
@@ -236,6 +234,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   /** Séance préparée par Sensei : relue dans WorkoutSheet avant enregistrement. */
   const handleCoachResult = useCallback((generated: WorkoutTemplate) => {
     setCoachOpen(false);
+    setHandOpen(false);
     setTemplate(generated);
     setOpen(true);
   }, []);
@@ -423,7 +422,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       <SeancesStageSwitch active="arene" />
 
       {/* ── Le Pilote : la semaine, la séance du jour, un bouton ─────── */}
-      <PilotDay onChooseOther={() => setNewSessionSheetOpen(true)} />
+      <PilotDay onOpenHand={() => setHandOpen(true)} />
 
       <LastSessionRow workouts={data} />
 
@@ -448,21 +447,11 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         </SectionReveal>
       )}
 
-      {newSessionSheetOpen && (
-        <NewSessionSheet
-          onClose={() => setNewSessionSheetOpen(false)}
-          onChooseBlank={() => setStartOpen(true)}
-          onChooseSaved={() => setSavedTemplatesOpen(true)}
-          onChooseCoach={() => setCoachOpen(true)}
-        />
-      )}
-
-      {startOpen && <StartWorkoutSheet onClose={() => setStartOpen(false)} />}
-
-      {savedTemplatesOpen && (
-        <SavedTemplatesSheet
-          onClose={() => setSavedTemplatesOpen(false)}
-          onStarted={() => setSavedTemplatesOpen(false)}
+      {handOpen && (
+        <SessionHand
+          onClose={() => setHandOpen(false)}
+          onStarted={() => setHandOpen(false)}
+          onCoach={() => setCoachOpen(true)}
         />
       )}
 

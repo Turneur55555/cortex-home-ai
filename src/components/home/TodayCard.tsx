@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { History, Swords } from "lucide-react";
 import { toast } from "sonner";
-import { WeeklyPlanSheet } from "@/components/fitness/plan/WeeklyPlanSheet";
+import { HomeSessionHand } from "@/components/fitness/hand/HomeSessionHand";
 import { DoneSessionFlow } from "@/components/fitness/session/DoneSessionFlow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTodayCard } from "@/hooks/useTodayCard";
@@ -174,7 +174,7 @@ export function TodayCard() {
         </motion.section>
       )}
 
-      {planOpen && <WeeklyPlanSheet onClose={() => setPlanOpen(false)} />}
+      {planOpen && <HomeSessionHand onClose={() => setPlanOpen(false)} />}
       {doneTarget && <DoneSessionFlow target={doneTarget} onClose={() => setDoneTarget(null)} />}
     </>
   );

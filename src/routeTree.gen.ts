@@ -28,12 +28,13 @@ import { Route as AuthenticatedSeancesRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSupplementsRouteImport } from './routes/_authenticated/supplements'
 import { Route as AuthenticatedAdminExercisesRouteImport } from './routes/_authenticated/admin/exercises'
 import { Route as AuthenticatedFitnessIndexRouteImport } from './routes/_authenticated/fitness/index'
-import { Route as AuthenticatedLivresIndexRouteImport } from './routes/_authenticated/livres/index'
-import { Route as AuthenticatedLivresAjouterRouteImport } from './routes/_authenticated/livres/ajouter'
+import { Route as AuthenticatedLivresSplatRouteImport } from './routes/_authenticated/livres.$'
+import { Route as AuthenticatedSagasIndexRouteImport } from './routes/_authenticated/sagas/index'
+import { Route as AuthenticatedSagasAjouterRouteImport } from './routes/_authenticated/sagas/ajouter'
 import { Route as AuthenticatedSemaineIndexRouteImport } from './routes/_authenticated/semaine/index'
 import { Route as AuthenticatedSemaineWeekStartRouteImport } from './routes/_authenticated/semaine/$weekStart'
-import { Route as AuthenticatedLivresIdIndexRouteImport } from './routes/_authenticated/livres/$id/index'
-import { Route as AuthenticatedLivresIdModifierRouteImport } from './routes/_authenticated/livres/$id/modifier'
+import { Route as AuthenticatedSagasIdIndexRouteImport } from './routes/_authenticated/sagas/$id/index'
+import { Route as AuthenticatedSagasIdModifierRouteImport } from './routes/_authenticated/sagas/$id/modifier'
 
 const Char91indexChar93Route = Char91indexChar93RouteImport.update({
   id: '/index',
@@ -134,16 +135,21 @@ const AuthenticatedFitnessIndexRoute =
     path: '/fitness/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedLivresIndexRoute =
-  AuthenticatedLivresIndexRouteImport.update({
-    id: '/livres/',
-    path: '/livres/',
+const AuthenticatedLivresSplatRoute =
+  AuthenticatedLivresSplatRouteImport.update({
+    id: '/livres/$',
+    path: '/livres/$',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedLivresAjouterRoute =
-  AuthenticatedLivresAjouterRouteImport.update({
-    id: '/livres/ajouter',
-    path: '/livres/ajouter',
+const AuthenticatedSagasIndexRoute = AuthenticatedSagasIndexRouteImport.update({
+  id: '/sagas/',
+  path: '/sagas/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSagasAjouterRoute =
+  AuthenticatedSagasAjouterRouteImport.update({
+    id: '/sagas/ajouter',
+    path: '/sagas/ajouter',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedSemaineIndexRoute =
@@ -158,16 +164,16 @@ const AuthenticatedSemaineWeekStartRoute =
     path: '/semaine/$weekStart',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedLivresIdIndexRoute =
-  AuthenticatedLivresIdIndexRouteImport.update({
-    id: '/livres/$id/',
-    path: '/livres/$id/',
+const AuthenticatedSagasIdIndexRoute =
+  AuthenticatedSagasIdIndexRouteImport.update({
+    id: '/sagas/$id/',
+    path: '/sagas/$id/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedLivresIdModifierRoute =
-  AuthenticatedLivresIdModifierRouteImport.update({
-    id: '/livres/$id/modifier',
-    path: '/livres/$id/modifier',
+const AuthenticatedSagasIdModifierRoute =
+  AuthenticatedSagasIdModifierRouteImport.update({
+    id: '/sagas/$id/modifier',
+    path: '/sagas/$id/modifier',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 
@@ -189,13 +195,14 @@ export interface FileRoutesByFullPath {
   '/seances': typeof AuthenticatedSeancesRoute
   '/supplements': typeof AuthenticatedSupplementsRoute
   '/admin/exercises': typeof AuthenticatedAdminExercisesRoute
-  '/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
+  '/livres/$': typeof AuthenticatedLivresSplatRoute
+  '/sagas/ajouter': typeof AuthenticatedSagasAjouterRoute
   '/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
   '/fitness/': typeof AuthenticatedFitnessIndexRoute
-  '/livres/': typeof AuthenticatedLivresIndexRoute
+  '/sagas/': typeof AuthenticatedSagasIndexRoute
   '/semaine/': typeof AuthenticatedSemaineIndexRoute
-  '/livres/$id/modifier': typeof AuthenticatedLivresIdModifierRoute
-  '/livres/$id/': typeof AuthenticatedLivresIdIndexRoute
+  '/sagas/$id/modifier': typeof AuthenticatedSagasIdModifierRoute
+  '/sagas/$id/': typeof AuthenticatedSagasIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/confidentialite': typeof ConfidentialiteRoute
@@ -215,13 +222,14 @@ export interface FileRoutesByTo {
   '/supplements': typeof AuthenticatedSupplementsRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/exercises': typeof AuthenticatedAdminExercisesRoute
-  '/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
+  '/livres/$': typeof AuthenticatedLivresSplatRoute
+  '/sagas/ajouter': typeof AuthenticatedSagasAjouterRoute
   '/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
   '/fitness': typeof AuthenticatedFitnessIndexRoute
-  '/livres': typeof AuthenticatedLivresIndexRoute
+  '/sagas': typeof AuthenticatedSagasIndexRoute
   '/semaine': typeof AuthenticatedSemaineIndexRoute
-  '/livres/$id/modifier': typeof AuthenticatedLivresIdModifierRoute
-  '/livres/$id': typeof AuthenticatedLivresIdIndexRoute
+  '/sagas/$id/modifier': typeof AuthenticatedSagasIdModifierRoute
+  '/sagas/$id': typeof AuthenticatedSagasIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -243,13 +251,14 @@ export interface FileRoutesById {
   '/_authenticated/supplements': typeof AuthenticatedSupplementsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/exercises': typeof AuthenticatedAdminExercisesRoute
-  '/_authenticated/livres/ajouter': typeof AuthenticatedLivresAjouterRoute
+  '/_authenticated/livres/$': typeof AuthenticatedLivresSplatRoute
+  '/_authenticated/sagas/ajouter': typeof AuthenticatedSagasAjouterRoute
   '/_authenticated/semaine/$weekStart': typeof AuthenticatedSemaineWeekStartRoute
   '/_authenticated/fitness/': typeof AuthenticatedFitnessIndexRoute
-  '/_authenticated/livres/': typeof AuthenticatedLivresIndexRoute
+  '/_authenticated/sagas/': typeof AuthenticatedSagasIndexRoute
   '/_authenticated/semaine/': typeof AuthenticatedSemaineIndexRoute
-  '/_authenticated/livres/$id/modifier': typeof AuthenticatedLivresIdModifierRoute
-  '/_authenticated/livres/$id/': typeof AuthenticatedLivresIdIndexRoute
+  '/_authenticated/sagas/$id/modifier': typeof AuthenticatedSagasIdModifierRoute
+  '/_authenticated/sagas/$id/': typeof AuthenticatedSagasIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -271,13 +280,14 @@ export interface FileRouteTypes {
     | '/seances'
     | '/supplements'
     | '/admin/exercises'
-    | '/livres/ajouter'
+    | '/livres/$'
+    | '/sagas/ajouter'
     | '/semaine/$weekStart'
     | '/fitness/'
-    | '/livres/'
+    | '/sagas/'
     | '/semaine/'
-    | '/livres/$id/modifier'
-    | '/livres/$id/'
+    | '/sagas/$id/modifier'
+    | '/sagas/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/confidentialite'
@@ -297,13 +307,14 @@ export interface FileRouteTypes {
     | '/supplements'
     | '/'
     | '/admin/exercises'
-    | '/livres/ajouter'
+    | '/livres/$'
+    | '/sagas/ajouter'
     | '/semaine/$weekStart'
     | '/fitness'
-    | '/livres'
+    | '/sagas'
     | '/semaine'
-    | '/livres/$id/modifier'
-    | '/livres/$id'
+    | '/sagas/$id/modifier'
+    | '/sagas/$id'
   id:
     | '__root__'
     | '/_authenticated'
@@ -324,13 +335,14 @@ export interface FileRouteTypes {
     | '/_authenticated/supplements'
     | '/_authenticated/'
     | '/_authenticated/admin/exercises'
-    | '/_authenticated/livres/ajouter'
+    | '/_authenticated/livres/$'
+    | '/_authenticated/sagas/ajouter'
     | '/_authenticated/semaine/$weekStart'
     | '/_authenticated/fitness/'
-    | '/_authenticated/livres/'
+    | '/_authenticated/sagas/'
     | '/_authenticated/semaine/'
-    | '/_authenticated/livres/$id/modifier'
-    | '/_authenticated/livres/$id/'
+    | '/_authenticated/sagas/$id/modifier'
+    | '/_authenticated/sagas/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -476,18 +488,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFitnessIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/livres/': {
-      id: '/_authenticated/livres/'
-      path: '/livres'
-      fullPath: '/livres/'
-      preLoaderRoute: typeof AuthenticatedLivresIndexRouteImport
+    '/_authenticated/livres/$': {
+      id: '/_authenticated/livres/$'
+      path: '/livres/$'
+      fullPath: '/livres/$'
+      preLoaderRoute: typeof AuthenticatedLivresSplatRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/livres/ajouter': {
-      id: '/_authenticated/livres/ajouter'
-      path: '/livres/ajouter'
-      fullPath: '/livres/ajouter'
-      preLoaderRoute: typeof AuthenticatedLivresAjouterRouteImport
+    '/_authenticated/sagas/': {
+      id: '/_authenticated/sagas/'
+      path: '/sagas'
+      fullPath: '/sagas/'
+      preLoaderRoute: typeof AuthenticatedSagasIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/sagas/ajouter': {
+      id: '/_authenticated/sagas/ajouter'
+      path: '/sagas/ajouter'
+      fullPath: '/sagas/ajouter'
+      preLoaderRoute: typeof AuthenticatedSagasAjouterRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/semaine/': {
@@ -504,18 +523,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSemaineWeekStartRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/livres/$id/': {
-      id: '/_authenticated/livres/$id/'
-      path: '/livres/$id'
-      fullPath: '/livres/$id/'
-      preLoaderRoute: typeof AuthenticatedLivresIdIndexRouteImport
+    '/_authenticated/sagas/$id/': {
+      id: '/_authenticated/sagas/$id/'
+      path: '/sagas/$id'
+      fullPath: '/sagas/$id/'
+      preLoaderRoute: typeof AuthenticatedSagasIdIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/livres/$id/modifier': {
-      id: '/_authenticated/livres/$id/modifier'
-      path: '/livres/$id/modifier'
-      fullPath: '/livres/$id/modifier'
-      preLoaderRoute: typeof AuthenticatedLivresIdModifierRouteImport
+    '/_authenticated/sagas/$id/modifier': {
+      id: '/_authenticated/sagas/$id/modifier'
+      path: '/sagas/$id/modifier'
+      fullPath: '/sagas/$id/modifier'
+      preLoaderRoute: typeof AuthenticatedSagasIdModifierRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
   }
@@ -535,13 +554,14 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSupplementsRoute: typeof AuthenticatedSupplementsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminExercisesRoute: typeof AuthenticatedAdminExercisesRoute
-  AuthenticatedLivresAjouterRoute: typeof AuthenticatedLivresAjouterRoute
+  AuthenticatedLivresSplatRoute: typeof AuthenticatedLivresSplatRoute
+  AuthenticatedSagasAjouterRoute: typeof AuthenticatedSagasAjouterRoute
   AuthenticatedSemaineWeekStartRoute: typeof AuthenticatedSemaineWeekStartRoute
   AuthenticatedFitnessIndexRoute: typeof AuthenticatedFitnessIndexRoute
-  AuthenticatedLivresIndexRoute: typeof AuthenticatedLivresIndexRoute
+  AuthenticatedSagasIndexRoute: typeof AuthenticatedSagasIndexRoute
   AuthenticatedSemaineIndexRoute: typeof AuthenticatedSemaineIndexRoute
-  AuthenticatedLivresIdModifierRoute: typeof AuthenticatedLivresIdModifierRoute
-  AuthenticatedLivresIdIndexRoute: typeof AuthenticatedLivresIdIndexRoute
+  AuthenticatedSagasIdModifierRoute: typeof AuthenticatedSagasIdModifierRoute
+  AuthenticatedSagasIdIndexRoute: typeof AuthenticatedSagasIdIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -558,13 +578,14 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSupplementsRoute: AuthenticatedSupplementsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminExercisesRoute: AuthenticatedAdminExercisesRoute,
-  AuthenticatedLivresAjouterRoute: AuthenticatedLivresAjouterRoute,
+  AuthenticatedLivresSplatRoute: AuthenticatedLivresSplatRoute,
+  AuthenticatedSagasAjouterRoute: AuthenticatedSagasAjouterRoute,
   AuthenticatedSemaineWeekStartRoute: AuthenticatedSemaineWeekStartRoute,
   AuthenticatedFitnessIndexRoute: AuthenticatedFitnessIndexRoute,
-  AuthenticatedLivresIndexRoute: AuthenticatedLivresIndexRoute,
+  AuthenticatedSagasIndexRoute: AuthenticatedSagasIndexRoute,
   AuthenticatedSemaineIndexRoute: AuthenticatedSemaineIndexRoute,
-  AuthenticatedLivresIdModifierRoute: AuthenticatedLivresIdModifierRoute,
-  AuthenticatedLivresIdIndexRoute: AuthenticatedLivresIdIndexRoute,
+  AuthenticatedSagasIdModifierRoute: AuthenticatedSagasIdModifierRoute,
+  AuthenticatedSagasIdIndexRoute: AuthenticatedSagasIdIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

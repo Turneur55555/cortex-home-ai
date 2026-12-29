@@ -30,7 +30,7 @@ describe("isTabActive — quel onglet est allumé", () => {
   });
 
   it("tout ce qui s'ouvre depuis Corps lui appartient : l'onglet reste allumé", () => {
-    for (const path of ["/documents", "/reglages", "/livres", "/livres/un-livre"]) {
+    for (const path of ["/documents", "/reglages", "/sagas", "/sagas/ajouter"]) {
       expect(activeTabs(path), path).toEqual(["/corps"]);
     }
   });

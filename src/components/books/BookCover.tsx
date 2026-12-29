@@ -9,38 +9,31 @@ function hueOf(title: string): number {
 }
 
 /**
- * Couverture d'un livre, dessinée comme un objet : dos ombré, coins légèrement arrondis, ombre
+ * Couverture d'une étape, dessinée comme un objet : dos ombré, coins légèrement arrondis, ombre
  * portée. Sans image (ou image cassée), une couverture typographique à la teinte du titre.
  */
 export function BookCover({
   src,
   title,
   author,
-  badge,
   className,
   rounded = "rounded-[6px]",
 }: {
   src: string | null;
   title: string;
   author?: string | null;
-  /** Petit badge en haut à gauche (« T2 »). */
-  badge?: string | null;
   className?: string;
   rounded?: string;
 }) {
   const [current, setCurrent] = useState(src);
   useEffect(() => setCurrent(src), [src]);
 
-  const onError = () => {
-    // Google : la variante haute définition (fife) n'existe pas toujours → on retente sans.
-    if (current && /[?&]fife=/.test(current)) setCurrent(current.replace(/&fife=[^&]*/, ""));
-    else setCurrent(null);
-  };
-
   const hue = hueOf(title);
 
   return (
+    // Le titre est toujours écrit à côté : l'image est muette pour un lecteur d'écran.
     <div
+      aria-hidden
       className={cn(
         "relative aspect-[2/3] w-full overflow-hidden shadow-[0_12px_28px_-12px_rgba(0,0,0,0.9)] ring-1 ring-white/10",
         rounded,
@@ -50,10 +43,10 @@ export function BookCover({
       {current ? (
         <img
           src={current}
-          alt={`Couverture de ${title}`}
+          alt=""
           loading="lazy"
           decoding="async"
-          onError={onError}
+          onError={() => setCurrent(null)}
           className="h-full w-full object-cover"
         />
       ) : (
@@ -63,7 +56,7 @@ export function BookCover({
             background: `linear-gradient(160deg, hsl(${hue} 45% 32%), hsl(${(hue + 40) % 360} 50% 14%))`,
           }}
         >
-          <span className="line-clamp-5 font-serif text-[clamp(9px,13cqw,22px)] font-semibold italic leading-tight text-white/95">
+          <span className="line-clamp-5 font-card text-[clamp(11px,17cqw,28px)] font-extrabold leading-[1.02] text-white/95">
             {title}
           </span>
           {author && (
@@ -82,11 +75,6 @@ export function BookCover({
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-transparent to-white/10"
       />
-      {badge && (
-        <span className="absolute left-1.5 top-1.5 rounded-full bg-black/65 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur-sm">
-          {badge}
-        </span>
-      )}
     </div>
   );
 }

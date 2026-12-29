@@ -19,11 +19,12 @@ export function normalizeBookInput(input: BookInput): BookInput {
       : null;
   const finished = status === "read" ? (input.finished_on ?? null) : null;
   return {
+    kind: input.kind,
     title: input.title.trim().slice(0, 300),
     author: trimOrNull(input.author, 300),
     isbn: trimOrNull(input.isbn, 32),
     status,
-    // Une note n'a de sens que pour un livre lu.
+    // Une note n'a de sens qu'une fois fini.
     rating: status === "read" ? rating : null,
     started_on: status === "to_read" ? null : (input.started_on ?? null),
     finished_on: finished,
@@ -38,6 +39,7 @@ export function normalizeBookInput(input: BookInput): BookInput {
       input.volume != null && Number.isFinite(input.volume) && input.volume >= 0
         ? Math.min(9999, Math.round(input.volume * 10) / 10)
         : null,
+    saga_ref: trimOrNull(input.saga_ref, 100),
     description: trimOrNull(input.description, 5000),
     published_year:
       input.published_year != null && input.published_year > 0 && input.published_year <= 2100

@@ -39,9 +39,7 @@ const stub = vi.hoisted(() => (name: string) => ({
 }));
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
 vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
-vi.mock("@/components/fitness/StartWorkoutSheet", () => stub("StartWorkoutSheet"));
-vi.mock("@/components/fitness/templates/NewSessionSheet", () => stub("NewSessionSheet"));
-vi.mock("@/components/fitness/templates/SavedTemplatesSheet", () => stub("SavedTemplatesSheet"));
+vi.mock("@/components/fitness/hand/SessionHand", () => stub("SessionHand"));
 vi.mock("@/components/fitness/templates/TemplateEditorSheet", () => stub("TemplateEditorSheet"));
 vi.mock("@/components/fitness/ExerciseCatalogSheet", () => stub("ExerciseCatalogSheet"));
 vi.mock("@/components/fitness/session/SessionRewardScreen", () => stub("SessionRewardScreen"));

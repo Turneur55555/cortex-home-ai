@@ -7,14 +7,13 @@ import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { fetchAllRows } from "@/lib/supabase/pagedRead";
 import { shrinkPhoto } from "@/lib/image";
-import { sortBooks } from "@/lib/books/stats";
 import { normalizeBookInput, validateBookInput } from "@/lib/books/validation";
-import type { Book, BookInput } from "@/lib/books/types";
+import type { Book, BookInput, BookStatus } from "@/lib/books/types";
 
 /**
- * Bibliothèque : `books` est offline-first (cf. src/lib/offline/), même pattern que
+ * « Mes sagas » : `books` est offline-first (cf. src/lib/offline/), même pattern que
  * `use-supplements.ts`. Les photos de couverture perso (bucket privé `book-covers`)
- * sont online-only : hors ligne on retombe sur `cover_url` (Open Library) ou sur
+ * sont online-only : hors ligne on retombe sur `cover_url` de la source en ligne ou sur
  * un visuel de remplacement.
  */
 
@@ -39,7 +38,12 @@ async function listBooks(userId: string): Promise<Book[]> {
     ),
     error: null,
   }));
-  return sortBooks(await booksRepo.list(userId));
+  // Une ligne gardée sur l'appareil avant « Mes sagas » n'a pas encore ces deux colonnes.
+  return (await booksRepo.list(userId)).map((row) => ({
+    ...row,
+    kind: row.kind ?? "book",
+    saga_ref: row.saga_ref ?? null,
+  }));
 }
 
 async function signCovers(books: Book[]): Promise<BookWithCover[]> {
@@ -99,17 +103,31 @@ async function removeCover(path: string | null | undefined) {
   }
 }
 
+type NewBook = Omit<Book, "id" | "user_id" | "created_at" | "updated_at">;
+
+async function createBook(userId: string, input: BookInput): Promise<Book> {
+  const err = validateBookInput(input);
+  if (err) throw new Error(err);
+  return booksRepo.create(userId, normalizeBookInput(input) as NewBook);
+}
+
 export function useCreateBook() {
+  return useUserMutation(createBook, { success: "Ajouté", invalidates: [["books"]] });
+}
+
+export interface SagaMarks {
+  updates: { id: string; patch: Partial<Book> & { status: BookStatus } }[];
+  creates: BookInput[];
+}
+
+/** Dire où l'on en est : plusieurs étapes d'un coup, écrites sur l'appareil d'abord. */
+export function useMarkSteps() {
   return useUserMutation(
-    async (userId, input: BookInput) => {
-      const err = validateBookInput(input);
-      if (err) throw new Error(err);
-      return booksRepo.create(
-        userId,
-        normalizeBookInput(input) as Omit<Book, "id" | "user_id" | "created_at" | "updated_at">,
-      );
+    async (userId, { updates, creates }: SagaMarks) => {
+      for (const { id, patch } of updates) await booksRepo.update(id, userId, patch);
+      for (const input of creates) await createBook(userId, input);
     },
-    { success: "Livre ajouté", invalidates: [["books"]] },
+    { invalidates: [["books"]] },
   );
 }
 
@@ -135,16 +153,18 @@ export function useUpdateBook() {
         await removeCover(previousCoverPath);
       }
     },
-    { success: "Livre mis à jour", invalidates: [["books"]] },
+    { success: "Enregistré", invalidates: [["books"]] },
   );
 }
 
-export function useDeleteBook() {
+export function useDeleteBooks() {
   return useUserMutation(
-    async (userId, book: Pick<Book, "id" | "cover_path">) => {
-      await booksRepo.remove(book.id, userId);
-      await removeCover(book.cover_path);
+    async (userId, books: readonly Pick<Book, "id" | "cover_path">[]) => {
+      for (const book of books) {
+        await booksRepo.remove(book.id, userId);
+        await removeCover(book.cover_path);
+      }
     },
-    { success: "Livre supprimé", invalidates: [["books"]] },
+    { success: "Retiré", invalidates: [["books"]] },
   );
 }

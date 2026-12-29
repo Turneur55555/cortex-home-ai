@@ -62,7 +62,7 @@ export function ExerciseActionsMenu({ title, actions, triggerClassName, ariaLabe
           >
             <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
             <div
-              className="relative w-full max-w-[430px] rounded-t-3xl border-t border-border bg-card p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-elevated"
+              className="relative w-full max-w-[430px] rounded-t-3xl border-t border-white/[0.12] bg-[#121118] p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-elevated"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-3 flex items-center justify-between px-1">
@@ -86,7 +86,7 @@ export function ExerciseActionsMenu({ title, actions, triggerClassName, ariaLabe
                       setOpen(false);
                       a.onClick();
                     }}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors disabled:opacity-40 ${
+                    className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-[15px] font-medium transition-colors disabled:opacity-40 ${
                       a.destructive
                         ? "text-destructive hover:bg-destructive/10"
                         : "text-foreground hover:bg-white/[0.06]"

@@ -8,13 +8,7 @@ interface Props {
   stats: ExerciseStats;
 }
 
-/**
- * Point d'entrée "Catalogue" du module Exercices — bibliothèque de
- * référence. Coquille fine autour d'ExerciseExplorerSheet (mode="catalog") :
- * tap sur une ligne → ouvre la fiche d'analyse intelligente. Le reste de
- * l'écran (recherche, liste, menu "...") est strictement identique à
- * ExercisePickerSheet — un seul écran, deux façons de l'ouvrir.
- */
+/** La collection, ouverte pour elle-même : toucher une carte ouvre la fiche de l'exercice. */
 export function ExerciseCatalogSheet({ onClose, stats }: Props) {
   return <ExerciseExplorerSheet mode="catalog" onClose={onClose} stats={stats} />;
 }

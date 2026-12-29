@@ -19,6 +19,27 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-29 — La collection, Ta main, Mes sagas
+Trois choix de Nathan sur maquettes : « je veux la collection », « je veux ta main », « je veux mes sagas avec la
+possibilité d'ajouter série, film, etc. ».
+- **La collection** (`ExerciseExplorerSheet.tsx`, `components/fitness/collection/`, `lib/fitness/exerciseDeck.ts`) :
+  chaque exercice déjà fait est une carte à coins coupés, avec son record et son nombre de séances ; les autres
+  attendent en gris, les classiques d'abord. Même écran au catalogue et en séance. Même départ que Progrès ; les
+  blocs d'un cours (« Retour au calme ») ne sont pas des cartes. `ExerciseListBrowser` est retiré.
+- **Images or** : `scripts/exercise-images.mjs` écrit aussi `gold/<id>.webp`, trait clair, muscle or, fond transparent.
+  Fait une fois pour toutes par la CI plutôt que par un filtre à l'écran, trop lourd pour 80 cartes sur iPhone.
+- **« Mes séances », Ta main** (`components/fitness/hand/`, `lib/fitness/sessionHand.ts`) : remplace « Autre séance », la
+  liste des modèles et « Mon rythme ». Toucher lance, garder le doigt et glisser programme un jour (`useCardDrag.ts`),
+  le menu fait pareil sans glisser. « Tout effacer » ne vise que les séances jamais lancées, et les nomme avant.
+- **« Mes sagas »** (`/sagas`, `components/sagas/`, `lib/books/`) : la bibliothèque accueille séries, films et jeux.
+  Table `books` gardée, avec `kind` et `saga_ref` (`20261229172307`) ; `/livres` y mène. Une ligne = une étape. Les
+  étapes jamais notées viennent de la source et ne sont pas écrites en base ; gardées sur l'appareil, le chemin
+  reste entier hors connexion.
+- **Sources, toutes sans clé** : Bibliothèque nationale de France (tomes, pages, ISBN) et inventaire.io (sagas, ordre,
+  couvertures) pour les livres, Open Library en secours, TVmaze pour les séries, Wikidata pour les films et les jeux,
+  affiches de Wikipédia. Google Books est retiré : son quota sans clé est à zéro, il ne répondait plus. La
+  recherche d'inventaire.io est tombée pendant le chantier : une source muette ne bloque pas les autres.
+
 ## 2026-12-29 — Corps et Chroniques refaits, tout en musculation, Dressing supprimé
 Demande de Nathan : « je ne veux pas d'allègement mais une refonte ». Les pages d'avant décembre ne ressemblaient plus
 aux nouvelles. Choix sur trois maquettes par écran, avec ses chiffres.

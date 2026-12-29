@@ -1,10 +1,9 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarDays, Loader2, Plus } from "lucide-react";
+import { GalleryVerticalEnd, Loader2 } from "lucide-react";
 import { MarksCard } from "@/components/fitness/pilot/MarksCard";
 import { SessionProfile } from "@/components/fitness/pilot/SessionProfile";
 import { WeekRail } from "@/components/fitness/pilot/WeekRail";
-import { WeeklyPlanSheet } from "@/components/fitness/plan/WeeklyPlanSheet";
 import { DoneSessionFlow } from "@/components/fitness/session/DoneSessionFlow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBodyweightKg } from "@/hooks/useBodyTracking";
@@ -44,7 +43,7 @@ function useFloating(): [floating: boolean, marker: (node: HTMLElement | null) =
  * Le Pilote, avant la séance : la semaine, le jour choisi exercice par exercice, un seul gros
  * bouton. Ce que l'écran dit et ce que ses boutons font est décidé par `describePilotDay`.
  */
-export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
+export function PilotDay({ onOpenHand }: { onOpenHand: () => void }) {
   const view = useWeekPlanView();
   const { data: templates } = useWorkoutTemplates();
   const { data: workouts } = useTrainingHistory();
@@ -54,7 +53,6 @@ export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
   const [picked, setPicked] = useState<string | null>(null);
   // La séance démarrée met un instant à remplacer cet écran : le bouton reste pris d'ici là.
   const [launched, setLaunched] = useState(false);
-  const [planOpen, setPlanOpen] = useState(false);
   const [doneTarget, setDoneTarget] = useState<DoneSessionTarget | null>(null);
   const [floating, floatingMarker] = useFloating();
 
@@ -93,10 +91,8 @@ export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
         void navigate({ to: "/chroniques", search: { seance: action.workoutId } });
         return;
       case "plan":
-        setPlanOpen(true);
-        return;
       case "choose":
-        onChooseOther();
+        onOpenHand();
         return;
     }
   };
@@ -196,10 +192,14 @@ export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
         </>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-2.5">
-        <ShortcutButton icon={Plus} label="Autre séance" onClick={onChooseOther} />
-        <ShortcutButton icon={CalendarDays} label="Ma semaine" onClick={() => setPlanOpen(true)} />
-      </div>
+      <button
+        type="button"
+        onClick={onOpenHand}
+        className="mt-6 flex h-[52px] items-center justify-center gap-2.5 rounded-2xl bg-white/[0.08] text-[14.5px] font-bold active:scale-[0.98]"
+      >
+        <GalleryVerticalEnd aria-hidden className="h-[18px] w-[18px] text-primary-bright" />
+        Mes séances et ma semaine
+      </button>
 
       {/* La barre du bas est translucide : ce qui défile dessous s'éteint avant ses mots. */}
       <div
@@ -207,7 +207,6 @@ export function PilotDay({ onChooseOther }: { onChooseOther: () => void }) {
         className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] mx-auto h-[calc(var(--bottom-nav-height,5.75rem)+1.5rem)] max-w-[430px] bg-[linear-gradient(to_top,var(--background)_calc(100%-1.5rem),transparent)]"
       />
 
-      {planOpen && <WeeklyPlanSheet onClose={() => setPlanOpen(false)} />}
       {doneTarget && <DoneSessionFlow target={doneTarget} onClose={() => setDoneTarget(null)} />}
     </section>
   );
@@ -228,26 +227,5 @@ function ExerciseLine({ row }: { row: PilotDayRow }) {
         </>
       )}
     </li>
-  );
-}
-
-function ShortcutButton({
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  icon: typeof Plus;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] text-[14px] font-semibold active:scale-[0.98]"
-    >
-      <Icon aria-hidden className="h-4 w-4 text-muted-foreground" />
-      {label}
-    </button>
   );
 }

@@ -201,10 +201,12 @@ export type Database = {
           genre: string | null
           id: string
           isbn: string | null
+          kind: string
           pages: number | null
           published_year: number | null
           rating: number | null
           review: string | null
+          saga_ref: string | null
           series: string | null
           started_on: string | null
           status: string
@@ -225,10 +227,12 @@ export type Database = {
           genre?: string | null
           id?: string
           isbn?: string | null
+          kind?: string
           pages?: number | null
           published_year?: number | null
           rating?: number | null
           review?: string | null
+          saga_ref?: string | null
           series?: string | null
           started_on?: string | null
           status?: string
@@ -248,10 +252,12 @@ export type Database = {
           genre?: string | null
           id?: string
           isbn?: string | null
+          kind?: string
           pages?: number | null
           published_year?: number | null
           rating?: number | null
           review?: string | null
+          saga_ref?: string | null
           series?: string | null
           started_on?: string | null
           status?: string

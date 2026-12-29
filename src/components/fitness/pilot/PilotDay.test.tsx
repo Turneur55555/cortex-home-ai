@@ -49,9 +49,6 @@ vi.mock("@/hooks/useLaunchTemplate", () => ({
   useLaunchTemplate: () => ({ launch: h.launch, isPending: false }),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => h.navigate }));
-vi.mock("@/components/fitness/plan/WeeklyPlanSheet", () => ({
-  WeeklyPlanSheet: () => <div data-testid="plan" />,
-}));
 vi.mock("@/components/fitness/session/DoneSessionFlow", () => ({
   DoneSessionFlow: ({ target }: { target: unknown }) => (
     <div data-testid="deja-faite">{JSON.stringify(target)}</div>
@@ -60,7 +57,7 @@ vi.mock("@/components/fitness/session/DoneSessionFlow", () => ({
 
 import { PilotDay } from "./PilotDay";
 
-const onChooseOther = vi.fn();
+const onOpenHand = vi.fn();
 let container: HTMLDivElement;
 let root: Root;
 
@@ -73,7 +70,7 @@ type ViewOptions = Parameters<typeof makeWeekPlanView>[0];
 const show = (options: ViewOptions = { plan: PLAN }) => {
   h.view = makeWeekPlanView(options);
   h.workouts = options?.workouts ?? [];
-  act(() => root.render(<PilotDay onChooseOther={onChooseOther} />));
+  act(() => root.render(<PilotDay onOpenHand={onOpenHand} />));
 };
 const button = (label: string) =>
   [...container.querySelectorAll("button")].find(
@@ -90,7 +87,7 @@ const waiting = () => container.querySelector('[aria-label="Un instant"]');
 beforeEach(() => {
   h.launch.mockReset().mockResolvedValue(true);
   h.navigate.mockReset();
-  onChooseOther.mockReset();
+  onOpenHand.mockReset();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -167,18 +164,16 @@ describe("PilotDay", () => {
     expect(h.navigate).toHaveBeenCalledWith({ to: "/chroniques", search: { seance: "w1" } });
   });
 
-  it("« Autre séance » et « Ma semaine » restent accessibles, même pendant le chargement", async () => {
+  it("« Mes séances et ma semaine » reste accessible, même pendant le chargement", async () => {
     show({ isLoading: true });
     expect(title()).toBeUndefined();
-    await tap("Autre séance");
-    expect(onChooseOther).toHaveBeenCalledTimes(1);
-    await tap("Ma semaine");
-    expect(container.querySelector('[data-testid="plan"]')).not.toBeNull();
+    await tap("Mes séances et ma semaine");
+    expect(onOpenHand).toHaveBeenCalledTimes(1);
   });
 
   it("sans plan : le gros bouton sert à le faire", async () => {
     show({});
     await tap("Planifier ma semaine");
-    expect(container.querySelector('[data-testid="plan"]')).not.toBeNull();
+    expect(onOpenHand).toHaveBeenCalledTimes(1);
   });
 });

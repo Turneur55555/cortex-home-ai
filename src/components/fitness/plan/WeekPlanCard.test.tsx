@@ -32,8 +32,8 @@ vi.mock("@/hooks/useLaunchTemplate", () => ({
   useLaunchTemplate: () => ({ launch: holder.launch, isPending: false }),
 }));
 // L'éditeur a son propre fichier de test : ici, un marqueur suffit à savoir qu'il s'ouvre.
-vi.mock("@/components/fitness/plan/WeeklyPlanSheet", () => ({
-  WeeklyPlanSheet: ({ onClose }: { onClose: () => void }) => (
+vi.mock("@/components/fitness/hand/HomeSessionHand", () => ({
+  HomeSessionHand: ({ onClose }: { onClose: () => void }) => (
     <div data-testid="plan-sheet">
       <button type="button" onClick={onClose}>
         fermer

@@ -1,5 +1,6 @@
 import { Star } from "lucide-react";
-import { RATING_WORDS } from "./bookLabels";
+
+const RATING_WORDS = ["", "Décevant", "Moyen", "Bon", "Très bon", "Coup de cœur"];
 
 export function StarRating({
   value,
@@ -36,7 +37,7 @@ export function StarRating({
               aria-checked={value === n}
               aria-label={`${n} sur 5`}
               onClick={() => onChange(value === n ? null : n)}
-              className="p-1 active:scale-90"
+              className="p-1.5 active:scale-90"
             >
               {star}
             </button>

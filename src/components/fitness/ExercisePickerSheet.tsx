@@ -13,16 +13,7 @@ interface Props {
   initialQuery?: string;
 }
 
-/**
- * Point d'entrée "Picker" du module Exercices — sélection rapide pendant la
- * construction d'une séance. Coquille
- * fine autour d'ExerciseExplorerSheet (mode="picker") : tap sur une ligne →
- * sélection immédiate (onSelect). Le reste de l'écran (recherche, liste,
- * menu "...") est strictement identique à ExerciseCatalogSheet — plus de
- * Picker "bridé" : mêmes actions de gestion (voir la fiche, modifier,
- * promouvoir, supprimer, démarrer/ajouter à une séance) disponibles ici
- * aussi, activées/désactivées selon le contexte.
- */
+/** La collection, ouverte pour choisir un exercice : toucher une carte le sélectionne. */
 export function ExercisePickerSheet({ onSelect, onClose, recentExercises, initialQuery }: Props) {
   return (
     <ExerciseExplorerSheet
@@ -31,7 +22,6 @@ export function ExercisePickerSheet({ onSelect, onClose, recentExercises, initia
       onPick={onSelect}
       recentExercises={recentExercises}
       initialQuery={initialQuery}
-      enableScan
     />
   );
 }

@@ -30,6 +30,7 @@ const SESSION_PATH_FILES = [
   "src/components/fitness/session/SessionRewardScreen.tsx",
   "src/components/fitness/session/SessionRecapScreen.tsx",
   "src/components/fitness/StartWorkoutSheet.tsx",
+  "src/components/fitness/hand/SessionHand.tsx",
 ];
 
 /** Composants du parcours que SeancesTab doit importer statiquement. */
@@ -39,8 +40,7 @@ const SEANCES_TAB_EAGER = [
   "OpenCourseCard",
   "SessionRewardScreen",
   "SessionRecapScreen",
-  "StartWorkoutSheet",
-  "NewSessionSheet",
+  "SessionHand",
   "RepeatLiveConfirmDialog",
 ];
 

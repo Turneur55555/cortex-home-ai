@@ -20,7 +20,7 @@ ceux du 1 ». Elle remplace l'import `hasaneyldrm` (`exercises-dataset-integrati
 | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
 | L'animation, les muscles, « se compte au temps »      | `src/lib/fitness/exerciseLibrary.data.ts`, une ligne par nom                      |
 | Les fiches : groupe, matériel, consignes, autres noms | `exercise_reference` (`dataset_source = 'laurentwu/open-exercises-dataset'`)      |
-| Les images                                            | bucket public `exercise-catalog` : `animations/<id>.webp`, `thumbnails/<id>.webp` |
+| Les images                                            | bucket public `exercise-catalog` : `animations/<id>.webp`, `thumbnails/<id>.webp`, `gold/<id>.webp` (cartes) |
 
 L'image se trouve **par le nom**, sans lire la base : elle s'affiche aussi pour un exercice personnel ou un nom de
 programme, et hors connexion (le Service Worker la garde six mois). Elle passe devant la photo du joueur, qui reste

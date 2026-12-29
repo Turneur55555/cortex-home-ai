@@ -19,7 +19,9 @@ const toNumber = (s: string): number | null => {
 
 const tidySeries = (s: string): string =>
   s
-    .replace(/[\s,:;\-–—.(]+$/u, "")
+    // « Primal Hunter (Light Novel) » : la précision d'une édition n'est pas le nom de la saga.
+    .replace(/\s*\([^)]*\)\s*$/u, "")
+    .replace(/[\s,:;\-–—.([]+$/u, "")
     .replace(/^[\s,:;\-–—.)]+/u, "")
     .trim();
 
@@ -49,6 +51,9 @@ export function parseExplicitVolume(text: string): SeriesGuess | null {
     const series = tidySeries(hash[1]);
     if (volume != null && series) return { series, volume };
   }
+  // « One Piece. 36, Justice no 9 » : la forme de la Bibliothèque nationale.
+  const library = t.match(/^(.+?)\.\s+(\d{1,3})(?:,\s|$)/u);
+  if (library) return { series: tidySeries(library[1]), volume: Number(library[2]) };
   return null;
 }
 
@@ -68,7 +73,7 @@ export function parseTrailingNumber(text: string): { base: string; volume: numbe
   return { base, volume };
 }
 
-const norm = (s: string) =>
+export const norm = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -81,7 +86,7 @@ type Annotatable = {
   subtitle?: string | null;
   series: string | null;
   volume: number | null;
-  /** La source annonce une saga (ex. Google Books `seriesInfo`). */
+  /** La source annonce une saga . */
   sourceSaysSeries?: boolean;
 };
 
@@ -90,7 +95,8 @@ type Annotatable = {
  * entre eux : « The Primal Hunter », « The Primal Hunter 2 », « The Primal Hunter 3 » → une saga.
  */
 export function annotateSeries<T extends Annotatable>(items: readonly T[]): T[] {
-  const trailing = items.map((i) => parseTrailingNumber(i.title));
+  // « One Piece 9 : Larmes », « One Piece. 36, Justice » : le sous-titre ne cache pas le numéro.
+  const trailing = items.map((i) => parseTrailingNumber(i.title.split(/\s*[:,]\s/)[0]));
   const baseCount = new Map<string, number>();
   items.forEach((i, idx) => {
     const base = trailing[idx]?.base ?? i.title;
@@ -135,41 +141,6 @@ export function annotateSeries<T extends Annotatable>(items: readonly T[]): T[] 
   });
 }
 
-/** « Tome 2 », « Tome 2,5 ». */
-export function formatVolume(volume: number | null | undefined): string | null {
-  if (volume == null) return null;
-  return `Tome ${Number.isInteger(volume) ? volume : String(volume).replace(".", ",")}`;
-}
-
-/** Trie des livres d'une même saga : tome croissant, sans tome à la fin. */
-export function compareVolume(a: { volume: number | null }, b: { volume: number | null }): number {
-  if (a.volume == null && b.volume == null) return 0;
-  if (a.volume == null) return 1;
-  if (b.volume == null) return -1;
-  return a.volume - b.volume;
-}
-
-/** Regroupe par saga (clé normalisée) ; renvoie les sagas d'au moins `min` livres et le reste. */
-export function groupBySeries<T extends { series: string | null; volume: number | null }>(
-  books: readonly T[],
-  min = 2,
-): { series: { name: string; books: T[] }[]; standalone: T[] } {
-  const groups = new Map<string, { name: string; books: T[] }>();
-  const standalone: T[] = [];
-  for (const b of books) {
-    if (!b.series?.trim()) {
-      standalone.push(b);
-      continue;
-    }
-    const k = norm(b.series);
-    const g = groups.get(k) ?? { name: b.series.trim(), books: [] };
-    g.books.push(b);
-    groups.set(k, g);
-  }
-  const series: { name: string; books: T[] }[] = [];
-  for (const g of groups.values()) {
-    if (g.books.length >= min) series.push({ ...g, books: [...g.books].sort(compareVolume) });
-    else standalone.push(...g.books);
-  }
-  return { series, standalone };
-}
+/** Une saga se reconnaît à son nom, article en moins : « The Primal Hunter » est « Primal Hunter ». */
+export const sagaKey = (title: string): string =>
+  norm(title.replace(/\([^)]*\)/g, "")).replace(/^(?:the|le|la|les|l|un|une)\s+(?=\S)/, "");

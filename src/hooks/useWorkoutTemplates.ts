@@ -249,13 +249,19 @@ export function useUpdateWorkoutTemplate() {
   );
 }
 
-export function useDeleteWorkoutTemplate() {
+export function useDeleteWorkoutTemplates() {
   return useUserMutation(
-    async (userId, templateId: string) => {
-      await deleteTemplateExercises(templateId, userId);
-      await templatesRepo.remove(templateId, userId);
+    async (userId, templateIds: readonly string[]) => {
+      for (const templateId of templateIds) {
+        await deleteTemplateExercises(templateId, userId);
+        await templatesRepo.remove(templateId, userId);
+      }
     },
-    { success: "Modèle supprimé", invalidates: [TEMPLATES_KEY] },
+    {
+      success: (_result, { length }) =>
+        length === 1 ? "Séance supprimée" : `${length} séances effacées`,
+      invalidates: [TEMPLATES_KEY],
+    },
   );
 }
 

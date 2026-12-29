@@ -81,3 +81,9 @@ export function exerciseThumbnail(
   const entry = entryOf(name);
   return entry ? `${IMAGES}/thumbnails/${entry.image}.webp` : (photo ?? null);
 }
+
+/** L'image d'une carte de la collection : trait clair, muscle or, fond transparent. */
+export function exerciseGoldImage(name: string): string | null {
+  const entry = entryOf(name);
+  return entry ? `${IMAGES}/gold/${entry.image}.webp` : null;
+}

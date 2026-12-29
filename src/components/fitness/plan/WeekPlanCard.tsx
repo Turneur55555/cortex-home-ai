@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Check, Flame, Pencil } from "lucide-react";
 import { WeekStrip } from "@/components/fitness/plan/WeekStrip";
-import { WeeklyPlanSheet } from "@/components/fitness/plan/WeeklyPlanSheet";
+import { HomeSessionHand } from "@/components/fitness/hand/HomeSessionHand";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkouts } from "@/hooks/use-fitness";
 import { useActivityStreak } from "@/hooks/useActivityStreak";
@@ -143,7 +143,7 @@ export function WeekPlanCard() {
         )}
       </section>
 
-      {open && <WeeklyPlanSheet onClose={() => setOpen(false)} />}
+      {open && <HomeSessionHand onClose={() => setOpen(false)} />}
     </>
   );
 }
