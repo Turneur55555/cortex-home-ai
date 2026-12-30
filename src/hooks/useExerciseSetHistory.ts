@@ -21,8 +21,7 @@ import { effortOf, type Effort } from "@/lib/fitness/timedSets";
  * migration 100% complète en toute circonstance — voir Étape 7 pour la
  * contrainte NOT NULL finale qui rendra ce filet inutile).
  *
- * Sert à alimenter les courbes de progression (1RM, tonnage) et le détail
- * série-par-série dans ExerciseAnalysisSheet.
+ * Sert la fiche d'un exercice (`useExercisePast`).
  */
 
 interface ExerciseSessionSet extends Effort {

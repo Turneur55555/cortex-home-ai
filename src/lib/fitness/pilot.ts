@@ -213,11 +213,14 @@ export function whenLabel(date: string, today: string, month: "long" | "short" =
   if (days <= 0) return "Plus tôt aujourd'hui";
   if (days === 1) return "Hier";
   if (days < 7) return DAY_NAMES[isoDayOf(date)];
-  const label = new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month,
-  });
-  return `Le ${label}`;
+  return `Le ${dayMonth(date, month)}`;
+}
+
+/** « 14 décembre », « 1er déc. ». */
+export function dayMonth(date: string, month: "long" | "short" = "long"): string {
+  return new Date(`${date}T12:00:00`)
+    .toLocaleDateString("fr-FR", { day: "numeric", month })
+    .replace(/^1 /, "1er ");
 }
 
 export interface CoachLine {
@@ -247,7 +250,7 @@ function effortToBeat(
   return null;
 }
 
-type Performance = Pick<PastPerformance, "sets">;
+type Performance = { sets: readonly PerformedSet[] };
 
 /** Depuis combien de séances d'affilée la meilleure série est la même. */
 export function plateau(past: readonly Performance[]): number {

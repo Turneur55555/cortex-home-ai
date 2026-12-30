@@ -62,8 +62,11 @@ export const TRAIT_LABELS: Record<PhysicalTrait, string> = {
 /** Tendance d'une métrique entre les dernières séances. */
 export type Trend = "up" | "down" | "flat" | "none";
 
-/** État global de la progression de l'exercice. */
-export type ProgressState = "progression" | "stagnation" | "regression" | "nouveau";
+/**
+ * La dernière séance face à celle d'avant. « Stable » n'est pas « bloqué » : une seule règle dit qu'un exercice
+ * stagne, trois séances de suite à la même meilleure série (`plateau`).
+ */
+export type ProgressState = "progression" | "stable" | "regression" | "nouveau";
 
 // ── Décomposition musculaire ────────────────────────────────────────────────
 
@@ -103,7 +106,7 @@ export interface ComparisonReport {
   metrics: MetricComparison[];
   /** Records battus lors de la dernière séance. */
   prsBroken: string[];
-  /** Explication systématique du « pourquoi ». */
+  /** Le même constat, en phrases. */
   explanation: string;
 }
 
@@ -113,7 +116,7 @@ export interface Recommendation {
   /** Priorité 1 (haute) → 3 (basse), pour le tri. */
   priority: 1 | 2 | 3;
   text: string;
-  /** Pourquoi cette recommandation, à partir des données réelles. */
+  /** Pourquoi, à partir de ce qui a été noté. */
   rationale: string;
 }
 
@@ -157,8 +160,6 @@ export interface ExerciseAnalysis {
   recommendations: Recommendation[];
   imbalances: Imbalance[];
   relevance: RelevanceScore;
-  /** Analyse rédigée en langage naturel (déterministe). */
+  /** L'avis en deux ou trois phrases, calculé sans réseau. */
   narrative: string;
-  /** Résumé intelligent : ce que cette séance apporte réellement. */
-  smartSummary: string;
 }

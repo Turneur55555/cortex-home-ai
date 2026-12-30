@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { X } from "lucide-react";
 import { Portal } from "@/components/Portal";
+import { cn } from "@/lib/utils";
 
 const TRANSITION = { duration: 0.28, ease: [0.16, 1, 0.3, 1] } as const;
 
@@ -10,12 +11,15 @@ export function DragSheet({
   open,
   title,
   subtitle,
+  above = false,
   onClose,
   children,
 }: {
   open: boolean;
   title: string;
   subtitle?: string;
+  /** Ouverte depuis la fiche d'un exercice, elle-même au-dessus du catalogue. */
+  above?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -31,8 +35,12 @@ export function DragSheet({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={TRANSITION}
-              className="fixed inset-0 z-40 bg-black/65"
-              onClick={onClose}
+              className={cn("fixed inset-0 bg-black/65", above ? "z-[66]" : "z-40")}
+              onClick={(event) => {
+                // Un clic traverse les portails React : il ne ferme que cette feuille.
+                event.stopPropagation();
+                onClose();
+              }}
             />
             <motion.div
               key="sheet"
@@ -52,7 +60,10 @@ export function DragSheet({
                 if (info.offset.y > 120 || info.velocity.y > 600) onClose();
               }}
               // Posée sur le clavier de l'iPhone, qui recouvre la page (voir keyboardInset.ts).
-              className="fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-50 mx-auto flex max-h-[calc(85dvh_-_var(--keyboard-inset,0px))] w-full max-w-[430px] flex-col rounded-t-3xl border-t border-white/[0.12] bg-[#121118] shadow-elevated"
+              className={cn(
+                "fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] mx-auto flex max-h-[calc(85dvh_-_var(--keyboard-inset,0px))] w-full max-w-[430px] flex-col rounded-t-3xl border-t border-white/[0.12] bg-[#121118] shadow-elevated",
+                above ? "z-[67]" : "z-50",
+              )}
             >
               <div
                 className="flex shrink-0 cursor-grab touch-none flex-col items-center px-5 pb-3 pt-3 active:cursor-grabbing"

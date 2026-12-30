@@ -37,17 +37,24 @@ vi.mock("@/hooks/use-fitness", () => ({
   useStartWorkoutFromTemplate: mutation,
   useTrainingHistory: () => ({ data: h.workouts, isLoading: false }),
 }));
-vi.mock("@/hooks/useExerciseAnalysis", () => ({
-  useExerciseAnalysis: () => ({ analysis: null, sessionCount: 0 }),
+vi.mock("@/hooks/useExercisePast", () => ({
+  useExercisePast: () => ({ sessions: [], isLoading: false }),
 }));
+vi.mock("@/hooks/useExerciseAnalysis", async () => {
+  const { analyzeExercise } = await import("@/lib/fitness/analysis");
+  return {
+    useExerciseAnalysis: (exerciseName: string) => ({
+      analysis: analyzeExercise({ exerciseName, sessions: [], recovery: [], profile: {} }),
+      isTimed: false,
+    }),
+  };
+});
 vi.mock("@/hooks/useExerciseCatalogEntry", () => ({
   useExerciseCatalogEntry: () => ({
-    data: { media: [], aliases: [], variants: [], instructionSteps: ["Dos contre le coussin."] },
+    data: { aliases: [], instructionSteps: ["Dos contre le coussin."], picture: null },
   }),
 }));
-vi.mock("./exercise-sheet/ExerciseAIAdvice", () => ({ ExerciseAIAdviceCard: () => null }));
-vi.mock("./exercise-sheet/ExerciseMuscleSection", () => ({ ExerciseMuscleSection: () => null }));
-vi.mock("./exercise-sheet/ExerciseHero", () => ({ ExerciseHero: () => <p>Animation</p> }));
+vi.mock("./exercise-sheet/AdviceSheet", () => ({ AdviceSheet: () => null }));
 
 import { ExerciseExplorerSheet } from "./ExerciseExplorerSheet";
 
@@ -71,7 +78,10 @@ afterEach(() => {
 const click = (el: Element | undefined | null) =>
   act(() => el!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 const button = (label: string) =>
-  [...document.body.querySelectorAll("button")].find((b) => b.textContent?.includes(label));
+  [...document.body.querySelectorAll("button")].find(
+    (b) => b.textContent?.includes(label) || b.getAttribute("aria-label")?.startsWith(label),
+  );
+const fiche = () => document.body.querySelector('section[aria-label="Hack squat machine"]');
 /** Le niveau de la couche posée sur la page (sous `body`) : c'est lui qui dit qui cache qui. */
 const layer = (el: Element | null | undefined) => {
   let top = el;
@@ -82,15 +92,15 @@ const layer = (el: Element | null | undefined) => {
 it("la fiche s'ouvre au-dessus du catalogue", () => {
   const catalogue = layer(button("Hack squat machine"));
   click(button("Hack squat machine"));
-  expect(layer(button("Retour"))).toBeGreaterThan(catalogue);
+  expect(layer(fiche())).toBeGreaterThan(catalogue);
 });
 
 it("« Modifier », depuis la fiche, s'ouvre au-dessus de la fiche", () => {
   click(button("Hack squat machine"));
-  const fiche = layer(button("Retour"));
-  click([...document.body.querySelectorAll('[aria-label^="Actions"]')].at(-1));
+  const page = layer(fiche());
+  click(button("Options"));
   click(button("Modifier"));
-  expect(layer(button("Sauvegarder"))).toBeGreaterThan(fiche);
+  expect(layer(button("Sauvegarder"))).toBeGreaterThan(page);
 
   click(button("Annuler"));
   expect(button("Sauvegarder")).toBeUndefined();
@@ -99,13 +109,15 @@ it("« Modifier », depuis la fiche, s'ouvre au-dessus de la fiche", () => {
 
 it("un appui dans la fiche ne ferme pas le catalogue, et « Retour » y revient", () => {
   click(button("Hack squat machine"));
-  click([...document.body.querySelectorAll("p")].find((p) => p.textContent === "Animation"));
+  click(button("Le geste"));
+  click(
+    [...document.body.querySelectorAll("li")].find((li) => li.textContent?.includes("Dos contre")),
+  );
   expect(onClose).not.toHaveBeenCalled();
-  expect(button("Retour")).toBeTruthy();
 
-  click(button("Retour"));
+  click(fiche()?.querySelector('[aria-label="Retour"]'));
   expect(onClose).not.toHaveBeenCalled();
-  expect(button("Retour")).toBeUndefined();
+  expect(fiche()).toBeNull();
   expect(button("Hack squat machine")).toBeTruthy();
 });
 

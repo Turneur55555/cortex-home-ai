@@ -73,7 +73,6 @@ const DEFERRED_PRELOADS: ReadonlyArray<() => Promise<unknown>> = [
   ExerciseCatalogSheet.preload,
   WorkoutSheet.preload,
   CoachSheet.preload,
-  () => import("@/components/fitness/exercise-sheet/ExerciseProgressionSection"),
 ];
 
 // ── Composant principal ─────────────────────────────────────────────────────────
@@ -323,9 +322,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         {postClose}
         {/* Catalogue accessible aussi pendant une séance active — bibliothèque
             de référence du module Exercices, atteignable partout dans l'app. */}
-        {catalogOpen && (
-          <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} stats={stats} />
-        )}
+        {catalogOpen && <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} />}
       </section>
     );
   }
@@ -409,9 +406,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
           stats={stats}
           onOpenCatalog={() => setCatalogOpen(true)}
         />
-        {catalogOpen && (
-          <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} stats={stats} />
-        )}
+        {catalogOpen && <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} />}
         {sharedSheets}
       </>
     );
@@ -465,7 +460,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         />
       )}
 
-      {catalogOpen && <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} stats={stats} />}
+      {catalogOpen && <ExerciseCatalogSheet onClose={() => setCatalogOpen(false)} />}
 
       {sharedSheets}
     </section>

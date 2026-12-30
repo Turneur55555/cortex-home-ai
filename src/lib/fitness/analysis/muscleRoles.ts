@@ -201,9 +201,12 @@ export function resolveMuscleRoles(
   }
 
   const n = normalize(exerciseName);
+  // Le muscle qui mène se décide à un seul endroit, le même que pour la récupération et les bilans : ici, on ne
+  // garde que la règle qui dit pareil. Une rotation de l'épaule s'affichait « Obliques » (30/12/2026).
+  const flat = exerciseToMuscles(exerciseName);
 
   for (const rule of ROLE_RULES) {
-    if (rule.pattern.test(n)) {
+    if (rule.pattern.test(n) && (flat.length === 0 || rule.primary.includes(flat[0]))) {
       const primary = dedupe(rule.primary);
       const primarySet = new Set(primary);
       const secondary = subtract(dedupe(rule.secondary ?? []), primarySet);
@@ -214,7 +217,6 @@ export function resolveMuscleRoles(
   }
 
   // Repli 1 : mapping plat existant (couvre certains alias non listés ici).
-  const flat = exerciseToMuscles(exerciseName);
   if (flat.length > 0) {
     const [head, ...rest] = flat;
     const primary = [head];

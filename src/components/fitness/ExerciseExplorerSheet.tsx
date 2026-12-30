@@ -21,7 +21,6 @@ import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { exerciseCandidates } from "@/lib/fitness/exerciseCandidates";
 import { photoToBase64 } from "@/lib/image";
 import { suggestExercises, type ExerciseSuggestion } from "@/services/exerciseSuggestion";
-import { computePRs, type ExerciseStats } from "@/utils/fitness/exercise-stats";
 import { toast } from "sonner";
 import { Portal } from "@/components/Portal";
 import { CardScreen, HeaderButton } from "@/components/fitness/cards/CardScreen";
@@ -92,10 +91,6 @@ interface ExerciseExplorerSheetProps {
   onPick?: (picked: PickedExercise) => void;
   recentExercises?: RecentExercise[];
   initialQuery?: string;
-  /** Historique/records déjà calculés (computePRs) pour la fiche — optionnels,
-   *  la fiche dégrade gracieusement si absents (ses propres requêtes internes
-   *  restent la source de vérité pour sessionCount/analysis). */
-  stats?: ExerciseStats;
 }
 
 /**
@@ -110,7 +105,6 @@ export function ExerciseExplorerSheet({
   onPick,
   recentExercises = [],
   initialQuery = "",
-  stats,
 }: ExerciseExplorerSheetProps) {
   const { data: catalog, isLoading: catalogLoading } = useFullExerciseCatalog();
   const { data: userPhotos } = useUserExercisePhotos();
@@ -170,7 +164,6 @@ export function ExerciseExplorerSheet({
 
   const deck = useMemo(() => buildDeck(workouts ?? []), [workouts]);
   const core = useMemo(() => deckCore(deck), [deck]);
-  const ownStats = useMemo(() => stats ?? computePRs(workouts ?? []), [stats, workouts]);
 
   /** L'exercice du catalogue derrière chaque carte ; hors catalogue, un exercice personnel. */
   const cards = useMemo(() => {
@@ -723,8 +716,6 @@ export function ExerciseExplorerSheet({
       {openExercise && (
         <ExerciseSheet
           exerciseName={openExercise.name}
-          exerciseKey={keyForCatalogItem(openExercise.name, openExercise.id)}
-          stats={ownStats}
           imageUrl={getPhoto(openExercise.name, openExercise.id)}
           onClose={() => setOpenExercise(null)}
           actions={analysisActionsFor(openExercise)}

@@ -1,15 +1,15 @@
 // ============================================================
 // Détection de déséquilibres (domaine pur).
 // Déduite UNIQUEMENT des données existantes : la carte de récupération
-// (déjà calculée par le domaine à partir de tout l'historique) fournit,
-// pour chaque muscle, la dernière sollicitation. On en dérive les muscles
-// négligés, les déséquilibres poussée/tirage et haut/bas du corps, la
-// progression insuffisante et la récupération incomplète.
+// fournit, pour chaque muscle, la dernière sollicitation. On en dérive les
+// muscles négligés et les déséquilibres poussée/tirage et haut/bas du corps.
+// Un exercice bloqué ou un muscle fatigué n'est pas un déséquilibre : c'est
+// un conseil (recommendations.ts).
 // ============================================================
 
 import { MUSCLE_META, type MuscleId } from "../muscleMapping";
 import type { RecoveryStatus } from "../recovery";
-import type { Imbalance, ProgressState } from "./types";
+import type { Imbalance } from "./types";
 
 export interface MuscleState {
   id: MuscleId;
@@ -22,8 +22,6 @@ interface ImbalanceInput {
   muscles: ReadonlyArray<MuscleState>;
   /** Muscles principaux de l'exercice analysé. */
   primary: ReadonlyArray<MuscleId>;
-  /** État global de progression de cet exercice. */
-  progressState: ProgressState;
 }
 
 const PUSH: MuscleId[] = ["pectoraux", "epaules", "triceps"];
@@ -52,64 +50,52 @@ function groupNeglect(
 }
 
 function labels(ids: MuscleId[]): string {
-  return ids.map((id) => MUSCLE_META[id].label).join(", ");
+  return ids.map((id) => MUSCLE_META[id].label.toLowerCase()).join(", ");
 }
 
-/**
- * Détecte les déséquilibres exploitables. Retourne une liste (éventuellement
- * vide — l'absence de déséquilibre est une information valable en soi que
- * l'UI peut afficher positivement).
- */
+/** Une liste vide est une information : rien à signaler. */
 export function detectImbalances(input: ImbalanceInput): Imbalance[] {
   const byId = new Map(input.muscles.map((m) => [m.id, m] as const));
   const out: Imbalance[] = [];
 
-  // 1. Muscles moteurs de CET exercice actuellement fatigués.
-  const fatiguedPrimary = input.primary.filter((id) => byId.get(id)?.status === "fatigued");
-  if (fatiguedPrimary.length > 0) {
-    out.push({
-      severity: "warning",
-      text: `Muscle(s) moteur(s) encore en récupération : ${labels(fatiguedPrimary)}.`,
-      recommendation:
-        "Espace davantage cet exercice ou allège la charge tant que la récupération n'est pas complète.",
-    });
-  }
-
-  // 2. Poussée vs tirage.
+  // 1. Poussée vs tirage.
   const push = groupNeglect(byId, PUSH);
   const pull = groupNeglect(byId, PULL);
   if (Math.abs(push.ratio - pull.ratio) >= 0.5) {
-    const weaker = push.ratio > pull.ratio ? "poussée" : "tirage";
-    const neglected = push.ratio > pull.ratio ? push.neglected : pull.neglected;
-    out.push({
-      severity: "warning",
-      text: `Déséquilibre poussée/tirage : la chaîne de ${weaker} est en retard (${labels(neglected)} peu sollicités).`,
-      recommendation:
-        weaker === "tirage"
-          ? "Ajoute du volume de tirage (rowing, tractions) pour équilibrer les épaules et protéger la posture."
-          : "Rééquilibre avec du volume de poussée (développés, dips).",
-    });
+    out.push(
+      push.ratio > pull.ratio
+        ? {
+            severity: "warning",
+            text: `Tu pousses moins que tu ne tires. En retard : ${labels(push.neglected)}.`,
+            recommendation: "Ajoute de la poussée : développés, dips.",
+          }
+        : {
+            severity: "warning",
+            text: `Tu tires moins que tu ne pousses. En retard : ${labels(pull.neglected)}.`,
+            recommendation:
+              "Ajoute du tirage, rowing ou tractions : tes épaules et ta posture y gagnent.",
+          },
+    );
   }
 
-  // 3. Haut vs bas du corps.
+  // 2. Haut vs bas du corps.
   const upper = groupNeglect(byId, UPPER);
   const lower = groupNeglect(byId, LOWER);
   if (lower.ratio - upper.ratio >= 0.5) {
     out.push({
       severity: "warning",
-      text: `Le bas du corps est nettement sous-travaillé (${labels(lower.neglected)}).`,
-      recommendation:
-        "Programme au moins une séance jambes par semaine (squat, presse, soulevé de terre) pour équilibrer le développement.",
+      text: `Tes jambes travaillent peu en ce moment. En retard : ${labels(lower.neglected)}.`,
+      recommendation: "Au moins une séance jambes par semaine : squat, presse, soulevé de terre.",
     });
   } else if (upper.ratio - lower.ratio >= 0.6) {
     out.push({
       severity: "info",
-      text: "Le haut du corps est peu sollicité ces derniers temps.",
-      recommendation: "Ajoute du volume sur le haut du corps pour un développement harmonieux.",
+      text: "Le haut du corps travaille peu ces derniers temps.",
+      recommendation: "Glisse une séance pour le haut dans ta semaine.",
     });
   }
 
-  // 4. Muscle moteur négligé (retard de fréquence sur cet exercice précis).
+  // 3. Les muscles de CET exercice, laissés de côté.
   const neglectedPrimary = input.primary.filter((id) => {
     const m = byId.get(id);
     return m && neglectScore(m) > 0 && m.status !== "unknown";
@@ -117,21 +103,8 @@ export function detectImbalances(input: ImbalanceInput): Imbalance[] {
   if (neglectedPrimary.length > 0) {
     out.push({
       severity: "info",
-      text: `${labels(neglectedPrimary)} n'a pas été stimulé depuis plus d'une semaine.`,
-      recommendation: "Une fréquence de 2×/semaine par groupe musculaire optimise la progression.",
-    });
-  }
-
-  // 5. Progression insuffisante sur cet exercice.
-  if (input.progressState === "stagnation" || input.progressState === "regression") {
-    out.push({
-      severity: input.progressState === "regression" ? "warning" : "info",
-      text:
-        input.progressState === "regression"
-          ? "Progression en recul sur cet exercice."
-          : "Progression à l'arrêt sur cet exercice.",
-      recommendation:
-        "Applique une variable de surcharge (charge, reps, série ou tempo) ou vérifie récupération et sommeil.",
+      text: `Plus d'une semaine sans travailler : ${labels(neglectedPrimary)}.`,
+      recommendation: "Deux fois par semaine et par muscle, c'est le rythme qui marche le mieux.",
     });
   }
 

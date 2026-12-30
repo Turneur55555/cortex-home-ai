@@ -19,6 +19,26 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — « L'escalier », la fiche d'un exercice
+
+Troisième des six écrans (choix **3A** de Nathan). Une marche par charge gagnée, le geste en or posé sur celle où l'on se tient,
+la suivante en pointillés, et la marque qui y mène. Les six onglets sont trois touches (le geste, les muscles, les séances) et
+un « … » (partager, l'avis du coach, exercices proches, modifier, supprimer).
+
+- **`lib/fitness/stairs.ts`** : une charge est gagnée quand la séance suivante la tient (INVARIANTS §3.10). Au poids du corps les
+  marches sont des répétitions, au temps des secondes. La marche suivante ne se devine pas sur des livres converties.
+- **`useExercisePast`** remplace trois historiques (`stats`, `useExerciseBest`, `useExerciseSetHistory` lu deux fois) :
+  l'appareil répond tout de suite, sans réseau, avec la règle de la séance, puis le serveur ajoute les plus vieilles séances.
+- **L'avis du coach disait encore « +2,5 kg » et « ralentis la descente »**, contre la règle unique de Progrès : il donne
+  maintenant la même marque (INVARIANTS §3.8). « Stable » (deux séances) n'est plus dit « stagnation ».
+- **Le mauvais muscle** : une rotation de l'épaule s'affichait « Obliques », un curl poignet « Biceps ». Deux tables de règles se
+  contredisaient ; `exerciseToMuscles` décide seule du muscle qui mène, `muscleRoles` ne fait plus que le détailler.
+- **Jamais fait** : l'animation à la place de l'escalier. Rien n'est perdu des onglets : record et partage, courbes (charge,
+  volume, 1RM, temps), écart avec la fois d'avant, chaque séance, étapes, autres noms, matériel, repos des muscles, objectif,
+  avis de l'IA. Retirés parce que toujours vides : la galerie (une seule image par exercice), les variantes de famille, les
+  erreurs fréquentes.
+- **La courbe n'a plus besoin de recharts** : elle partage le tracé de Corps, donc plus rien de lourd à charger à la salle.
+
 ## 2026-12-30 — « Le programme », la vue en liste de la séance
 
 Deuxième des six écrans (choix **4B** de Nathan). Un fil vertical : ce qui est fait avec sa meilleure série, l'exercice en

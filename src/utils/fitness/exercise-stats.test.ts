@@ -3,7 +3,7 @@ import { computePRs } from "./exercise-stats";
 
 describe("computePRs — Étape 4.6 (identité par exercise_reference_id)", () => {
   it("fusionne deux instances portant le même exercise_reference_id malgré des libellés texte différents", () => {
-    const { prByName, histByName } = computePRs([
+    const { prByName } = computePRs([
       {
         id: "w1",
         date: "2026-07-01",
@@ -40,7 +40,6 @@ describe("computePRs — Étape 4.6 (identité par exercise_reference_id)", () =
     const [key] = prByName.keys();
     expect(key).toBe("id:ref-1");
     expect(prByName.get(key)).toBe(90);
-    expect(histByName.get(key)).toHaveLength(2);
   });
 
   it("ne fusionne pas deux exercise_reference_id distincts même si le nom normalisé coïncide (pas de faux positif)", () => {

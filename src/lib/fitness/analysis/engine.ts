@@ -10,11 +10,10 @@
 
 import { MUSCLE_META, type MuscleId } from "../muscleMapping";
 import type { RecoveryStatus } from "../recovery";
-import type { WorkingSet } from "../sets";
 import { averageTopReps, buildComparison, type SessionLike } from "./comparison";
 import { detectImbalances, type MuscleState } from "./imbalance";
 import { baseSolicitationForRole, resolveMuscleRoles, type RoleMap } from "./muscleRoles";
-import { writeNarrative, writeSmartSummary } from "./narrative";
+import { writeNarrative } from "./narrative";
 import { computePhysicalImpact } from "./physicalImpact";
 import { buildProfileContext, type ProfileInput } from "./profile";
 import { buildRecommendations } from "./recommendations";
@@ -87,19 +86,8 @@ export function analyzeExercise(input: AnalyzeInput): ExerciseAnalysis {
   // 5. Comparaison temporelle.
   const comparison = buildComparison(sessions);
 
-  // 6. Recommandations.
-  const primaryRecovery = roles.primary.map(
-    (id) => recoveryById.get(id)?.status ?? ("unknown" as RecoveryStatus),
-  );
-  const lastSetCount = lastSessionSetCount(sessions);
-  const recommendations = buildRecommendations({
-    comparison,
-    objective: profileCtx.objective,
-    avgReps,
-    lastSetCount,
-    sessionCount: sessions.length,
-    primaryRecovery,
-  });
+  // 6. Conseils.
+  const recommendations = buildRecommendations({ sessions, state: comparison.state, muscles });
 
   // 7. Déséquilibres.
   const imbalances = detectImbalances({
@@ -109,7 +97,6 @@ export function analyzeExercise(input: AnalyzeInput): ExerciseAnalysis {
       hoursSinceLast: m.hoursSinceLast,
     })),
     primary: roles.primary,
-    progressState: comparison.state,
   });
 
   // 8. Score de pertinence.
@@ -128,21 +115,6 @@ export function analyzeExercise(input: AnalyzeInput): ExerciseAnalysis {
     progressing: comparison.state === "progression",
   });
 
-  // 9. Textes déterministes.
-  const narrativeInput = {
-    exerciseName,
-    objective: profileCtx.objective,
-    isGenericModel: isGeneric,
-    muscles,
-    physicalImpact,
-    comparison,
-    recommendations,
-    imbalances,
-    relevance,
-  };
-  const narrative = writeNarrative(narrativeInput);
-  const smartSummary = writeSmartSummary(narrativeInput);
-
   return {
     exerciseName,
     isGenericModel: isGeneric,
@@ -153,15 +125,6 @@ export function analyzeExercise(input: AnalyzeInput): ExerciseAnalysis {
     recommendations,
     imbalances,
     relevance,
-    narrative,
-    smartSummary,
+    narrative: writeNarrative({ isGenericModel: isGeneric, muscles, comparison }),
   };
-}
-
-function lastSessionSetCount(sessions: ReadonlyArray<SessionLike>): number {
-  if (sessions.length === 0) return 0;
-  const last = sessions[sessions.length - 1];
-  return last.sets.filter(
-    (s: WorkingSet) => s.reps != null && s.weight != null && (s.reps as number) > 0,
-  ).length;
 }

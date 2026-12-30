@@ -302,8 +302,6 @@ export function ActiveWorkoutView({
       {statsTarget && (
         <ExerciseSheet
           exerciseName={statsTarget.name}
-          exerciseKey={statsTarget.key}
-          stats={stats}
           imageUrl={statsTarget.imageUrl}
           onClose={() => setStatsTarget(null)}
         />

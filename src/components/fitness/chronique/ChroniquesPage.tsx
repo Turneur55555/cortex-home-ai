@@ -235,8 +235,6 @@ export function ChroniquesPage({
       {record && (
         <ExerciseSheet
           exerciseName={stats.nameByKey.get(record.key) ?? record.name}
-          exerciseKey={record.key}
-          stats={stats}
           onClose={() => setRecord(null)}
         />
       )}

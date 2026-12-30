@@ -129,8 +129,6 @@ export function FamilySheet({
       {exercise && (
         <ExerciseSheet
           exerciseName={stats.nameByKey.get(exercise.key) ?? exercise.name}
-          exerciseKey={exercise.key}
-          stats={stats}
           onClose={() => setExercise(null)}
         />
       )}

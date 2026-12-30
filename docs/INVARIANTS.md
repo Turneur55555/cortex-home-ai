@@ -372,8 +372,11 @@ Un exercice est bloqué quand sa meilleure série se répète à l'identique tro
 toujours la même marque : une répétition de plus. Deux règles côte à côte demandaient, pour le même exercice, une
 répétition de plus en haut de Progrès et moins de charge plus bas ; une seule faute de frappe sur une charge faisait
 « stagner » toutes les séances suivantes.
-→ `src/lib/fitness/rpg/playerCard.ts` (`stalledExercises`), `src/components/progress/ProgressView.tsx`
-→ vérifié par `rpg/playerCard.test.ts` (« l'exercice qui stagne »), `progress/ProgressView.test.tsx`
+L'avis du coach, sur la fiche d'un exercice, donne la même marque : jamais « +2,5 kg », c'est au joueur d'en décider.
+→ `src/lib/fitness/rpg/playerCard.ts` (`stalledExercises`), `src/components/progress/ProgressView.tsx`,
+`src/lib/fitness/analysis/recommendations.ts`
+→ vérifié par `rpg/playerCard.test.ts` (« l'exercice qui stagne »), `progress/ProgressView.test.tsx`,
+`analysis/engine.test.ts`
 
 ### 3.9 Une durée inconnue ne s'additionne pas
 
@@ -381,6 +384,14 @@ Une séance restée ouverte n'a pas duré quatre heures : au-delà de `MAX_PLAUS
 total de temps ne compte que les durées connues, et dit combien de séances il laisse de côté.
 → `src/lib/fitness/sessionDuration.ts` (`plausibleDurationMinutes`), `src/lib/fitness/progress.ts`
 → vérifié par `progress.test.ts`
+
+### 3.10 Une charge est gagnée quand on la refait
+
+L'escalier d'un exercice ne gagne une marche que si la séance suivante la tient aussi : une faute de frappe (25 kg entre
+deux séances à 5) ou un essai sans lendemain n'en est pas une. On se tient sur la charge de la dernière séance, même si on
+est monté plus haut : l'app ne montre pas un niveau qu'on n'a plus. Une séance sans charge notée ne dit rien du niveau.
+→ `src/lib/fitness/stairs.ts`
+→ vérifié par `stairs.test.ts`, `components/fitness/ExerciseSheet.test.tsx`
 
 ---
 

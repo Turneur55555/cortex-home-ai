@@ -1,172 +1,97 @@
-// ============================================================
-// Moteur de recommandations par exercice (domaine pur).
-// Spécifique au profil, uniquement à partir de données réellement
-// disponibles : état de progression, plage de reps, nombre de séries,
-// récupération des muscles moteurs, objectif utilisateur.
-// ============================================================
+/**
+ * LES CONSEILS D'UN EXERCICE, EN PUR.
+ *
+ * ── Une seule consigne de charge ──
+ * La marque à battre est la même partout (la fiche, le Pilote, Progrès) : une répétition de plus à la même charge.
+ * Jamais « +2,5 kg » : monter la charge est la décision du joueur (INVARIANTS §3.8).
+ *
+ * Le reste ne vient que de ce qui est noté : le repos des muscles, le nombre de séries, la fréquence.
+ */
 
-import type { RecoveryStatus } from "../recovery";
-import type { ComparisonReport, Recommendation, TrainingObjective } from "./types";
+import { PLATEAU_SHOWN, plateau } from "../pilot";
+import { bestSet, formatKgRepsFr, nextTarget } from "../rpg/playerCard";
+import type { SessionLike } from "./comparison";
+import type { MuscleContribution, ProgressState, Recommendation } from "./types";
 
 interface RecommendationInput {
-  comparison: ComparisonReport;
-  objective: TrainingObjective;
-  /** Moyenne des répétitions du top set. */
-  avgReps: number | null;
-  /** Nombre de séries de la dernière séance. */
-  lastSetCount: number;
-  /** Nombre de séances enregistrées pour cet exercice. */
-  sessionCount: number;
-  /** Statut de récupération des muscles principaux. */
-  primaryRecovery: RecoveryStatus[];
+  /** De la plus ancienne à la plus récente. */
+  sessions: readonly SessionLike[];
+  state: ProgressState;
+  muscles: readonly MuscleContribution[];
 }
 
-/** Plage de répétitions cible selon l'objectif. */
-function targetRepRange(objective: TrainingObjective): [number, number] {
-  switch (objective) {
-    case "force":
-      return [3, 6];
-    case "hypertrophie":
-      return [8, 12];
-    case "seche":
-      return [10, 15];
-    case "endurance":
-      return [15, 25];
-    case "posture":
-      return [10, 15];
-    case "general":
-      return [8, 12];
-  }
-}
+/** En dessous, une séance de plus par semaine se propose. */
+const FEW_SESSIONS = 6;
+const ENOUGH_SETS = 3;
 
-function mk(priority: 1 | 2 | 3, text: string, rationale: string): Recommendation {
-  return { priority, text, rationale };
-}
+const WHY_THE_MARK: Record<ProgressState, string> = {
+  progression: "Tu viens de progresser. Le pas d'après, c'est une répétition de plus.",
+  stable: "Une répétition de plus que la dernière fois, sur une seule série.",
+  regression:
+    "Ta dernière séance était un cran en dessous. Une répétition de plus que la dernière fois, et tu remontes.",
+  nouveau: "Une répétition de plus que la première fois, sur une seule série.",
+};
 
-/**
- * Produit une liste triée de recommandations (priorité haute → basse).
- * Ne recommande que sur des signaux réels ; renvoie toujours au moins un
- * conseil constructif.
- */
-export function buildRecommendations(input: RecommendationInput): Recommendation[] {
-  const { comparison, objective, avgReps, lastSetCount, sessionCount, primaryRecovery } = input;
+/** Triés, le plus important d'abord ; jamais vide. */
+export function buildRecommendations({
+  sessions,
+  state,
+  muscles,
+}: RecommendationInput): Recommendation[] {
   const recs: Recommendation[] = [];
-  const [minReps, maxReps] = targetRepRange(objective);
-
-  const fatigued = primaryRecovery.filter((s) => s === "fatigued").length;
-  const anyFatigued = fatigued > 0;
-
-  // 1. Récupération incomplète des muscles moteurs → prioritaire.
-  if (anyFatigued) {
-    recs.push(
-      mk(
-        1,
-        "Laisse plus de récupération avant de recharger cet exercice.",
-        "Un ou plusieurs muscles moteurs sont encore fatigués (<48 h). Reprogrammer trop tôt limite la surcharge et augmente le risque de régression.",
-      ),
-    );
+  const last = sessions[sessions.length - 1];
+  const best = last && bestSet(last.sets, { requireCompleted: false });
+  if (!last || !best) {
+    return [
+      {
+        priority: 2,
+        text: "Trouve ta charge à la première séance.",
+        rationale: "L'avis se précise dès que tes séries sont notées.",
+      },
+    ];
   }
 
-  // 2. Régression → prudence, technique/tempo plutôt que charge.
-  if (comparison.state === "regression") {
-    recs.push(
-      mk(
-        1,
-        "Reviens à une charge maîtrisée et soigne l'exécution avant de repousser.",
-        "La dernière séance est en recul : consolider la technique et le tempo sécurise la reprise de progression plutôt que de forcer la charge.",
-      ),
-    );
+  const tired = muscles.filter(
+    ({ role, recovery }) => role === "primary" && recovery === "fatigued",
+  );
+  if (tired.length > 0) {
+    recs.push({
+      priority: 1,
+      text: "Laisse-lui encore du repos.",
+      rationale: `Pas encore remis de la dernière séance : ${tired.map(({ label }) => label.toLowerCase()).join(", ")}.`,
+    });
   }
 
-  // 3. Stagnation → variable de surcharge selon la plage de reps.
-  if (comparison.state === "stagnation") {
-    if (avgReps != null && avgReps >= maxReps) {
-      recs.push(
-        mk(
-          1,
-          `Augmente la charge (+2,5 kg) et vise à nouveau ${minReps}-${maxReps} reps.`,
-          `Tu tournes autour de ${Math.round(avgReps)} reps, au-dessus de ta plage cible (${minReps}-${maxReps}) : la charge est devenue le facteur limitant.`,
-        ),
-      );
-    } else if (avgReps != null && avgReps < minReps) {
-      recs.push(
-        mk(
-          1,
-          `Ajoute 1-2 répétitions pour revenir dans la plage ${minReps}-${maxReps}.`,
-          `Tu es sous ta plage cible (${Math.round(avgReps)} < ${minReps} reps) pour un objectif « ${objective} » : gagner des reps avant d'ajouter de la charge.`,
-        ),
-      );
-    } else {
-      recs.push(
-        mk(
-          2,
-          "Ralentis la phase excentrique (3-4 s) pour créer une nouvelle contrainte.",
-          "Charge et volume stables : augmenter le temps sous tension relance le stimulus sans changer la charge.",
-        ),
-      );
-      recs.push(
-        mk(
-          2,
-          "Travaille en amplitude complète (ou ajoute une pause en bas).",
-          "Une amplitude plus grande ou une pause augmente la difficulté à charge égale et rompt la stagnation.",
-        ),
-      );
-    }
+  const streak = plateau([...sessions].reverse());
+  const isStuck = streak >= PLATEAU_SHOWN;
+  recs.push({
+    priority: isStuck ? 1 : 2,
+    text: `Vise ${formatKgRepsFr(nextTarget(best))}.`,
+    rationale: isStuck
+      ? `${streak} séances de suite à ${formatKgRepsFr(best)}. Une répétition de plus, sur une seule série, suffit à en sortir.`
+      : WHY_THE_MARK[state],
+  });
+
+  const setCount = last.sets.filter(({ reps }) => (reps ?? 0) > 0).length;
+  if (setCount < ENOUGH_SETS && tired.length === 0) {
+    recs.push({
+      priority: 2,
+      text: "Ajoute une série.",
+      rationale: `Tu en as fait ${setCount === 1 ? "une" : "deux"} la dernière fois. Trois ou quatre, c'est le moyen le plus simple de progresser.`,
+    });
   }
 
-  // 4. Volume : trop peu de séries.
-  if (lastSetCount > 0 && lastSetCount < 3 && !anyFatigued) {
-    recs.push(
-      mk(
-        2,
-        "Ajoute une série de travail (viser 3-4 séries).",
-        `Seulement ${lastSetCount} série(s) sur la dernière séance : monter le volume est le levier le plus simple pour progresser.`,
-      ),
-    );
+  if (
+    sessions.length >= 2 &&
+    sessions.length < FEW_SESSIONS &&
+    tired.length === 0 &&
+    state !== "regression"
+  ) {
+    recs.push({
+      priority: 3,
+      text: "Fais-le un peu plus souvent.",
+      rationale: `${sessions.length} séances en tout, et ses muscles sont reposés : c'est le moment d'installer le geste.`,
+    });
   }
-
-  // 5. Progression franche → continuer la surcharge progressive.
-  if (comparison.state === "progression") {
-    if (avgReps != null && avgReps >= maxReps) {
-      recs.push(
-        mk(
-          2,
-          "Continue la surcharge : +2,5 kg à la prochaine séance.",
-          "Tu progresses en haut de ta plage de reps : passer à la charge supérieure entretient l'adaptation.",
-        ),
-      );
-    } else {
-      recs.push(
-        mk(
-          2,
-          "Ajoute une répétition par série tant que la barre monte.",
-          "La progression est en cours : capitaliser en ajoutant des répétitions avant de monter la charge.",
-        ),
-      );
-    }
-  }
-
-  // 6. Fréquence : peu de séances et bonne récupération → densifier.
-  if (sessionCount >= 2 && sessionCount < 6 && !anyFatigued && comparison.state !== "regression") {
-    recs.push(
-      mk(
-        3,
-        "Tu peux travailler cet exercice un peu plus souvent.",
-        "Historique encore court et muscles moteurs récupérés : une fréquence légèrement plus élevée accélère l'apprentissage moteur et la progression.",
-      ),
-    );
-  }
-
-  // Filet de sécurité : jamais vide.
-  if (recs.length === 0) {
-    recs.push(
-      mk(
-        2,
-        "Applique la surcharge progressive : vise une répétition ou 2,5 kg de plus la prochaine fois.",
-        "Le principe de surcharge progressive reste le moteur de toute progression durable.",
-      ),
-    );
-  }
-
   return recs.sort((a, b) => a.priority - b.priority);
 }

@@ -277,6 +277,7 @@ describe("libellés", () => {
     expect(whenLabel("2026-12-24", "2026-12-28")).toBe("Jeudi");
     expect(whenLabel("2026-12-27", "2026-12-28")).toBe("Hier");
     expect(whenLabel("2026-12-14", "2026-12-28")).toBe("Le 14 décembre");
+    expect(whenLabel("2026-12-01", "2026-12-28", "short")).toBe("Le 1er déc.");
     expect(whenLabel("2026-12-28", "2026-12-28")).toBe("Plus tôt aujourd'hui");
   });
 

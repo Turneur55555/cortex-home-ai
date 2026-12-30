@@ -10,6 +10,9 @@ import { normalize } from "./exerciseCatalog";
 import { LIBRARY, PRACTISED } from "./exerciseLibrary.data";
 import type { MuscleId } from "./muscleMapping";
 
+/** Sa licence demande de citer l'auteur là où l'animation se regarde. */
+export const LIBRARY_CREDIT = "Open Exercises Dataset, Laurent Wu, CC BY 4.0";
+
 const IMAGES = `${SUPABASE_URL}/storage/v1/object/public/exercise-catalog`;
 
 const MUSCLES: Record<string, MuscleId> = {

@@ -15,6 +15,9 @@
   chiffres, jours, records), ou tout depuis le départ. Règles : `lib/fitness/weekBoard.ts`. Une séance passée s'ouvre
   par-dessus (`?seance=`). « Tous les exercices » ouvre la collection : une carte par exercice déjà fait
   (record, nombre de séances), les autres en gris ; la même sert à choisir un exercice en séance.
+- **La fiche d'un exercice, « L'escalier »** (`components/fitness/ExerciseSheet.tsx`, 30/12/2026) : une marche par charge
+  gagnée et la marque à battre ; le geste, les muscles et les séances en trois touches, l'avis du coach dans « … ».
+  Règle : `lib/fitness/stairs.ts`.
 - **Mes séances, « Ta main »** (`components/fitness/hand/`) : la semaine et les séances sauvegardées en cartes. Toucher
   lance, glisser sur un jour programme ; séance libre, coach, muscles d'un jour et repos au même endroit.
 - **Progrès** (`/progression`), récupération par muscle, catalogue animé (`docs/architecture/exercise-library.md`).

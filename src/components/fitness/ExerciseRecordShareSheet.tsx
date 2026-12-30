@@ -8,7 +8,7 @@ import {
   surfaceShadow,
   textGlow,
 } from "@/components/rpg/appTheme";
-import type { ExerciseBest } from "@/hooks/useExerciseBest";
+import type { ExerciseBest } from "@/lib/fitness/exerciseBest";
 import { Portal } from "@/components/Portal";
 import { ShareWordmark } from "@/components/share/ShareSignature";
 import { useShareImage } from "@/components/share/useShareImage";

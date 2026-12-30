@@ -1,16 +1,17 @@
 // ============================================================
 // Comparaison de la dernière séance aux précédentes (domaine pur).
 // Évolution charge / reps / volume / 1RM + records + état global
-// (progression / stagnation / régression) avec explication du « pourquoi ».
+// (progression / stable / régression), et le constat en phrases.
 // Réutilise les primitives de sets.ts (tonnage, 1RM, top set).
 // ============================================================
 
-import { bestEstimated1RM, setsTonnage, topSet, type WorkingSet } from "../sets";
+import type { PerformedSet } from "../doneSession";
+import { bestEstimated1RM, setsTonnage, topSet } from "../sets";
 import type { ComparisonReport, MetricComparison, ProgressState, Trend } from "./types";
 
 export interface SessionLike {
   date: string;
-  sets: WorkingSet[];
+  sets: readonly PerformedSet[];
 }
 
 interface SessionSummary {
@@ -48,9 +49,9 @@ function trendOf(current: number | null, previous: number | null): Trend {
 const METRICS: Array<
   Pick<MetricComparison, "key" | "label"> & { read: (s: SessionSummary) => number | null }
 > = [
-  { key: "charge", label: "Charge (top set)", read: (s) => s.topWeight },
-  { key: "reps", label: "Répétitions (top set)", read: (s) => s.topReps },
-  { key: "volume", label: "Volume total", read: (s) => s.volume },
+  { key: "charge", label: "Charge la plus lourde", read: (s) => s.topWeight },
+  { key: "reps", label: "Répétitions à cette charge", read: (s) => s.topReps },
+  { key: "volume", label: "Total soulevé", read: (s) => s.volume },
   { key: "1rm", label: "1RM estimé", read: (s) => s.best1RM },
 ];
 
@@ -76,8 +77,7 @@ export function buildComparison(sessions: ReadonlyArray<SessionLike>): Compariso
       state: "nouveau",
       metrics: [],
       prsBroken: [],
-      explanation:
-        "Aucune série exploitable pour l'instant. Enregistre tes charges et répétitions pour débloquer l'analyse d'évolution.",
+      explanation: "Note tes charges et tes répétitions : l'avis se précise à chaque séance.",
     };
   }
 
@@ -116,8 +116,7 @@ function classify(
   if (!previous) {
     return {
       state: "nouveau",
-      explanation:
-        "Première séance de référence enregistrée. Les prochaines séances seront comparées à celle-ci.",
+      explanation: "C'est ta première séance : les prochaines se compareront à elle.",
     };
   }
 
@@ -132,15 +131,15 @@ function classify(
   const lost = w < pw && vol < pvol && orm <= porm;
 
   if (hasPr || (gained && vol >= pvol)) {
+    // Espace insécable : « +5 » ne se sépare pas de « kg » en fin de ligne.
+    const kg = (value: number) => `+${Math.round(value).toLocaleString("fr-FR")}\u00a0kg`;
     const bits: string[] = [];
-    if (w > pw) bits.push(`charge +${Math.round(w - pw)} kg`);
-    if (orm > porm) bits.push(`1RM +${Math.round(orm - porm)} kg`);
-    if (vol > pvol) bits.push(`volume +${Math.round(vol - pvol)} kg`);
+    if (w > pw) bits.push(`${kg(w - pw)} sur la charge`);
+    if (orm > porm) bits.push(`${kg(orm - porm)} de 1RM estimé`);
+    if (vol > pvol) bits.push(`${kg(vol - pvol)} soulevés en tout`);
     return {
       state: "progression",
-      explanation: `Tu progresses : ${bits.join(", ") || "amélioration globale"} par rapport à la séance précédente${
-        hasPr ? ", avec au moins un record battu" : ""
-      }.`,
+      explanation: `Tu progresses${bits.length > 0 ? ` : ${bits.join(", ")}` : ""}.${hasPr ? " Record battu." : ""}`,
     };
   }
 
@@ -148,15 +147,11 @@ function classify(
     return {
       state: "regression",
       explanation:
-        "Recul sur charge, volume et 1RM par rapport à la dernière fois. Souvent lié à une récupération incomplète, une fatigue accumulée ou un jour sans — à surveiller si cela se répète.",
+        "La dernière séance est en dessous de celle d'avant. Une fois, ce n'est rien : un jour sans, ou un repos trop court. À surveiller si ça se répète.",
     };
   }
 
-  return {
-    state: "stagnation",
-    explanation:
-      "Performances stables par rapport à la séance précédente : ni gain ni recul net. C'est le moment d'introduire une variable de surcharge (charge, répétition, série ou tempo) pour relancer la progression.",
-  };
+  return { state: "stable", explanation: "Rien n'a vraiment bougé depuis la séance d'avant." };
 }
 
 /** Moyenne des répétitions du top set sur l'historique (pour le profil). */
@@ -164,7 +159,7 @@ export function averageTopReps(sessions: ReadonlyArray<SessionLike>): number | n
   const reps: number[] = [];
   for (const s of sessions) {
     const ts = topSet(s.sets);
-    if (ts?.reps != null && (ts.reps as number) > 0) reps.push(ts.reps as number);
+    if (ts?.reps != null && ts.reps > 0) reps.push(ts.reps);
   }
   if (reps.length === 0) return null;
   return Math.round((reps.reduce((a, b) => a + b, 0) / reps.length) * 10) / 10;

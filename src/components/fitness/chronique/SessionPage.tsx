@@ -211,8 +211,6 @@ function Muscu({ workout, workouts, stats, onOpen }: SessionPageProps) {
       {opened && (
         <ExerciseSheet
           exerciseName={stats.nameByKey.get(opened.key) ?? opened.name}
-          exerciseKey={opened.key}
-          stats={stats}
           onClose={() => setOpened(null)}
         />
       )}

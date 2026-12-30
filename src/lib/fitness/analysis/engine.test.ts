@@ -66,6 +66,15 @@ describe("resolveMuscleRoles", () => {
     expect(r.primary).not.toContain("triceps"); // pas de doublon de rôle
   });
 
+  it.each([
+    ["Rotation interne de l'épaule à 90 degrés", "epaules"],
+    ["Curl poignet inversé haltères", "avant-bras"],
+    ["reverse butterfly", "epaules"],
+    ["Bloc Core & Obliques (ex: Plank-to-Pike)", "abdos"],
+  ])("%s : le même muscle que partout ailleurs, %s", (name, muscle) => {
+    expect(resolveMuscleRoles(name).primary).toEqual([muscle]);
+  });
+
   it("tombe sur le modèle générique pour un mouvement inconnu", () => {
     const r = resolveMuscleRoles("Exercice martien inconnu 42");
     expect(r.isGeneric).toBe(true);
@@ -100,8 +109,7 @@ describe("analyzeExercise", () => {
     expect(a.recommendations.length).toBeGreaterThan(0);
     expect(a.relevance.stars).toBeGreaterThanOrEqual(1);
     expect(a.relevance.stars).toBeLessThanOrEqual(5);
-    expect(a.narrative.length).toBeGreaterThan(0);
-    expect(a.smartSummary).toContain("★");
+    expect(a.narrative).toMatch(/^Il fait travailler les pectoraux, puis les /);
   });
 
   it("détecte la progression et un record de charge", () => {
@@ -110,23 +118,31 @@ describe("analyzeExercise", () => {
     expect(a.comparison.prsBroken.some((p) => p.includes("Charge max"))).toBe(true);
   });
 
-  it("détecte la stagnation quand rien ne bouge", () => {
-    const a = analyzeExercise(
-      base({
-        sessions: [
-          { date: "2026-01-01", sets: [{ reps: 10, weight: 60 }] },
-          { date: "2026-01-08", sets: [{ reps: 10, weight: 60 }] },
-        ],
-      }),
-    );
-    expect(a.comparison.state).toBe("stagnation");
-    expect(a.recommendations.length).toBeGreaterThan(0);
+  it("deux séances identiques sont stables, trois un blocage ; la consigne est la même marque", () => {
+    const same = ["2026-01-01", "2026-01-08", "2026-01-15"].map((date) => ({
+      date,
+      sets: [{ reps: 10, weight: 60 }],
+    }));
+    const stable = analyzeExercise(base({ sessions: same.slice(1) }));
+    expect(stable.comparison.state).toBe("stable");
+    expect(stable.recommendations[0]).toMatchObject({ priority: 2, text: "Vise 60 kg × 11." });
+
+    const [first] = analyzeExercise(base({ sessions: same })).recommendations;
+    expect(first).toMatchObject({ priority: 1, text: "Vise 60 kg × 11." });
+    expect(first.rationale).toContain("3 séances de suite à 60 kg × 10");
+  });
+
+  it("ne demande jamais plus de charge, même tout en haut des répétitions", () => {
+    const heavy = { date: "2026-01-08", sets: [{ reps: 20, weight: 60 }] };
+    const texts = analyzeExercise(base({ sessions: [heavy] })).recommendations.map((r) => r.text);
+    expect(texts).toContain("Vise 60 kg × 21.");
+    expect(texts.join(" ")).not.toMatch(/2,5|charge \(|tempo/i);
   });
 
   it("reste analysable pour un exercice inconnu (modèle générique)", () => {
     const a = analyzeExercise(base({ exerciseName: "Mouvement inconnu ZZZ" }));
     expect(a.isGenericModel).toBe(true);
-    expect(a.narrative.length).toBeGreaterThan(0);
+    expect(a.narrative).toContain("ne connaît pas encore cet exercice");
     expect(a.relevance.stars).toBeLessThanOrEqual(3);
   });
 
@@ -135,8 +151,8 @@ describe("analyzeExercise", () => {
       m.id === "pectoraux" ? muscle("pectoraux", "fatigued", 10) : m,
     );
     const a = analyzeExercise(base({ recovery: rec }));
-    expect(a.recommendations[0].text).toContain("plus de récupération");
-    expect(a.imbalances.some((i) => i.text.includes("encore en récupération"))).toBe(true);
+    expect(a.recommendations[0].text).toBe("Laisse-lui encore du repos.");
+    expect(a.recommendations[0].rationale).toContain("pectoraux");
   });
 
   it("ne renvoie jamais une analyse vide même sans historique", () => {
