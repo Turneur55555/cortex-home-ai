@@ -1,9 +1,8 @@
 import { MEAL_OPTIONS, type MealSlug } from "@/lib/nutrition/meals";
 
 // Sélecteur de repas partagé — unique implémentation utilisée par tout point
-// d'entrée qui journalise un aliment (FridgeScreen,
-// BarcodeScannerSheet, Favoris, Repas enregistrés, Scan repas, Vocal,
-// Recette, Planning...), pour ne jamais dupliquer ce <select>.
+// d'entrée qui journalise un aliment (le frigo, le viseur, les recettes),
+// pour ne jamais dupliquer ce <select>.
 interface MealSelectProps {
   value: MealSlug;
   onChange: (value: MealSlug) => void;

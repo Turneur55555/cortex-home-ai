@@ -1,5 +1,4 @@
-// Analyse IA d'un repas (photo, voix) : ancrage sur les aliments du joueur et
-// révision des aliments proposés — zéro React, zéro réseau.
+// Analyse IA d'un repas (photo, voix) : ancrage sur les aliments du joueur — zéro React, zéro réseau.
 //
 // Mesure de production (01/12/2026) : du 1er au 8 novembre, 6 dîners sur 8
 // ont été saisis par l'IA (photo ou voix, le soir ou le lendemain matin) — c'est
@@ -25,7 +24,7 @@
 
 import { foodIdentity, foodKey, type NutritionHistoryRow } from "./habits";
 import { clampMacroSet, type MacroSet } from "./meals";
-import { buildAiMealLogEntry, resolveConsumedGrams } from "./weight";
+import { resolveConsumedGrams } from "./weight";
 
 /** Un aliment du journal, tel qu'on le décrit à l'IA (valeurs pour 100 g). */
 export interface KnownFood {
@@ -46,17 +45,17 @@ export interface AiMealItem {
   proteins: number;
   carbs: number;
   fats: number;
-  /**
-   * Nom de l'aliment du journal dont les valeurs /100 g ont servi au calcul ;
-   * absent quand les macros sont l'estimation du modèle.
-   */
-  groundedOn?: string;
-  /** D'où viennent les valeurs : ton journal, ou la table CIQUAL. */
+  /** D'où viennent les valeurs : ton journal, ou la table CIQUAL. Absent : l'estimation du modèle. */
   groundedBy?: "journal" | "catalog";
   /** Aliment du catalogue `foods` (enregistré dans `nutrition.food_id`). */
   foodId?: string;
   /** Correspondance CIQUAL proposée par le serveur (`_shared/catalog-grounding.ts`). */
   catalog?: CatalogMatch;
+  /** Valeurs exactes pour 100 g, quand elles viennent du journal ou de la table. */
+  per100?: MacroSet;
+  /** Sa place sur la photo, en millièmes de la largeur et de la hauteur. */
+  x?: number;
+  y?: number;
 }
 
 /** Valeurs CIQUAL d'un aliment, choisies par le serveur parmi des candidats de la base. */
@@ -254,15 +253,23 @@ export function findKnownFood(name: string, known: ReadonlyArray<KnownFood>): Kn
   return known.find((k) => groundingKey(k.name) === key) ?? null;
 }
 
-/** Macros d'un aliment du journal pour `grams` g (arrondis du journal). */
-function macrosFromKnown(food: KnownFood, grams: number): MacroSet {
+/** Macros d'un aliment du journal pour `grams` g (arrondis du journal), et ses valeurs pour 100 g. */
+function macrosFromKnown(food: KnownFood, grams: number): MacroSet & { per100: MacroSet } {
   const ratio = grams / 100;
-  return clampMacroSet({
-    calories: Math.round(food.kcal100 * ratio),
-    proteins: round1(food.proteins100 * ratio),
-    carbs: round1(food.carbs100 * ratio),
-    fats: round1(food.fats100 * ratio),
-  });
+  return {
+    ...clampMacroSet({
+      calories: Math.round(food.kcal100 * ratio),
+      proteins: round1(food.proteins100 * ratio),
+      carbs: round1(food.carbs100 * ratio),
+      fats: round1(food.fats100 * ratio),
+    }),
+    per100: {
+      calories: food.kcal100,
+      proteins: food.proteins100,
+      carbs: food.carbs100,
+      fats: food.fats100,
+    },
+  };
 }
 
 /**
@@ -284,7 +291,6 @@ export function groundAiItems(
         ...item,
         name: food.name,
         ...macrosFromKnown(food, item.grams),
-        groundedOn: food.name,
         groundedBy: "journal",
       } as AiMealItem;
     }
@@ -295,7 +301,6 @@ export function groundAiItems(
         ...item,
         name: catalog.name,
         ...macrosFromKnown(asKnown, item.grams),
-        groundedOn: catalog.name,
         groundedBy: "catalog",
         foodId: catalog.food_id,
       } as AiMealItem;
@@ -304,75 +309,7 @@ export function groundAiItems(
   });
 }
 
-// ─── Révision par le joueur ────────────────────────────────────────────────
-
-/**
- * Macros d'un aliment proposé, ramenés à un nouveau poids (même densité). `null`
- * si le poids d'origine ou le nouveau poids est inexploitable.
- */
-export function rescaleMacrosForGrams(item: AiMealItem, grams: number | null): MacroSet | null {
-  if (grams == null || !(grams > 0) || !(item.grams > 0)) return null;
-  const ratio = grams / item.grams;
-  return clampMacroSet({
-    calories: Math.round(item.calories * ratio),
-    proteins: round1(item.proteins * ratio),
-    carbs: round1(item.carbs * ratio),
-    fats: round1(item.fats * ratio),
-  });
-}
-
-/** Valeurs saisies dans la ligne d'édition (déjà converties ; `null` = vide ou illisible). */
-interface AiItemDraftValues {
-  name: string;
-  grams: number | null;
-  calories: number | null;
-  proteins: number | null;
-  carbs: number | null;
-  fats: number | null;
-}
-
-const sameValue = (a: number | null, b: number) => a != null && Math.abs(a - b) < 0.05;
-
-/**
- * Valide la ligne d'édition. Si le joueur n'a changé QUE le poids, les macros
- * suivent le poids : garder les kcal de l'ancien poids enregistrerait une
- * valeur /100 g fausse (`base_*` est dérivé de kcal ÷ poids à l'insertion).
- * S'il a corrigé les macros lui-même, ses valeurs sont gardées telles quelles.
- */
-export function applyAiItemEdit(original: AiMealItem, draft: AiItemDraftValues): AiMealItem {
-  const name = draft.name.trim() || "Aliment";
-  const grams = draft.grams != null && draft.grams > 0 ? draft.grams : 0;
-  const macrosUntouched =
-    sameValue(draft.calories, original.calories) &&
-    sameValue(draft.proteins, original.proteins) &&
-    sameValue(draft.carbs, original.carbs) &&
-    sameValue(draft.fats, original.fats);
-
-  const rescaled =
-    macrosUntouched && grams !== original.grams ? rescaleMacrosForGrams(original, grams) : null;
-  const macros =
-    rescaled ??
-    clampMacroSet({
-      calories: draft.calories ?? 0,
-      proteins: draft.proteins ?? 0,
-      carbs: draft.carbs ?? 0,
-      fats: draft.fats ?? 0,
-    });
-
-  // Le calcul reste « du journal » tant que le nom et la densité n'ont pas bougé.
-  const stillGrounded =
-    original.groundedOn != null &&
-    foodKey(name) === foodKey(original.name) &&
-    (macrosUntouched || rescaled != null);
-
-  const next: AiMealItem = { name, grams, ...macros } as AiMealItem;
-  if (stillGrounded) {
-    next.groundedOn = original.groundedOn;
-    if (original.groundedBy) next.groundedBy = original.groundedBy;
-    if (original.foodId) next.foodId = original.foodId;
-  }
-  return next;
-}
+// ─── Le repas ─────────────────────────────────────────────────────────────
 
 /**
  * Repas pré-sélectionné après une analyse : celui d'où le joueur est parti
@@ -388,67 +325,4 @@ export function resolveAnalyzedMeal<T extends string>(input: {
   if (input.fromSlot) return input.fromSlot;
   if (input.trustAiGuess && input.aiGuess) return input.aiGuess;
   return input.byHour;
-}
-
-/**
- * Nom proposé pour enregistrer un repas analysé dans « Mes repas » : ses deux
- * aliments les plus caloriques (« Ramen végétarien + Œufs »), sans ce qui est
- * entre parenthèses ni après la virgule, 60 caractères au plus.
- */
-export function defaultSavedMealName(items: ReadonlyArray<AiMealItem>): string {
-  const short = (n: string) =>
-    n
-      .replace(/\([^)]*\)/g, " ")
-      .split(",")[0]
-      .replace(/\s+/g, " ")
-      .trim();
-  const names = [...items]
-    .sort((a, b) => b.calories - a.calories)
-    .map((i) => short(i.name))
-    .filter(Boolean)
-    .filter((n, idx, all) => all.indexOf(n) === idx)
-    .slice(0, 2);
-  const joined = names.join(" + ") || "Mon repas";
-  return joined.length > 60 ? `${joined.slice(0, 59).trimEnd()}…` : joined;
-}
-
-/** Aliment d'un repas enregistré (`saved_meals.items`), au contrat du journal. */
-interface SavedMealItemDraft {
-  food_id: null;
-  name: string;
-  calories: number | null;
-  proteins: number | null;
-  carbs: number | null;
-  fats: number | null;
-  base_calories: number | null;
-  base_proteins: number | null;
-  base_carbs: number | null;
-  base_fats: number | null;
-  serving_count: number;
-  consumed_quantity: number | null;
-  consumed_unit: string | null;
-  consumed_grams_per_unit: null;
-}
-
-/** Lignes de repas enregistré, au même contrat que le journal (poids de référence + /100 g). */
-export function savedMealItemsFromAi(items: ReadonlyArray<AiMealItem>): SavedMealItemDraft[] {
-  return items.map((item) => {
-    const e = buildAiMealLogEntry({ ...item, ...clampMacroSet(item) });
-    return {
-      food_id: null,
-      name: e.name,
-      calories: e.calories,
-      proteins: e.proteins,
-      carbs: e.carbs,
-      fats: e.fats,
-      base_calories: e.base_calories,
-      base_proteins: e.base_proteins,
-      base_carbs: e.base_carbs,
-      base_fats: e.base_fats,
-      serving_count: 1,
-      consumed_quantity: e.consumed_quantity,
-      consumed_unit: e.consumed_unit,
-      consumed_grams_per_unit: null,
-    };
-  });
 }

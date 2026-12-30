@@ -484,6 +484,22 @@ le toucher. Un condiment commun à des dîners tous différents passait pour le 
 → `src/lib/nutrition/habits.ts` (`computeHabitualMeals`), `src/components/home/ToNoteCard.tsx`
 → vérifié par `habits.test.ts` (« un condiment n'est pas un repas »), `home/ToNoteCard.test.tsx`
 
+### 6.4 Une assiette s'estime, une étiquette se recopie, et les deux se relisent
+
+Le viseur ne note jamais seul : tout ce qu'il reconnaît (photo, code-barres, étiquette, dictée) attend « Noter » dans une
+seule liste, où chaque poids se corrige. Une étiquette nutritionnelle se lit, elle ne s'estime pas ; la colonne des kJ prise
+pour des kcal est ramenée, et des valeurs impossibles sont refusées. Un code-barres compte quand il est lu deux fois de
+suite. Un aliment garde ses valeurs pour 100 g : changer son poids change ses calories, jamais l'inverse.
+→ `src/lib/nutrition/viewfinder.ts`, `supabase/functions/_shared/product-label.ts`, `src/hooks/useViewfinderCamera.ts`
+→ vérifié par `viewfinder.test.ts`, `product-label.test.ts`, `MealViewfinder.test.tsx`, `useViewfinderCamera.test.tsx`
+
+### 6.5 « Rien de noté » se dit après avoir entendu le serveur
+
+L'appareil ne sait d'abord que ce qu'on y a noté. Un dîner noté sur l'iPhone manquait sur l'ordinateur, et l'Accueil le
+réclamait le temps de le recevoir. Tant que le serveur n'a pas répondu depuis l'ouverture, il ne demande rien ; hors
+connexion, l'appareil fait foi.
+→ `src/hooks/useToNote.ts` → vérifié par `useToNote.test.tsx`
+
 ---
 
 ## 7. Caméra de la séance

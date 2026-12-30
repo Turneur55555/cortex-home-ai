@@ -19,6 +19,26 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — « Un seul viseur », premier des six écrans restés à l'ancienne
+
+Choix de Nathan sur trois maquettes par écran : **1A** un seul viseur, **2C** le carnet, **3A** l'escalier, **4B** le programme,
+**5C** dans ton assiette avec les journées à finir en plus, **6B** trois cartes. Publiés un par un, celui-ci d'abord : 35
+journées sur 56 étaient vides ou incomplètes, c'est le chiffre à surveiller.
+
+- **Trois écrans n'en font plus qu'un** (`components/fitness/viewfinder/MealViewfinder.tsx`) : la caméra lit un code-barres au
+  passage, une photo reconnaît une assiette ou une étiquette, la voix et le clavier s'ajoutent à la même liste. Retirés :
+  `MealScanSheet`, `VoiceLogSheet`, `BarcodeScannerSheet`, `AiMealItemsReview`, `AiSaveAsMealOption`, `useAiMealReview`. Tout ce
+  qu'ils faisaient est resté : préciser son plat, galerie, code tapé à la main, produit inconnu à créer, repas gardé.
+- **Chaque aliment porte son étiquette sur la photo** : `scan-meal` renvoie sa place (`x`, `y`, en millièmes). Sans photo
+  (dictée), les aliments se posent sur une assiette dessinée.
+- **Une étiquette photographiée se recopie** (`_shared/product-label.ts`) : `kind: "etiquette"`. Après un code-barres inconnu, elle
+  remplit la fiche du produit. Une ancienne version de l'app en cache reçoit la même chose dans `items`.
+- **La liste est celle du frigo** : mêmes aliments (`FridgeFood`), même total, même bouton (`meals/MealTray.tsx`, sorti de
+  `FridgeTray`). Les valeurs vivent pour 100 g : la correction ligne à ligne de l'IA n'avait plus lieu d'être.
+- **Caméra refusée** (ou absente) : le bouton ouvre l'appareil photo de l'iPhone, comme avant.
+- **« Rien de noté » à tort** : vu le matin même sur l'ordinateur de Nathan, le dîner était noté sur l'iPhone. L'Accueil attend
+  maintenant la réponse du serveur (INVARIANTS §6.5).
+
 ## 2026-12-30 — Cinq chiffres qui trompaient
 Revue de toute l'app demandée par Nathan, puis son accord sur ces cinq points.
 - **« Comme d'habitude » proposait un condiment** (Accueil, Nutrition) : seul aliment commun à des dîners tous

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ArrowLeft, Camera, ChevronDown, Mic, Plus, ScanBarcode, Search } from "lucide-react";
+import { ArrowLeft, Camera, ChevronDown, Mic, Plus, Search } from "lucide-react";
 import { EditFoodSheet } from "@/components/fitness/EditFoodSheet";
 import { MealSelect } from "@/components/fitness/MealSelect";
 import { HeaderButton } from "@/components/fitness/cards/CardScreen";
@@ -48,10 +48,9 @@ const SHELF_NAMES: Record<ShelfId, string> = {
   fruits: "Fruits",
 };
 
-type OtherWay = "scan" | "barcode" | "voice";
+type OtherWay = "camera" | "voice";
 const OTHER_WAYS = [
-  { way: "scan", label: "Photo", icon: Camera },
-  { way: "barcode", label: "Code-barres", icon: ScanBarcode },
+  { way: "camera", label: "Photo ou code-barres", icon: Camera },
   { way: "voice", label: "Dicter", icon: Mic },
 ] as const;
 
@@ -106,7 +105,7 @@ export function FridgeScreen({
   const [naming, setNaming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const tray = useTray();
-  // Le nom entier ne tient pas à côté des quatre boutons.
+  // Le nom entier ne tient pas à côté des trois boutons.
   const mealTitle = meal === "petit-dej" ? "Petit-déj" : MEAL_LABELS[meal];
   const title = composing ? (composing.name ?? "Nouveau repas") : mealTitle;
 
@@ -295,7 +294,7 @@ export function FridgeScreen({
                 >
                   <Search aria-hidden className="h-5 w-5" />
                 </button>
-                {/* Photo, code-barres et dictée écrivent au journal : pas pendant qu'on compose. */}
+                {/* Le viseur et la dictée écrivent au journal : pas pendant qu'on compose. */}
                 {(composing ? [] : OTHER_WAYS).map(({ way, label, icon: Icon }) => (
                   <button
                     key={way}

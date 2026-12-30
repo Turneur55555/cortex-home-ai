@@ -17,7 +17,10 @@
 - **Progrès** (`/progression`), récupération par muscle, catalogue animé (`docs/architecture/exercise-library.md`).
 
 ## Nutrition
-- Suivi des macros alimentaires
+- **Le viseur** (`components/fitness/viewfinder/`, 30/12/2026) : une seule caméra pour un plat, un code-barres ou une
+  étiquette, et la dictée dans la même liste. Remplace trois écrans (photo, dictée, code-barres). Règles :
+  `lib/nutrition/viewfinder.ts`.
+- **Le frigo** (`components/fitness/fridge/`) : ses aliments et ses plats, sans chercher.
 
 ## Corps
 

@@ -11,6 +11,7 @@ import { MEAL_SLUGS, isMealSlug } from "./meals.ts";
 export function mealTool(
   descriptions: { tool: string; meal: string; items: string },
   extraProperties: Record<string, unknown> = {},
+  { itemSchema = MEAL_ITEM_SCHEMA as object, minItems = 1, required = ["items"] } = {},
 ): AiTool {
   return {
     type: "function",
@@ -26,11 +27,11 @@ export function mealTool(
           items: {
             type: "array",
             description: descriptions.items,
-            items: MEAL_ITEM_SCHEMA,
-            minItems: 1,
+            items: itemSchema,
+            minItems,
           },
         },
-        required: ["items"],
+        required,
         additionalProperties: false,
       },
     },

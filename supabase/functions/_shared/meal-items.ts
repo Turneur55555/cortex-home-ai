@@ -15,6 +15,9 @@ interface MealItem {
   proteins: number;
   carbs: number;
   fats: number;
+  /** Centre de l'aliment sur la photo, en millièmes de sa largeur et de sa hauteur. */
+  x?: number;
+  y?: number;
 }
 
 /** Fragment de schéma JSON (tool calling) commun à un aliment détecté. */
@@ -39,10 +42,28 @@ export const MEAL_ITEM_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+const SPOT = (side: string, from: string, to: string) => ({
+  type: "integer",
+  description: `Centre de l'aliment sur la photo, en millièmes de sa ${side} : 0 ${from}, 1000 ${to}. Absent s'il ne se voit pas.`,
+});
+
+/** Le même aliment, situé sur la photo. */
+export const PHOTO_ITEM_SCHEMA = {
+  ...MEAL_ITEM_SCHEMA,
+  properties: {
+    ...MEAL_ITEM_SCHEMA.properties,
+    x: SPOT("largeur", "à gauche", "à droite"),
+    y: SPOT("hauteur", "en haut", "en bas"),
+  },
+} as const;
+
 /** Nombre borné ≥ 0, 1 décimale — sanitize commun des valeurs numériques IA. */
 export function safeNum(v: unknown, fallback = 0): number {
   return typeof v === "number" && isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : fallback;
 }
+
+const isSpot = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1000;
 
 /** Nettoie un item brut (issu du parsing IA) vers le contrat MealItem. */
 export function sanitizeMealItem(item: unknown): MealItem {
@@ -54,6 +75,8 @@ export function sanitizeMealItem(item: unknown): MealItem {
     proteins: safeNum(it.proteins),
     carbs: safeNum(it.carbs),
     fats: safeNum(it.fats),
+    // Une moitié de point ne situe rien : les deux, ou aucun.
+    ...(isSpot(it.x) && isSpot(it.y) && { x: Math.round(it.x), y: Math.round(it.y) }),
   };
 }
 

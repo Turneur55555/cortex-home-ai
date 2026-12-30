@@ -9,9 +9,7 @@ import { describe, expect, it } from "vitest";
 // test couvrant ce point) est passée inaperçue car aucun test ne vérifiait
 // la présence de <MealSelect> dans ces écrans — ce test comble ce trou.
 const SCREENS_THAT_MUST_RENDER_MEAL_SELECT = [
-  "src/components/BarcodeScannerSheet.tsx", // Scanner un code-barres
-  "src/components/fitness/VoiceLogSheet.tsx", // Saisie vocale
-  "src/components/fitness/MealScanSheet.tsx", // Scanner un repas (photo)
+  "src/components/fitness/viewfinder/MealViewfinder.tsx", // Le viseur : photo, code-barres, étiquette, dictée
   "src/components/fitness/RecipeDetailSheet.tsx", // Fiche recette (module Recettes) — ajout au journal
   "src/components/fitness/fridge/FridgeScreen.tsx", // Le frigo : aliments, boîtes, favoris, recherche, création
 ];

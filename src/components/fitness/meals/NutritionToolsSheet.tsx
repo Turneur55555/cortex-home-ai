@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
 import {
   Apple,
-  Barcode,
   Calendar,
   Camera,
   ChevronRight,
@@ -18,8 +17,7 @@ import { DragSheet } from "@/components/shared/DragSheet";
 
 export type NutritionTool =
   | "manual"
-  | "scan"
-  | "barcode"
+  | "camera"
   | "voice"
   | "import-recipe"
   | "recipes"
@@ -48,22 +46,16 @@ const SECTIONS: ReadonlyArray<{ title: string; tools: readonly Tool[] }> = [
         description: "Ouvrir le frigo, chercher ou créer un aliment.",
       },
       {
-        key: "scan",
+        key: "camera",
         icon: Camera,
-        title: "Scanner un repas",
-        description: "Reconnaître une assiette en photo.",
-      },
-      {
-        key: "barcode",
-        icon: Barcode,
-        title: "Scanner un code-barres",
-        description: "Ajouter un produit emballé.",
+        title: "Ouvrir le viseur",
+        description: "Un plat, un code-barres ou une étiquette.",
       },
       {
         key: "voice",
         icon: Mic,
-        title: "Saisie vocale",
-        description: "Décrire un repas à voix haute.",
+        title: "Dicter un repas",
+        description: "Le décrire à voix haute, ou l'écrire.",
       },
       {
         key: "import-recipe",

@@ -35,14 +35,11 @@ import { vibrate } from "@/lib/haptics";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DragSheet } from "@/components/shared/DragSheet";
 import { MAIN_BUTTON } from "@/components/shared/noteStyles";
-import { BarcodeScannerSheet } from "@/components/BarcodeScannerSheet";
-import { MealScanSheet } from "@/components/fitness/MealScanSheet";
 import { FridgeScreen } from "@/components/fitness/fridge/FridgeScreen";
 import { GoalsSheet } from "@/components/fitness/GoalsSheet";
 import { NutritionAnalysisSheet } from "@/components/fitness/NutritionAnalysisSheet";
 import { WeightEditModal } from "@/components/fitness/WeightEditModal";
 import { NutritionHistorySheet } from "@/components/fitness/NutritionHistorySheet";
-import { VoiceLogSheet } from "@/components/fitness/VoiceLogSheet";
 import { RecipeImportSheet } from "@/components/fitness/RecipeImportSheet";
 import { RecipesListSheet } from "@/components/fitness/RecipesListSheet";
 import { isLogged, type DayMeal } from "@/components/fitness/meals/dayMeal";
@@ -58,6 +55,7 @@ import {
 import { QuickAddBar } from "@/components/fitness/meals/QuickAddBar";
 import { RemainingCard } from "@/components/fitness/meals/RemainingCard";
 import { SupplementRows } from "@/components/fitness/meals/SupplementRows";
+import { MealViewfinder } from "@/components/fitness/viewfinder/MealViewfinder";
 
 /** Valeurs et quantité d'une ligne du journal, complétées quand elle date d'avant les colonnes /100 g. */
 const portionOf = (m: JournalEntry) => ({
@@ -138,14 +136,14 @@ export function NutritionTab({
   const [historyOpen, setHistoryOpen] = useState(false);
   // Le frigo : `meal` présent quand on l'ouvre depuis un repas.
   const [fridge, setFridge] = useState<{ meal?: MealSlug } | null>(null);
-  // Le repas d'où part une analyse IA (photo, voix) : il est pré-sélectionné au lieu d'un repas deviné.
-  const [aiSlot, setAiSlot] = useState<MealSlug | null>(initialPhoto ? "diner" : null);
+  // Le viseur : `meal` est le repas d'où l'on vient, pré-sélectionné au lieu d'un repas deviné.
+  const [viewfinder, setViewfinder] = useState<{
+    meal: MealSlug | null;
+    startWith: "camera" | "voice";
+  } | null>(initialPhoto ? { meal: "diner", startWith: "camera" } : null);
   const [goalsOpen, setGoalsOpen] = useState(false);
-  const [scanOpen, setScanOpen] = useState(initialPhoto);
-  const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [weightEditItem, setWeightEditItem] = useState<JournalEntry | null>(null);
   const [analysisOpen, setAnalysisOpen] = useState(false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const [recipeImportOpen, setRecipeImportOpen] = useState(false);
   const [recipesListOpen, setRecipesListOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -209,11 +207,9 @@ export function NutritionTab({
   const awaitedOffer = meals.find((meal) => meal.key === mealAwaited)?.offer ?? [];
   const nextMeal = fitsRemaining(awaitedOffer, remainingCalories) ? mealAwaited : null;
 
-  const openAi = (slot: MealSlug | null, mode: "scan" | "voice") => {
+  const openViewfinder = (meal: MealSlug | null, startWith: "camera" | "voice") => {
     setIdeasOpen(false);
-    setAiSlot(slot);
-    if (mode === "scan") setScanOpen(true);
-    else setVoiceOpen(true);
+    setViewfinder({ meal, startWith });
   };
   const openFridge = (slot: MealSlug | null) => {
     setIdeasOpen(false);
@@ -223,8 +219,8 @@ export function NutritionTab({
   const quickAdd = (slot: MealSlug | null) => (
     <QuickAddBar
       meal={slot ? MEAL_LABELS[slot] : undefined}
-      onPhoto={() => openAi(slot, "scan")}
-      onDictate={() => openAi(slot, "voice")}
+      onPhoto={() => openViewfinder(slot, "camera")}
+      onDictate={() => openViewfinder(slot, "voice")}
       onSearch={() => openFridge(slot)}
     />
   );
@@ -319,8 +315,7 @@ export function NutritionTab({
   const runTool = (tool: NutritionTool) => {
     setToolsOpen(false);
     if (tool === "manual") openFridge(null);
-    else if (tool === "scan" || tool === "voice") openAi(null, tool);
-    else if (tool === "barcode") setBarcodeOpen(true);
+    else if (tool === "camera" || tool === "voice") openViewfinder(null, tool);
     else if (tool === "import-recipe") setRecipeImportOpen(true);
     else if (tool === "recipes") setRecipesListOpen(true);
     else if (tool === "analysis") setAnalysisOpen(true);
@@ -409,22 +404,24 @@ export function NutritionTab({
           onNote={(slot, entries) => addMeal(date, slot, entries, () => setFridge(null))}
           onOtherWay={(way, slot) => {
             setFridge(null);
-            if (way === "barcode") setBarcodeOpen(true);
-            else openAi(slot, way);
+            openViewfinder(slot, way);
           }}
           onClose={() => setFridge(null)}
         />
       )}
       {goalsOpen && <GoalsSheet current={goals ?? null} onClose={() => setGoalsOpen(false)} />}
       {historyOpen && <NutritionHistorySheet onClose={() => setHistoryOpen(false)} />}
-      {scanOpen && (
-        <MealScanSheet onClose={() => setScanOpen(false)} date={date} initialMeal={aiSlot} />
+      {viewfinder && (
+        <MealViewfinder
+          initialMeal={viewfinder.meal}
+          startWith={viewfinder.startWith}
+          left={{ calories: remainingCalories, proteins: remainingProteins }}
+          pending={addingMeal}
+          onNote={(slot, entries) => addMeal(date, slot, entries, () => setViewfinder(null))}
+          onClose={() => setViewfinder(null)}
+        />
       )}
-      {barcodeOpen && <BarcodeScannerSheet date={date} onClose={() => setBarcodeOpen(false)} />}
       {analysisOpen && <NutritionAnalysisSheet onClose={() => setAnalysisOpen(false)} />}
-      {voiceOpen && (
-        <VoiceLogSheet date={date} onClose={() => setVoiceOpen(false)} initialMeal={aiSlot} />
-      )}
       {recipeImportOpen && <RecipeImportSheet onClose={() => setRecipeImportOpen(false)} />}
       {recipesListOpen && (
         <RecipesListSheet date={date} onClose={() => setRecipesListOpen(false)} />

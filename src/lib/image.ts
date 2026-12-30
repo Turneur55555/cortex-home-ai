@@ -2,7 +2,7 @@
 // lui-même la rotation EXIF au décodage : ne jamais la corriger une seconde fois.
 
 /** Décode une image ; abandonne au bout de 15 s (HEIC très lourd sur iPhone). */
-async function loadImage(source: Blob): Promise<HTMLImageElement> {
+export async function loadImage(source: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(source);
   try {
     return await new Promise((resolve, reject) => {
@@ -94,7 +94,7 @@ export async function shrinkPhotoForSquare(file: Blob, side: number): Promise<Bl
  * Photo prête pour une fonction IA. Un format que ce navigateur ne sait pas lire (HEIC hors Safari)
  * part tel quel : les modèles le lisent.
  */
-export async function photoToBase64(file: File): Promise<{ b64: string; mime: string }> {
+export async function photoToBase64(file: Blob): Promise<{ b64: string; mime: string }> {
   const photo = await shrinkPhoto(file, 1280, 0.82).catch(() => file);
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

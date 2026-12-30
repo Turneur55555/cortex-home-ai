@@ -11,7 +11,7 @@ import type { FoodSuggestion } from "@/services/foodSuggestion";
 import { capitalizeFood, recognizeFood, type FoodFamily } from "./foodFamilies";
 import { computeTypicalGrams, foodKey, type NutritionHistoryRow } from "./habits";
 import { byProteins } from "./mealFoods";
-import type { MealSlug } from "./meals";
+import { MAX_CALORIES, MAX_MACRO, type MealSlug } from "./meals";
 import { calculateNutritionFromGrams, resolveConsumedGrams } from "./weight";
 
 const SHELF_DAYS = 60;
@@ -38,7 +38,7 @@ export interface FridgeFood {
   grams: number | null;
   /** Pour 100 g avec un poids, pour la portion sans. */
   base: Macros;
-  source: "library" | "favorite" | "manual" | "habit";
+  source: "library" | "favorite" | "manual" | "habit" | "ai_photo" | "ai_voice" | "barcode";
   /** Identifiant du catalogue, pour l'analyse des micronutriments. */
   foodId: string | null;
 }
@@ -463,16 +463,19 @@ export function buildFridge(input: {
   };
 }
 
+/** Un poids tapé de travers ne part jamais hors des bornes de la base : elle refuserait la ligne. */
+const atMost = (value: number | null, max: number) => (value == null ? null : Math.min(max, value));
+
 /** La ligne à écrire au journal (la date et le repas restent à poser). */
 export function fridgeEntry(food: FridgeFood) {
   const { calories, proteins, carbs, fats } = foodMacros(food);
   const weighed = food.grams != null;
   return {
     name: food.name,
-    calories: calories == null ? null : Math.round(calories),
-    proteins,
-    carbs,
-    fats,
+    calories: calories == null ? null : atMost(Math.round(calories), MAX_CALORIES),
+    proteins: atMost(proteins, MAX_MACRO),
+    carbs: atMost(carbs, MAX_MACRO),
+    fats: atMost(fats, MAX_MACRO),
     base_calories: weighed ? food.base.calories : null,
     base_proteins: weighed ? food.base.proteins : null,
     base_carbs: weighed ? food.base.carbs : null,

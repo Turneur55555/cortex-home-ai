@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { NutritionHistoryRow } from "./habits";
 import {
-  applyAiItemEdit,
   buildKnownFoods,
   cookingState,
-  defaultSavedMealName,
   findKnownFood,
   groundAiItems,
   knownFoodsPayload,
-  rescaleMacrosForGrams,
   resolveAnalyzedMeal,
   type AiMealItem,
   type KnownFood,
@@ -179,12 +176,12 @@ describe("groundAiItems", () => {
       proteins: 1.4,
       carbs: 3.6,
       fats: 1.4,
-      groundedOn: "Harissa (sauce au piment), préemballée",
       groundedBy: "journal",
+      per100: { calories: 76, proteins: 2.8, carbs: 7.2, fats: 2.8 },
     });
     expect(poulet.calories).toBe(330);
     expect(poulet.proteins).toBe(62);
-    expect(poulet.groundedOn).toBe("Poulet (blanc cuit)");
+    expect(poulet.name).toBe("Poulet (blanc cuit)");
     // Inconnu : l'estimation de l'IA est gardée, sans marque d'ancrage.
     expect(boulette).toEqual(items[2]);
   });
@@ -201,113 +198,6 @@ describe("groundAiItems", () => {
       { name: "Poulet", grams: 150, calories: 248, proteins: 46.5, carbs: 0, fats: 5.4 },
     ];
     expect(groundAiItems(items, [])).toEqual(items);
-  });
-});
-
-describe("révision d'un aliment proposé", () => {
-  const poulet: AiMealItem = {
-    name: "Poulet",
-    grams: 150,
-    calories: 248,
-    proteins: 46.5,
-    carbs: 0,
-    fats: 5.4,
-  };
-
-  it("rescaleMacrosForGrams garde la densité", () => {
-    expect(rescaleMacrosForGrams(poulet, 200)).toEqual({
-      calories: 331,
-      proteins: 62,
-      carbs: 0,
-      fats: 7.2,
-    });
-    expect(rescaleMacrosForGrams(poulet, 0)).toBeNull();
-    expect(rescaleMacrosForGrams({ ...poulet, grams: 0 }, 200)).toBeNull();
-  });
-
-  it("poids seul corrigé → les macros suivent le poids (sinon base_* /100 g faux)", () => {
-    const next = applyAiItemEdit(poulet, {
-      name: "Poulet",
-      grams: 200,
-      calories: 248,
-      proteins: 46.5,
-      carbs: 0,
-      fats: 5.4,
-    });
-    expect(next).toEqual({
-      name: "Poulet",
-      grams: 200,
-      calories: 331,
-      proteins: 62,
-      carbs: 0,
-      fats: 7.2,
-    });
-    // La densité enregistrée reste celle de l'aliment : 165 kcal/100 g, pas 124.
-    expect(Math.round((next.calories / next.grams) * 100)).toBe(166);
-  });
-
-  it("macros corrigées par le joueur → gardées telles quelles", () => {
-    const next = applyAiItemEdit(poulet, {
-      name: "Poulet",
-      grams: 200,
-      calories: 300,
-      proteins: 60,
-      carbs: 0,
-      fats: 6,
-    });
-    expect(next).toEqual({
-      name: "Poulet",
-      grams: 200,
-      calories: 300,
-      proteins: 60,
-      carbs: 0,
-      fats: 6,
-    });
-  });
-
-  it("valeurs vides → 0, nom vide → « Aliment », bornes de la base appliquées", () => {
-    const next = applyAiItemEdit(poulet, {
-      name: "  ",
-      grams: null,
-      calories: 99999,
-      proteins: null,
-      carbs: -3,
-      fats: 2,
-    });
-    expect(next).toEqual({
-      name: "Aliment",
-      grams: 0,
-      calories: 10000,
-      proteins: 0,
-      carbs: 0,
-      fats: 2,
-    });
-  });
-
-  it("garde l'ancrage au journal tant que le nom ne change pas", () => {
-    const grounded: AiMealItem = {
-      ...poulet,
-      name: "Poulet (blanc cuit)",
-      groundedOn: "Poulet (blanc cuit)",
-    };
-    const sameName = applyAiItemEdit(grounded, {
-      name: "Poulet (blanc cuit)",
-      grams: 100,
-      calories: grounded.calories,
-      proteins: grounded.proteins,
-      carbs: grounded.carbs,
-      fats: grounded.fats,
-    });
-    expect(sameName.groundedOn).toBe("Poulet (blanc cuit)");
-    const renamed = applyAiItemEdit(grounded, {
-      name: "Dinde",
-      grams: 150,
-      calories: grounded.calories,
-      proteins: grounded.proteins,
-      carbs: grounded.carbs,
-      fats: grounded.fats,
-    });
-    expect(renamed.groundedOn).toBeUndefined();
   });
 });
 
@@ -352,31 +242,6 @@ describe("contrat", () => {
   });
 });
 
-describe("defaultSavedMealName", () => {
-  it("les deux aliments les plus caloriques, noms courts", () => {
-    expect(
-      defaultSavedMealName([
-        { name: "Œufs", grams: 110, calories: 162, proteins: 14, carbs: 1, fats: 11 },
-        { name: "Ramen végétarien", grams: 800, calories: 608, proteins: 20, carbs: 115, fats: 5 },
-        { name: "Tofu ferme", grams: 75, calories: 80, proteins: 8, carbs: 2, fats: 5 },
-      ]),
-    ).toBe("Ramen végétarien + Œufs");
-    expect(
-      defaultSavedMealName([
-        {
-          name: "Harissa (sauce au piment), préemballée",
-          grams: 50,
-          calories: 38,
-          proteins: 1,
-          carbs: 4,
-          fats: 1,
-        },
-      ]),
-    ).toBe("Harissa");
-    expect(defaultSavedMealName([])).toBe("Mon repas");
-  });
-});
-
 describe("groundAiItems — table CIQUAL", () => {
   const catalog = {
     food_id: "f-patate",
@@ -409,9 +274,9 @@ describe("groundAiItems — table CIQUAL", () => {
       proteins: 4.2,
       carbs: 48.9,
       fats: 0.6,
-      groundedOn: "Patate douce, cuite",
       groundedBy: "catalog",
       foodId: "f-patate",
+      per100: { calories: 79.1, proteins: 1.4, carbs: 16.3, fats: 0.2 },
     });
   });
 

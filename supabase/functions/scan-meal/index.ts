@@ -1,6 +1,7 @@
-// Analyse une photo de repas → retourne la liste de chaque aliment identifié avec ses macros.
+// Analyse une photo de repas → retourne la liste de chaque aliment identifié avec ses macros, et sa place
+// sur l'image. Une étiquette nutritionnelle photographiée se recopie au lieu de s'estimer.
 // Gemini 2.5 Flash, puis GPT-4o en secours. Retourne TOUJOURS HTTP 200 : les erreurs sont dans { error }.
-import { askGeminiOrOpenAi } from "../_shared/ai.ts";
+import { askGeminiOrOpenAi, toolArguments } from "../_shared/ai.ts";
 import {
   imageDataUri,
   limitPerHour,
@@ -11,17 +12,42 @@ import {
 } from "../_shared/edge.ts";
 import { knownFoodsPrompt, sanitizeKnownFoods } from "../_shared/known-foods.ts";
 import { mealResult, mealTool, readMealAnswer } from "../_shared/meal-analysis.ts";
+import { PHOTO_ITEM_SCHEMA } from "../_shared/meal-items.ts";
+import { LABEL_SCHEMA, labelAsItem, sanitizeLabel } from "../_shared/product-label.ts";
 
-const MEAL_TOOL = mealTool({
-  tool: "Enregistrer la liste détaillée de chaque aliment identifié dans l'assiette",
-  meal: "Type de repas le plus probable selon le contenu",
-  items:
-    "Liste de CHAQUE ingrédient identifié séparément — jamais un plat ou une préparation composée " +
-    "regroupés en une seule entrée. Un ingrédient = une entrée (ex. le poulet, la panure, la sauce " +
-    "soja et le riz d'un poulet karaage sont 4 entrées distinctes, jamais une seule).",
-});
+const MEAL_TOOL = mealTool(
+  {
+    tool: "Enregistrer la liste détaillée de chaque aliment identifié dans l'assiette, ou l'étiquette lue",
+    meal: "Type de repas le plus probable selon le contenu",
+    items:
+      "Liste de CHAQUE ingrédient identifié séparément — jamais un plat ou une préparation composée " +
+      "regroupés en une seule entrée. Un ingrédient = une entrée (ex. le poulet, la panure, la sauce " +
+      "soja et le riz d'un poulet karaage sont 4 entrées distinctes, jamais une seule). Vide pour une " +
+      "étiquette.",
+  },
+  {
+    kind: {
+      type: "string",
+      enum: ["repas", "etiquette"],
+      description:
+        "Ce que montre la photo : de la nourriture, ou le tableau des valeurs d'un emballage",
+    },
+    label: LABEL_SCHEMA,
+  },
+  { itemSchema: PHOTO_ITEM_SCHEMA, minItems: 0, required: ["kind", "items"] },
+);
 
 const SYSTEM_PROMPT = `Tu es un nutritionniste expert en analyse visuelle de repas.
+
+DEUX CAS, À TRANCHER D'ABORD (champ kind) :
+- "etiquette" : la photo montre surtout le tableau nutritionnel d'un emballage. N'estime rien et ne décompose
+  rien : RECOPIE dans label les valeurs imprimées pour 100 g ou 100 ml (jamais celles de la portion), en kcal
+  et jamais en kJ, avec le nom et la marque s'ils se lisent. Laisse items vide.
+- "repas" : tout le reste, y compris un produit photographié de face. Suis alors les règles ci-dessous.
+
+PLACE SUR LA PHOTO : pour chaque aliment VISIBLE, donne x et y, le point au milieu de cet aliment, en
+millièmes de la largeur (x : 0 à gauche, 1000 à droite) et de la hauteur (y : 0 en haut, 1000 en bas). Un
+ingrédient qui ne se voit pas (huile de cuisson, sel) n'a ni x ni y.
 
 RÈGLE PRINCIPALE — DÉCOMPOSITION MAXIMALE PAR INGRÉDIENT :
 Il est INTERDIT de retourner un plat ou une préparation composée comme un seul élément. Chaque ingrédient
@@ -112,7 +138,7 @@ serve(
                 type: "text",
                 text: context
                   ? `Description du plat par l'utilisateur : « ${context} »\nDécompose ce plat en CHAQUE ingrédient distinct (en priorisant cette description pour les identifier correctement, sans jamais nommer un seul élément pour tout le plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.`
-                  : "Décompose ce plat en CHAQUE ingrédient distinct (jamais un seul élément par plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.",
+                  : "Si c'est une étiquette nutritionnelle, recopie-la. Sinon, décompose ce plat en CHAQUE ingrédient distinct (jamais un seul élément par plat) et donne pour chacun sa masse estimée (grammes) avec ses macros.",
               },
               { type: "image_url", image_url: { url: image } },
             ],
@@ -123,6 +149,19 @@ serve(
       // Une assiette décomposée ingrédient par ingrédient dépasse vite 1 024 jetons.
       2048,
     );
+    const raw = toolArguments(message);
+    if (raw?.kind === "etiquette") {
+      const label = sanitizeLabel(raw.label);
+      if (!label) {
+        throw new UserError(
+          "Je n'arrive pas à lire cette étiquette. Rapproche-toi du tableau des valeurs.",
+        );
+      }
+      await countUse();
+      // `items` : la même chose en aliment, pour une version de l'application restée en cache.
+      return { label, items: [labelAsItem(label)], confidence: 1 };
+    }
+
     const answer = readMealAnswer(message);
     if (!answer) {
       throw new UserError(

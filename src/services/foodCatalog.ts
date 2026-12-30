@@ -14,7 +14,7 @@ export interface FoodResult {
   proteins: number | null;
   carbs: number | null;
   fats: number | null;
-  /** Compat OFF (BarcodeScannerSheet, computeMacros) */
+  /** Compat OFF (computeMacros) */
   nutriments?: {
     "energy-kcal_100g"?: number;
     proteins_100g?: number;

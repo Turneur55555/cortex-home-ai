@@ -68,9 +68,10 @@ const sheet = vi.hoisted(() => (name: string) => (props: { initialMeal?: string 
   holder.opened(name, props.initialMeal ?? null);
   return null;
 });
-vi.mock("@/components/BarcodeScannerSheet", () => ({ BarcodeScannerSheet: sheet("code-barres") }));
-vi.mock("@/components/fitness/MealScanSheet", () => ({ MealScanSheet: sheet("photo") }));
-vi.mock("@/components/fitness/VoiceLogSheet", () => ({ VoiceLogSheet: sheet("voix") }));
+vi.mock("@/components/fitness/viewfinder/MealViewfinder", () => ({
+  MealViewfinder: (props: { initialMeal?: string | null; startWith?: string }) =>
+    sheet(props.startWith === "voice" ? "voix" : "viseur")(props),
+}));
 vi.mock("@/components/fitness/fridge/FridgeScreen", () => ({ FridgeScreen: sheet("aliments") }));
 vi.mock("@/components/fitness/GoalsSheet", () => ({ GoalsSheet: sheet("objectifs") }));
 vi.mock("@/components/fitness/NutritionAnalysisSheet", () => ({
@@ -221,7 +222,7 @@ describe("NutritionTab — Photo, Dicter, Chercher", () => {
   it("aujourd'hui, le repas se devine à l'heure", () => {
     render();
     tap("Photo");
-    expect(holder.opened).toHaveBeenLastCalledWith("photo", null);
+    expect(holder.opened).toHaveBeenLastCalledWith("viseur", null);
   });
 
   it("un jour passé, c'est le repas qui manque", () => {
@@ -242,7 +243,7 @@ describe("NutritionTab — Photo, Dicter, Chercher", () => {
 
   it("« Dîner d'hier », depuis l'Accueil : la photo s'ouvre d'office sur le dîner", () => {
     render({ initialDate: "2026-12-22", initialPhoto: true });
-    expect(holder.opened).toHaveBeenCalledWith("photo", "diner");
+    expect(holder.opened).toHaveBeenCalledWith("viseur", "diner");
   });
 });
 
