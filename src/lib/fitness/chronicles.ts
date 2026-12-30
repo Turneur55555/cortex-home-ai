@@ -136,34 +136,6 @@ export function computeForgotten(workouts: WorkoutLike[], now: Date = new Date()
     }));
 }
 
-const PLATEAU_MIN_STALLED_SESSIONS = 3;
-/** Au-delà, l'exercice est abandonné : il relève des techniques oubliées. */
-const PLATEAU_ACTIVE_WINDOW_DAYS = 45;
-
-/** Potentiel caché : exercices encore joués, mais dont le record ne bouge plus. */
-export function computePlateaus(workouts: WorkoutLike[], now: Date = new Date(), limit = 5) {
-  return exerciseTimelines(workouts, true)
-    .flatMap(({ key, name, sessions }) => {
-      const pr = Math.max(...sessions.map((s) => s.maxWeight));
-      const prIndex = sessions.findIndex((s) => s.maxWeight === pr);
-      const stalledSessions = sessions.length - 1 - prIndex;
-      const lastUsed = sessions[sessions.length - 1].date;
-      if (
-        stalledSessions < PLATEAU_MIN_STALLED_SESSIONS ||
-        Math.floor(daysSince(lastUsed, now)) > PLATEAU_ACTIVE_WINDOW_DAYS
-      ) {
-        return [];
-      }
-      const weeksSinceImprovement = Math.max(
-        1,
-        Math.floor(daysSince(sessions[prIndex].date, now) / 7),
-      );
-      return { key, name, weeksSinceImprovement, stalledSessions, pr };
-    })
-    .sort((a, b) => b.weeksSinceImprovement - a.weeksSinceImprovement)
-    .slice(0, limit);
-}
-
 // ─── Familles musculaires ─────────────────────────────────────────────────────
 
 /** Le travail d'une famille musculaire : tonnes soulevées et séries faites. */

@@ -13,6 +13,7 @@ import { KCAL_PER_KG_BODY_MASS } from "@/lib/fitness/energyConstants";
 import {
   GOAL_PROGRESS_MIN_WINDOW_DAYS,
   GOAL_PROGRESS_TOLERANCE_PERCENT,
+  isFurtherThanStart,
 } from "@/lib/fitness/goalProgress";
 import { MAINTENANCE_ZONE_PERCENT } from "@/lib/fitness/goalTrajectory";
 import { daysBetweenYMD } from "@/lib/fitness/todayCard";
@@ -185,5 +186,49 @@ export function buildCap(input: CapInput): Cap {
       planned !== null &&
       isOnTrack(input.goal, planned.changeKg, real.changeKg, startKg),
     silence: longestSilence(real.path),
+  };
+}
+
+export interface GoalDrift {
+  /** Moyenne des 7 derniers jours contre le poids de départ : le même chiffre que sous la courbe. */
+  changeKg: number;
+  since: string;
+  /** Plus loin de la cible qu'au premier jour. */
+  away: boolean;
+}
+
+/**
+ * Pour l'Accueil : ce que la balance a fait depuis le premier jour de l'objectif. Un fait, sans estimer
+ * de dépense. `null` les deux premières semaines, et quand la dernière pesée est trop vieille.
+ */
+export function goalDrift({
+  today,
+  goal: { goal, startedAt, startingWeightKg },
+  weighIns,
+}: {
+  today: string;
+  goal: { goal: CalorieStrategyGoal; startedAt: string; startingWeightKg: number | null };
+  weighIns: readonly WeighIn[];
+}): GoalDrift | null {
+  const { status, real } = buildCap({
+    today,
+    goal,
+    startDate: startedAt,
+    startingWeightKg,
+    weighIns,
+    needsKcal: null,
+    targetKcal: null,
+    changes: [],
+    paceKgPerWeek: null,
+  });
+  if (status !== "ready" || !real) return null;
+  return {
+    changeKg: real.changeKg,
+    since: startedAt,
+    away: isFurtherThanStart({
+      goal,
+      startingWeightKg: real.path[0].weightKg,
+      currentWeightKg: real.path[real.path.length - 1].weightKg,
+    }),
   };
 }

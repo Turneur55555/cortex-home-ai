@@ -365,6 +365,22 @@ record ou un bilan passe par `useTrainingHistory`. Sur 60 séances, chaque nouve
 ancienne et l'app annonce de faux records. L'hydratation descend jusqu'au départ de la carte.
 → `src/hooks/use-fitness.ts` → vérifié par `lib/fitness/progress.test.ts`
 
+### 3.8 Une seule règle dit qu'un exercice stagne
+
+Un exercice est bloqué quand sa meilleure série se répète à l'identique trois séances de suite, et la consigne est
+toujours la même marque : une répétition de plus. Deux règles côte à côte demandaient, pour le même exercice, une
+répétition de plus en haut de Progrès et moins de charge plus bas ; une seule faute de frappe sur une charge faisait
+« stagner » toutes les séances suivantes.
+→ `src/lib/fitness/rpg/playerCard.ts` (`stalledExercises`), `src/components/progress/ProgressView.tsx`
+→ vérifié par `rpg/playerCard.test.ts` (« l'exercice qui stagne »), `progress/ProgressView.test.tsx`
+
+### 3.9 Une durée inconnue ne s'additionne pas
+
+Une séance restée ouverte n'a pas duré quatre heures : au-delà de `MAX_PLAUSIBLE_SESSION_MINUTES`, on ne sait pas. Un
+total de temps ne compte que les durées connues, et dit combien de séances il laisse de côté.
+→ `src/lib/fitness/sessionDuration.ts` (`plausibleDurationMinutes`), `src/lib/fitness/progress.ts`
+→ vérifié par `progress.test.ts`
+
 ---
 
 ## 4. Lectures Supabase
@@ -460,6 +476,14 @@ sous charge) reste un plancher à afficher sur une séance, jamais une base de c
 → `src/lib/fitness/eat.ts` (`averageDailyEAT`), `src/hooks/useSanteFacts.ts`
 → vérifié par `eat.test.ts` (« averageDailyEAT »)
 
+### 6.3 Un repas proposé d'un toucher est un repas entier, et il se montre
+
+« Comme d'habitude » écrit au journal sans autre question : ce qu'il propose pèse au moins la moitié de ce repas
+d'habitude, sinon on cherche le plat entier qui revient, sinon on ne propose rien. L'Accueil nomme les aliments avant
+le toucher. Un condiment commun à des dîners tous différents passait pour le dîner, et la journée pour complète.
+→ `src/lib/nutrition/habits.ts` (`computeHabitualMeals`), `src/components/home/ToNoteCard.tsx`
+→ vérifié par `habits.test.ts` (« un condiment n'est pas un repas »), `home/ToNoteCard.test.tsx`
+
 ---
 
 ## 7. Caméra de la séance
@@ -533,6 +557,14 @@ convertissait d'abord en pouces : 6 points de moins chez un homme, 20 chez une f
 Une formule reprise d'une publication se vérifie contre un **second calcul indépendant**, jamais contre elle-même.
 → `src/lib/fitness/bodyFatMeasurements.ts`
 → vérifié par `bodyFatMeasurements.test.ts` (accord avec le calcul officiel de la Défense américaine)
+
+### 9.3 Un chiffre ne disparaît pas parce qu'un jour a passé
+
+Une fenêtre glissante lâche ses pesées une à une : à minuit, la troisième d'un groupe sortait des huit semaines et
+« Ta balance dit que tu manges » s'éteignait pour trois semaines. La période part de la dernière semaine bien pesée,
+jusqu'à trois mois en arrière, et la carte dit depuis quand.
+→ `src/lib/fitness/bodyBoard.ts` (`intakeFromBalance`)
+→ vérifié par `bodyBoard.test.ts` (« ne fait pas disparaître le chiffre du jour au lendemain »)
 
 ---
 

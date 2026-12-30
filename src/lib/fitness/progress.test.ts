@@ -50,8 +50,9 @@ describe("progrès depuis le départ", () => {
     expect(progress.records).toBe(1);
   });
 
-  it("une séance restée ouverte ne gonfle pas le temps d'entraînement", () => {
-    expect(progress.minutes).toBe(60 * 3 + 240);
+  it("une séance restée ouverte n'ajoute aucune heure : sa durée est inconnue, et comptée à part", () => {
+    expect(progress.minutes).toBe(60 * 3);
+    expect(progress.untimed).toBe(1);
   });
 
   it("sans séance détaillée : rien, jamais une date inventée", () => {

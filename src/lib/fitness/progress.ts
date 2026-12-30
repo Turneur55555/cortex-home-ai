@@ -2,6 +2,7 @@
 
 import { STRENGTH_FLOOR_DATE } from "@/lib/fitness/rpg/strengthGroups";
 import { computeRecordsBySession, type WorkoutLike } from "./chronicles";
+import { plausibleDurationMinutes } from "./sessionDuration";
 import { workoutTonnage } from "./strength";
 
 const isMuscu = (w: { discipline?: string | null }) => (w.discipline ?? "muscu") === "muscu";
@@ -42,14 +43,13 @@ export interface Progress<W> {
   sessions: number;
   tonnageKg: number;
   records: number;
+  /** Le temps des séances dont la durée est connue, et combien ne le sont pas (`sessionDuration.ts`). */
   minutes: number;
+  untimed: number;
   months: ProgressMonth<W>[];
   /** Records battus par séance (un exercice jamais fait n'est pas un record). */
   recordsBySession: Map<string, number>;
 }
-
-/** Une durée oubliée ouverte (600 min le 23/12/2026) ne doit pas gonfler le temps d'entraînement. */
-const MAX_SESSION_MINUTES = 240;
 
 function monthLabel(key: string, startDate: string): string {
   const name = new Date(`${key}-15T12:00:00`).toLocaleDateString("fr-FR", { month: "long" });
@@ -69,6 +69,7 @@ export function buildProgress<W extends WorkoutLike>(sessions: readonly W[]): Pr
   const startDate = sessions.at(-1)?.date ?? null;
   const months: ProgressMonth<W>[] = [];
   let minutes = 0;
+  let untimed = 0;
   for (const session of sessions) {
     const key = session.date.slice(0, 7);
     let month = months.at(-1);
@@ -79,7 +80,10 @@ export function buildProgress<W extends WorkoutLike>(sessions: readonly W[]): Pr
     month.sessions.push(session);
     if (isMuscu(session)) month.tonnageKg += workoutTonnage(session.exercises ?? []);
     month.records += recordsBySession.get(session.id) ?? 0;
-    minutes += Math.min(session.duration_minutes ?? 0, MAX_SESSION_MINUTES);
+    // Une séance restée ouverte n'a pas duré quatre heures : on ne sait pas combien elle a duré.
+    const known = plausibleDurationMinutes(session.duration_minutes);
+    if (known === null) untimed += 1;
+    else minutes += known;
   }
   const total = (field: "tonnageKg" | "records") =>
     months.reduce((sum, month) => sum + month[field], 0);
@@ -89,6 +93,7 @@ export function buildProgress<W extends WorkoutLike>(sessions: readonly W[]): Pr
     tonnageKg: total("tonnageKg"),
     records: total("records"),
     minutes,
+    untimed,
     months,
     recordsBySession,
   };

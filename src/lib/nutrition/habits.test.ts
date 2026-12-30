@@ -287,6 +287,57 @@ describe("computeHabitualMeals — tes vrais repas du 01 au 05/11/2026 (signalem
   });
 });
 
+describe("computeHabitualMeals — un condiment n'est pas un repas (30/12/2026)", () => {
+  const [, , , DINER] = MEAL_SLUGS;
+  const OEUF = { kcal: 140, p: 12, g: 1, l: 10 };
+  const CAROTTE = { kcal: 30, p: 0.6, g: 6, l: 0.2 };
+  const bowl = (n: number) => [
+    row(day(n), DINER, "Riz blanc, cru", 50, RIZ),
+    row(day(n), DINER, "Blanc de poulet cru", 150, POULET),
+    row(day(n), DINER, "Oeuf", 60, OEUF),
+    row(day(n), DINER, "Carotte rondelles", 150, CAROTTE),
+    row(day(n), DINER, "Harissa", 50, HARISSA),
+  ];
+  // Les cinq derniers dîners n'ont que la harissa en commun.
+  const varied = [
+    row(day(1), DINER, "Thon au naturel", 150, POULET),
+    row(day(1), DINER, "Harissa", 50, HARISSA),
+    row(day(2), DINER, "Pains hamburger", 150, RIZ),
+    row(day(3), DINER, "Viande de kebab", 250, POULET),
+    row(day(3), DINER, "Harissa", 50, HARISSA),
+    row(day(4), DINER, "Saumon fumé", 100, POULET),
+    row(day(4), DINER, "Harissa", 50, HARISSA),
+    row(day(5), DINER, "Pizza", 300, RIZ),
+  ];
+  const dinner = (rows: NutritionHistoryRow[]) => computeHabitualMeals(rows).diner;
+
+  it("le plat entier qui revient prend la place de la harissa seule", () => {
+    const usual = dinner([...varied, ...[6, 7, 8].flatMap(bowl)]);
+    expect(usual?.items.map((item) => item.entry.name)).toEqual([
+      "Blanc de poulet cru",
+      "Riz blanc, cru",
+      "Oeuf",
+      "Carotte rondelles",
+      "Harissa",
+    ]);
+    expect(usual?.totals.calories).toBe(248 + 175 + 84 + 45 + 35);
+  });
+
+  it("aucun plat ne revient trois fois : rien à proposer", () => {
+    expect(dinner([...varied, ...[6, 7].flatMap(bowl)])).toBeUndefined();
+  });
+
+  it("la harissa notée seule trois soirs n'est toujours pas un dîner", () => {
+    const alone = [6, 7, 8].map((n) => row(day(n), DINER, "Harissa", 50, HARISSA));
+    expect(dinner([...varied, ...alone])).toBeUndefined();
+  });
+
+  it("un petit repas qui revient reste une habitude", () => {
+    const coffee = [1, 2, 3].map((n) => row(day(n), "petit-dej", "Café au lait", 190, CAROTTE));
+    expect(computeHabitualMeals(coffee)["petit-dej"]?.items).toHaveLength(1);
+  });
+});
+
 describe("computeTypicalGrams — la quantité habituelle, la même sur tous les appareils", () => {
   it(`médiane des ${HABIT_RULES.quantitySample} dernières prises, tous repas confondus`, () => {
     const per100 = { kcal: 43, p: 1.4, g: 10, l: 0.5 };

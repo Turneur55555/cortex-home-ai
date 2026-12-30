@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDaysYMD } from "@/lib/dates";
-import { buildCap, type CapInput } from "./goalCap";
+import { buildCap, goalDrift, type CapInput } from "./goalCap";
 
 const START = "2026-03-02";
 const TODAY = "2026-04-06"; // 35 jours plus tard
@@ -129,5 +129,28 @@ describe("buildCap — quand on peut conclure", () => {
     expect(at(92.5, { goal: "muscle_gain", targetKcal: 3300 })).toBe(true);
     expect(at(91, { goal: "maintenance", targetKcal: 2700 })).toBe(true);
     expect(at(92, { goal: "maintenance", targetKcal: 2700 })).toBe(false);
+  });
+});
+
+describe("goalDrift — ce que l'Accueil dit de l'objectif", () => {
+  const goal = { goal: "fat_loss" as const, startedAt: START, startingWeightKg: 90 };
+  const drift = (weighIns: CapInput["weighIns"], over: Partial<typeof goal> = {}) =>
+    goalDrift({ today: TODAY, goal: { ...goal, ...over }, weighIns });
+
+  it("le même écart que sous la courbe de l'objectif", () => {
+    const weighIns = weighed(["2026-03-20", 89], ["2026-04-04", 92], ["2026-04-05", 93]);
+    expect(drift(weighIns)).toEqual({ changeKg: 2.5, since: START, away: true });
+    expect(cap({ weighIns }).real!.changeKg).toBe(2.5);
+  });
+
+  it("dans le bon sens, ou à un demi-kilo près : rien ne part à l'envers", () => {
+    expect(drift(weighed(["2026-04-05", 88]))).toMatchObject({ changeKg: -2, away: false });
+    expect(drift(weighed(["2026-04-05", 90.5]))).toMatchObject({ changeKg: 0.5, away: false });
+  });
+
+  it("se tait les deux premières semaines, et quand la dernière pesée est trop vieille", () => {
+    expect(drift(weighed(["2026-04-05", 92]), { startedAt: "2026-03-30" })).toBeNull();
+    expect(drift(weighed(["2026-03-10", 92]))).toBeNull();
+    expect(drift([])).toBeNull();
   });
 });

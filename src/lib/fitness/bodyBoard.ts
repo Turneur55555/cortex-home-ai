@@ -185,6 +185,8 @@ export function buildGoalDoubt({
 // ── Ce que la balance dit des repas ─────────────────────────────────────────────
 
 export const INTAKE_WINDOW_DAYS = 56;
+/** Sans trois pesées au début de ces huit semaines, on part de plus loin plutôt que de se taire. */
+const INTAKE_MAX_DAYS = 90;
 const INTAKE_MIN_SPAN_DAYS = 21;
 /** Une pesée isolée bouge d'un kilo : il en faut trois à chaque bout. */
 const INTAKE_MIN_WEIGH_INS = 3;
@@ -203,27 +205,47 @@ interface BalanceIntake {
 /**
  * Le poids qui monte ou qui descend dit ce qui a été mangé, repas notés ou non : la dépense, plus
  * l'énergie des kilos pris. `null` sans pesées assez nombreuses, récentes et espacées pour le dire.
+ *
+ * La période part de la première semaine bien pesée des huit dernières. S'il n'y en a pas, elle part de
+ * la plus récente d'avant : une seule pesée sortie de la fenêtre à minuit faisait disparaître le chiffre
+ * pour trois semaines (30/12/2026).
  */
 export function intakeFromBalance(
   points: readonly WeighIn[],
   needsKcal: number,
   today: string,
 ): BalanceIntake | null {
-  const recent = points.filter(({ date }) => date >= addDaysYMD(today, -INTAKE_WINDOW_DAYS));
-  const from = recent[0]?.date;
-  const to = recent.at(-1)?.date;
-  if (!from || !to || daysBetweenYMD(to, today) > WEEK) return null;
+  const known = points.filter(({ date }) => date >= addDaysYMD(today, -INTAKE_MAX_DAYS));
+  const to = known.at(-1)?.date;
+  if (!to || daysBetweenYMD(to, today) > WEEK) return null;
 
-  const start = recent.filter(({ date }) => daysBetweenYMD(from, date) < WEEK);
-  const end = recent.filter(({ date }) => daysBetweenYMD(date, to) < WEEK);
-  if (start.length < INTAKE_MIN_WEIGH_INS || end.length < INTAKE_MIN_WEIGH_INS) return null;
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-  const day = (part: WeighIn[]) => mean(part.map(({ date }) => daysBetweenYMD(from, date)));
-  const kg = (part: WeighIn[]) => mean(part.map(({ weightKg }) => weightKg));
-  const days = day(end) - day(start);
-  if (days < INTAKE_MIN_SPAN_DAYS) return null;
-  const surplus = ((kg(end) - kg(start)) * KCAL_PER_KG_BODY_MASS) / days;
-  return { kcal: Math.round((needsKcal + surplus) / 50) * 50, from, to };
+  /** Les pesées d'une même semaine, réunies en une seule. */
+  const average = (week: readonly WeighIn[]) =>
+    week.length < INTAKE_MIN_WEIGH_INS
+      ? null
+      : {
+          day: mean(week.map(({ date }) => daysBetweenYMD(known[0].date, date))),
+          kg: mean(week.map(({ weightKg }) => weightKg)),
+        };
+  const end = average(known.filter(({ date }) => daysBetweenYMD(date, to) < WEEK));
+  if (!end) return null;
+
+  const window = addDaysYMD(today, -INTAKE_WINDOW_DAYS);
+  const starts = [
+    ...known.filter(({ date }) => date >= window),
+    ...known.filter(({ date }) => date < window).reverse(),
+  ];
+  for (const { date: from } of starts) {
+    const start = average(
+      known.filter(({ date }) => date >= from && daysBetweenYMD(from, date) < WEEK),
+    );
+    const days = start ? end.day - start.day : 0;
+    if (!start || days < INTAKE_MIN_SPAN_DAYS) continue;
+    const surplus = ((end.kg - start.kg) * KCAL_PER_KG_BODY_MASS) / days;
+    return { kcal: Math.round((needsKcal + surplus) / 50) * 50, from, to };
+  }
+  return null;
 }
 
 export type IntakeReading =
@@ -250,8 +272,11 @@ export function readIntake({
   const gap = intake.kcal - targetKcal;
   if (Math.abs(gap) < INTAKE_GAP_KCAL) return { kind: "match" };
   if (gap < 0) return { kind: "less" };
-  const days = daysBetweenYMD(intake.from, today);
-  const missing = Array.from({ length: days }, (_, i) => addDaysYMD(intake.from, i)).filter(
+  // Les repas ne se lisent que sur huit semaines, même quand les pesées remontent plus loin.
+  const window = addDaysYMD(today, -INTAKE_WINDOW_DAYS);
+  const since = intake.from > window ? intake.from : window;
+  const days = daysBetweenYMD(since, today);
+  const missing = Array.from({ length: days }, (_, i) => addDaysYMD(since, i)).filter(
     (date) => !completeDates.has(date),
   ).length;
   return missing * 4 >= days ? { kind: "unlogged", missing, days } : { kind: "portions" };

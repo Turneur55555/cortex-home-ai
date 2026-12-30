@@ -11,6 +11,7 @@ import {
 } from "@/components/shared/noteStyles";
 import { useAddMealEntries } from "@/hooks/useAddMealEntries";
 import { useToNote } from "@/hooks/useToNote";
+import { foodList, mealFoods } from "@/lib/nutrition/mealFoods";
 
 const DISMISSED_KEY = "cortex.toNote.dismissedOn";
 
@@ -38,6 +39,7 @@ export function ToNoteCard() {
   const [dismissed, setDismissed] = useState(dismissedOn);
 
   if ((!dinner && !weighIn) || dismissed === today) return null;
+  const usualFoods = usualDinner?.items.map((item) => item.entry) ?? null;
 
   const dismiss = () => {
     setDismissed(today);
@@ -64,18 +66,18 @@ export function ToNoteCard() {
         <div className="mt-3">
           <h2 className="text-base font-bold leading-tight">Dîner d'hier</h2>
           <p className={SOFT_TEXT}>{capitalize(dayLabel(yesterday))} : rien de noté</p>
+          {/* Un toucher l'écrit : on voit d'abord ce qui sera noté. */}
+          {usualFoods && (
+            <p className="mt-2 text-[14px] font-semibold leading-snug">
+              {foodList(mealFoods(usualFoods))}
+            </p>
+          )}
           <div className="mt-2.5 flex gap-2">
-            {usualDinner ? (
+            {usualDinner && usualFoods ? (
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() =>
-                  addMeal(
-                    yesterday,
-                    "diner",
-                    usualDinner.items.map((item) => item.entry),
-                  )
-                }
+                onClick={() => addMeal(yesterday, "diner", usualFoods)}
                 className={`${MAIN_BUTTON} flex-1`}
               >
                 Comme d'habitude · {usualDinner.totals.calories.toLocaleString("fr-FR")} kcal

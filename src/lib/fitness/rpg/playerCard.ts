@@ -184,6 +184,16 @@ interface BestSet {
   duration_seconds?: number | null;
 }
 
+/** Un exercice qui refait la même meilleure série, séance après séance, et la marque à viser. */
+export interface StalledExercise {
+  key: string;
+  exerciseName: string;
+  count: number;
+  /** Sans charge : au poids du corps. */
+  best: BestSet;
+  target: BestSet;
+}
+
 /** Meilleure série validée (le plus de points ; à égalité, la plus lourde). */
 export function bestSet(
   sets: ReadonlyArray<Effort & { weight: number | null; completed?: boolean | null }>,
@@ -687,8 +697,8 @@ export interface PlayerCardModel {
   weakest: PlayerGroup | null;
   /** Séances retenues depuis le départ de la carte (musculation et cours). */
   sessionsCount: number;
-  /** L'exercice encore pratiqué bloqué depuis le plus de séances (3 au moins), et la marque à viser. */
-  stalled: { exerciseName: string; count: number; best: BestSet; target: BestSet } | null;
+  /** Les exercices encore pratiqués et bloqués (3 séances au moins), le plus long blocage d'abord. */
+  stalled: StalledExercise[];
   /** Plus longue stagnation de la note globale (≥ 6 semaines, gain ≤ 1,5). */
   plateau: { from: string; to: string; gain: number } | null;
 }
@@ -856,7 +866,7 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
   return {
     stats,
     sessionsCount: sessions.filter((x) => x.workout.date >= (sim.startDate ?? "9999")).length,
-    stalled: mostStalled(sessions, day28),
+    stalled: stalledExercises(sessions, day28),
     plateau: longestPlateau(history),
     overall: overallOf(PLAYER_GROUPS.map((g) => stats[g].value)),
     overall30: overallOf(PLAYER_GROUPS.map((g) => stats[g].value30)),
@@ -870,32 +880,37 @@ export function buildPlayerCard(input: PlayerCardInput): PlayerCardModel {
 }
 
 /**
- * L'exercice chargé bloqué depuis le plus de séances, parmi ceux encore pratiqués. Exercice par
- * exercice, pas séance par séance : une seule série en moins rendait la séance « différente » et
- * cachait 16 séances de tirage vertical à 70 kg × 10. À égalité, le plus lourd. Le conseil qui en
- * découle parle de répétitions : un exercice au temps n'y entre pas (le Pilote donne sa marque).
+ * Les exercices bloqués depuis trois séances au moins, parmi ceux encore pratiqués, le plus long blocage
+ * d'abord ; à égalité, le plus lourd. Exercice par exercice, pas séance par séance : une seule série en
+ * moins rendait la séance « différente » et cachait 16 séances de tirage vertical à l'identique. Le
+ * conseil qui en découle parle de répétitions : un exercice au temps n'y entre pas (le Pilote donne sa
+ * marque).
+ *
+ * C'est la SEULE règle qui dise qu'un exercice stagne. Une seconde, sur la charge la plus lourde, disait
+ * de baisser la charge d'un exercice pour lequel celle-ci demandait une répétition de plus (30/12/2026).
  */
-function mostStalled(sessions: readonly Session[], since: string): PlayerCardModel["stalled"] {
+function stalledExercises(sessions: readonly Session[], since: string): StalledExercise[] {
   const runs = new Map<string, { name: string; count: number; best: BestSet; last: string }>();
   for (const { exercises, workout } of sessions) {
     for (const { key, name, best } of exercises) {
-      if (!best || best.weight === null || heldSeconds(best) !== null) continue;
+      if (!best || heldSeconds(best) !== null) continue;
+      // Une tenue notée « 1 répétition » (suspension à la barre) ne se fait pas deux fois de suite.
+      if (best.weight === null && best.reps < 2) continue;
       const run = runs.get(key);
       const same = run && run.best.weight === best.weight && run.best.reps === best.reps;
       runs.set(key, { name, best, last: workout.date, count: same ? run.count + 1 : 1 });
     }
   }
-  const [worst] = [...runs.values()]
-    .filter((run) => run.count >= 3 && run.last >= since)
-    .sort((a, b) => b.count - a.count || b.best.points - a.best.points);
-  return worst
-    ? {
-        exerciseName: worst.name,
-        count: worst.count,
-        best: worst.best,
-        target: nextTarget(worst.best),
-      }
-    : null;
+  return [...runs]
+    .filter(([, run]) => run.count >= 3 && run.last >= since)
+    .sort(([, a], [, b]) => b.count - a.count || b.best.points - a.best.points)
+    .map(([key, { name, count, best }]) => ({
+      key,
+      exerciseName: name,
+      count,
+      best,
+      target: nextTarget(best),
+    }));
 }
 
 /** La plus longue fenêtre où la note globale n'a presque pas bougé. */

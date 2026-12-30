@@ -3,7 +3,6 @@ import {
   computeRecordsBySession,
   computeLegends,
   computeForgotten,
-  computePlateaus,
   type WorkoutLike,
 } from "./chronicles";
 
@@ -63,21 +62,5 @@ describe("computeForgotten", () => {
   it("ne signale rien si tout est récent", () => {
     const now = new Date("2026-05-16T12:00:00");
     expect(computeForgotten(HISTORY, now)).toHaveLength(0);
-  });
-});
-
-describe("computePlateaus", () => {
-  it("détecte un plateau (≥3 séances sans hausse) sur un exercice encore actif", () => {
-    const stalled: WorkoutLike[] = [
-      ...HISTORY,
-      w("w4", "2026-05-22", [{ id: "g", name: "Squat", weight: 100, sets: null, reps: 5 }]),
-    ];
-    const now = new Date("2026-05-25T12:00:00");
-    const plateaus = computePlateaus(stalled, now);
-    expect(plateaus).toHaveLength(1);
-    expect(plateaus[0]).toMatchObject({ name: "Squat", pr: 100, stalledSessions: 3 });
-    expect(plateaus[0].weeksSinceImprovement).toBeGreaterThanOrEqual(3);
-    // Le Développé couché progresse à chaque séance : jamais en plateau.
-    expect(plateaus.find((p) => p.name === "Développé couché")).toBeUndefined();
   });
 });

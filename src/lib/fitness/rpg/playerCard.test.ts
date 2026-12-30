@@ -292,12 +292,51 @@ describe("l'exercice qui stagne", () => {
     });
     const card = buildPlayerCard(b.input());
     expect(card.report.some((r) => r.title.includes("à l'identique"))).toBe(false);
-    expect(card.stalled).toMatchObject({
+    expect(card.stalled[0]).toMatchObject({
       exerciseName: "Tirage vertical",
       count: 4,
       best: { weight: 70, reps: 10 },
       target: { weight: 70, reps: 11 },
     });
+  });
+
+  it("tous ceux qui stagnent, le plus long blocage d'abord, chacun avec sa marque à viser", () => {
+    const b = builder();
+    ["2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15"].forEach((d, i) => {
+      b.muscu(d, "Haut du corps", [
+        ["Tirage vertical", three(70, 10)],
+        ["Dips", three(i === 0 ? 5 : 0, 10)],
+        ["Suspension passive à la barre", three(0, 1)],
+        ["Face pull", three(20 + i, 10)],
+      ]);
+    });
+    const { stalled } = buildPlayerCard(b.input());
+    expect(stalled.map(({ exerciseName, count }) => [exerciseName, count])).toEqual([
+      ["Tirage vertical", 4],
+      ["Dips", 3],
+    ]);
+    // Au poids du corps : une répétition de plus, jamais « 0 kg ».
+    expect(stalled[1]).toMatchObject({
+      best: { weight: null, reps: 10 },
+      target: { weight: null, reps: 11 },
+    });
+  });
+
+  it("une charge notée par erreur une seule fois ne fait pas stagner les suivantes", () => {
+    const b = builder();
+    ["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15"].forEach((d, i) => {
+      const [weight, reps] = i === 1 ? [25, 10] : i === 4 ? [5, 11] : [5, 10];
+      b.muscu(d, "Épaule", [["Élévations latérales", three(weight, reps)]]);
+    });
+    expect(buildPlayerCard(b.input()).stalled).toEqual([]);
+  });
+
+  it("un exercice laissé de côté depuis un mois ne se débloque plus : il est oublié", () => {
+    const b = builder();
+    for (const d of ["2026-10-01", "2026-10-08", "2026-10-15"]) {
+      b.muscu(d, "Dos", [["Tirage vertical", three(70, 10)]]);
+    }
+    expect(buildPlayerCard(b.input()).stalled).toEqual([]);
   });
 });
 
@@ -376,7 +415,7 @@ describe("exercices au temps", () => {
   });
 
   it("le conseil de Progrès parle de répétitions : un exercice au temps n'y entre pas", () => {
-    expect(buildPlayerCard(planks([null, null, null, null, null, null])).stalled?.count).toBe(6);
-    expect(buildPlayerCard(planks([45, 45, 45, 45, 45, 45])).stalled).toBeNull();
+    expect(buildPlayerCard(planks([null, null, null, null, null, null])).stalled[0].count).toBe(6);
+    expect(buildPlayerCard(planks([45, 45, 45, 45, 45, 45])).stalled).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import { KICKER, NOTE_CARD, PLAIN_CARD, SOFT_TEXT } from "@/components/shared/no
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTrainingHistory, type TrainingSession } from "@/hooks/use-fitness";
 import { usePlayerCard } from "@/hooks/usePlayerCard";
-import { computeForgotten, computePlateaus } from "@/lib/fitness/chronicles";
+import { computeForgotten } from "@/lib/fitness/chronicles";
 import {
   buildProgress,
   sessionsSinceStart,
@@ -19,6 +19,7 @@ import {
   missingForPalier,
   type PlayerCardModel,
   type PlayerGroup,
+  type StalledExercise,
 } from "@/lib/fitness/rpg/playerCard";
 import { shortTonnage, workoutTonnage } from "@/lib/fitness/strength";
 import { cn } from "@/lib/utils";
@@ -73,8 +74,8 @@ export function ProgressView({ title }: { title: ReactNode }) {
         </>
       )}
 
-      <Fold title="Exercices à relancer" detail="Oubliés, ou bloqués à la même charge">
-        <ToRevive sessions={data ?? []} />
+      <Fold title="Exercices à relancer" detail="Bloqués à la même marque, ou oubliés">
+        <ToRevive sessions={data ?? []} stalled={card?.stalled ?? []} />
       </Fold>
       {card?.startDate && (
         <Fold title="Tes paliers" detail="Ce qu'il manque à chaque muscle">
@@ -82,7 +83,7 @@ export function ProgressView({ title }: { title: ReactNode }) {
         </Fold>
       )}
       <Fold title="Ta fiche" detail="Attributs, radar, courbe, rapport de l'entraîneur">
-        <SheetSection minutes={progress.minutes} />
+        <SheetSection minutes={progress.minutes} untimed={progress.untimed} />
       </Fold>
     </div>
   );
@@ -135,22 +136,33 @@ function Muscles({ card }: { card: PlayerCardModel }) {
   );
 }
 
+/** Espace insécable : « 70 kg » ne se coupe pas en fin de ligne. */
+const kg = (weight: number) =>
+  `${weight.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}\u00a0kg`;
+
+/** « 26 séances à 70 kg × 10. » */
+const stalledFact = ({ count, best }: StalledExercise) =>
+  best.weight === null
+    ? `${count} séances à ${plural(best.reps, "répétition")}.`
+    : `${count} séances à ${kg(best.weight)} × ${best.reps}.`;
+
+/** « Essaie 11 répétitions à 70 kg. » : la même consigne partout où l'exercice est cité. */
+const stalledAdvice = ({ target }: StalledExercise) =>
+  `Essaie ${plural(target.reps, "répétition")}${target.weight === null ? "" : ` à ${kg(target.weight)}`}.`;
+
 /** Une seule consigne : débloquer l'exercice qui stagne le plus, sinon le muscle arrêté au palier. */
 function Advice({ card }: { card: PlayerCardModel }) {
-  const { stalled } = card;
+  const [stalled] = card.stalled;
   const waiting = GROUPS.map((group) => card.stats[group]).find((stat) => stat.locked);
   if (!stalled && !waiting?.palier) return null;
-  const kg = (weight: number | null) =>
-    `${(weight ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg`;
   return (
     <p className={`mt-2.5 border-t border-white/[0.09] pt-2.5 ${SOFT_TEXT}`}>
       {stalled ? (
         <>
           <b className="text-foreground">
-            {stalled.exerciseName} : {stalled.count} séances à {kg(stalled.best.weight)} ×{" "}
-            {stalled.best.reps}.
+            {stalled.exerciseName} : {stalledFact(stalled)}
           </b>{" "}
-          Essaie {plural(stalled.target.reps, "répétition")} à {kg(stalled.target.weight)}.
+          {stalledAdvice(stalled)}
         </>
       ) : (
         <>
@@ -254,22 +266,27 @@ function SessionRow({ session, records }: { session: TrainingSession; records: n
   );
 }
 
-function ToRevive({ sessions }: { sessions: TrainingSession[] }) {
-  const { forgotten, plateaus } = useMemo(
-    () => ({ forgotten: computeForgotten(sessions), plateaus: computePlateaus(sessions) }),
-    [sessions],
-  );
-  if (forgotten.length === 0 && plateaus.length === 0) {
+/** Au-delà, une liste de reproches ne se lit plus. */
+const SHOWN_STALLED = 5;
+
+function ToRevive({
+  sessions,
+  stalled,
+}: {
+  sessions: TrainingSession[];
+  stalled: readonly StalledExercise[];
+}) {
+  const forgotten = useMemo(() => computeForgotten(sessions), [sessions]);
+  if (forgotten.length === 0 && stalled.length === 0) {
     return <p className={SOFT_TEXT}>Rien à signaler : aucun exercice oublié ni bloqué.</p>;
   }
   return (
     <ul className="divide-y divide-white/[0.07]">
-      {plateaus.map((plateau) => (
-        <li key={`plateau-${plateau.key}`} className="py-2.5">
-          <p className="text-sm font-bold">{plateau.name}</p>
+      {stalled.slice(0, SHOWN_STALLED).map((exercise) => (
+        <li key={`bloque-${exercise.key}`} className="py-2.5">
+          <p className="text-sm font-bold">{exercise.exerciseName}</p>
           <p className={SOFT_TEXT}>
-            {plateau.stalledSessions} séances sans dépasser {plateau.pr.toLocaleString("fr-FR")} kg.
-            Varie les répétitions ou baisse un peu la charge.
+            {stalledFact(exercise)} {stalledAdvice(exercise)}
           </p>
         </li>
       ))}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { longDate } from "@/components/corps/chartAxis";
 import { CARD_SURFACE, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Corps } from "@/hooks/useCorps";
@@ -120,6 +121,9 @@ export function EnergyCard({
           />
           <p className="mt-3.5 text-[14px] leading-[1.45] text-[#c3c3cf]">
             <Reading reading={intakeReading} />
+          </p>
+          <p className="mt-1 text-[12.5px] text-[#a3a3b3]">
+            D'après tes pesées depuis le {longDate(intake.from)}.
           </p>
         </Line>
       )}

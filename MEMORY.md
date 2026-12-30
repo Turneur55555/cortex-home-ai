@@ -19,6 +19,24 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — Cinq chiffres qui trompaient
+Revue de toute l'app demandée par Nathan, puis son accord sur ces cinq points.
+- **« Comme d'habitude » proposait un condiment** (Accueil, Nutrition) : seul aliment commun à des dîners tous
+  différents, il passait pour le dîner. Il faut désormais la moitié des calories habituelles du repas ; sinon le plat
+  entier le plus mangé des dix derniers ; sinon rien. L'Accueil nomme les aliments avant le toucher (INVARIANTS §6.3).
+- **« Ta balance dit que tu manges » s'éteignait à minuit**, une pesée sortie de la fenêtre de huit semaines suffisait.
+  La période remonte jusqu'à trois mois s'il le faut, et la carte dit depuis quand (INVARIANTS §9.3).
+- **L'objectif qui s'éloigne se lit sur l'Accueil** : la tuile Corps dit ce que la balance a fait depuis le départ
+  (`goalDrift`, le même chiffre que sous la courbe) et, à l'envers, ouvre l'objectif. Sans pesée récente, elle se tait.
+- **Progrès disait une chose et son contraire** : « une répétition de plus » en haut, « baisse un peu la charge » dans
+  « Exercices à relancer ». Une seule règle, `stalledExercises`, poids du corps compris (INVARIANTS §3.8). Retiré :
+  `computePlateaus`.
+- **Temps d'entraînement** : une séance restée ouverte comptait quatre heures. Une durée inconnue ne s'additionne plus,
+  le total dit combien de séances il laisse de côté (INVARIANTS §3.9).
+- **Vu** sur une copie de ses données, à la date du jour et trois jours plus tard. **Pas vu** : un vrai iPhone.
+- **En attente de son choix** : trois maquettes pour chacun des six écrans restés à l'ancien style (photo, dictée et
+  code-barres ; recettes ; fiche d'exercice ; vue en liste ; historique des repas ; Coach).
+
 ## 2026-12-29 — Enregistrer un repas sans réseau
 
 Demande de Nathan. Créer, modifier et dupliquer un repas passaient par des fonctions serveur, donc échouaient hors ligne ;

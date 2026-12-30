@@ -216,9 +216,32 @@ describe("intakeFromBalance — ce que la balance dit des repas", () => {
     expect(intakeFromBalance([], 2400, TODAY)).toBeNull();
   });
 
-  it("n'écoute que les huit dernières semaines", () => {
-    const old = [{ date: "2027-01-01", weightKg: 60 }];
+  it("part des huit dernières semaines dès qu'elles suffisent", () => {
+    const old = [1, 2, 3].map((n) => ({ date: `2027-01-0${n}`, weightKg: 60 }));
     expect(intakeFromBalance([...old, ...around(80, 80)], 2400, TODAY)?.from).toBe("2027-02-26");
+  });
+
+  it("une pesée isolée en tête de période ne fait pas taire les suivantes", () => {
+    const lone = [{ date: "2027-02-12", weightKg: 60 }];
+    expect(intakeFromBalance([...lone, ...around(80, 80)], 2400, TODAY)?.from).toBe("2027-02-26");
+  });
+
+  it("une pesée qui sort des huit semaines ne fait pas disparaître le chiffre du jour au lendemain", () => {
+    const points = around(80, 82);
+    const lastDay = addDaysYMD("2027-02-26", 56);
+    // Il continue de se peser : seul le début de la période vieillit.
+    const later = [0, 1, 2].map((n) => ({ date: addDaysYMD(lastDay, n - 1), weightKg: 82 }));
+    const read = (today: string) =>
+      intakeFromBalance([...points.slice(0, 3), ...later], 2400, today);
+    expect(read(lastDay)?.from).toBe("2027-02-26");
+    expect(read(addDaysYMD(lastDay, 1))).toEqual(read(lastDay));
+    expect(read(addDaysYMD(lastDay, 2))?.from).toBe("2027-02-26");
+  });
+
+  it("au-delà de trois mois, un ancien poids ne dit plus rien d'aujourd'hui", () => {
+    const old = [1, 2, 3].map((n) => ({ date: addDaysYMD(TODAY, -95 + n), weightKg: 80 }));
+    const recent = around(80, 82).slice(3);
+    expect(intakeFromBalance([...old, ...recent], 2400, TODAY)).toBeNull();
   });
 });
 
@@ -240,6 +263,13 @@ describe("readIntake — pourquoi l'écart", () => {
 
   it("plus que prévu, avec un jour sur quatre non noté : ce sont eux", () => {
     expect(read(2000, logged(15))).toEqual({ kind: "unlogged", missing: 5, days: 20 });
+  });
+
+  it("ne compte les journées que sur huit semaines, les seules lues", () => {
+    const long = { ...intake, from: addDaysYMD(TODAY, -80) };
+    expect(
+      readIntake({ intake: long, targetKcal: 2000, completeDates: new Set(), today: TODAY }),
+    ).toEqual({ kind: "unlogged", missing: 56, days: 56 });
   });
 
   it("plus que prévu, alors que presque tout est noté : les portions", () => {

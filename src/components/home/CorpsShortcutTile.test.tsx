@@ -11,13 +11,24 @@ const holder = vi.hoisted(() => ({
     isLoading: false,
     isError: false,
   } as { data?: unknown; isLoading: boolean; isError?: boolean },
+  goal: undefined as unknown,
 }));
 
 vi.mock("@/hooks/use-fitness", () => ({ useBodyMeasurements: () => holder.measures }));
+vi.mock("@/hooks/usePhysicalGoal", () => ({ usePhysicalGoal: () => ({ data: holder.goal }) }));
 vi.mock("@/hooks/useLocalToday", () => ({ useLocalToday: () => "2026-10-01" }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
-    <a href={to} {...rest}>
+  Link: ({
+    to,
+    search,
+    children,
+    ...rest
+  }: {
+    to: string;
+    search?: { ouvre?: string };
+    children: React.ReactNode;
+  }) => (
+    <a href={search?.ouvre ? `${to}?ouvre=${search.ouvre}` : to} {...rest}>
       {children}
     </a>
   ),
@@ -30,6 +41,7 @@ let root: Root;
 
 beforeEach(() => {
   holder.measures = { data: [], isLoading: false, isError: false };
+  holder.goal = null;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -89,10 +101,45 @@ describe("CorpsShortcutTile", () => {
     expect(container.textContent).toContain("il y a 4 jours");
   });
 
-  it("pas de pourcentage, ni d'objectif, ni de tendance interprétée", () => {
+  it("sans objectif en cours : le poids, et aucune tendance interprétée", () => {
     holder.measures = { data: [{ date: "2026-09-29", weight: 78.4 }], isLoading: false };
     show();
-    expect(container.textContent).not.toMatch(/%|objectif|plateau/i);
+    expect(container.textContent).not.toMatch(/%|objectif|depuis|plateau/i);
+  });
+
+  describe("avec un objectif de 75 kg, parti de 80 kg le 1er août", () => {
+    beforeEach(() => {
+      holder.goal = {
+        goal: "fat_loss",
+        startedAt: "2026-08-01",
+        startingWeightKg: 80,
+        targetWeightKg: 75,
+      };
+    });
+    const weigh = (date: string, weight: number) => {
+      holder.measures = { data: [{ date, weight }], isLoading: false };
+      show();
+    };
+
+    it("le poids s'en éloigne : l'Accueil le dit, et mène droit à la courbe", () => {
+      weigh("2026-09-29", 82.1);
+      expect(container.textContent).toContain("Objectif 75 kg : +2,1 kg depuis le 1er août");
+      expect(container.querySelector("b")?.className).toContain("text-warning");
+      expect(container.querySelector("a")?.getAttribute("href")).toBe("/corps?ouvre=objectif");
+    });
+
+    it("le poids s'en approche : le même fait, sans alerte", () => {
+      weigh("2026-09-29", 78);
+      expect(container.textContent).toContain("Objectif 75 kg : −2 kg depuis le 1er août");
+      expect(container.querySelector("b")?.className).not.toContain("text-warning");
+      expect(container.querySelector("a")?.getAttribute("href")).toBe("/corps");
+    });
+
+    it("la dernière pesée est trop vieille : aucun progrès annoncé", () => {
+      weigh("2026-09-01", 78);
+      expect(container.textContent).toContain("78 kg");
+      expect(container.textContent).not.toMatch(/objectif|depuis/i);
+    });
   });
 
   it("en erreur (hors ligne) : ne prétend PAS qu'il n'y a aucune mesure, mène simplement à Corps", () => {
