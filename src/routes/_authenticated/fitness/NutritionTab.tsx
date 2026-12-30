@@ -44,7 +44,7 @@ import { DaySheet } from "@/components/fitness/history/DaySheet";
 import { PlateHistory } from "@/components/fitness/history/PlateHistory";
 import { UnfinishedDays } from "@/components/fitness/history/UnfinishedDays";
 import { RecipeImportSheet } from "@/components/fitness/RecipeImportSheet";
-import { RecipesListSheet } from "@/components/fitness/RecipesListSheet";
+import { RecipeNotebook } from "@/components/fitness/notebook/RecipeNotebook";
 import { isLogged, type DayMeal } from "@/components/fitness/meals/dayMeal";
 import { DayClosureCard } from "@/components/fitness/meals/DayClosureCard";
 import { DayHeader } from "@/components/fitness/meals/DayHeader";
@@ -150,7 +150,8 @@ export function NutritionTab({
   const [weightEditItem, setWeightEditItem] = useState<JournalEntry | null>(null);
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [recipeImportOpen, setRecipeImportOpen] = useState(false);
-  const [recipesListOpen, setRecipesListOpen] = useState(false);
+  // Le carnet de recettes : `openOn` est la recette tout juste importée, dont la page s'ouvre.
+  const [notebook, setNotebook] = useState<{ openOn: string | null } | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
 
   const showDate = (target: string) => {
@@ -344,7 +345,7 @@ export function NutritionTab({
     if (tool === "manual") openFridge(null);
     else if (tool === "camera" || tool === "voice") openViewfinder(null, tool);
     else if (tool === "import-recipe") setRecipeImportOpen(true);
-    else if (tool === "recipes") setRecipesListOpen(true);
+    else if (tool === "recipes") setNotebook({ openOn: null });
     else if (tool === "analysis") setAnalysisOpen(true);
     else if (tool === "history") openHistory();
     else if (tool === "goals") setGoalsOpen(true);
@@ -476,9 +477,20 @@ export function NutritionTab({
         />
       )}
       {analysisOpen && <NutritionAnalysisSheet onClose={() => setAnalysisOpen(false)} />}
-      {recipeImportOpen && <RecipeImportSheet onClose={() => setRecipeImportOpen(false)} />}
-      {recipesListOpen && (
-        <RecipesListSheet date={date} onClose={() => setRecipesListOpen(false)} />
+      {recipeImportOpen && (
+        <RecipeImportSheet
+          onSaved={(openOn) => setNotebook({ openOn })}
+          onClose={() => setRecipeImportOpen(false)}
+        />
+      )}
+      {notebook && (
+        <RecipeNotebook
+          date={date}
+          openOn={notebook.openOn}
+          pending={addingMeal}
+          onNote={(slot, entries) => addMeal(date, slot, entries, () => setNotebook(null))}
+          onClose={() => setNotebook(null)}
+        />
       )}
       <DragSheet open={copyOpen} title="Copier une journée" onClose={() => setCopyOpen(false)}>
         <input

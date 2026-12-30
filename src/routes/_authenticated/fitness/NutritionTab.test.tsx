@@ -81,7 +81,9 @@ vi.mock("@/components/fitness/NutritionAnalysisSheet", () => ({
 }));
 vi.mock("@/components/fitness/WeightEditModal", () => ({ WeightEditModal: sheet("poids") }));
 vi.mock("@/components/fitness/RecipeImportSheet", () => ({ RecipeImportSheet: sheet("import") }));
-vi.mock("@/components/fitness/RecipesListSheet", () => ({ RecipesListSheet: sheet("recettes") }));
+vi.mock("@/components/fitness/notebook/RecipeNotebook", () => ({
+  RecipeNotebook: sheet("carnet"),
+}));
 
 import { NutritionTab } from "./NutritionTab";
 

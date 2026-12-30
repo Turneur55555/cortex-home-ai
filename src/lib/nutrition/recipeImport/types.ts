@@ -32,6 +32,23 @@ export const RECIPE_TAGS = [
   "Quick Recipe",
 ] as const;
 
+/** Ce que l'app en montre : la liste reste en anglais dans la base et pour l'IA. */
+export const TAG_LABELS: Readonly<Record<(typeof RECIPE_TAGS)[number], string>> = {
+  "High Protein": "Riche en protéines",
+  Healthy: "Équilibré",
+  "Meal Prep": "À préparer d'avance",
+  "Low Carb": "Peu de glucides",
+  Vegetarian: "Végétarien",
+  Vegan: "Végan",
+  Dessert: "Dessert",
+  Breakfast: "Petit-déjeuner",
+  Lunch: "Déjeuner",
+  Dinner: "Dîner",
+  Snack: "Collation",
+  Spicy: "Épicé",
+  "Quick Recipe": "Vite fait",
+};
+
 /** Étape affichée pendant l'analyse. Les durées servent à la simulation V1. */
 export interface ImportStage {
   key: string;
@@ -95,6 +112,8 @@ export interface ImportedRecipe {
   originalCaption: string | null;
   /** Résumé structuré généré par l'IA (principe, ingrédients clés, cuisson, points importants) — ne remplace jamais `originalCaption`. */
   aiSummary: string | null;
+  /** Les étapes, une par ligne — `null` quand le post ne dit pas comment faire. */
+  instructions: string | null;
   /** @handle Instagram de l'auteur — best-effort, `null` si non détectable. */
   authorHandle: string | null;
   prepMinutes: number | null;

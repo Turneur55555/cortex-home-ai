@@ -36,7 +36,7 @@ function createFakeSupabase(server: Map<string, Map<string, Row>>, opts: FakeSup
       if (!server.has(table)) server.set(table, new Map());
       const store = server.get(table) as Map<string, Row>;
       let idFilter: string | null = null;
-      let recipeIds: string[] = [];
+      let recipeIds: string[] | null = null;
 
       const exec = async (): Promise<{ data: unknown; error: Error | null }> => {
         if (opts.failNext) {
@@ -64,7 +64,9 @@ function createFakeSupabase(server: Map<string, Map<string, Row>>, opts: FakeSup
         },
         range: async () => {
           if (opts.failNext) return exec();
-          const rows = [...store.values()].filter((r) => recipeIds.includes(String(r.recipe_id)));
+          const rows = [...store.values()].filter(
+            (r) => !recipeIds || recipeIds.includes(String(r.recipe_id)),
+          );
           return { data: rows, error: null, count: rows.length };
         },
         maybeSingle: () => exec(),
@@ -100,6 +102,7 @@ import { listAllOperations } from "@/lib/offline/syncQueue";
 import {
   ensureRecipeHydrated,
   listRecipeIngredients,
+  readNotebook,
   readRecipe,
   removeIngredients,
   type Recipe,
@@ -272,5 +275,42 @@ describe("ingrédients d'une recette importée, vue depuis un autre appareil", (
     await removeIngredients(ID, USER_A);
     const deleted = (await listAllOperations(USER_A)).filter((op) => op.opType === "delete");
     expect(deleted.map((op) => op.recordLocalId).sort()).toEqual(["a", "a2"]);
+  });
+});
+
+describe("le carnet", () => {
+  const serve = (...ids: string[]) => {
+    serverStore.set(
+      "recipes",
+      new Map(ids.map((id) => [id, makeServerRecipe(id) as unknown as Row])),
+    );
+    serverStore.set(
+      "recipe_ingredients",
+      new Map(
+        ids.map((id) => [
+          `${id}-riz`,
+          { id: `${id}-riz`, recipe_id: id, user_id: USER_A, name: "Riz", sort_order: 0 },
+        ]),
+      ),
+    );
+  };
+  const pages = async () =>
+    (await readNotebook(USER_A)).map(({ id, ingredients }) => `${id} ${ingredients.length}`).sort();
+
+  it("se lit d'un coup, ingrédients compris, et se relit sans réseau", async () => {
+    serve("a", "b");
+    expect(await pages()).toEqual(["a 1", "b 1"]);
+    networkState.online = false;
+    serve();
+    expect(await pages()).toEqual(["a 1", "b 1"]);
+  });
+
+  it("une recette supprimée sur un autre appareil quitte le carnet, pas si la lecture échoue", async () => {
+    serve("a", "b");
+    await pages();
+    serve("b");
+    fakeSupabaseOpts.failNext = true;
+    expect(await pages()).toEqual(["a 1", "b 1"]);
+    await vi.waitFor(async () => expect(await pages()).toEqual(["b 1"]));
   });
 });

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { DragSheet } from "@/components/shared/DragSheet";
+import { DragSheet, SheetFooter } from "@/components/shared/DragSheet";
 import { CHOICE_OFF, CHOICE_ON, MAIN_BUTTON } from "@/components/shared/noteStyles";
 import type { TrainingSession } from "@/hooks/use-fitness";
 import { restUntil, type CoachCard } from "@/lib/fitness/coachCards";
@@ -18,7 +18,6 @@ import type { MuscleId } from "@/lib/fitness/muscleMapping";
 import type { MuscleRecovery } from "@/lib/fitness/recovery";
 import { describeMinutes } from "@/lib/fitness/weeklyReport";
 import { cn } from "@/lib/utils";
-import { SheetFooter } from "./SessionList";
 
 /**
  * « Dis-moi ce que tu veux » : les quatre questions du coach sur une seule feuille. La séance composée revient en

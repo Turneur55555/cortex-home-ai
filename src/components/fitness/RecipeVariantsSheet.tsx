@@ -20,7 +20,7 @@ type Step = "choose" | "custom" | "loading" | "results" | "detail";
  * (`useGenerateRecipeVariants`), les présente sous forme de cartes, et
  * permet d'en enregistrer une comme nouvelle recette indépendante
  * (`useSaveRecipeVariantAsRecipe`) sans jamais modifier la recette
- * originale. Ouverte depuis `RecipeDetailSheet`.
+ * originale. Ouverte depuis la page de la recette, dans le carnet.
  */
 export function RecipeVariantsSheet({
   recipe,

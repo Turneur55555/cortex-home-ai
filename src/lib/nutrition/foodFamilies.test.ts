@@ -52,7 +52,7 @@ describe("recognizeFood — la famille et le nom court d'un aliment du journal",
       "Courge spaghetti": "courge",
       "Noix de Saint-Jacques": "coquillage",
       "Steak de soja": "tofu",
-      "Pommes de terre noisette": "patate-douce",
+      "Pommes de terre noisette": "pomme-de-terre",
       "Saucisse de volaille": "saucisse",
       "Eau-de-vie": "vin",
     };
@@ -98,6 +98,24 @@ describe("recognizeFood — la famille et le nom court d'un aliment du journal",
   it("le foie gras a son dessin, pas celui du steak", () => {
     expect(shown("Foie gras de canard")).toBe("foie-gras · Foie gras");
     expect(recognizeFood("Foie de veau").family).toBe("viande");
+  });
+
+  it("les ingrédients d'une recette ont leur dessin", () => {
+    const shownAs: Record<string, string> = {
+      "Feuilles de riz": "riz · Feuilles de riz",
+      "Feuille d'algue nori": "algue · Feuille d'algue nori",
+      "Flocons de piment rouge": "piment · Piment",
+      Jalapeños: "piment · Jalapeños",
+      "Pico de gallo": "tomate · Pico de gallo",
+      "Pignons de pin grillés": "cacahuetes · Pignons de pin grillés",
+      "Poudre d'oignon": "oignon · Poudre d'oignon",
+      "Crème de balsamique": "sauce · Crème de balsamique",
+      "Assaisonnement italien": "epice · Assaisonnement italien",
+      "Arôme vanille": "epice · Arôme vanille",
+      "Flocons d'avoine": "cereales · Céréales",
+    };
+    for (const [name, expected] of Object.entries(shownAs))
+      expect([name, shown(name)]).toEqual([name, expected]);
   });
 
   it("la mayonnaise a son dessin, pas le flacon de ketchup", () => {

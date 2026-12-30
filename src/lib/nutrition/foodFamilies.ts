@@ -78,6 +78,7 @@ export const FOOD_FAMILIES = [
   "poisson",
   "poivron",
   "pomme",
+  "pomme-de-terre",
   "poulet",
   "proteine",
   "raisin",
@@ -120,7 +121,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   [
     "sauce",
     null,
-    /^(sauces?|saus|ketchup|moutarde|mustard|vinaigrette|vinaigre|vinegar|pesto|tamari|wasabi|gravy|tzatziki|tapenade|coulis de tomate|concentre de tomate)\b(?!.*\b(harissa|sriracha|piment))/,
+    /^(sauces?|saus|ketchup|moutarde|mustard|vinaigrette|vinaigre|vinegar|pesto|tamari|wasabi|gravy|tzatziki|tapenade|coulis de tomate|concentre de tomate|(creme|glacage) (de )?balsamique)\b(?!.*\b(harissa|sriracha|piment))/,
   ],
   ["sauce", null, /^(soy|soya|tomato|hot|bbq|barbecue|pasta) sauce/],
   [
@@ -284,7 +285,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   ["yaourt", "yaourt", /^yaourts?\b/],
   ["pain", "pain", /^pains?\b/],
   ["chocolat", "chocolat", /^chocolat/],
-  ["patate-douce", "pommes de terre", /^pommes? de terre/],
+  ["pomme-de-terre", "pommes de terre", /^pommes? de terre/],
 
   // Tartinables, céréales, oléagineux
   ["beurre-cacahuete", "peanut butter", /\bpeanut butter|\bbeurre de caca/],
@@ -299,7 +300,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   [
     "cereales",
     null,
-    /^(corn ?flakes|petales|flocons?|riz souffle|ble souffle|son d|germe de ble|weetabix|chocapic|cheerios)/,
+    /^(corn ?flakes|petales|flocons?\b(?! de piment)|riz souffle|ble souffle|son d|germe de ble|weetabix|chocapic|cheerios)/,
   ],
   ["cacahuetes", "cacahuètes", /\bcacahuete|\bcacahouete|\bpeanut/],
   [
@@ -313,7 +314,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
     "noix",
     /\bnoix\b(?! de (coco|muscade))|\bpistache|\bnoisette|\b(wal|hazel)?nuts?\b/,
   ],
-  ["cacahuetes", null, /^(chataigne|marrons?|pignon|noix de coco|cashew|pecan|coco)\b/],
+  ["cacahuetes", null, /^(chataigne|marrons?|pignons?|noix de coco|cashew|pecan|coco)\b/],
 
   // Laitages et desserts
   ["fromage-blanc", "fromage blanc", /\bfromage blanc|\bquark\b/],
@@ -341,6 +342,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   ["chocolat", null, /^(cacao|poudre cacaotee|(\w+ )?chocolate|cocoa)\b/],
 
   // Féculents et légumes secs
+  ["riz", "feuilles de riz", /\bfeuilles? de riz/],
   [
     "pates",
     null,
@@ -366,11 +368,12 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   ["piment", "harissa", /\bharissa/],
   ["sauce", "sriracha", /\bsriracha/],
   ["piment", "piment", /\bpiment/],
+  ["piment", "jalapeños", /\bjalapeno/],
   ["carotte", "carottes", /\bcarotte|\bcarrots?\b/],
   ["patate-douce", "patate douce", /\bpatates? douces?|\bsweet potato/],
-  ["patate-douce", "pommes de terre", /\bpommes? de terre|\bfrites\b|\bpotato/],
+  ["pomme-de-terre", "pommes de terre", /\bpommes? de terre|\bfrites\b|\bpotato/],
   [
-    "patate-douce",
+    "pomme-de-terre",
     null,
     /^(chips|crisps|pringles|igname|manioc|taro|topinambour|rosti|aligot|pommes? (dauphine|noisette|duchesse))/,
   ],
@@ -381,7 +384,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   ],
   ["chou-rouge", "chou rouge", /\bchou rouge/],
   ["brocoli", null, /\bbrocoli|\bbroccoli|\bchoux?[ -]fleurs?|\bcauliflower|\bromanesco/],
-  ["tomate", null, /^tomates?\b|\btomato(es)?\b/],
+  ["tomate", null, /^tomates?\b|\btomato(es)?\b|^pico de gallo/],
   [
     "champignon",
     null,
@@ -394,7 +397,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
     /^(courgettes?|concombres?|cornichons?)\b|\bcucumbers?|\bzucchini|\bpickles?\b/,
   ],
   ["poivron", null, /^poivron|\b(bell|sweet) peppers?/],
-  ["oignon", null, /^(oignons?|ail|echalotes?)\b|\bonions?\b|\bgarlic\b/],
+  ["oignon", null, /^(poudre d.)?(oignons?|ail|echalotes?)\b|\bonions?\b|\bgarlic\b/],
   [
     "courge",
     null,
@@ -411,7 +414,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   [
     "algue",
     null,
-    /^((salade|tartare) (d.|de ))?(algues?|wakame|nori|kombu|dulse)\b|^laitue de mer\b/,
+    /^((salade|tartare|feuilles?) (d.|de ))?(algues?|wakame|nori|kombu|dulse)\b|^laitue de mer\b/,
   ],
   ["salade", "salade", /\bsalade(?! de fruits)|\blaitue|\blettuce/],
   ["salade", "roquette", /\broquette/],
@@ -431,7 +434,7 @@ const RULES: ReadonlyArray<readonly [FoodFamily, string | null, RegExp]> = [
   [
     "epice",
     null,
-    /^(sel|poivre|epices?|curry(?! de)|cumin|curcuma|cannelle|paprika|levure|sucres?|edulcorant|stevia|gingembre|ras[ -]el[ -]hanout|noix de muscade|cardamome|vanille|bicarbonate|safran|carvi|fenugrec|clou de girofle|spices?|salt|(\w+ )?sugar|raifort)\b/,
+    /^(sel|poivre|epices?|assaisonnement|aromes?|curry(?! de)|cumin|curcuma|cannelle|paprika|levure|sucres?|edulcorant|stevia|gingembre|ras[ -]el[ -]hanout|noix de muscade|cardamome|vanille|bicarbonate|safran|carvi|fenugrec|clou de girofle|spices?|salt|(\w+ )?sugar|raifort)\b/,
   ],
   [
     "graines",

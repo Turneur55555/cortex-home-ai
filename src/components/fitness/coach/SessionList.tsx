@@ -1,27 +1,11 @@
-import type { ReactNode } from "react";
 import { ExercisePicture } from "@/components/fitness/program/ExercisePicture";
-import { DragSheet } from "@/components/shared/DragSheet";
+import { DragSheet, SheetFooter } from "@/components/shared/DragSheet";
 import { MAIN_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { useExerciseImageUrls } from "@/hooks/use-fitness";
 import { describeContents, type CoachCard } from "@/lib/fitness/coachCards";
 import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { describeLoad, describeSets } from "@/lib/fitness/pilot";
 import { cn } from "@/lib/utils";
-
-const SHEET_MARGIN = "(0.75rem + env(safe-area-inset-bottom))";
-
-/** Le bouton d'une longue feuille reste sous le pouce ; la liste s'éteint avant de passer dessous. */
-export function SheetFooter({ children }: { children: ReactNode }) {
-  return (
-    <div
-      className="sticky -mx-5 bg-[linear-gradient(transparent,#121118_20px)] px-5 pt-6"
-      // La feuille garde une marge en bas : sans la couvrir, la liste repasse sous le bouton.
-      style={{ bottom: `calc(-1 * ${SHEET_MARGIN})`, paddingBottom: `calc${SHEET_MARGIN}` }}
-    >
-      {children}
-    </div>
-  );
-}
 
 /** Ce que contient une carte, exercice par exercice, avant de la jouer. */
 export function SessionList({

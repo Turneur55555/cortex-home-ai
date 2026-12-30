@@ -8,6 +8,7 @@
 // réelle. C'est une simulation contrôlée bout en bout du pipeline complet
 // (validation -> provider -> parser -> engine -> cache global -> DB
 // par-utilisateur), pas un test contre la vraie API Instagram/Gemini.
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleRecipeImport, handleRecipeReanalyze } from "../_shared/recipe-import-handler.ts";
 
@@ -167,6 +168,7 @@ function geminiToolCallResponse(overrides: Record<string, unknown> = {}) {
     notes: "Quantités estimées depuis la légende.",
     ai_summary:
       "Un poulet mijoté dans une sauce crémeuse au parmesan avec des épinards. Saisir le poulet, déglacer, ajouter crème et parmesan, incorporer les épinards en fin de cuisson.",
+    steps: ["Saisis le poulet.", "  Ajoute la crème\n et le parmesan. ", ""],
     prep_minutes: 10,
     cook_minutes: 20,
     tags: ["High Protein", "Dinner"],
@@ -254,6 +256,11 @@ describe("recipe-import — Instagram E2E (réseau + DB simulés)", () => {
     expect(recipe.cookMinutes).toBe(20);
     expect(recipe.tags).toEqual(["High Protein", "Dinner"]);
     expect(recipe.originalCaption).toMatch(/poulet, crème, parmesan/i);
+    // Les étapes, une par ligne, dans la fiche, la recette et le cache.
+    const steps = "Saisis le poulet.\nAjoute la crème et le parmesan.";
+    expect(recipe.instructions).toBe(steps);
+    expect(supa.tables.recipes[0].instructions).toBe(steps);
+    expect(supa.tables.recipe_import_cache[0].instructions).toBe(steps);
 
     // Persistance réelle : une ligne `recipes` + 3 `recipe_ingredients`.
     expect(supa.tables.recipes).toHaveLength(1);
@@ -498,6 +505,45 @@ describe("recipe-import — Instagram E2E (réseau + DB simulés)", () => {
     expect(result.recipe).toBeUndefined();
   });
 
+  it("un post qui ne dit pas comment faire : pas d'étapes, rien d'inventé", async () => {
+    installFetchMock({
+      page: () => new Response(PUBLIC_HTML, { status: 200 }),
+      gemini: () => jsonResponse(geminiToolCallResponse({ steps: [] })),
+    });
+    const supa = makeFakeSupabase();
+    const result = await handleRecipeImport(
+      { source: "instagram", input: { kind: "url", value: REEL_URL } },
+      deps(supa),
+    );
+    expect((result.recipe as Record<string, unknown>).instructions).toBeNull();
+    expect(supa.tables.recipes[0].instructions).toBeNull();
+  });
+
+  // Le cache a été muet quatre mois : le code écrivait une colonne qu'aucune migration ne créait, et une
+  // écriture refusée n'y fait jamais échouer l'import.
+  it("chaque colonne écrite dans le cache partagé est créée par une migration", async () => {
+    installFetchMock({ page: () => new Response(PUBLIC_HTML, { status: 200 }) });
+    const supa = makeFakeSupabase();
+    await handleRecipeImport(
+      { source: "instagram", input: { kind: "url", value: REEL_URL } },
+      deps(supa),
+    );
+    const folder = new URL("../../migrations/", import.meta.url);
+    const definitions = readdirSync(folder)
+      .flatMap((file) =>
+        readFileSync(new URL(file, folder), "utf8").replace(/--.*$/gm, "").split(";"),
+      )
+      .filter((sql) =>
+        /(create table if not exists|alter table) public\.recipe_import_cache\b/i.test(sql),
+      )
+      .join("\n");
+    const missing = Object.keys(supa.tables.recipe_import_cache[0]).filter(
+      (column) =>
+        !new RegExp(`^\\s*(add column if not exists )?${column}\\s`, "im").test(definitions),
+    );
+    expect(missing).toEqual([]);
+  });
+
   // ─── Règle de langue : la fiche STOCKÉE doit être réellement française ────
   const EN_HTML = `<html><head>
   <meta property="og:title" content="Jane Doe (@jane.cooks) on Instagram: Crispy honey carrots" />
@@ -509,6 +555,7 @@ describe("recipe-import — Instagram E2E (réseau + DB simulés)", () => {
     title: "Crispy honey carrots",
     notes: "Estimated per serve",
     ai_summary: "Method: bake the carrots with smoked paprika.",
+    steps: ["Bake the carrots until golden."],
     ingredients: [
       { name: "Carrots", quantity: 600, unit: "g", grams: 600, category: "Légumes" },
       { name: "Olive Oil Spray", quantity: 1, unit: "tablespoon", grams: 14, category: "Épicerie" },
@@ -518,6 +565,7 @@ describe("recipe-import — Instagram E2E (réseau + DB simulés)", () => {
     title: "Carottes croustillantes au miel",
     notes: "Valeurs estimées par portion",
     ai_summary: "Méthode : rôtir les carottes au paprika fumé.",
+    steps: ["Rôtis les carottes."],
     ingredients: [
       { name: "Carottes", quantity: 600, unit: "g", grams: 600, category: "Légumes" },
       { name: "Spray d'huile d'olive", quantity: 1, unit: "c. à soupe", grams: 14, category: "Épicerie" },
@@ -541,6 +589,7 @@ describe("recipe-import — Instagram E2E (réseau + DB simulés)", () => {
     expect(recipe.title).toBe("Carottes croustillantes au miel");
     const ings = recipe.ingredients as Array<Record<string, unknown>>;
     expect(ings.map((i) => i.name)).toEqual(["Carottes", "Spray d'huile d'olive"]);
+    expect(recipe.instructions).toBe("Rôtis les carottes.");
     // Quantités et valeurs numériques strictement inchangées par la traduction.
     expect(ings[0].quantity).toBe(600);
     expect(ings[0].grams).toBe(600);

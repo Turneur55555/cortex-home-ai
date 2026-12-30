@@ -359,6 +359,7 @@ interface TranslatableRecipeFields {
   title: string;
   notes?: string | null;
   aiSummary?: string | null;
+  instructions?: string | null;
   ingredients: Array<{ name: string; unit?: string | null }>;
 }
 
@@ -369,6 +370,7 @@ export function findNonFrenchTerms(fields: TranslatableRecipeFields): string[] {
   push(fields.title);
   push(fields.notes);
   push(fields.aiSummary);
+  push(fields.instructions);
   for (const ing of fields.ingredients ?? []) {
     push(ing.name);
     push(ing.unit ?? null);
@@ -381,7 +383,7 @@ export function findNonFrenchTerms(fields: TranslatableRecipeFields): string[] {
  * global écrite avec une version inférieure est considérée comme non conforme :
  * elle est ignorée à la lecture, réanalysée une fois par le pipeline courant,
  * puis remplacée par la version française (voir recipe-db.ts + migration
- * 20260829090000_recipe_import_cache_language_version.sql).
+ * 20261230150000_recipe_import_cache_steps.sql).
  *
  * v1 = directive de langue seule (pouvait laisser passer une fiche anglaise)
  * v2 = directive + contrôle réel de francisation avec ré-extraction renforcée

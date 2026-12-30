@@ -14,7 +14,8 @@ import { getIsOnline } from "@/lib/offline/networkStatus";
 import { readMarker } from "@/lib/offline/confirmedWrites";
 import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
-import { fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
+import { fetchAllRows, fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
+import { groupBy } from "@/lib/groupBy";
 
 /**
  * CRUD des recettes Nutrition V2 (react-query) — offline-first (cf.
@@ -36,35 +37,75 @@ export interface RecipeWithMacros extends Recipe {
 }
 
 export const RECIPES_KEY = ["recipes"] as const;
-const recipeKey = (id: string) => ["recipe", id] as const;
 
 const recipesRepo = createOfflineRepository("recipes");
 const ingredientsRepo = createOfflineRepository("recipe_ingredients");
 
-export function useRecipes() {
+/** Une position n'a qu'un ingrédient, le plus récent : d'anciens imports ont enregistré chacun deux fois. */
+function oncePerPosition(rows: readonly RecipeIngredient[]): RecipeIngredient[] {
+  const byPosition = new Map<string, RecipeIngredient>();
+  for (const row of rows) {
+    const position = `${row.recipe_id}:${row.sort_order}`;
+    const kept = byPosition.get(position);
+    if (!kept || row.created_at > kept.created_at) byPosition.set(position, row);
+  }
+  return [...byPosition.values()].sort((a, b) => a.sort_order - b.sort_order);
+}
+
+/** Les macros par portion sont figées à l'import. */
+const withMacros = (recipe: Recipe, ingredients: RecipeIngredient[]): RecipeWithMacros => ({
+  ...recipe,
+  ingredients,
+  perServingMacros: {
+    calories: recipe.per_serving_calories ?? 0,
+    protein: recipe.per_serving_proteins ?? 0,
+    carbs: recipe.per_serving_carbs ?? 0,
+    fat: recipe.per_serving_fats ?? 0,
+  },
+});
+
+/**
+ * Toutes les recettes avec leurs ingrédients, l'appareil d'abord. Les deux tables sont lues en entier : une
+ * recette supprimée sur un autre appareil l'est aussi ici.
+ */
+export async function readNotebook(userId: string): Promise<RecipeWithMacros[]> {
+  await Promise.all([
+    recipesRepo.refresh(userId, async () => ({
+      data: await fetchAllRows<Recipe>(() =>
+        supabase.from("recipes").select("*", { count: "exact" }).eq("user_id", userId).order("id"),
+      ),
+      error: null,
+      complete: true,
+    })),
+    ingredientsRepo.refresh(userId, async () => ({
+      data: await fetchAllRows<RecipeIngredient>(() =>
+        supabase
+          .from("recipe_ingredients")
+          .select("*", { count: "exact" })
+          .eq("user_id", userId)
+          .order("id"),
+      ),
+      error: null,
+      complete: true,
+    })),
+  ]);
+  const [recipes, ingredients] = await Promise.all([
+    recipesRepo.list(userId),
+    ingredientsRepo.list(userId),
+  ]);
+  const byRecipe = groupBy(oncePerPosition(ingredients), (row) => row.recipe_id);
+  return recipes.map((recipe) => withMacros(recipe, byRecipe.get(recipe.id) ?? []));
+}
+
+/** Le carnet entier, d'un coup : tourner une page ne charge rien. */
+export function useNotebook() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-
   return useQuery({
     ...OFFLINE_FIRST_QUERY_OPTIONS,
     queryKey: [...RECIPES_KEY, userId],
     enabled: !!userId,
-    queryFn: async (): Promise<Recipe[]> => {
-      if (!userId) return [];
-      await recipesRepo.refresh(userId, () =>
-        supabase
-          .from("recipes")
-          .select("*")
-          .eq("user_id", userId)
-          .order("is_favorite", { ascending: false })
-          .order("name", { ascending: true }),
-      );
-      const local = await recipesRepo.list(userId);
-      return [...local].sort((a, b) => {
-        if (a.is_favorite !== b.is_favorite) return a.is_favorite ? -1 : 1;
-        return a.name.localeCompare(b.name);
-      });
-    },
+    queryFn: () => readNotebook(userId as string),
   });
 }
 
@@ -98,51 +139,21 @@ async function localIngredients(userId: string, recipeIds: string[]): Promise<Re
   return (await ingredientsRepo.list(userId)).filter((i) => recipeIds.includes(i.recipe_id));
 }
 
-/**
- * Ingrédients de ces recettes, à jour, dans l'ordre. Une position n'a qu'un ingrédient, le plus
- * récent : d'anciens imports ont enregistré chaque ingrédient deux fois.
- */
+/** Ingrédients de ces recettes, à jour, dans l'ordre. */
 export async function listRecipeIngredients(
   userId: string,
   recipeIds: string[],
 ): Promise<RecipeIngredient[]> {
   await refreshIngredients(userId, recipeIds);
-  const byPosition = new Map<string, RecipeIngredient>();
-  for (const row of await localIngredients(userId, recipeIds)) {
-    const position = `${row.recipe_id}:${row.sort_order}`;
-    const kept = byPosition.get(position);
-    if (!kept || row.created_at > kept.created_at) byPosition.set(position, row);
-  }
-  return [...byPosition.values()].sort((a, b) => a.sort_order - b.sort_order);
+  return oncePerPosition(await localIngredients(userId, recipeIds));
 }
 
-/** Recette et ingrédients. Les macros par portion sont figées à l'import. */
+/** Une recette et ses ingrédients, relus au serveur. */
 export async function readRecipe(id: string, userId: string): Promise<RecipeWithMacros> {
   await ensureRecipeHydrated(id, userId);
   const recipe = await recipesRepo.get(id);
   if (!recipe) throw new Error("Recette introuvable (hors connexion et jamais synchronisée)");
-  const ingredients = await listRecipeIngredients(userId, [id]);
-  return {
-    ...recipe,
-    ingredients,
-    perServingMacros: {
-      calories: recipe.per_serving_calories ?? 0,
-      protein: recipe.per_serving_proteins ?? 0,
-      carbs: recipe.per_serving_carbs ?? 0,
-      fat: recipe.per_serving_fats ?? 0,
-    },
-  };
-}
-
-export function useRecipe(id: string | null | undefined) {
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
-  return useQuery({
-    ...OFFLINE_FIRST_QUERY_OPTIONS,
-    queryKey: recipeKey(id ?? "none"),
-    enabled: !!id && !!userId,
-    queryFn: () => readRecipe(id as string, userId as string),
-  });
+  return withMacros(recipe, await listRecipeIngredients(userId, [id]));
 }
 
 export interface RecipeIngredientPatch {
@@ -164,6 +175,8 @@ interface RecipeUpdatePatch {
   per_serving_fiber?: number;
   tags?: string[];
   ai_summary?: string | null;
+  /** Une étape par ligne. */
+  instructions?: string | null;
   prep_minutes?: number | null;
   cook_minutes?: number | null;
   /** Si fourni, remplace intégralement les ingrédients existants (delete + insert). */
@@ -206,8 +219,8 @@ export async function removeIngredients(recipeId: string, userId: string): Promi
   for (const ing of existing) await ingredientsRepo.remove(ing.id, userId);
 }
 
-/** Modifie une recette (titre/portions/macros/ingrédients) — pour la fiche recette (module Recettes). */
-export function useUpdateRecipe() {
+/** Modifie une recette : son titre, ses parts, ses valeurs, ses ingrédients, ses étapes. */
+export function useUpdateRecipe(success = "Recette mise à jour") {
   return useUserMutation(
     async (userId, { id, ingredients, ...patch }: RecipeUpdatePatch) => {
       await ensureRecipeHydrated(id, userId);
@@ -232,7 +245,17 @@ export function useUpdateRecipe() {
       }
       return id;
     },
-    { success: "Recette mise à jour", invalidates: (id) => [RECIPES_KEY, recipeKey(id)] },
+    { success, invalidates: [RECIPES_KEY] },
+  );
+}
+
+/** Pose ou retire une étiquette. La feuille ouverte le montre : pas de message. */
+export function useTagRecipe() {
+  return useUserMutation(
+    async (userId, { id, tags }: { id: string; tags: string[] }) => {
+      await recipesRepo.update(id, userId, { tags });
+    },
+    { invalidates: [RECIPES_KEY] },
   );
 }
 
@@ -244,7 +267,7 @@ export function useToggleRecipeFavorite() {
     },
     {
       success: ({ isFavorite }) => (isFavorite ? "Ajoutée aux favoris" : "Retirée des favoris"),
-      invalidates: ({ id }) => [RECIPES_KEY, recipeKey(id)],
+      invalidates: [RECIPES_KEY],
     },
   );
 }
@@ -339,7 +362,7 @@ interface ReanalyzeArgs {
  * ignore le cache/l'association existante, voir recipe-import-handler.ts).
  * Nécessite une connexion (appel edge function IA) — message clair sinon.
  * Ne modifie PAS `recipes` — retourne la fiche fraîche pour que l'appelant
- * (RecipeDetailSheet) l'affiche en comparaison et laisse l'utilisateur
+ * (la feuille « Réanalyser » du carnet) l'affiche en comparaison et laisse l'utilisateur
  * décider via `useUpdateRecipe` de l'appliquer ou non. L'historique de
  * réanalyse (compteur + date), lui, est mis à jour côté serveur à chaque
  * appel, qu'elle soit appliquée ou non — d'où l'invalidation de la recette.
@@ -358,6 +381,6 @@ export function useReanalyzeRecipe() {
         "La réanalyse a échoué.",
       );
     },
-    { invalidates: (_result, { recipeId }) => [recipeKey(recipeId)] },
+    { invalidates: [RECIPES_KEY] },
   );
 }

@@ -131,6 +131,7 @@ export function Field({
   placeholder,
   required,
   textarea,
+  rows = 2,
 }: {
   id?: string;
   label: string;
@@ -143,6 +144,7 @@ export function Field({
   placeholder?: string;
   required?: boolean;
   textarea?: boolean;
+  rows?: number;
 }) {
   // font-size >= 16px prevents iOS auto-zoom on focus
   const cls =
@@ -159,7 +161,7 @@ export function Field({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          rows={2}
+          rows={rows}
           autoComplete="off"
           className={`${cls} py-3`}
         />

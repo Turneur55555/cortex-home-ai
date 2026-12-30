@@ -18,6 +18,10 @@ export const MEAL_LABELS: Record<MealSlug, string> = {
   collation: "Collation",
 };
 
+/** « au dîner », « en collation ». */
+export const atMeal = (meal: MealSlug): string =>
+  meal === "collation" ? "en collation" : `au ${MEAL_LABELS[meal].toLowerCase()}`;
+
 /** Options d'un <select> repas — dérivées de la source de vérité unique. */
 export const MEAL_OPTIONS: ReadonlyArray<{ value: MealSlug; label: string }> = MEAL_SLUGS.map(
   (slug) => ({ value: slug, label: MEAL_LABELS[slug] }),

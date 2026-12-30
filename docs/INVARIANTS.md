@@ -521,6 +521,14 @@ réclamait le temps de le recevoir. Tant que le serveur n'a pas répondu depuis 
 connexion, l'appareil fait foi.
 → `src/hooks/useToNote.ts` → vérifié par `useToNote.test.tsx`
 
+### 6.6 Une recette ne dit que ce que dit sa vidéo
+
+Les étapes viennent du texte du post : aucune durée, température ni quantité ajoutée. Un post qui ne dit pas comment faire
+donne une page sans étapes, qui le dit. Une réanalyse sans étapes n'efface pas celles de la page.
+→ `supabase/functions/_shared/recipe-parser.ts`, `nutrition-engine.ts` (`sanitizeSteps`),
+`src/components/fitness/notebook/RecipePage.tsx`
+→ vérifié par `recipe-import.e2e.test.ts` (« rien d'inventé »), `RecipeNotebook.test.tsx`
+
 ---
 
 ## 7. Caméra de la séance

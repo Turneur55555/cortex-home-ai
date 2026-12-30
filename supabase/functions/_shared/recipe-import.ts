@@ -115,6 +115,8 @@ export interface RecipeExtraction {
   originalCaption: string | null;
   /** Résumé structuré généré par l'IA (principe, ingrédients clés, cuisson, points importants) — ne remplace jamais `originalCaption`. */
   aiSummary: string | null;
+  /** Les étapes, une par ligne — `null` quand le post ne dit pas comment faire. */
+  instructions: string | null;
   /** @handle Instagram de l'auteur — best-effort (scraping public, pas d'API officielle), `null` si non détectable. */
   authorHandle: string | null;
   prepMinutes: number | null;

@@ -35,6 +35,13 @@ const RECIPE_TOOL = {
           description:
             "Résumé clair de la recette en 3-5 phrases : principe du plat, ingrédients principaux, mode de cuisson, points importants (ex. temps de repos, technique clé). Ne répète pas mot pour mot la légende du post.",
         },
+        steps: {
+          type: "array",
+          description:
+            "Les étapes de la préparation, dans l'ordre, une action par étape. Vide si le contenu ne dit pas comment faire.",
+          items: { type: "string" },
+          maxItems: 12,
+        },
         prep_minutes: {
           type: "number",
           description:
@@ -61,7 +68,7 @@ const RECIPE_TOOL = {
         },
         per_serving: perServingSchema("Macros pour UNE SEULE portion"),
       },
-      required: ["title", "servings", "ingredients", "per_serving"],
+      required: ["title", "servings", "steps", "ingredients", "per_serving"],
       additionalProperties: false,
     },
   },
@@ -76,8 +83,9 @@ Méthode :
 4. Si une source d'information manque (pas de transcription audio, légende vague), fais une estimation raisonnable à partir de ce qui est disponible et BAISSE le niveau de confiance en conséquence. N'invente jamais un ingrédient qui ne serait ni visible ni mentionné.
 5. Résume dans "notes" les principales hypothèses ou approximations faites (distinct de "ai_summary" ci-dessous).
 6. Rédige "ai_summary" : un résumé autonome de la recette (principe du plat, ingrédients principaux, mode de cuisson, points importants) — quelqu'un doit pouvoir cuisiner le plat en le lisant, sans jamais avoir besoin de retourner voir le post original.
-7. Estime "prep_minutes"/"cook_minutes" UNIQUEMENT s'ils sont raisonnablement déductibles (légende, transcription, étapes visibles) — 0 sinon, ne devine jamais un chiffre arbitraire.
-8. Choisis "tags" parmi la liste fermée fournie par le schéma — uniquement ceux clairement justifiés par la recette (macros, ingrédients, contexte du repas).
+7. Écris "steps" : les étapes à suivre, dans l'ordre, à l'impératif et à la deuxième personne du singulier (« Coupe », « Ajoute »), une action par étape, 140 caractères au plus, sans numéro ni emoji. Garde les températures, les durées et les quantités du contenu, et n'en ajoute AUCUNE qui n'y soit pas : une étape sans durée connue s'écrit sans durée. Si le contenu ne dit pas comment faire, renvoie une liste vide.
+8. Estime "prep_minutes"/"cook_minutes" UNIQUEMENT s'ils sont raisonnablement déductibles (légende, transcription, étapes visibles) — 0 sinon, ne devine jamais un chiffre arbitraire.
+9. Choisis "tags" parmi la liste fermée fournie par le schéma — uniquement ceux clairement justifiés par la recette (macros, ingrédients, contexte du repas).
 
 Retourne STRICTEMENT du JSON via tool calling. Tout le texte en FRANÇAIS.`;
 

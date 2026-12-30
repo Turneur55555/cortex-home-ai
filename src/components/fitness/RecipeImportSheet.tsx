@@ -31,11 +31,17 @@ const PRESS = { scale: 0.97 };
 /**
  * Import Instagram -> fiche recette. La recette est déjà créée côté serveur
  * (recipes/recipe_ingredients) au moment où le résultat s'affiche — cet écran
- * sert à la relire/ajuster puis à la ranger dans le module Recettes, PAS à
- * journaliser un repas (ça, c'est le rôle de RecipeDetailSheet, accessible
- * ensuite depuis "Mes recettes").
+ * sert à la relire/ajuster puis à la ranger dans le carnet, PAS à
+ * journaliser un repas (ça se fait depuis sa page).
  */
-export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
+export function RecipeImportSheet({
+  onSaved,
+  onClose,
+}: {
+  /** L'id de la recette rangée. */
+  onSaved: (recipeId: string) => void;
+  onClose: () => void;
+}) {
   const [url, setUrl] = useState("");
   const [phase, setPhase] = useState<Phase>("input");
   const [activeStage, setActiveStage] = useState<string | null>(null);
@@ -45,7 +51,7 @@ export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
   const [editing, setEditing] = useState(false);
   const cancelled = useRef(false);
 
-  const updateRecipe = useUpdateRecipe();
+  const updateRecipe = useUpdateRecipe("Elle a sa page dans ton carnet");
 
   const comingSoon = useMemo(() => RECIPE_IMPORTERS.filter((i) => !i.available), []);
 
@@ -106,7 +112,8 @@ export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
    */
   function saveToRecipes() {
     if (!recipe) return;
-    if (!recipe.recipeId) {
+    const { recipeId } = recipe;
+    if (!recipeId) {
       // Ne devrait pas arriver pour Instagram (seule source active), mais
       // évite un blocage silencieux si une future source simulée y arrive.
       toast.error("Cette source ne peut pas encore être enregistrée dans tes recettes.");
@@ -114,7 +121,7 @@ export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
     }
     updateRecipe.mutate(
       {
-        id: recipe.recipeId,
+        id: recipeId,
         name: recipe.title,
         servings: recipe.servings,
         per_serving_calories: recipe.perServing.calories,
@@ -130,7 +137,12 @@ export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
           category: i.category,
         })),
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: () => {
+          onSaved(recipeId);
+          onClose();
+        },
+      },
     );
   }
 
@@ -204,8 +216,8 @@ export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
               </motion.button>
 
               <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-                L'analyse crée automatiquement une recette dans « Mes recettes » — tu pourras
-                l'ajuster, l'ajouter au journal ou la retrouver à tout moment.
+                La recette prend sa page dans ton carnet : tu pourras l'ajuster et la noter quand tu
+                la fais.
               </p>
             </div>
 
@@ -311,7 +323,7 @@ export function RecipeImportSheet({ onClose }: { onClose: () => void }) {
               ) : (
                 <BookmarkPlus className="h-4 w-4" />
               )}
-              Enregistrer dans mes recettes
+              La ranger dans mon carnet
             </motion.button>
 
             <button

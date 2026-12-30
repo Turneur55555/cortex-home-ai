@@ -19,6 +19,27 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — « Ton carnet », les recettes
+
+Sixième et dernier des six écrans (choix **2C** de Nathan). Une recette par page de carnet : le plat dessiné avec ses
+ingrédients, ses chiffres, ce qu'il faut, comment faire. Des onglets sur la tranche, la page se tourne au doigt.
+
+- **`components/fitness/notebook/`** ; règles pures dans `lib/nutrition/notebook.ts` (l'onglet d'une recette, ce qui se
+  dessine, les quantités de cuisine, les étapes, la ligne du journal). Remplace `RecipesListSheet`, `RecipeDetailSheet` et
+  `CollectionsListSheet` ; rien de ce qu'ils savaient faire n'est perdu (étoile, étiquettes, collections, variantes,
+  réanalyse comparée, copie, suppression, texte d'origine, fiabilité).
+- **Les étapes** : l'import les écrit avec le reste, dans `recipes.instructions` (INVARIANTS §6.6). Cette colonne était vide
+  partout, et les étapes d'une variante enregistrée n'étaient montrées nulle part.
+- **Plus de photos** : elles venaient d'Instagram, dont les adresses meurent en quelques jours.
+- **Un seul chargement** (`readNotebook`) : recettes et ingrédients, l'appareil d'abord, lus en entier. Deux lectures de
+  recettes et de collections sans plafond en moins.
+- **Modifier recalcule juste** : les valeurs partent toujours du plat de départ. Avant, effacer un poids pour le retaper
+  multipliait les calories d'une recette à un seul ingrédient, et changer le nombre de parts ne changeait rien.
+- **Le cache partagé des imports ne servait plus depuis le 29 août** : le code écrivait `language_rule_version`, une colonne
+  jamais créée (le script était resté dans `supabase/scripts`). Migration `20261230150000`, et un test qui compare ce que le
+  code écrit à ce que les migrations créent.
+- La pomme de terre a son dessin, elle empruntait celui de la patate douce.
+
 ## 2026-12-30 — « Trois cartes », le coach
 
 Cinquième des six écrans (choix **6B** de Nathan). Quatre questions l'une après l'autre deviennent trois séances à choisir : la

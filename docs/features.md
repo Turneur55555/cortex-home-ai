@@ -57,13 +57,16 @@
   `ProgramSheet` n'existent plus ; les tables `training_programs` / `program_weeks` sont droppées par
   `supabase/migrations/20260930090000_drop_seasons_and_dead_tables.sql`.
 
-## Nutrition V2 (juin 14)
-- Recettes avec macros calculées depuis les ingrédients (champs *_per_100g de la table items)
-- Planning de repas sur la semaine
-- Génération de la liste de courses depuis le stock (besoins du planning moins le stock courant)
-- MealPlanSheet, ouvert via le bouton « Planning de la semaine » dans l'onglet Nutrition
-- Tables : recipes, recipe_ingredients, meal_plans (réutilise items et shopping_list)
-- Domaine pur : lib/nutrition/recipes.ts, lib/nutrition/shoppingList.ts ; hooks/useRecipes.ts, hooks/useMealPlan.ts
+## Recettes, « Ton carnet » (30/12/2026)
+- **Une recette par page** (`components/fitness/notebook/`), depuis les outils de Nutrition : le plat dessiné avec ses
+  ingrédients, ses chiffres, ce qu'il faut (coché : mangé ces deux dernières semaines), les étapes. Quatre onglets (Plats,
+  Rapide, Dessert, Sauces) et un sommaire, filtré par favoris ou collection. Règle : `lib/nutrition/notebook.ts`.
+- **« Je l'ai faite »** la note au repas du moment, une part ou des quarts de part.
+- **« … »** : modifier (les valeurs suivent les poids et les parts), variantes par IA, étiquettes et collections, provenance,
+  réanalyser la vidéo, dupliquer, supprimer.
+- **Importer** un lien Instagram (`recipe-import`) : ingrédients, valeurs, étapes, et la page s'ouvre.
+- Tables : `recipes`, `recipe_ingredients`, `recipe_collections`, `recipe_collection_recipes`. Hors connexion, sauf
+  importer, dupliquer, réanalyser et ranger dans une collection.
 
 ## V3 — Différenciation premium (juin 14)
 

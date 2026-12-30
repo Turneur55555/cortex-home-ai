@@ -39,6 +39,7 @@ const MOCK_RECIPES: Array<
     | "recipeId"
     | "originalCaption"
     | "aiSummary"
+    | "instructions"
     | "authorHandle"
     | "prepMinutes"
     | "cookMinutes"
@@ -136,6 +137,7 @@ function pickMock(
   | "recipeId"
   | "originalCaption"
   | "aiSummary"
+  | "instructions"
   | "authorHandle"
   | "prepMinutes"
   | "cookMinutes"
@@ -171,6 +173,7 @@ function createMockImporter(config: {
         recipeId: null,
         originalCaption: null,
         aiSummary: null,
+        instructions: null,
         authorHandle: null,
         prepMinutes: null,
         cookMinutes: null,

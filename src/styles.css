@@ -403,6 +403,39 @@
   }
 }
 
+/* Le carnet de recettes (30/12/2026) : une page crème, trouée le long de la reliure, et ses onglets qui dépassent. */
+@layer components {
+  .notebook-page {
+    color: #251c0d;
+    border-radius: 10px 20px 20px 10px;
+    background:
+      radial-gradient(circle at 16px 25px, #0c0b11 7px, #0c0b1100 7.8px) 0 0 / 100% 49px,
+      linear-gradient(90deg, #d8ccb0 0, #f8f2e4 34px, #fcf8ee 60%, #f2ead7);
+  }
+  .notebook-tab {
+    color: #17120a;
+    border-radius: 0 12px 12px 0;
+    writing-mode: vertical-rl;
+    background: #cfc4a8;
+    filter: brightness(0.8);
+  }
+  .notebook-tab[data-section="plats"] {
+    background: #e8b92c;
+  }
+  .notebook-tab[data-section="rapide"] {
+    background: #dd8f5c;
+  }
+  .notebook-tab[data-section="dessert"] {
+    background: #d98aa8;
+  }
+  .notebook-tab[data-section="sauces"] {
+    background: #8fb273;
+  }
+  .notebook-tab[aria-current="true"] {
+    filter: none;
+  }
+}
+
 /* Le corps dessiné par react-body-highlighter : un trait de la couleur du muscle adoucit ses coins.
    La librairie n'écrit que `fill`, en ligne ; le trait se déduit donc de ce style. */
 @layer components {

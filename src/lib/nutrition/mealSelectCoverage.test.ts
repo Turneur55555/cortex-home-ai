@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 // la présence de <MealSelect> dans ces écrans — ce test comble ce trou.
 const SCREENS_THAT_MUST_RENDER_MEAL_SELECT = [
   "src/components/fitness/viewfinder/MealViewfinder.tsx", // Le viseur : photo, code-barres, étiquette, dictée
-  "src/components/fitness/RecipeDetailSheet.tsx", // Fiche recette (module Recettes) — ajout au journal
+  "src/components/fitness/notebook/LogRecipeSheet.tsx", // Le carnet : les parts et le repas d'une recette
   "src/components/fitness/fridge/FridgeScreen.tsx", // Le frigo : aliments, boîtes, favoris, recherche, création
 ];
 

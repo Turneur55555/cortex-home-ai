@@ -5,6 +5,7 @@ import { Portal } from "@/components/Portal";
 import { cn } from "@/lib/utils";
 
 const TRANSITION = { duration: 0.28, ease: [0.16, 1, 0.3, 1] } as const;
+const BOTTOM_MARGIN = "(0.75rem + env(safe-area-inset-bottom))";
 
 /** Feuille du bas : elle se ferme en la tirant, en touchant le fond, ou avec la croix. */
 export function DragSheet({
@@ -89,7 +90,7 @@ export function DragSheet({
               </div>
               <div
                 className="flex-1 overflow-y-auto overscroll-contain px-5"
-                style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+                style={{ paddingBottom: `calc${BOTTOM_MARGIN}` }}
               >
                 {children}
               </div>
@@ -98,5 +99,18 @@ export function DragSheet({
         )}
       </AnimatePresence>
     </Portal>
+  );
+}
+
+/** Le bouton d'une longue feuille reste sous le pouce ; la liste s'éteint avant de passer dessous. */
+export function SheetFooter({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className="sticky -mx-5 bg-[linear-gradient(transparent,#121118_20px)] px-5 pt-6"
+      // La feuille garde une marge en bas : sans la couvrir, la liste repasse sous le bouton.
+      style={{ bottom: `calc(-1 * ${BOTTOM_MARGIN})`, paddingBottom: `calc${BOTTOM_MARGIN}` }}
+    >
+      {children}
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { useUserMutation } from "@/hooks/useUserMutation";
 import { useAuth } from "@/hooks/use-auth";
 import { createOfflineRepository } from "@/lib/offline/repository";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
+import { groupBy } from "@/lib/groupBy";
 
 /**
  * Collections de recettes (module "Recettes" → gestionnaire complet).
@@ -47,13 +48,11 @@ const DEFAULT_COLLECTION_NAMES = [
   "À tester",
 ] as const;
 
-/** Collection virtuelle "Favoris" — jamais persistée, dérivée de recipes.is_favorite. */
-export const FAVORITES_COLLECTION_ID = "__favorites__";
-
 export type RecipeCollection = Tables<"recipe_collections">;
 
 const COLLECTIONS_KEY = ["recipe_collections"] as const;
-const membershipKey = (recipeId: string) => ["recipe_collection_recipes", recipeId] as const;
+const MEMBERS_KEY = ["recipe_collection_members"] as const;
+const MAX_MEMBERS = 1000;
 
 const collectionsRepo = createOfflineRepository("recipe_collections");
 
@@ -124,23 +123,25 @@ export function useDeleteCollection() {
   );
 }
 
-/**
- * Ids des collections (réelles) contenant cette recette.
- * `recipe_collection_recipes` reste online-only (cf. note d'en-tête) — cette
- * lecture nécessite donc une connexion.
- */
-export function useRecipeCollectionIds(recipeId: string | null | undefined) {
+/** Les recettes de chaque collection. Lue au serveur (cf. note d'en-tête) : sans réseau, aucune. */
+export function useCollectionMembers() {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   return useQuery({
-    queryKey: membershipKey(recipeId ?? "none"),
-    enabled: !!recipeId,
-    queryFn: async (): Promise<string[]> => {
-      if (!recipeId) return [];
+    queryKey: [...MEMBERS_KEY, userId],
+    enabled: !!userId,
+    queryFn: async (): Promise<ReadonlyMap<string, readonly string[]>> => {
+      if (!userId) return new Map();
       const { data, error } = await supabase
         .from("recipe_collection_recipes")
-        .select("collection_id")
-        .eq("recipe_id", recipeId);
+        .select("collection_id, recipe_id")
+        .eq("user_id", userId)
+        .limit(MAX_MEMBERS);
       if (error) throw error;
-      return ((data ?? []) as Array<{ collection_id: string }>).map((r) => r.collection_id);
+      const byCollection = groupBy(data ?? [], (row) => row.collection_id);
+      return new Map(
+        [...byCollection].map(([id, rows]) => [id, rows.map(({ recipe_id }) => recipe_id)]),
+      );
     },
   });
 }
@@ -157,12 +158,7 @@ export function useAddRecipeToCollection() {
         );
       if (error) throw error;
     },
-    {
-      invalidates: (_result, { recipeId }) => [
-        membershipKey(recipeId),
-        ["recipe_collection_members"],
-      ],
-    },
+    { invalidates: [MEMBERS_KEY] },
   );
 }
 
@@ -177,28 +173,6 @@ export function useRemoveRecipeFromCollection() {
         .eq("recipe_id", recipeId);
       if (error) throw error;
     },
-    {
-      invalidates: (_result, { recipeId }) => [
-        membershipKey(recipeId),
-        ["recipe_collection_members"],
-      ],
-    },
+    { invalidates: [MEMBERS_KEY] },
   );
-}
-
-/** Ids des recettes appartenant à une collection donnée (réelle, pas Favoris). */
-export function useCollectionRecipeIds(collectionId: string | null | undefined) {
-  return useQuery({
-    queryKey: ["recipe_collection_members", collectionId ?? "none"],
-    enabled: !!collectionId && collectionId !== FAVORITES_COLLECTION_ID,
-    queryFn: async (): Promise<string[]> => {
-      if (!collectionId) return [];
-      const { data, error } = await supabase
-        .from("recipe_collection_recipes")
-        .select("recipe_id")
-        .eq("collection_id", collectionId);
-      if (error) throw error;
-      return ((data ?? []) as Array<{ recipe_id: string }>).map((r) => r.recipe_id);
-    },
-  });
 }

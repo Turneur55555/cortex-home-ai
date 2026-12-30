@@ -55,6 +55,19 @@ export function sanitizeIngredient(raw: unknown, fallbackName: string): RecipeIn
   };
 }
 
+const MAX_STEPS = 12;
+const MAX_STEP_LENGTH = 240;
+
+/** Les étapes rendues par l'IA, une par ligne ; `null` s'il n'y en a pas. */
+function sanitizeSteps(v: unknown): string | null {
+  if (!Array.isArray(v)) return null;
+  const steps = v
+    .map((step) => boundedText(step, MAX_STEP_LENGTH, "").replace(/\s+/g, " "))
+    .filter(Boolean)
+    .slice(0, MAX_STEPS);
+  return steps.length > 0 ? steps.join("\n") : null;
+}
+
 /** Ne garde que les tags de la liste fermée, dédupliqués, max 5. */
 function sanitizeTags(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
@@ -115,6 +128,7 @@ export function computeRecipeExtraction(
       typeof raw.ai_summary === "string" && raw.ai_summary.trim()
         ? raw.ai_summary.trim().slice(0, 1200)
         : null,
+    instructions: sanitizeSteps(raw.steps),
     authorHandle: authorHandle && authorHandle.trim() ? authorHandle.trim().slice(0, 60) : null,
     prepMinutes: safeMinutes(raw.prep_minutes),
     cookMinutes: safeMinutes(raw.cook_minutes),

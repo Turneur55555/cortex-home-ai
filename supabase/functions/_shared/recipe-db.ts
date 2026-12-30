@@ -7,8 +7,8 @@
 //    FOIS, jamais par utilisateur.
 // 2. Association PAR UTILISATEUR (`recipes`/`recipe_ingredients`, RLS
 //    user_id = auth.uid(), inchangé depuis la V2) — chaque utilisateur garde
-//    sa propre ligne `recipes` (consommée telle quelle par useRecipes.ts,
-//    RecipesListSheet, RecipeDetailSheet). Quand la recette est déjà en
+//    sa propre ligne `recipes` (consommée telle quelle par useRecipes.ts et
+//    le carnet). Quand la recette est déjà en
 //    cache global, cette association est une copie DB pure depuis le cache :
 //    aucun appel IA, aucun recalcul de macros, aucune recréation
 //    d'ingrédients par l'IA (seulement des lignes `recipe_ingredients`
@@ -24,7 +24,7 @@ import { LANGUAGE_RULE_VERSION } from "./recipe-language.ts";
 
 /** Colonnes communes à `recipes` et `recipe_import_cache`. */
 const EXTRACTION_COLUMNS =
-  "servings, confidence, notes, source_image_url, source_description, ai_summary, source_author, prep_minutes, cook_minutes, tags, per_serving_calories, per_serving_proteins, per_serving_carbs, per_serving_fats, per_serving_fiber";
+  "servings, confidence, notes, source_image_url, source_description, ai_summary, instructions, source_author, prep_minutes, cook_minutes, tags, per_serving_calories, per_serving_proteins, per_serving_carbs, per_serving_fats, per_serving_fiber";
 
 interface ExtractionRow {
   servings: number;
@@ -33,6 +33,7 @@ interface ExtractionRow {
   source_image_url: string | null;
   source_description: string | null;
   ai_summary: string | null;
+  instructions: string | null;
   source_author: string | null;
   prep_minutes: number | null;
   cook_minutes: number | null;
@@ -65,6 +66,7 @@ function toExtraction(
     notes: row.notes ?? "",
     originalCaption: row.source_description,
     aiSummary: row.ai_summary,
+    instructions: row.instructions,
     authorHandle: row.source_author,
     prepMinutes: row.prep_minutes,
     cookMinutes: row.cook_minutes,
@@ -80,6 +82,7 @@ function toRow(extraction: RecipeExtraction): ExtractionRow {
     source_image_url: extraction.imageUrl,
     source_description: extraction.originalCaption,
     ai_summary: extraction.aiSummary,
+    instructions: extraction.instructions,
     source_author: extraction.authorHandle,
     prep_minutes: extraction.prepMinutes,
     cook_minutes: extraction.cookMinutes,
