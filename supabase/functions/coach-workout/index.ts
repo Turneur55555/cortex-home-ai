@@ -352,7 +352,7 @@ Règles :
 - Reste dans l'ordre de grandeur du volume hebdomadaire "optimal" indiqué s'il est renseigné
 - muscles_worked = liste les groupes muscu sollicités (parmi: pectoraux, dos, épaules, biceps, triceps, jambes, fessiers, abdos, cardio)
 - Nom de séance court et motivant (ex: "Push intense", "Jambes power")
-- Notes : 1-2 phrases avec échauffement et conseil clé
+- Notes : 1-2 phrases avec échauffement et conseil clé, en tutoyant l'utilisateur
 - Retourne STRICTEMENT du JSON via tool calling.`;
 
   const message = await askGemini({
