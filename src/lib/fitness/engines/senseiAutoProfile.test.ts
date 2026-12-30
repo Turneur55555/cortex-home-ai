@@ -446,7 +446,26 @@ describe("inferSenseiAutoProfile — exercices jamais pratiqués mais pertinents
     const result = inferSenseiAutoProfile(workouts);
     expect(result.neverDoneExercises.length).toBeGreaterThan(0);
     expect(result.neverDoneExercises.every((e) => e.name !== "Squat")).toBe(true);
-    expect(result.neverDoneExercises.length).toBeLessThanOrEqual(12);
+    expect(result.neverDoneExercises.length).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("inferSenseiAutoProfile — les muscles demandés", () => {
+  it("un exercice ne compte que si son premier muscle est demandé, même loin derrière les plus faits", () => {
+    const upperBody = ["Chest press", "Chest incliné", "Dips", "Face pull câble", "Shoulder press"];
+    const history = Array.from({ length: 6 }, (_, week) =>
+      workout(`2026-03-${String(1 + week * 4).padStart(2, "0")}`, [
+        ...upperBody.map((name) => ({ name, exercise_sets: [set(8, 40)] })),
+        // Le dos d'abord, les biceps ensuite.
+        { name: "Tirage vertical poignée serrée", exercise_sets: [set(8, 60)] },
+        ...(week === 0 ? [{ name: "Bayesian Curl", exercise_sets: [set(8, 12)] }] : []),
+      ]),
+    );
+    const biceps = inferSenseiAutoProfile(history, new Set(["biceps"]));
+    expect(biceps.exerciseProgress.map(({ name }) => name)).toEqual(["Bayesian Curl"]);
+    expect(biceps.neverDoneExercises.length).toBeGreaterThan(0);
+    for (const { muscles } of biceps.neverDoneExercises) expect(muscles[0]).toBe("biceps");
+    expect(biceps.level).toBe(inferSenseiAutoProfile(history).level);
   });
 });
 

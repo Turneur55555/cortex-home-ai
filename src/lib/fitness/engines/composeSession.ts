@@ -18,17 +18,10 @@ import {
   buildSenseiExplanation,
   inferSenseiAutoProfile,
   type AutoProfileWorkout,
-  type SenseiAutoProfile,
 } from "./senseiAutoProfile";
 
-/** Au-delà, la liste des exercices jamais faits noie ceux qui servent. */
-const MAX_NEVER_DONE = 5;
-
-/** « Biceps », « Dos + Biceps » : la séance porte le nom de ce qu'on a demandé. */
-function sessionName(choices: readonly string[]): string {
-  const labels = MUSCLE_CHOICES.filter(({ id }) => choices.includes(id)).map(({ label }) => label);
-  return labels.length > 2 ? "Sur mesure" : labels.join(" + ");
-}
+/** Sans les espaces : l'IA corrige « Extension tricepsà la poulie », et ne retrouvait plus l'exercice. */
+const nameKey = (name: string) => normalize(name).replaceAll(" ", "");
 
 /**
  * L'IA glisse parfois une consigne dans un nom (« Tirage vertical (en isométrie 2s) ») : ce serait un autre exercice,
@@ -42,30 +35,13 @@ function withOwnNames(
     [...completed]
       .reverse()
       .flatMap((workout) => workout.exercises ?? [])
-      .map(({ name }) => [normalize(name ?? ""), (name ?? "").trim()]),
+      .map(({ name }) => [nameKey(name ?? ""), (name ?? "").trim()]),
   );
   return exercises.map((exercise) => {
     const bare = exercise.name.replace(/\s*\([^)]*\)/g, "").trim();
-    const name = names.get(normalize(exercise.name)) ?? names.get(normalize(bare)) ?? bare;
+    const name = names.get(nameKey(exercise.name)) ?? names.get(nameKey(bare)) ?? bare;
     return { ...exercise, name };
   });
-}
-
-/** Le profil d'entraînement, avec les seuls exercices jamais faits qui servent cette séance. */
-export function profileFor(
-  choices: readonly string[],
-  workouts: readonly AutoProfileWorkout[],
-): SenseiAutoProfile {
-  const wanted = new Set(
-    MUSCLE_CHOICES.filter(({ id }) => choices.includes(id)).flatMap(({ muscles }) => muscles),
-  );
-  const profile = inferSenseiAutoProfile(workouts);
-  return {
-    ...profile,
-    neverDoneExercises: profile.neverDoneExercises
-      .filter(({ muscles }) => muscles.some((muscle) => wanted.has(muscle)))
-      .slice(0, MAX_NEVER_DONE),
-  };
 }
 
 export async function composeSession(
@@ -74,7 +50,8 @@ export async function composeSession(
 ): Promise<CoachCard<never>> {
   const now = new Date();
   const completed = completedSessions(workouts);
-  const profile = profileFor(request.muscles, completed);
+  const chosen = MUSCLE_CHOICES.filter(({ id }) => request.muscles.includes(id));
+  const profile = inferSenseiAutoProfile(completed, new Set(chosen.flatMap((c) => c.muscles)));
   const { level, goal, ...training_profile } = profile;
   const answer = await callFunction<{
     notes?: string;
@@ -100,7 +77,8 @@ export async function composeSession(
     exercises.map(({ name }) => name),
   );
   return composedCard({
-    name: sessionName(request.muscles),
+    // Elle porte le nom de ce qu'on a demandé : « Biceps », « Dos + Biceps ».
+    name: chosen.length > 2 ? "Sur mesure" : chosen.map(({ label }) => label).join(" + "),
     exercises,
     advice: [...why, "Tes charges sont celles de la dernière fois."].join(" "),
     notes: answer.notes?.trim() || null,

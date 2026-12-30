@@ -5,8 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invo
 
 import { localDateYMD } from "@/lib/dates";
 import type { CoachRequest } from "@/lib/fitness/coachRequest";
-import { composeSession, profileFor } from "./composeSession";
-import type { AutoProfileWorkout } from "./senseiAutoProfile";
+import { composeSession } from "./composeSession";
 
 const REQUEST: CoachRequest = {
   muscles: ["pectoraux"],
@@ -67,6 +66,17 @@ describe("composeSession", () => {
     expect(await named("dos", "biceps", "abdos")).toBe("Sur mesure");
   });
 
+  it("une faute de frappe corrigée par l'IA n'en fait pas un autre exercice", async () => {
+    invoke.mockResolvedValue({
+      data: { exercises: [{ name: "Extension triceps à la poulie", sets: 3, reps: 8 }] },
+      error: null,
+    });
+    const history = [session("2026-10-08", "Extension tricepsà la poulie", 15)];
+    const { exercises } = await composeSession(REQUEST, history);
+    expect(exercises[0]).toMatchObject({ name: "Extension tricepsà la poulie" });
+    expect(exercises[0].sets[0].weight).toBe(15);
+  });
+
   it("une consigne glissée dans un nom n'en fait pas un autre exercice", async () => {
     invoke.mockResolvedValue({
       data: {
@@ -116,21 +126,5 @@ describe("composeSession", () => {
     await expect(composeSession(REQUEST, HISTORY)).rejects.toThrow("Le coach n'a pas répondu");
     invoke.mockResolvedValueOnce({ data: { name: "Vide", exercises: [] }, error: null });
     await expect(composeSession(REQUEST, HISTORY)).rejects.toThrow("n'a rien trouvé");
-  });
-});
-
-describe("profileFor", () => {
-  it("ne propose que des exercices jamais faits qui servent les muscles demandés", () => {
-    const history: AutoProfileWorkout[] = ["2026-09-01", "2026-09-08", "2026-09-15"].map(
-      (date) => ({
-        date,
-        discipline: "muscu",
-        exercises: [{ name: "Squat", exercise_sets: [{ reps: 8, weight: 80, completed: true }] }],
-      }),
-    );
-    const { neverDoneExercises } = profileFor(["pectoraux"], history);
-    expect(neverDoneExercises.length).toBeGreaterThan(0);
-    for (const { muscles } of neverDoneExercises) expect(muscles).toContain("pectoraux");
-    expect(profileFor([], history).neverDoneExercises).toEqual([]);
   });
 });

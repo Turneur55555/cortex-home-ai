@@ -73,8 +73,7 @@ interface ExerciseProgress {
   suggestedSets: number;
 }
 
-/** Exercice jamais pratiqué par l'utilisateur mais issu du catalogue —
- *  candidat pour combler un manque (muscle négligé/sous-entraîné). */
+/** Exercice du catalogue jamais pratiqué par l'utilisateur, pour les muscles demandés. */
 interface NeverDoneExercise {
   name: string;
   muscles: MuscleId[];
@@ -139,9 +138,7 @@ export interface SenseiAutoProfile {
   overTrainedMuscles: MuscleId[];
   /** Triés par nombre de séances suivies décroissant, borné à 8 entrées. */
   exerciseProgress: ExerciseProgress[];
-  /** Candidats du catalogue jamais pratiqués, triés pour prioriser les
-   *  muscles négligés/sous-entraînés — borné à 12 (non filtré par la
-   *  sélection de muscles de la séance en cours, voir MuscleQuestionField). */
+  /** Triés pour prioriser les muscles négligés/sous-entraînés — borné à 5. */
   neverDoneExercises: NeverDoneExercise[];
   /** Dernières séances (3 max, la plus récente en premier) — pour que
    *  Sensei varie la programmation plutôt que répéter la même. */
@@ -196,7 +193,8 @@ const EMPTY_PROFILE: Omit<SenseiAutoProfile, "sessionsConsidered"> = {
 };
 
 const MAX_TRACKED_EXERCISES = 8;
-const MAX_NEVER_DONE = 12;
+/** Au-delà, la liste des exercices jamais faits noie ceux qui servent. */
+const MAX_NEVER_DONE = 5;
 const MAX_RECENT_SESSIONS = 3;
 const MAX_MEMORY_ITEMS = 3;
 const MAX_BEST_VARIANT_GROUPS = 3;
@@ -525,8 +523,14 @@ function inferGoal(
   return weeklyFrequency >= 3 && !rising ? "perte de poids" : "endurance";
 }
 
+/**
+ * `wanted` : les muscles de la séance demandée. Seuls comptent alors les exercices dont c'est le premier muscle ;
+ * sans ça, huit exercices du haut du corps cachaient ceux des jambes ou des biceps. Le niveau, l'objectif et la
+ * fatigue regardent toujours tout.
+ */
 export function inferSenseiAutoProfile(
   workouts: ReadonlyArray<AutoProfileWorkout> | null | undefined,
+  wanted?: ReadonlySet<MuscleId>,
 ): SenseiAutoProfile {
   const sessions = (workouts ?? [])
     .filter((w) => (w.discipline ?? "muscu") === "muscu")
@@ -569,6 +573,10 @@ export function inferSenseiAutoProfile(
   const gapWeeks = (e: TrackedExercise) => daysBetween(e.lastDate, lastSessionDate) / 7;
   const stagnation = (e: TrackedExercise) => e.progress.stagnantWeeks ?? 0;
 
+  const serves = ({ muscles }: { muscles: readonly MuscleId[] }) =>
+    !wanted || muscles.slice(0, 1).some((main) => wanted.has(main));
+  const useful = tracked.filter((e) => serves(e.progress));
+
   const muscleVolumes = rankMuscleVolumes(tonnageByMuscle, weeklyTonnage.size);
   const underTrained = muscleVolumes
     .filter((m) => m.status === "neglige" || m.status === "sous-entraine")
@@ -606,10 +614,10 @@ export function inferSenseiAutoProfile(
       [...muscleVolumes].sort((a, b) => a.weeklyVolume - b.weeklyVolume),
     ),
     overTrainedMuscles: muscles(muscleVolumes.filter((m) => m.status === "surentraine")),
-    exerciseProgress: exercises.slice(0, MAX_TRACKED_EXERCISES),
+    exerciseProgress: useful.slice(0, MAX_TRACKED_EXERCISES).map((e) => e.progress),
     neverDoneExercises: EXERCISE_CATALOG.filter((name) => !practiced.has(normalize(name)))
       .map((name) => ({ name, muscles: exerciseToMuscles(name) }))
-      .filter((e) => e.muscles.length > 0)
+      .filter((e) => e.muscles.length > 0 && serves(e))
       .sort((a, b) => fillsGap(b) - fillsGap(a))
       .slice(0, MAX_NEVER_DONE),
     recentSessions: played
@@ -621,18 +629,18 @@ export function inferSenseiAutoProfile(
         avgReps: round(averageReps(s.exercises.flatMap((p) => p.sets)), 1),
       })),
     bestProgressingExercises: topNames(
-      tracked.filter((e) => e.progress.trend === "progression"),
+      useful.filter((e) => e.progress.trend === "progression"),
       (e) => e.weeklyRate,
     ),
     chronicStagnationExercises: topNames(
-      tracked.filter((e) => stagnation(e) >= CHRONIC_STAGNATION_WEEKS),
+      useful.filter((e) => stagnation(e) >= CHRONIC_STAGNATION_WEEKS),
       stagnation,
     ),
     abandonedExercises: topNames(
-      tracked.filter((e) => e.progress.sessionsTracked >= 3 && gapWeeks(e) >= ABANDONED_GAP_WEEKS),
+      useful.filter((e) => e.progress.sessionsTracked >= 3 && gapWeeks(e) >= ABANDONED_GAP_WEEKS),
       gapWeeks,
     ),
-    bestVariants: compareVariants(exercises),
+    bestVariants: compareVariants(useful.map((e) => e.progress)),
     fatigue: assessFatigue({
       tonnages,
       sessionsLastWeek: sessions.filter((s) => daysBetween(s.date, lastSessionDate) <= 7).length,
