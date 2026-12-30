@@ -16,6 +16,7 @@
  * propose les valeurs de la dernière fois, puis demande pendant le repos ce qui a VRAIMENT été fait.
  */
 
+import { writtenDay } from "@/lib/dates";
 import type { PerformedSet } from "@/lib/fitness/doneSession";
 import { bestSet, setPoints } from "@/lib/fitness/rpg/playerCard";
 import { lastKnownLoad, type PastPerformance } from "@/lib/fitness/startingSets";
@@ -218,9 +219,7 @@ export function whenLabel(date: string, today: string, month: "long" | "short" =
 
 /** « 14 décembre », « 1er déc. ». */
 export function dayMonth(date: string, month: "long" | "short" = "long"): string {
-  return new Date(`${date}T12:00:00`)
-    .toLocaleDateString("fr-FR", { day: "numeric", month })
-    .replace(/^1 /, "1er ");
+  return writtenDay(date, { day: "numeric", month });
 }
 
 export interface CoachLine {

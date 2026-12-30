@@ -17,6 +17,18 @@ export function addDaysYMD(dateYMD: string, delta: number): string {
   return localDateYMD(d);
 }
 
+/**
+ * Un jour écrit en français : « jeudi 1er janvier ». `toLocaleDateString` écrit « jeudi 1 janvier ».
+ * Un jour sans heure (yyyy-MM-dd) se lit à midi, pour ne jamais tomber la veille.
+ */
+export function writtenDay(day: string | Date, options: Intl.DateTimeFormatOptions): string {
+  const date = typeof day === "string" ? new Date(`${day}T12:00:00`) : day;
+  // `Intl.DateTimeFormat` lève une erreur sur une date illisible, et ferait tomber l'écran.
+  return date
+    .toLocaleString("fr-FR", options)
+    .replace(/(^|\s)1(?=\s\p{L}|$)/u, (_, before: string) => `${before}1er`);
+}
+
 /** « Ce matin », « Aujourd'hui », « Hier », « 23 déc. » : la fraîcheur d'une donnée, en un mot. */
 export function freshnessLabel(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);
@@ -24,7 +36,7 @@ export function freshnessLabel(iso: string, now: Date = new Date()): string {
   const today = localDateYMD(now);
   if (day === today) return at.getHours() < 12 ? "Ce matin" : "Aujourd'hui";
   if (day === addDaysYMD(today, -1)) return "Hier";
-  return at.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return writtenDay(at, { day: "numeric", month: "short" });
 }
 
 /** Lundi de la semaine courante, en date locale. */

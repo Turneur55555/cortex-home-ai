@@ -263,6 +263,14 @@ describe("modifier une recette", () => {
     expect(field("recipe-calories").value).toBe("400");
   });
 
+  it("changer le nom ne réécrit pas les ingrédients", async () => {
+    await type("Nom", "Gratin doré");
+    await press("Enregistrer");
+    const [patch] = h.update.mock.calls[0];
+    expect(patch).toMatchObject({ name: "Gratin doré", per_serving_calories: 400 });
+    expect(patch).not.toHaveProperty("ingredients");
+  });
+
   it("le poids suit la quantité, les valeurs suivent les parts, et tout s'enregistre", async () => {
     await type("Quantité : Œufs", "3");
     expect(field("recipe-calories").value).toBe("500");

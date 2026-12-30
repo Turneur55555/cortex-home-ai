@@ -1,3 +1,4 @@
+import { writtenDay } from "@/lib/dates";
 import { shortTonnage } from "@/lib/fitness/strength";
 import type { BoardDay } from "@/lib/fitness/weekBoard";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ function Day({
   );
   const layout = "flex w-full flex-col items-center";
   if (day.sessions.length === 0) return <div className={layout}>{body}</div>;
-  const name = new Date(`${day.date}T12:00:00`).toLocaleDateString("fr-FR", {
+  const name = writtenDay(day.date, {
     weekday: "long",
     day: "numeric",
     month: "long",

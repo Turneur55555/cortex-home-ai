@@ -29,7 +29,7 @@
  * connu : effacer un jour du plan supprime sa ligne, ce que rien ne trahit après coup.
  */
 
-import { addDaysYMD, localDateYMD, localWeekStartYMD } from "@/lib/dates";
+import { addDaysYMD, localDateYMD, localWeekStartYMD, writtenDay } from "@/lib/dates";
 import { computeRecordsBySession, type SessionRecord } from "@/lib/fitness/chronicles";
 import { buildSessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
@@ -139,10 +139,7 @@ export function isoWeekNumber(weekStart: string): number {
 }
 
 const dayMonth = (ymd: string, withMonth: boolean) =>
-  toDate(ymd).toLocaleDateString(
-    "fr-FR",
-    withMonth ? { day: "numeric", month: "long" } : { day: "numeric" },
-  );
+  writtenDay(ymd, withMonth ? { day: "numeric", month: "long" } : { day: "numeric" });
 
 /** « 21 au 27 septembre » ; à cheval sur deux mois : « 28 septembre au 4 octobre ». */
 export function weekRangeLabel(weekStart: string): string {

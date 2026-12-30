@@ -169,7 +169,7 @@ describe("ChroniquesPage — une semaine", () => {
     show({ week: "2026-09-28" });
     click("lundi 28 septembre");
     expect(routing.onSessionOpen).toHaveBeenLastCalledWith("w2", "push");
-    click("jeudi 1 octobre");
+    click("jeudi 1er octobre");
     expect(routing.onSessionOpen).toHaveBeenCalledTimes(1);
     const lagree = [...document.body.querySelectorAll("button")].filter(
       (button) => button.textContent?.startsWith("Lagree") && !button.getAttribute("aria-label"),

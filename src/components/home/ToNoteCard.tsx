@@ -11,6 +11,7 @@ import {
 } from "@/components/shared/noteStyles";
 import { useAddMealEntries } from "@/hooks/useAddMealEntries";
 import { useToNote } from "@/hooks/useToNote";
+import { writtenDay } from "@/lib/dates";
 import { foodList, mealFoods } from "@/lib/nutrition/mealFoods";
 
 const DISMISSED_KEY = "cortex.toNote.dismissedOn";
@@ -24,8 +25,7 @@ function dismissedOn(): string | null {
 }
 
 /** « jeudi 24 » */
-const dayLabel = (ymd: string) =>
-  new Date(`${ymd}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" });
+const dayLabel = (ymd: string) => writtenDay(ymd, { weekday: "long", day: "numeric" });
 
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase("fr-FR") + text.slice(1);
 

@@ -2,15 +2,11 @@ import type { ReactNode } from "react";
 import { DragSheet } from "@/components/shared/DragSheet";
 import { KICKER, SOFT_TEXT } from "@/components/shared/noteStyles";
 import type { RecipeWithMacros } from "@/hooks/useRecipes";
-import { dayMonth } from "@/lib/fitness/pilot";
-import { localDateYMD } from "@/lib/dates";
+import { writtenDay } from "@/lib/dates";
 import { confidenceLabel } from "@/lib/nutrition/recipeImport";
 
 /** « 9 août 2026 ». */
-const fullDate = (iso: string) => {
-  const day = new Date(iso);
-  return `${dayMonth(localDateYMD(day))} ${day.getFullYear()}`;
-};
+const fullDate = (iso: string) => writtenDay(new Date(iso), { dateStyle: "long" });
 
 /** D'où vient la recette : la vidéo, ce qu'en disait son auteur, et ce que l'app en a compris. */
 export function OriginSheet({

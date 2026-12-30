@@ -16,6 +16,7 @@ import {
   type TrainingSession,
 } from "@/hooks/use-fitness";
 import { useLatestBodyWeight } from "@/hooks/useLatestBodyWeight";
+import { writtenDay } from "@/lib/dates";
 import { formatEstimatedKcal } from "@/lib/fitness/calories";
 import {
   computeFamilyWork,
@@ -318,7 +319,7 @@ function Neighbour({
 }) {
   if (!session) return <span className="flex-1" />;
   const Icon = side === "before" ? ChevronLeft : ChevronRight;
-  const day = new Date(`${session.date}T12:00:00`).toLocaleDateString("fr-FR", {
+  const day = writtenDay(session.date, {
     day: "numeric",
     month: "short",
   });

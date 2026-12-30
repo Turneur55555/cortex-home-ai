@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWeighInLink } from "@/hooks/useWeighInLink";
+import { writtenDay } from "@/lib/dates";
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("fr-FR", {
+  writtenDay(new Date(iso), {
     day: "numeric",
     month: "long",
     hour: "2-digit",

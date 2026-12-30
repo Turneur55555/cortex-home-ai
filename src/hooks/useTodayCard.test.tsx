@@ -83,7 +83,7 @@ describe("useTodayCard", () => {
   it("utilise la date de la vue du plan, jamais sa propre horloge", () => {
     sources.plan = makeWeekPlanView({ today: "2026-10-01" });
     mount();
-    expect(seen.state.kicker).toBe("Jeudi 1 octobre");
+    expect(seen.state.kicker).toBe("Jeudi 1er octobre");
   });
 
   it("les séances terminées d'aujourd'hui sont transmises : la carte s'efface", () => {

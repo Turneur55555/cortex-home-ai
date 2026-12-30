@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBook } from "@/hooks/useBooks";
 import { KIND_WORDS, describeLength, formatNumber } from "@/lib/books/kinds";
 import { sagaId } from "@/lib/books/sagas";
+import { writtenDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/sagas/$id/")({
@@ -16,8 +17,7 @@ export const Route = createFileRoute("/_authenticated/sagas/$id/")({
   component: StepPage,
 });
 
-const longDay = (day: string | null) =>
-  day && new Date(`${day}T12:00:00`).toLocaleDateString("fr-FR", { dateStyle: "long" });
+const longDay = (day: string | null) => day && writtenDay(day, { dateStyle: "long" });
 
 /** La fiche d'un tome, d'une saison, d'un film ou d'un jeu : la note, l'avis, le résumé. */
 function StepPage() {

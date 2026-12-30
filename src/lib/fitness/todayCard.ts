@@ -31,7 +31,7 @@
  * l'objectif de séance (C13).
  */
 
-import { addDaysYMD } from "@/lib/dates";
+import { addDaysYMD, writtenDay } from "@/lib/dates";
 import {
   canPrefillDoneSession,
   oldestCatchUpDate,
@@ -150,9 +150,9 @@ function capitalize(text: string): string {
   return text.length === 0 ? text : text[0].toLocaleUpperCase("fr-FR") + text.slice(1);
 }
 
-/** « Jeudi 1 octobre » — la date longue d'un jour local. */
+/** « Jeudi 1er octobre » — la date longue d'un jour local. */
 export function longDayLabel(dateYMD: string): string {
-  const label = new Date(`${dateYMD}T00:00:00`).toLocaleDateString("fr-FR", {
+  const label = writtenDay(dateYMD, {
     weekday: "long",
     day: "numeric",
     month: "long",

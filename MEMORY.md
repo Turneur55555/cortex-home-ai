@@ -39,6 +39,9 @@ ingrédients, ses chiffres, ce qu'il faut, comment faire. Des onglets sur la tra
   jamais créée (le script était resté dans `supabase/scripts`). Migration `20261230150000`, et un test qui compare ce que le
   code écrit à ce que les migrations créent.
 - La pomme de terre a son dessin, elle empruntait celui de la patate douce.
+- **Les étapes des recettes déjà là** ont été écrites une fois en base, d'après la légende et le résumé de chacune ; aucune
+  pour celles dont le post n'explique rien. Une viande ou un œuf dont la cuisson n'est pas dite s'écrit « cuit ».
+- Au passage, `writtenDay` (`lib/dates.ts`) : un jour écrit en toutes lettres passe par là, le premier du mois est un « 1er ».
 
 ## 2026-12-30 — « Trois cartes », le coach
 

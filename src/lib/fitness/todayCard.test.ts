@@ -114,8 +114,8 @@ describe("helpers de dates", () => {
     expect(relativeDaysLabel("2026-10-04", THURSDAY)).toBe("dans 3 jours");
   });
 
-  it("longDayLabel : « Jeudi 1 octobre »", () => {
-    expect(longDayLabel(THURSDAY)).toBe("Jeudi 1 octobre");
+  it("longDayLabel : « Jeudi 1er octobre »", () => {
+    expect(longDayLabel(THURSDAY)).toBe("Jeudi 1er octobre");
     expect(longDayLabel("2026-12-25")).toBe("Vendredi 25 décembre");
   });
 
@@ -321,7 +321,7 @@ describe("resolveTodayCard — état « planned » (entraînement prévu aujourd
     const state = card({ plan, workouts: [done("2026-09-23", "Épaules A")] });
     expect(state).toEqual({
       kind: "planned",
-      kicker: "Jeudi 1 octobre",
+      kicker: "Jeudi 1er octobre",
       title: "Épaules A",
       subtitle: "Prévu dans ton rythme · 14 séries · 5 exos",
       lastTime: "La dernière fois : 14 séries · 3 840 kg · il y a 8 jours",
@@ -448,7 +448,7 @@ describe("resolveTodayCard — états « none » et « free »", () => {
     const state = card({ workouts: [done("2026-09-28", "Jambes B")] });
     expect(state).toEqual({
       kind: "none",
-      kicker: "Jeudi 1 octobre",
+      kicker: "Jeudi 1er octobre",
       title: "Quoi faire aujourd'hui ?",
       subtitle: "Dernière séance : « Jambes B » · il y a 3 jours",
       lastTime: null,
@@ -475,7 +475,7 @@ describe("resolveTodayCard — états « none » et « free »", () => {
       const state = card({ workouts });
       expect(state).toEqual({
         kind: "none",
-        kicker: "Jeudi 1 octobre",
+        kicker: "Jeudi 1er octobre",
         title: "Jambes",
         subtitle: "La plus ancienne de tes séances habituelles.",
         lastTime: "La dernière fois : 14 séries · 3\u00a0840 kg · il y a 7 jours",

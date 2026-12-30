@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
-import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { RAISED_SURFACE, SOFT_BUTTON } from "@/components/shared/noteStyles";
+import { writtenDay } from "@/lib/dates";
 
 /** « Samedi 26 déc. » aujourd'hui, « Mer. 23 déc. » un autre jour, l'année si ce n'est pas la nôtre. */
 function dayLabel(date: string, today: string): string {
-  const pattern =
-    date === today
-      ? "EEEE d MMM"
-      : date.slice(0, 4) === today.slice(0, 4)
-        ? "EEE d MMM"
-        : "d MMM yyyy";
-  const label = format(parseISO(date), pattern, { locale: fr });
+  const label = writtenDay(date, {
+    day: "numeric",
+    month: "short",
+    ...(date.slice(0, 4) === today.slice(0, 4)
+      ? { weekday: date === today ? "long" : "short" }
+      : { year: "numeric" }),
+  });
   return label.charAt(0).toLocaleUpperCase("fr-FR") + label.slice(1);
 }
 

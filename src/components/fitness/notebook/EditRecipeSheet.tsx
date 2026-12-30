@@ -22,6 +22,16 @@ const amount = (text: string) => {
   const value = parseDecimal(text);
   return value !== null && value >= 0 ? value : null;
 };
+const writtenAmounts = ({
+  quantity,
+  grams,
+}: {
+  quantity: number | null;
+  grams: number | null;
+}) => ({
+  quantity: formatDecimal(quantity),
+  grams: formatDecimal(grams),
+});
 const minutes = (text: string) => {
   const value = amount(text);
   return value ? Math.round(value) : null;
@@ -51,12 +61,7 @@ function EditForm({ recipe, onSaved }: { recipe: RecipeWithMacros; onSaved: () =
   const [cook, setCook] = useState(formatDecimal(recipe.cook_minutes));
   const [steps, setSteps] = useState(() => recipeSteps(recipe.instructions).join("\n"));
   const [servings, setServings] = useState(formatDecimal(recipe.servings));
-  const [rows, setRows] = useState(() =>
-    recipe.ingredients.map(({ quantity, grams }) => ({
-      quantity: formatDecimal(quantity),
-      grams: formatDecimal(grams),
-    })),
-  );
+  const [rows, setRows] = useState(() => recipe.ingredients.map(writtenAmounts));
   const { calories, protein, carbs, fat } = recipe.perServingMacros;
   const [macros, setMacros] = useState<Macros>({
     calories,
@@ -105,6 +110,10 @@ function EditForm({ recipe, onSaved }: { recipe: RecipeWithMacros; onSaved: () =
   const save = (event: FormEvent) => {
     event.preventDefault();
     const dish = dishOf(servings, rows);
+    const changed = rows.some((row, i) => {
+      const before = writtenAmounts(recipe.ingredients[i]);
+      return row.quantity !== before.quantity || row.grams !== before.grams;
+    });
     update.mutate(
       {
         id: recipe.id,
@@ -118,13 +127,16 @@ function EditForm({ recipe, onSaved }: { recipe: RecipeWithMacros; onSaved: () =
         per_serving_fats: macros.fats,
         per_serving_fiber: macros.fiber,
         instructions: steps.trim() || null,
-        ingredients: recipe.ingredients.map(({ name, unit, category }, i) => ({
-          name,
-          unit,
-          category,
-          quantity: amount(rows[i].quantity),
-          grams: dish.ingredients[i].grams,
-        })),
+        // Envoyer les ingrédients les réécrit tous : seulement quand l'un d'eux a changé.
+        ...(changed && {
+          ingredients: recipe.ingredients.map(({ name, unit, category }, i) => ({
+            name,
+            unit,
+            category,
+            quantity: amount(rows[i].quantity),
+            grams: dish.ingredients[i].grams,
+          })),
+        }),
       },
       { onSuccess: onSaved },
     );

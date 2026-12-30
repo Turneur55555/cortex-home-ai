@@ -7,6 +7,7 @@ import { SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { useBodyPhotoAnalyses, useDeleteBodyPhotoAnalysis } from "@/hooks/useBodyPhotoEstimate";
 import { useDeleteBodyMeasurement } from "@/hooks/useBodyTracking";
 import type { Tables } from "@/integrations/supabase/types";
+import { writtenDay } from "@/lib/dates";
 import { describeBodyFatSource } from "@/lib/fitness/bodyComposition";
 import { MEASURES, type MeasureField } from "@/lib/fitness/bodyMeasures";
 import { formatWeightKg } from "@/lib/fitness/weightLog";
@@ -16,7 +17,7 @@ const PAGE = 30;
 const FIELDS = Object.keys(MEASURES) as MeasureField[];
 
 const dayLabel = (date: string) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", {
+  writtenDay(date, {
     weekday: "short",
     day: "numeric",
     month: "long",

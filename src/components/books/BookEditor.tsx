@@ -14,7 +14,7 @@ import {
 } from "@/hooks/useBooks";
 import { KIND_WORDS } from "@/lib/books/kinds";
 import { SAGA_KINDS, type Book, type BookStatus, type SagaKind } from "@/lib/books/types";
-import { localDateYMD } from "@/lib/dates";
+import { localDateYMD, writtenDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 type Draft = {
@@ -96,8 +96,7 @@ function TextRow({
   );
 }
 
-const longDay = (day: string) =>
-  new Date(`${day}T12:00:00`).toLocaleDateString("fr-FR", { dateStyle: "long" });
+const longDay = (day: string) => writtenDay(day, { dateStyle: "long" });
 
 /**
  * Une date lisible (« 21 mars 2026 ») : sur iPhone, un champ date vide s'affiche comme une case vide.

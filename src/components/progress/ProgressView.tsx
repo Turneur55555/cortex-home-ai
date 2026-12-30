@@ -7,6 +7,7 @@ import { KICKER, NOTE_CARD, PLAIN_CARD, SOFT_TEXT } from "@/components/shared/no
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTrainingHistory, type TrainingSession } from "@/hooks/use-fitness";
 import { usePlayerCard } from "@/hooks/usePlayerCard";
+import { writtenDay } from "@/lib/dates";
 import { computeForgotten } from "@/lib/fitness/chronicles";
 import {
   buildProgress,
@@ -26,8 +27,7 @@ import { cn } from "@/lib/utils";
 
 const GROUPS: readonly PlayerGroup[] = ["pec", "dos", "epaules", "bras", "jambes", "abdos"];
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
-const longDate = (ymd: string) =>
-  new Date(`${ymd}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+const longDate = (ymd: string) => writtenDay(ymd, { day: "numeric", month: "long" });
 
 /**
  * PROGRÈS — la seule page qui dit où tu en es (choix de Nathan sur maquette, 25/12/2026). Elle
@@ -246,7 +246,7 @@ function SessionRow({ session, records }: { session: TrainingSession; records: n
     tonnage > 0 ? shortTonnage(tonnage) : null,
     records > 0 ? plural(records, "record") : null,
   ].filter(Boolean);
-  const day = new Date(`${session.date}T12:00:00`).toLocaleDateString("fr-FR", {
+  const day = writtenDay(session.date, {
     weekday: "short",
     day: "numeric",
   });

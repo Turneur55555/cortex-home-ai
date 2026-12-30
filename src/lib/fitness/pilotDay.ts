@@ -11,7 +11,7 @@
  * « Commencer » prépare, et que « Déjà faite ? » propose de confirmer.
  */
 
-import { addDaysYMD } from "@/lib/dates";
+import { addDaysYMD, writtenDay } from "@/lib/dates";
 import { courseOfTemplate } from "@/lib/fitness/courses";
 import {
   defaultDoneSessionDuration,
@@ -104,11 +104,7 @@ function pastDay(date: string, today: string): string {
   if (days <= 0) return "aujourd'hui";
   if (days === 1) return "hier";
   if (days < 7) return `${DAY_NAMES[isoDayOf(date)].toLocaleLowerCase("fr-FR")} dernier`;
-  const label = new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-  });
-  return `le ${label}`;
+  return `le ${writtenDay(date, { day: "numeric", month: "long" })}`;
 }
 
 function templateRows(template: PilotTemplate): PilotDayRow[] {

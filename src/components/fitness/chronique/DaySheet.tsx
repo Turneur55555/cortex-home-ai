@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { DragSheet } from "@/components/shared/DragSheet";
+import { writtenDay } from "@/lib/dates";
 import { shortTonnage } from "@/lib/fitness/strength";
 import type { BoardDay } from "@/lib/fitness/weekBoard";
 import { describeMinutes } from "@/lib/fitness/weeklyReport";
@@ -16,7 +17,7 @@ export function DaySheet({
   onClose: () => void;
 }) {
   const title = day
-    ? new Date(`${day.date}T12:00:00`).toLocaleDateString("fr-FR", {
+    ? writtenDay(day.date, {
         weekday: "long",
         day: "numeric",
         month: "long",

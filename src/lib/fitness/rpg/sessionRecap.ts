@@ -8,6 +8,7 @@
 // séance qu'il possède déjà.
 // ============================================================
 
+import { writtenDay } from "@/lib/dates";
 import { isValidSet, setsTonnage, type WorkingSet } from "@/lib/fitness/sets";
 
 interface RecapExercise {
@@ -91,7 +92,7 @@ export function buildSessionRecap(exercises: ReadonlyArray<RecapSourceExercise>)
 
 /** Date lisible pour la carte ("mardi 4 août 2026" — affichée en majuscules par la carte). */
 export function formatRecapDate(date: Date = new Date()): string {
-  return date.toLocaleDateString("fr-FR", {
+  return writtenDay(date, {
     weekday: "long",
     day: "numeric",
     month: "long",

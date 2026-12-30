@@ -10,11 +10,11 @@
 // pas, on affiche la date seule.
 // ============================================================
 
-import { format, parseISO } from "date-fns";
-import { fr } from "date-fns/locale";
+import { format } from "date-fns";
+import { writtenDay } from "@/lib/dates";
 
 export function sessionDateLabel(date: string, createdAt?: string | null): string {
-  const day = format(parseISO(date), "EEEE d MMMM", { locale: fr });
+  const day = writtenDay(date, { weekday: "long", day: "numeric", month: "long" });
   if (!createdAt) return day;
   const started = new Date(createdAt);
   if (Number.isNaN(started.getTime())) return day;

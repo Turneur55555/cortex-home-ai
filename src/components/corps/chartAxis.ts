@@ -1,3 +1,4 @@
+import { writtenDay } from "@/lib/dates";
 import type { WeighIn } from "@/lib/fitness/weightLog";
 
 /** Ce que partagent les courbes de poids : dates, repères de mois, tracé. */
@@ -5,7 +6,7 @@ import type { WeighIn } from "@/lib/fitness/weightLog";
 export const dayTime = (ymd: string) => new Date(`${ymd}T12:00:00`).getTime();
 
 const formatDate = (options: Intl.DateTimeFormatOptions) => (ymd: string) =>
-  new Date(`${ymd}T12:00:00`).toLocaleDateString("fr-FR", options).replace(/^1 /, "1er ");
+  writtenDay(ymd, options);
 export const longDate = formatDate({ day: "numeric", month: "long" });
 export const shortDate = formatDate({ day: "numeric", month: "short" });
 export const monthLong = formatDate({ month: "long" });
