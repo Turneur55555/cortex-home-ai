@@ -400,7 +400,8 @@ Une carte du coach se connaît avant d'être choisie : une séance sauvegardée,
 base. Elle ne demande pas le réseau et n'invente aucune charge (`null` : à trouver). La séance que le plan prévoit
 aujourd'hui passe devant, et « prêt » veut dire ce que dit la carte de récupération affichée sur la même page, pour tous
 les muscles que la séance travaille vraiment : des triceps faits le matin, et « Bras » attend. « Sur mesure » tient dans
-le temps demandé : l'IA reçoit un nombre de séries compté au rythme du joueur, et la séance porte le nom de la demande.
+le temps demandé : l'IA reçoit un nombre de séries compté au rythme du joueur. La séance porte le nom de la demande, et
+chaque exercice celui que le joueur lui donne : renommé par l'IA, il perdrait sa charge et son passé.
 → `src/lib/fitness/coachCards.ts`, `src/lib/fitness/engines/composeSession.ts`, `src/components/fitness/coach/CoachCards.tsx`
 → vérifié par `coachCards.test.ts`, `composeSession.test.ts`, `coach/CoachCards.test.tsx`, `sessionPathEager.test.ts`
 

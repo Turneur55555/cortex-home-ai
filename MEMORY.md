@@ -63,7 +63,8 @@ durée, les muscles allumés, la raison, et une ou deux phrases du coach sur la 
   regardait que le muscle le plus chargé de la séance ; le moins reposé de ceux qu'elle travaille décide maintenant.
 - **« Sur mesure » dure ce qu'on demande** : 30 minutes demandées donnaient 10 séries, soit 20 minutes au vrai rythme, sous
   le titre « Biceps Focus 30min ». L'app envoie le nombre de séries (`total_sets`) et nomme la séance d'après la demande ;
-  l'IA n'ajoute plus un tirage de dos à des biceps.
+  l'IA n'ajoute plus un tirage de dos à des biceps. Elle renommait aussi (« Tirage vertical poignée serrée (en isométrie
+  2s) ») : l'exercice perdait sa charge et serait entré dans l'historique comme un autre.
 - Supprimés : `CoachSheet`, `components/fitness/sensei/`, `senseiBriefing`, `recoveryAdvice`, `useSenseiTrainingHistory` (une
   requête de 500 séances, import compris ; l'appareil a déjà tout depuis février).
 

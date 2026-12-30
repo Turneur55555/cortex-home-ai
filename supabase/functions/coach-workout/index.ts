@@ -291,7 +291,11 @@ const TOOL = {
           items: {
             type: "object",
             properties: {
-              name: { type: "string", description: "Nom de l'exercice" },
+              name: {
+                type: "string",
+                description:
+                  "Nom de l'exercice, sans technique ni consigne. Un exercice de l'historique garde son nom exact",
+              },
               sets: { type: "number" },
               reps: { type: "number" },
               weight: { type: "number", description: "Charge en kg, ou 0" },
@@ -341,7 +345,7 @@ Règles :
 - 3 exercices au moins, et autant qu'il en faut pour atteindre le nombre total de séries, du plus polyarticulaire au plus isolé
 - Chaque exercice travaille d'abord un des groupes ciblés : pas de tirage pour le dos dans une séance de biceps
 - Sets : 3-5, Reps : adaptées à l'objectif (force 4-6, hypertrophie 8-12, endurance 12-20) — periodise réellement : si les séances récentes ci-dessus utilisaient déjà la même plage de reps/intensité pour les muscles ciblés, varie-la légèrement cette fois (ex: alterner un bloc plus lourd/moins de reps puis un bloc plus léger/plus de reps) plutôt que de répéter mécaniquement la même structure
-- Charge en kg réaliste pour le niveau (0 si poids du corps). Pour un exercice présent dans l'historique ci-dessus AVEC une charge suggérée, REPRENDS cette valeur telle quelle comme point de départ (jamais une valeur générique) ; adapte seulement si la durée/le matériel de cette séance l'impose. Pour un exercice stagnant depuis plusieurs semaines, envisage une variante d'exercice ou une technique d'intensification (tempo, superset, drop set) plutôt qu'une simple répétition à l'identique
+- Charge en kg réaliste pour le niveau (0 si poids du corps). Pour un exercice présent dans l'historique ci-dessus AVEC une charge suggérée, REPRENDS cette valeur telle quelle comme point de départ (jamais une valeur générique) ; adapte seulement si la durée/le matériel de cette séance l'impose. Pour un exercice stagnant depuis plusieurs semaines, envisage une variante d'exercice ou une technique d'intensification (tempo, superset, drop set), écrite dans les notes, plutôt qu'une simple répétition à l'identique
 - Nombre de séries par exercice : utilise le nombre suggéré dans l'historique quand il existe (reflète ce que l'utilisateur récupère bien), sinon la valeur par défaut de l'objectif
 - Varie l'ordre des exercices par rapport aux séances récentes listées ci-dessus quand c'est cohérent (ne mets pas systématiquement le même exercice en premier)
 - Si un muscle ciblé fait partie des muscles négligés/sous-entraînés, tu peux y consacrer un peu plus de volume (séries/exercices, ou piocher dans les exercices jamais pratiqués listés ci-dessus) ; si un muscle ciblé est surentraîné, n'ajoute pas de volume superflu dessus

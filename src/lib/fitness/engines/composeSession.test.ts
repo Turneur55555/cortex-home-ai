@@ -67,6 +67,21 @@ describe("composeSession", () => {
     expect(await named("dos", "biceps", "abdos")).toBe("Sur mesure");
   });
 
+  it("une consigne glissée dans un nom n'en fait pas un autre exercice", async () => {
+    invoke.mockResolvedValue({
+      data: {
+        exercises: [
+          { name: "chest press (en isométrie 2s)", sets: 3, reps: 8 },
+          { name: "Pompes (tempo lent)", sets: 3, reps: 12, weight: 0 },
+        ],
+      },
+      error: null,
+    });
+    const { exercises } = await composeSession(REQUEST, HISTORY);
+    expect(exercises.map(({ name }) => name)).toEqual(["Chest press", "Pompes"]);
+    expect(exercises[0].sets[0].weight).toBe(45);
+  });
+
   it("le nombre de séries demandé suit son rythme", async () => {
     // Vingt séries en trente minutes : une minute et demie par série.
     const brisk = {
