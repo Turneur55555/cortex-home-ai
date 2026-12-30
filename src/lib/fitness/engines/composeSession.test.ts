@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
 
+import { localDateYMD } from "@/lib/dates";
 import type { CoachRequest } from "@/lib/fitness/coachRequest";
 import { composeSession, profileFor } from "./composeSession";
 import type { AutoProfileWorkout } from "./senseiAutoProfile";
@@ -44,18 +45,43 @@ describe("composeSession", () => {
       body: expect.objectContaining({
         muscles: ["pectoraux"],
         duration_minutes: 45,
+        total_sets: 18,
         equipment: "salle avec poulies",
         level: expect.any(String),
         goal: expect.any(String),
       }),
     });
     expect(card).toMatchObject({
-      name: "Poussée",
+      name: "Pectoraux",
       gym: "On Air",
       notes: "Échauffe bien les épaules.",
       advice: "Tes charges sont celles de la dernière fois.",
     });
     expect(card.exercises[0].sets).toEqual(Array(4).fill({ reps: 8, weight: 45 }));
+  });
+
+  it("la séance porte le nom de la demande, pas celui que l'IA invente", async () => {
+    const named = async (...muscles: string[]) =>
+      (await composeSession({ ...REQUEST, muscles }, HISTORY)).name;
+    expect(await named("biceps", "dos")).toBe("Dos + Biceps");
+    expect(await named("dos", "biceps", "abdos")).toBe("Sur mesure");
+  });
+
+  it("le nombre de séries demandé suit son rythme", async () => {
+    // Vingt séries en trente minutes : une minute et demie par série.
+    const brisk = {
+      ...session("2026-10-08", "Chest press", 45),
+      date: localDateYMD(),
+      duration_minutes: 30,
+      exercises: [
+        {
+          name: "Chest press",
+          exercise_sets: Array(20).fill({ reps: 8, weight: 45, completed: true }),
+        },
+      ],
+    };
+    await composeSession(REQUEST, [brisk]);
+    expect(invoke.mock.calls[0][1].body.total_sets).toBe(30);
   });
 
   it("à la maison, le matériel est celui de la maison", async () => {

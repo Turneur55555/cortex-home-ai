@@ -7,6 +7,7 @@ import { callFunction } from "@/lib/callFunction";
 import {
   completedSessions,
   composedCard,
+  minutesPerSet,
   type CoachCard,
   type CoachWorkout,
   type ComposedExercise,
@@ -21,6 +22,12 @@ import {
 
 /** Au-delà, la liste des exercices jamais faits noie ceux qui servent. */
 const MAX_NEVER_DONE = 5;
+
+/** « Biceps », « Dos + Biceps » : la séance porte le nom de ce qu'on a demandé. */
+function sessionName(choices: readonly string[]): string {
+  const labels = MUSCLE_CHOICES.filter(({ id }) => choices.includes(id)).map(({ label }) => label);
+  return labels.length > 2 ? "Sur mesure" : labels.join(" + ");
+}
 
 /** Le profil d'entraînement, avec les seuls exercices jamais faits qui servent cette séance. */
 export function profileFor(
@@ -43,10 +50,11 @@ export async function composeSession(
   request: CoachRequest,
   workouts: readonly (CoachWorkout & AutoProfileWorkout)[],
 ): Promise<CoachCard<never>> {
-  const profile = profileFor(request.muscles, completedSessions(workouts));
+  const now = new Date();
+  const completed = completedSessions(workouts);
+  const profile = profileFor(request.muscles, completed);
   const { level, goal, ...training_profile } = profile;
   const answer = await callFunction<{
-    name: string;
     notes?: string;
     exercises?: ComposedExercise[];
   }>(
@@ -54,6 +62,8 @@ export async function composeSession(
     {
       muscles: request.muscles,
       duration_minutes: request.minutes,
+      // À son rythme : 30 minutes demandées font une séance de 30 minutes.
+      total_sets: Math.round(request.minutes / minutesPerSet(completed, now)),
       equipment: isAtHome(request) ? "maison" : request.equipment,
       level,
       goal,
@@ -68,12 +78,12 @@ export async function composeSession(
     exercises.map(({ name }) => name),
   );
   return composedCard({
-    name: answer.name,
+    name: sessionName(request.muscles),
     exercises,
     advice: [...why, "Tes charges sont celles de la dernière fois."].join(" "),
     notes: answer.notes?.trim() || null,
     gym: request.gym,
     workouts,
-    now: new Date(),
+    now,
   });
 }

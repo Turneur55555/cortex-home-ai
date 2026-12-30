@@ -197,7 +197,7 @@ describe("Trois cartes", () => {
 
   it("« Sur mesure » : rien à composer sans muscle, puis la séance revient en première carte", async () => {
     h.invoke.mockResolvedValue({
-      data: { name: "Poussée courte", exercises: [{ name: "Chest press", sets: 3, reps: 8 }] },
+      data: { exercises: [{ name: "Chest press", sets: 3, reps: 8 }] },
       error: null,
     });
     show();
@@ -210,7 +210,7 @@ describe("Trois cartes", () => {
     await click(button("Maison", sheet));
     expect(sheet.textContent).not.toContain("Avec quoi ?");
     await click(button("Compose ma séance", sheet));
-    await vi.waitFor(() => expect(names()[0]).toBe("Voir les exercices : Poussée courte"));
+    await vi.waitFor(() => expect(names()[0]).toBe("Voir les exercices : Pectoraux"));
     expect(h.invoke.mock.calls[0][1].body).toMatchObject({
       muscles: ["pectoraux"],
       duration_minutes: 30,
@@ -218,7 +218,7 @@ describe("Trois cartes", () => {
     });
     await click(button("Je joue celle-là"));
     expect(h.start.mock.calls[0][0]).toMatchObject({
-      name: "Poussée courte",
+      name: "Pectoraux",
       gym_location: "Maison",
     });
   });

@@ -241,9 +241,11 @@ function possibleSessions<T extends CoachTemplate>(
   ];
 }
 
-/** Ses minutes par série, repos compris. */
-function pace(workouts: readonly CoachWorkout[]): number {
-  const paces = workouts
+/** Ses minutes par série ces deux derniers mois, repos compris. */
+export function minutesPerSet(completed: readonly CoachWorkout[], now: Date): number {
+  const since = addDaysYMD(localDateYMD(now), -SEEN_DAYS);
+  const paces = completed
+    .filter(({ date }) => date >= since)
     .flatMap((workout) => {
       const minutes = plausibleDurationMinutes(workout.duration_minutes) ?? 0;
       const sets = countSets(performed(workout));
@@ -260,8 +262,8 @@ export const completedSessions = <W extends CoachWorkout>(workouts: readonly W[]
     .sort((a, b) => b.date.localeCompare(a.date));
 
 const roundTo5 = (minutes: number) => Math.max(10, Math.round(minutes / 5) * 5);
-const describeSession = (exercises: readonly CoachExercise[], minutesPerSet: number) => ({
-  minutes: roundTo5(countSets(exercises.map(asLoad)) * minutesPerSet),
+const describeSession = (exercises: readonly CoachExercise[], pace: number) => ({
+  minutes: roundTo5(countSets(exercises.map(asLoad)) * pace),
   body: bodyOfExercises(exercises.map(asLoad)),
 });
 
@@ -311,7 +313,6 @@ export function composedCard(input: {
       ? [{ name, image_path: null, exercise_reference_id: null, sets: planned }]
       : [];
   });
-  const since = addDaysYMD(localDateYMD(input.now), -SEEN_DAYS);
   const [family = "tronc"] = setsByFamily(exercises.map(asLoad)).keys();
   return {
     key: "composed",
@@ -324,7 +325,7 @@ export function composedCard(input: {
     gym: input.gym,
     exercises,
     template: null,
-    ...describeSession(exercises, pace(completed.filter(({ date }) => date >= since))),
+    ...describeSession(exercises, minutesPerSet(completed, input.now)),
   };
 }
 
@@ -422,7 +423,7 @@ export function coachCards<T extends CoachTemplate>({
   const since = addDaysYMD(today, -SEEN_DAYS);
   const recently = addDaysYMD(today, -NEAR_DAYS);
   const completed = completedSessions(workouts);
-  const minutesPerSet = pace(completed.filter(({ date }) => date >= since));
+  const pace = minutesPerSet(completed, now);
   const sessions = possibleSessions(templates, completed, since);
 
   const plannedFamilies = (date: string): readonly MuscleFamilyId[] => {
@@ -562,7 +563,7 @@ export function coachCards<T extends CoachTemplate>({
   };
   return [...candidates].sort(compare).map((card) => {
     const { key, name, family, template, exercises, done } = card;
-    const session = describeSession(exercises, minutesPerSet);
+    const session = describeSession(exercises, pace);
     // Une séance sauvegardée se lance sans dire où : la carte n'annonce pas une salle qu'elle n'écrira pas.
     const lastGym = template ? null : done[0]?.gym_location;
     return {

@@ -319,6 +319,8 @@ serve("coach-workout", { crash: "Erreur lors de la génération" }, async (req) 
     throw new UserError("Groupe musculaire invalide");
   }
   const duration = Math.max(5, Math.min(240, Number(body.duration_minutes) || 45));
+  // Compté par l'app au rythme de l'utilisateur ; une app restée en cache ne l'envoie pas.
+  const totalSets = Math.round(clampNumber(body.total_sets, 6, 45) ?? duration / 2.5);
   const level = oneOf(LEVELS, body.level, "intermédiaire");
   const goal = oneOf(GOALS, body.goal, "hypertrophie");
   const equipment = oneOf(Object.keys(EQUIPMENT), body.equipment, "salle complète");
@@ -327,7 +329,7 @@ serve("coach-workout", { crash: "Erreur lors de la génération" }, async (req) 
 
 Contraintes :
 - Groupes musculaires ciblés : ${muscles.join(", ")}
-- Durée totale : ~${duration} minutes (compte ~2-3 min par série incluant repos)
+- Durée totale : ~${duration} minutes, soit ${totalSets} séries EN TOUT, tous exercices confondus (compté au rythme de l'utilisateur) : à une série près, c'est impératif
 - Lieu et matériel : ${EQUIPMENT[equipment]}
 - Niveau estimé : ${level}
 - Objectif estimé : ${goal}
@@ -336,13 +338,14 @@ Profil d'entraînement observé :
 ${trainingProfilePrompt(parseTrainingProfile(body.training_profile))}
 
 Règles :
-- 4 à 7 exercices, du plus polyarticulaire au plus isolé
+- 3 exercices au moins, et autant qu'il en faut pour atteindre le nombre total de séries, du plus polyarticulaire au plus isolé
+- Chaque exercice travaille d'abord un des groupes ciblés : pas de tirage pour le dos dans une séance de biceps
 - Sets : 3-5, Reps : adaptées à l'objectif (force 4-6, hypertrophie 8-12, endurance 12-20) — periodise réellement : si les séances récentes ci-dessus utilisaient déjà la même plage de reps/intensité pour les muscles ciblés, varie-la légèrement cette fois (ex: alterner un bloc plus lourd/moins de reps puis un bloc plus léger/plus de reps) plutôt que de répéter mécaniquement la même structure
 - Charge en kg réaliste pour le niveau (0 si poids du corps). Pour un exercice présent dans l'historique ci-dessus AVEC une charge suggérée, REPRENDS cette valeur telle quelle comme point de départ (jamais une valeur générique) ; adapte seulement si la durée/le matériel de cette séance l'impose. Pour un exercice stagnant depuis plusieurs semaines, envisage une variante d'exercice ou une technique d'intensification (tempo, superset, drop set) plutôt qu'une simple répétition à l'identique
 - Nombre de séries par exercice : utilise le nombre suggéré dans l'historique quand il existe (reflète ce que l'utilisateur récupère bien), sinon la valeur par défaut de l'objectif
 - Varie l'ordre des exercices par rapport aux séances récentes listées ci-dessus quand c'est cohérent (ne mets pas systématiquement le même exercice en premier)
 - Si un muscle ciblé fait partie des muscles négligés/sous-entraînés, tu peux y consacrer un peu plus de volume (séries/exercices, ou piocher dans les exercices jamais pratiqués listés ci-dessus) ; si un muscle ciblé est surentraîné, n'ajoute pas de volume superflu dessus
-- Si aucune contrainte de durée plus forte n'est donnée par ailleurs, vise la durée moyenne de séance habituelle de l'utilisateur quand elle est connue, et reste dans l'ordre de grandeur du volume hebdomadaire "optimal" indiqué s'il est renseigné
+- Reste dans l'ordre de grandeur du volume hebdomadaire "optimal" indiqué s'il est renseigné
 - muscles_worked = liste les groupes muscu sollicités (parmi: pectoraux, dos, épaules, biceps, triceps, jambes, fessiers, abdos, cardio)
 - Nom de séance court et motivant (ex: "Push intense", "Jambes power")
 - Notes : 1-2 phrases avec échauffement et conseil clé
