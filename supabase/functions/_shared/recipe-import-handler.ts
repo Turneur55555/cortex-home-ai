@@ -74,7 +74,10 @@ async function answer(
   try {
     return await run();
   } catch (e) {
-    if (e instanceof RecipeImportError) return { error: e.message, code: e.code };
+    if (e instanceof RecipeImportError) {
+      console.error("[recipe-import]", e.code, e.message);
+      return { error: e.message, code: e.code };
+    }
     console.error("[recipe-import] erreur imprévue :", e);
     return { error: "Erreur inattendue lors de l'import. Réessaie.", code: "server_error" };
   }

@@ -377,7 +377,7 @@ interface FamilyState {
   recentSets: number;
   plannedOn: string | null;
 }
-/** Le dernier jour où un muscle a travaillé, et celui où il sera prêt (`null` : il l'est). */
+/** Le dernier jour de travail, et celui où ce sera prêt (`null` : ça l'est). */
 interface Rest {
   since: string | null;
   readyOn: string | null;
@@ -448,20 +448,29 @@ export function coachCards<T extends CoachTemplate>({
     }
   }
 
-  /** Le muscle d'une famille que la séance charge le plus. */
-  const mainRest = (family: MuscleFamilyId, exercises: readonly CoachExercise[]): Rest => {
-    const own = MUSCLE_FAMILIES.find(({ id }) => id === family)!.muscles;
-    const [main] = [...muscleLoads(exercises.map(asLoad))]
-      .filter(([muscle]) => own.includes(muscle))
-      .sort((a, b) => b[1] - a[1]);
-    return restOf(main && recovery.get(main[0]), now);
+  /** Le repos des muscles de sa famille que la séance travaille vraiment : le moins reposé décide. */
+  const sessionRest = (family: MuscleFamilyId, exercises: readonly CoachExercise[]): Rest => {
+    const loads = muscleLoads(exercises.map(asLoad));
+    const own = MUSCLE_FAMILIES.find(({ id }) => id === family)!.muscles.map(
+      (muscle) => [muscle, loads.get(muscle) ?? 0] as const,
+    );
+    const worked = Math.min(WORKED_SETS, Math.max(...own.map(([, load]) => load)));
+    const rests = own
+      .filter(([, load]) => load >= worked)
+      .map(([muscle]) => restOf(recovery.get(muscle), now));
+    const latest = (days: (string | null)[]) =>
+      days.sort((a, b) => (a ?? "").localeCompare(b ?? "")).at(-1)!;
+    return {
+      since: latest(rests.map(({ since }) => since)),
+      readyOn: latest(rests.map(({ readyOn }) => readyOn)),
+    };
   };
 
   const todayPlan = completed.some(({ date }) => date === today) ? null : plan[isoDayOf(today)];
   const candidates = sessions.map((session) => ({
     ...session,
     state: states.get(session.family)!,
-    rest: mainRest(session.family, session.exercises),
+    rest: sessionRest(session.family, session.exercises),
     isForToday:
       todayPlan?.kind === "template"
         ? todayPlan.templateId === session.key
@@ -480,7 +489,7 @@ export function coachCards<T extends CoachTemplate>({
     const other = tired.find((candidate) => candidate.family !== family);
     if (!other) return null;
     const { yours, has, them } = FAMILY_WORDS[other.family];
-    const worked = pastDay(other.state.lastWorked!, today);
+    const worked = pastDay(other.rest.since!, today);
     return `${capital(yours)} ${has} travaillé ${worked}, laisse-${them} jusqu'à ${comingDay(other.rest.readyOn!, today)}.`;
   };
 

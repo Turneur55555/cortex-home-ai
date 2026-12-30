@@ -127,6 +127,23 @@ describe("coachCards — l'ordre", () => {
     expect(named(cards, "Épaules").reason).toBe("Prêtes samedi");
   });
 
+  it("une séance n'est prête que si tous les muscles qu'elle travaille le sont", () => {
+    const rows: Row[] = [
+      ["Curl biceps barre", 4, 30],
+      ["Pushdown triceps", 3, 25],
+    ];
+    const workouts = [
+      // Un seul exercice de triceps, le jour même, dans une séance de pectoraux.
+      done("2026-10-14", "Pecs", [...PECS_DONE, ["Pushdown triceps", 1, 25]]),
+      done("2026-10-10", "Bras", rows),
+    ];
+    const bras = named(cardsOf(workouts, {}, [template("bras", "Bras", rows), DOS]), "Bras");
+    expect(bras).toMatchObject({ reason: "Prêts vendredi", isResting: true });
+    expect(bras.advice).toBe(
+      "Tes bras ont travaillé aujourd'hui. Attends vendredi, ou vas-y doucement.",
+    );
+  });
+
   it("ce que le plan garde pour demain passe après une autre séance prête", () => {
     const jambes = template("jambes", "Jambes", [["Leg press", 6, 90]]);
     const cards = cardsOf(ROUTINE, { 4: planned(4, "pecs") }, [PECS, jambes, DOS, EPAULES]);

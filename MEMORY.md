@@ -59,6 +59,8 @@ durée, les muscles allumés, la raison, et une ou deux phrases du coach sur la 
   soufflait +2,5 ou +5 %, ou −5 % après trois semaines, contre la règle unique (INVARIANTS §3.8).
 - **Deux phrases fausses retirées** : « le coach l'évitera ou l'allègera » (la récupération n'était jamais envoyée) et la
   variante « changée » pour un exercice que la demande ne concernait même pas.
+- **Vu le jour même sur le vrai compte** : « tes bras ont eu 2 jours de repos » après des triceps le matin. La règle ne
+  regardait que le muscle le plus chargé de la séance ; le moins reposé de ceux qu'elle travaille décide maintenant.
 - Supprimés : `CoachSheet`, `components/fitness/sensei/`, `senseiBriefing`, `recoveryAdvice`, `useSenseiTrainingHistory` (une
   requête de 500 séances, import compris ; l'appareil a déjà tout depuis février).
 

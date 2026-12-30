@@ -216,7 +216,7 @@ export function RecipeNotebook({
                   }}
                   className="notebook-page absolute inset-y-0 left-0 right-9 origin-left overflow-hidden [backface-visibility:hidden]"
                 >
-                  <div className="h-full touch-pan-y overflow-y-auto overflow-x-hidden overscroll-contain pb-16 pl-10 pr-4 pt-2.5">
+                  <div className="h-full touch-pan-y overflow-y-auto overflow-x-hidden overscroll-contain pb-16 pl-10 pr-4 pt-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {page ? (
                       <RecipePage
                         recipe={page.recipe}
