@@ -19,6 +19,25 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — « Trois cartes », le coach
+
+Cinquième des six écrans (choix **6B** de Nathan). Quatre questions l'une après l'autre deviennent trois séances à choisir : la
+durée, les muscles allumés, la raison, et une ou deux phrases du coach sur la carte mise en avant.
+
+- **`lib/fitness/coachCards.ts`** : les cartes viennent de l'appareil (séances sauvegardées, séances faites ces deux mois,
+  exercices de base pour une famille sans séance). Rejoué jour par jour sur décembre : la première carte est la séance du plan
+  quand il y en a une, sinon la famille prête qui attend depuis le plus longtemps. INVARIANTS §3.11.
+- **La séance du plan passe devant même si la récupération dit non** : deux séries de face pull le lundi « fatiguent » les
+  épaules pour 72 h, le coach n'aurait jamais proposé la séance Épaule du mardi.
+- **Une carte se joue tout de suite** : la séance démarre en direct. Avant, la séance de l'IA s'ouvrait dans la saisie d'une
+  séance passée.
+- **« Sur mesure »** garde les questions, sur une seule feuille. L'IA choisit les exercices, plus les charges : le profil lui
+  soufflait +2,5 ou +5 %, ou −5 % après trois semaines, contre la règle unique (INVARIANTS §3.8).
+- **Deux phrases fausses retirées** : « le coach l'évitera ou l'allègera » (la récupération n'était jamais envoyée) et la
+  variante « changée » pour un exercice que la demande ne concernait même pas.
+- Supprimés : `CoachSheet`, `components/fitness/sensei/`, `senseiBriefing`, `recoveryAdvice`, `useSenseiTrainingHistory` (une
+  requête de 500 séances, import compris ; l'appareil a déjà tout depuis février).
+
 ## 2026-12-30 — « Dans ton assiette », et les journées à finir
 
 Quatrième des six écrans (choix **5C** de Nathan, « mais avec les journées à finir se voient et se complètent »). L'historique des

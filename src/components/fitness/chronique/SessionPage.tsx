@@ -22,6 +22,7 @@ import {
   computeRecordsBySession,
   type MuscleFamilyId,
 } from "@/lib/fitness/chronicles";
+import { UNKNOWN_GYM } from "@/lib/fitness/config";
 import { muscleZonesOfMetadata } from "@/lib/fitness/courses";
 import { estimateSessionCalories } from "@/lib/fitness/eat";
 import { MUSCLE_META } from "@/lib/fitness/muscleMapping";
@@ -35,7 +36,6 @@ import { describeMinutes } from "@/lib/fitness/weeklyReport";
 import { buildGroups, type ExerciseGroup } from "@/lib/fitness/workoutGrouping";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 
-const UNKNOWN_GYM = "Salle inconnue";
 const isMuscu = (w: { discipline?: string | null }) => (w.discipline ?? "muscu") === "muscu";
 const kg = (weight: number) => `${weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg`;
 

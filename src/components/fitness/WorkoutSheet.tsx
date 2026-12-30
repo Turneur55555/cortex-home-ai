@@ -57,8 +57,8 @@ export function WorkoutSheet({
     name: template?.name ?? "",
     date: format(new Date(), "yyyy-MM-dd"),
     duration_minutes: "",
-    notes: template?.notes ?? "",
-    gym_location: template?.gym_location ?? "Keep Cool",
+    notes: "",
+    gym_location: "Keep Cool",
   });
 
   const [exercises, setExercises] = useState<ExerciseDraft[]>(

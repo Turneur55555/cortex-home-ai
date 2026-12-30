@@ -51,8 +51,8 @@ function shoot(loads: ReadonlyMap<MuscleId, number>): BodyShot {
   };
 }
 
-/** Le corps d'une liste d'exercices. */
-export function bodyOfExercises(exercises: readonly ExerciseLoad[]): BodyShot {
+/** Ce que chaque muscle encaisse, en séries. */
+export function muscleLoads(exercises: readonly ExerciseLoad[]): Map<MuscleId, number> {
   const loads = new Map<MuscleId, number>();
   const add = (muscle: MuscleId, load: number) =>
     loads.set(muscle, (loads.get(muscle) ?? 0) + load);
@@ -61,8 +61,12 @@ export function bodyOfExercises(exercises: readonly ExerciseLoad[]): BodyShot {
     if (main) add(main, Math.max(1, sets));
     for (const helper of helpers) add(helper, Math.max(1, sets) * HELPER_SHARE);
   }
-  return shoot(loads);
+  return loads;
 }
+
+/** Le corps d'une liste d'exercices. */
+export const bodyOfExercises = (exercises: readonly ExerciseLoad[]) =>
+  shoot(muscleLoads(exercises));
 
 const bodyOfMuscles = (muscles: readonly MuscleId[]) =>
   shoot(new Map(muscles.map((muscle) => [muscle, 1])));
@@ -121,7 +125,8 @@ export interface HandCard<T extends HandTemplate = HandTemplate> {
 
 const USUAL_SESSIONS = 9;
 
-function usualMinutes(done: readonly HandWorkout[]): number | null {
+/** La durée habituelle d'une séance, d'après les dernières fois (la plus récente d'abord). */
+export function usualMinutes(done: readonly { duration_minutes?: number | null }[]): number | null {
   const minutes = done
     .map(({ duration_minutes }) => plausibleDurationMinutes(duration_minutes))
     .filter((value): value is number => value !== null)

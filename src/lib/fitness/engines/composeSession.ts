@@ -1,0 +1,79 @@
+/**
+ * Une séance composée à la demande par l'edge function `coach-workout`. Niveau et objectif ne se demandent
+ * pas : ils se déduisent de l'historique (`senseiAutoProfile.ts`).
+ */
+
+import { callFunction } from "@/lib/callFunction";
+import {
+  completedSessions,
+  composedCard,
+  type CoachCard,
+  type CoachWorkout,
+  type ComposedExercise,
+} from "@/lib/fitness/coachCards";
+import { MUSCLE_CHOICES, isAtHome, type CoachRequest } from "@/lib/fitness/coachRequest";
+import {
+  buildSenseiExplanation,
+  inferSenseiAutoProfile,
+  type AutoProfileWorkout,
+  type SenseiAutoProfile,
+} from "./senseiAutoProfile";
+
+/** Au-delà, la liste des exercices jamais faits noie ceux qui servent. */
+const MAX_NEVER_DONE = 5;
+
+/** Le profil d'entraînement, avec les seuls exercices jamais faits qui servent cette séance. */
+export function profileFor(
+  choices: readonly string[],
+  workouts: readonly AutoProfileWorkout[],
+): SenseiAutoProfile {
+  const wanted = new Set(
+    MUSCLE_CHOICES.filter(({ id }) => choices.includes(id)).flatMap(({ muscles }) => muscles),
+  );
+  const profile = inferSenseiAutoProfile(workouts);
+  return {
+    ...profile,
+    neverDoneExercises: profile.neverDoneExercises
+      .filter(({ muscles }) => muscles.some((muscle) => wanted.has(muscle)))
+      .slice(0, MAX_NEVER_DONE),
+  };
+}
+
+export async function composeSession(
+  request: CoachRequest,
+  workouts: readonly (CoachWorkout & AutoProfileWorkout)[],
+): Promise<CoachCard<never>> {
+  const profile = profileFor(request.muscles, completedSessions(workouts));
+  const { level, goal, ...training_profile } = profile;
+  const answer = await callFunction<{
+    name: string;
+    notes?: string;
+    exercises?: ComposedExercise[];
+  }>(
+    "coach-workout",
+    {
+      muscles: request.muscles,
+      duration_minutes: request.minutes,
+      equipment: isAtHome(request) ? "maison" : request.equipment,
+      level,
+      goal,
+      training_profile,
+    },
+    "Le coach n'a pas répondu. Vérifie ta connexion et réessaie.",
+  );
+  const exercises = answer.exercises ?? [];
+  if (exercises.length === 0) throw new Error("Le coach n'a rien trouvé. Réessaie.");
+  const why = buildSenseiExplanation(
+    profile,
+    exercises.map(({ name }) => name),
+  );
+  return composedCard({
+    name: answer.name,
+    exercises,
+    advice: [...why, "Tes charges sont celles de la dernière fois."].join(" "),
+    notes: answer.notes?.trim() || null,
+    gym: request.gym,
+    workouts,
+    now: new Date(),
+  });
+}

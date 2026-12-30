@@ -12,39 +12,14 @@
 /** Valeurs de `workouts.discipline` en base. */
 export type DisciplineId = "muscu" | "hyrox" | "course" | "cardio" | "guided" | "autre";
 
-// ---- Dialogue Sensei ----
-
-export type SenseiAnswerValue = string | number | boolean | string[] | undefined;
-
-/** Réponses accumulées par le dialogue, indexées par `SenseiQuestionSpec.id`. */
-export type SenseiAnswers = Record<string, SenseiAnswerValue>;
-
-export interface SenseiQuestionSpec {
-  /** Clé dans SenseiAnswers. */
-  id: string;
-  prompt: string;
-  type: "single-choice" | "multi-choice" | "number";
-  options?: Array<{ value: string; label: string }>;
-  defaultValue?: SenseiAnswerValue;
-}
-
-// ---- Résultat de génération ----
-
-interface WorkoutTemplateExercise {
-  name: string;
-  sets: string;
-  reps: string;
-  weight: string;
-  image_path: string | null;
-}
-
-/** Séance générée ou recopiée, relue dans WorkoutSheet avant enregistrement. */
+/** Une séance recopiée, relue dans WorkoutSheet avant enregistrement. */
 export interface WorkoutTemplate {
   name: string;
-  /** La salle, quand elle est connue. */
-  gym_location?: string;
-  exercises: WorkoutTemplateExercise[];
-  notes?: string;
-  /** Explication des choix de Sensei, toujours tirée de données réelles, jamais un texte d'IA. */
-  explanation?: string[];
+  exercises: {
+    name: string;
+    sets: string;
+    reps: string;
+    weight: string;
+    image_path: string | null;
+  }[];
 }

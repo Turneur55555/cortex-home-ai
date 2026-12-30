@@ -45,9 +45,12 @@
 - Authentification Supabase
 - Profil utilisateur avec pseudo
 
-## Coach IA — Sensei (corrigé le 30/09/2026)
-- Le Coach IA s'appelle **Sensei** et génère **une séance de musculation à la fois**, à partir d'un
-  questionnaire — voir `CoachSheet.tsx` et `lib/fitness/engines/`.
+## Coach, « Trois cartes » (30/12/2026)
+- **Trois séances à choisir** (`components/fitness/coach/`), depuis « Mes séances » : la durée, les muscles, la raison, et
+  ce qu'en dit le coach. Toucher une carte la met en avant, « Je joue celle-là » la démarre, « Repioche » en montre
+  d'autres. Tout vient de l'appareil. Règle : `lib/fitness/coachCards.ts`.
+- **« Sur mesure »** : muscles, temps, lieu et matériel sur une feuille ; l'IA (`coach-workout`) choisit les exercices,
+  l'historique donne les charges (`lib/fitness/engines/composeSession.ts`).
 - **Supprimé, ne pas réintroduire** : les programmes multi-semaines à périodisation (linéaire /
   ondulatoire / bloc), l'aperçu de courbe d'intensité, et toute notion de **RPE / RIR**
   (voir `docs/INVARIANTS.md` §3.4). `periodization.ts`, `loadRecommendation.ts`, `usePrograms.ts` et
@@ -63,12 +66,6 @@
 - Domaine pur : lib/nutrition/recipes.ts, lib/nutrition/shoppingList.ts ; hooks/useRecipes.ts, hooks/useMealPlan.ts
 
 ## V3 — Différenciation premium (juin 14)
-
-### Coach recovery-aware (vague 1, livré)
-- Le Coach IA tient compte de la récupération musculaire : pastille de statut (fatigué / en récup / prêt) sur chaque groupe dans CoachSheet, avertissement « Encore fatigué : X (récup ~Yh) » et suggestion des muscles prêts.
-- Le contexte de récupération est transmis à l'edge function `coach-workout`, dont le prompt évite les muscles fatigués (<48h) et allège les muscles en récupération. Testé en live : pectoraux fatigués → séance générée sans aucun exercice pectoraux.
-- Correctif au passage : CoachSheet envoyait des noms de muscles capitalisés rejetés par l'edge (validation en minuscules) → la génération muscu était cassée ; désormais noms normalisés en minuscules + dédup + cardio.
-- Domaine pur : lib/fitness/recoveryAdvice.ts (+ tests). UI : CoachSheet.tsx, SeancesTab.tsx (passe recoveryMap). Edge : supabase/functions/coach-workout (lecture de body.recovery, normalisation des muscles).
 
 ### À venir (V3)
 - Récap narratif IA mensuel. Import Apple Health : livré (fichier d'export Santé, `lib/health/importAppleHealth.ts`).

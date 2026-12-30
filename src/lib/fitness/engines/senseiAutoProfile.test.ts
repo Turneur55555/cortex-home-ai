@@ -353,8 +353,8 @@ describe("inferSenseiAutoProfile — compatibilité anciennes données (pré set
   });
 });
 
-describe("inferSenseiAutoProfile — charge et séries suggérées", () => {
-  it("suggère une charge en légère hausse pour un exercice en progression normale", () => {
+describe("inferSenseiAutoProfile — la charge de départ est celle de la dernière fois (INVARIANTS §3.8)", () => {
+  it("exercice en progression", () => {
     const result = inferSenseiAutoProfile([
       workout("2026-01-01", [
         { name: "Squat", exercise_sets: [set(8, 100), set(8, 100), set(8, 100)] },
@@ -366,11 +366,11 @@ describe("inferSenseiAutoProfile — charge et séries suggérées", () => {
     const squat = result.exerciseProgress.find((e) => e.name === "Squat");
     expect(squat?.trend).toBe("progression");
     expect(squat?.pace).toBe("normale");
-    expect(squat?.suggestedWeight).toBeGreaterThan(103);
+    expect(squat?.suggestedWeight).toBe(103);
     expect(squat?.suggestedSets).toBe(3);
   });
 
-  it("détecte un rythme de progression 'rapide' et suggère une hausse plus marquée", () => {
+  it("exercice en progression rapide", () => {
     const result = inferSenseiAutoProfile([
       workout("2026-01-01", [{ name: "Squat", exercise_sets: [set(8, 100)] }]),
       workout("2026-01-08", [{ name: "Squat", exercise_sets: [set(8, 115)] }]),
@@ -378,10 +378,10 @@ describe("inferSenseiAutoProfile — charge et séries suggérées", () => {
     const squat = result.exerciseProgress.find((e) => e.name === "Squat");
     expect(squat?.trend).toBe("progression");
     expect(squat?.pace).toBe("rapide");
-    expect(squat!.suggestedWeight).toBeGreaterThan(squat!.lastWeight * 1.03);
+    expect(squat?.suggestedWeight).toBe(115);
   });
 
-  it("compte les semaines de stagnation et suggère un léger deload après 3+ semaines", () => {
+  it("exercice qui stagne, avec le nombre de semaines", () => {
     const result = inferSenseiAutoProfile([
       workout("2026-01-01", [{ name: "Squat", exercise_sets: [set(8, 100)] }]),
       workout("2026-01-15", [{ name: "Squat", exercise_sets: [set(8, 100)] }]),
@@ -391,10 +391,10 @@ describe("inferSenseiAutoProfile — charge et séries suggérées", () => {
     const squat = result.exerciseProgress.find((e) => e.name === "Squat");
     expect(squat?.trend).toBe("stagnation");
     expect(squat?.stagnantWeeks).toBeGreaterThanOrEqual(3);
-    expect(squat?.suggestedWeight).toBeLessThan(100);
+    expect(squat?.suggestedWeight).toBe(100);
   });
 
-  it("garde la charge stable pour une régression (ne pousse pas plus bas automatiquement)", () => {
+  it("exercice en baisse", () => {
     const result = inferSenseiAutoProfile([
       workout("2026-01-01", [{ name: "Squat", exercise_sets: [set(8, 100)] }]),
       workout("2026-01-08", [{ name: "Squat", exercise_sets: [set(8, 80)] }]),
@@ -641,15 +641,14 @@ describe("inferSenseiAutoProfile — points faibles", () => {
 });
 
 describe("buildSenseiExplanation", () => {
-  it("explique la hausse de charge pour un exercice en progression repris dans la séance", () => {
-    const workouts = [
-      workout("2026-01-01", [{ name: "Squat", exercise_sets: [set(8, 80)] }]),
-      workout("2026-01-08", [{ name: "Squat", exercise_sets: [set(8, 85)] }]),
-      workout("2026-01-15", [{ name: "Squat", exercise_sets: [set(8, 90)] }]),
-    ];
-    const profile = inferSenseiAutoProfile(workouts);
-    const explanation = buildSenseiExplanation(profile, ["Squat"]);
-    expect(explanation.some((r) => r.includes("Squat") && r.includes("progression"))).toBe(true);
+  it("dit quel exercice est nouveau", () => {
+    const profile = inferSenseiAutoProfile([
+      workout("2026-01-01", [{ name: "Squat", exercise_sets: [set(8, 100)] }]),
+    ]);
+    const [{ name }] = profile.neverDoneExercises;
+    expect(buildSenseiExplanation(profile, ["Squat", name])).toEqual([
+      `${name} est nouveau pour toi.`,
+    ]);
   });
 
   it("mentionne la fatigue élevée quand elle est détectée", () => {
@@ -673,32 +672,7 @@ describe("buildSenseiExplanation", () => {
   });
 
   it("reste vide (pas de raison inventée) quand aucun signal ne s'applique", () => {
-    const explanation = buildSenseiExplanation(
-      {
-        level: "intermédiaire",
-        goal: "hypertrophie",
-        sessionsConsidered: 0,
-        weeklyFrequency: 0,
-        avgSessionDurationMinutes: null,
-        avgRestSeconds: null,
-        optimalWeeklyVolume: null,
-        progressionCyclesCompleted: 0,
-        mostTrainedMuscles: [],
-        leastTrainedMuscles: [],
-        overTrainedMuscles: [],
-        exerciseProgress: [],
-        neverDoneExercises: [],
-        recentSessions: [],
-        bestProgressingExercises: [],
-        chronicStagnationExercises: [],
-        abandonedExercises: [],
-        bestVariants: [],
-        fatigue: { level: "faible", reasons: [] },
-        weakPoints: [],
-      },
-      ["Squat"],
-    );
-    expect(explanation).toEqual([]);
+    expect(buildSenseiExplanation(inferSenseiAutoProfile([]), ["Squat"])).toEqual([]);
   });
 });
 

@@ -14,6 +14,7 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { BodyMap } from "@/components/fitness/BodyMap";
 import { LastSessionRow } from "@/components/fitness/LastSessionRow";
 import { RepeatLiveConfirmDialog } from "@/components/fitness/RepeatLiveConfirmDialog";
+import { CoachCards } from "@/components/fitness/coach/CoachCards";
 import { SessionHand } from "@/components/fitness/hand/SessionHand";
 import { TemplateEditorSheet } from "@/components/fitness/templates/TemplateEditorSheet";
 import { ActiveWorkoutView } from "@/components/fitness/ActiveWorkoutView";
@@ -55,9 +56,6 @@ function deferredSheet<T extends ComponentType<any>>(load: () => Promise<{ defau
   );
   return Object.assign(Deferred, { preload: Lazy.preload });
 }
-const CoachSheet = deferredSheet(() =>
-  import("./CoachSheet").then((m) => ({ default: m.CoachSheet })),
-);
 const ExerciseCatalogSheet = deferredSheet(() =>
   import("@/components/fitness/ExerciseCatalogSheet").then((m) => ({
     default: m.ExerciseCatalogSheet,
@@ -72,7 +70,6 @@ const WorkoutSheet = deferredSheet(() =>
 const DEFERRED_PRELOADS: ReadonlyArray<() => Promise<unknown>> = [
   ExerciseCatalogSheet.preload,
   WorkoutSheet.preload,
-  CoachSheet.preload,
 ];
 
 // ── Composant principal ─────────────────────────────────────────────────────────
@@ -230,14 +227,6 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       name: w.name || "",
       exercises: workoutToTemplateSeed(w.exercises ?? []),
     });
-  }, []);
-
-  /** Séance préparée par Sensei : relue dans WorkoutSheet avant enregistrement. */
-  const handleCoachResult = useCallback((generated: WorkoutTemplate) => {
-    setCoachOpen(false);
-    setHandOpen(false);
-    setTemplate(generated);
-    setOpen(true);
   }, []);
 
   // CHANTIER 9 (B3) — CE LOADER NE CONCERNE QUE LA SÉANCE ACTIVE.
@@ -453,10 +442,13 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       )}
 
       {coachOpen && (
-        <CoachSheet
-          onClose={() => setCoachOpen(false)}
-          onResult={handleCoachResult}
+        <CoachCards
           recoveryMap={recoveryMap}
+          onStarted={() => {
+            setCoachOpen(false);
+            setHandOpen(false);
+          }}
+          onClose={() => setCoachOpen(false)}
         />
       )}
 

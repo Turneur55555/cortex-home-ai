@@ -158,7 +158,7 @@ async function hasLocalHistory(userId: string): Promise<boolean> {
  *
  * CE QUI N'EST PAS PERDU : les écrans qui ont besoin d'un historique plus
  * profond que la fenêtre ne lisent pas le store local — ils interrogent le
- * serveur directement (`useExerciseSetHistory`, `useSenseiTrainingHistory`).
+ * serveur directement (`useExerciseSetHistory`).
  * Et les lignes déjà hydratées lors d'un passage précédent restent en local :
  * la fenêtre borne ce qu'on RAPATRIE, elle ne supprime rien (les seules
  * suppressions locales possibles sont celles, prouvées, de la réconciliation

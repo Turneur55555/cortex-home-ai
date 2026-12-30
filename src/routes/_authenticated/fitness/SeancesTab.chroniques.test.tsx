@@ -51,7 +51,7 @@ vi.mock("@/components/fitness/LastSessionRow", () => stub("LastSessionRow"));
 vi.mock("@/components/fitness/SectionReveal", () => ({
   SectionReveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("./CoachSheet", () => ({ CoachSheet: () => <div data-testid="stub-CoachSheet" /> }));
+vi.mock("@/components/fitness/coach/CoachCards", () => stub("CoachCards"));
 
 vi.mock("@/components/fitness/RepeatLiveConfirmDialog", () => ({
   RepeatLiveConfirmDialog: ({

@@ -7,12 +7,11 @@
 - [`docs/architecture/camera-seance.md`](architecture/camera-seance.md) — la caméra de la séance : chemin d'une image, méthode de comptage, résultats mesurés, ce qui ne l'a pas été. À consulter avant de toucher à un réglage du compteur.
 
 ## Chemin des données
-CoachSheet (sélection UI)
-  → resolveMuscleSlugs()
+useTrainingHistory() (l'appareil)
   → useRecoveryMap()
   → computeRecovery()
-  → Map<MuscleId, Recovery>
-  → MuscleMap (renderer SVG)
+  → Map<MuscleId, MuscleRecovery>
+  → MuscleMap (renderer SVG) et coachCards() (les séances proposées)
 
 ## Séparation des couches
 - /src/lib/fitness/ → domaine pur (zéro React)

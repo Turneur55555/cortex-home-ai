@@ -373,10 +373,11 @@ toujours la même marque : une répétition de plus. Deux règles côte à côte
 répétition de plus en haut de Progrès et moins de charge plus bas ; une seule faute de frappe sur une charge faisait
 « stagner » toutes les séances suivantes.
 L'avis du coach, sur la fiche d'un exercice, donne la même marque : jamais « +2,5 kg », c'est au joueur d'en décider.
+Une séance proposée par le coach, même composée par l'IA, part des charges de la dernière fois.
 → `src/lib/fitness/rpg/playerCard.ts` (`stalledExercises`), `src/components/progress/ProgressView.tsx`,
-`src/lib/fitness/analysis/recommendations.ts`
+`src/lib/fitness/analysis/recommendations.ts`, `src/lib/fitness/coachCards.ts` (`composedCard`)
 → vérifié par `rpg/playerCard.test.ts` (« l'exercice qui stagne »), `progress/ProgressView.test.tsx`,
-`analysis/engine.test.ts`
+`analysis/engine.test.ts`, `coachCards.test.ts`, `engines/composeSession.test.ts`
 
 ### 3.9 Une durée inconnue ne s'additionne pas
 
@@ -392,6 +393,14 @@ deux séances à 5) ou un essai sans lendemain n'en est pas une. On se tient sur
 est monté plus haut : l'app ne montre pas un niveau qu'on n'a plus. Une séance sans charge notée ne dit rien du niveau.
 → `src/lib/fitness/stairs.ts`
 → vérifié par `stairs.test.ts`, `components/fitness/ExerciseSheet.test.tsx`
+
+### 3.11 Le coach propose de vraies séances
+
+Une carte du coach se connaît avant d'être choisie : une séance sauvegardée, une séance déjà faite, ou des exercices de
+base. Elle ne demande pas le réseau et n'invente aucune charge (`null` : à trouver). La séance que le plan prévoit
+aujourd'hui passe devant, et « prêt » veut dire ce que dit la carte de récupération affichée sur la même page.
+→ `src/lib/fitness/coachCards.ts`, `src/components/fitness/coach/CoachCards.tsx`
+→ vérifié par `coachCards.test.ts`, `coach/CoachCards.test.tsx`, `sessionPathEager.test.ts`
 
 ---
 

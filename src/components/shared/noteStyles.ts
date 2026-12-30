@@ -15,3 +15,7 @@ const BUTTON =
   "inline-flex min-h-[44px] items-center justify-center rounded-2xl px-3.5 text-[13.5px] font-bold active:scale-[0.98] disabled:opacity-60";
 export const MAIN_BUTTON = `${BUTTON} bg-[linear-gradient(100deg,var(--primary),var(--primary-glow))] text-[#191204]`;
 export const SOFT_BUTTON = `${BUTTON} bg-white/[0.09] text-foreground`;
+
+/** Un choix dans une feuille du bas : pris, ou pas. */
+export const CHOICE_ON = "bg-primary-glow text-[#191204]";
+export const CHOICE_OFF = "bg-white/[0.07] text-foreground";

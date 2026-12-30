@@ -82,7 +82,7 @@ vi.mock("@/components/fitness/pilot/PilotDay", () => stub("PilotDay"));
 vi.mock("@/components/fitness/SectionReveal", () => ({
   SectionReveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("./CoachSheet", () => ({ CoachSheet: () => <div data-testid="stub-CoachSheet" /> }));
+vi.mock("@/components/fitness/coach/CoachCards", () => stub("CoachCards"));
 
 import { SeancesTab } from "./SeancesTab";
 

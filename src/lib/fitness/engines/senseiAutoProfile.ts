@@ -2,8 +2,8 @@
 // Profil d'entraînement Sensei (musculation) — domaine pur, zéro React.
 //
 // Remplace les questions « Quel est ton niveau ? » / « Quel est ton objectif ? » : le profil est
-// déduit de TOUT l'historique (voir useSenseiTrainingHistory.ts), puis transmis tel quel à l'edge
-// `coach-workout` par StrengthWorkoutEngine.
+// déduit des séances terminées (`completedSessions`), puis transmis tel quel à l'edge `coach-workout`
+// (`composeSession.ts`).
 //
 // - Aucun seuil binaire « assez / pas assez de séances » : chaque signal se dégrade seul (une seule
 //   séance suivie → tendance « nouveau », trop peu de muscles comparables → tous « équilibre »).
@@ -67,9 +67,7 @@ interface ExerciseProgress {
   sessionsTracked: number;
   lastWeight: number;
   personalRecord: number;
-  /** Charge de départ concrète pour la prochaine séance — calculée depuis
-   *  l'historique réel (jamais une valeur générique quand une donnée
-   *  historique existe), voir computeSuggestedWeight(). */
+  /** La charge de la dernière fois : la monter ou la baisser revient au joueur (INVARIANTS §3.8). */
   suggestedWeight: number;
   /** Nombre de séries suggéré, moyenne arrondie des séances suivies. */
   suggestedSets: number;
@@ -345,22 +343,6 @@ function computeExerciseTrend(entries: ReadonlyArray<Performance>): TrendResult 
   };
 }
 
-/** Charge de départ concrète pour la prochaine séance : jamais une valeur
- *  générique quand un historique existe. Légère hausse en progression
- *  (davantage si rapide), léger deload après 3+ semaines de stagnation
- *  franche, charge stable sinon (régression : on ne pousse pas plus bas
- *  automatiquement, à l'IA/l'utilisateur de réévaluer). */
-function computeSuggestedWeight(lastWeight: number, trend: TrendResult): number {
-  if (trend.trend === "progression") {
-    const bump = trend.pace === "rapide" ? 0.05 : 0.025;
-    return Math.max(lastWeight + 1, round(lastWeight * (1 + bump)));
-  }
-  if (trend.trend === "stagnation" && (trend.stagnantWeeks ?? 0) >= 3) {
-    return round(lastWeight * 0.95);
-  }
-  return lastWeight;
-}
-
 interface TrackedExercise {
   progress: ExerciseProgress;
   weeklyRate: number;
@@ -383,7 +365,7 @@ function trackExercises(performances: readonly Performance[]): TrackedExercise[]
           sessionsTracked: entries.length,
           lastWeight: last.topWeight,
           personalRecord: Math.max(...entries.map((e) => e.topWeight)),
-          suggestedWeight: computeSuggestedWeight(last.topWeight, trend),
+          suggestedWeight: last.topWeight,
           suggestedSets: Math.max(1, Math.min(6, suggestedSets)),
         },
         weeklyRate,
@@ -664,62 +646,18 @@ export function inferSenseiAutoProfile(
   };
 }
 
-/** Explication concise des choix de Sensei pour LA séance qui vient d'être
- *  générée — basée uniquement sur les données réelles déjà calculées ci-
- *  dessus, jamais un texte libre inventé par l'IA (voir en-tête de fichier :
- *  demande explicite Nathan "basé uniquement sur les données réelles").
- *  Compare les noms d'exercices réellement retenus par l'IA aux signaux du
- *  profil pour ne citer que ce qui s'est vraiment produit. Bornée à 4
- *  raisons, chacune une phrase courte.
- *
- *  Comparaison par NOM normalisé assumée (pas identityKey) : l'IA renvoie du
- *  texte libre (generatedExerciseNames) sans notion d'exercise_reference_id
- *  — il n'existe rien de plus fiable à comparer ici, voir en-tête de
- *  fichier / cortex-phase3-gouvernance (catégorie "traitements sémantiques
- *  IA" explicitement acceptée par Nathan). */
+/**
+ * Pourquoi ces exercices, tiré des seules données : jamais un texte de l'IA. Les noms qu'elle rend n'ont pas
+ * d'identifiant, ils se comparent donc écrits.
+ */
 export function buildSenseiExplanation(
-  profile: SenseiAutoProfile,
+  profile: Pick<SenseiAutoProfile, "fatigue" | "neverDoneExercises">,
   generatedExerciseNames: ReadonlyArray<string>,
 ): string[] {
-  const generatedKeys = new Set(generatedExerciseNames.map((n) => normalize(n)));
-  const reasons: string[] = [];
-
-  if (profile.fatigue.level === "élevée") {
-    reasons.push("Volume et intensité réduits : signes de fatigue accumulée détectés.");
-  }
-
-  const progressingReused = profile.exerciseProgress.filter(
-    (e) => e.trend === "progression" && generatedKeys.has(normalize(e.name)),
-  );
-  if (progressingReused.length > 0) {
-    reasons.push(
-      `Charge augmentée sur ${progressingReused
-        .slice(0, 2)
-        .map((e) => e.name)
-        .join(", ")} grâce à une progression constante.`,
-    );
-  }
-
-  const stagnantDropped = profile.exerciseProgress.filter(
-    (e) =>
-      e.trend === "stagnation" &&
-      (e.stagnantWeeks ?? 0) >= CHRONIC_STAGNATION_WEEKS &&
-      !generatedKeys.has(normalize(e.name)),
-  );
-  if (stagnantDropped.length > 0) {
-    reasons.push(
-      `Variante changée pour sortir "${stagnantDropped[0].name}" d'une stagnation de ${stagnantDropped[0].stagnantWeeks} semaines.`,
-    );
-  }
-
-  const addedForWeakPoint = profile.neverDoneExercises.filter((e) =>
-    generatedKeys.has(normalize(e.name)),
-  );
-  if (addedForWeakPoint.length > 0) {
-    reasons.push(
-      `Ajout de "${addedForWeakPoint[0].name}" pour renforcer un groupe musculaire moins développé.`,
-    );
-  }
-
-  return reasons.slice(0, 4);
+  const chosen = new Set(generatedExerciseNames.map((name) => normalize(name)));
+  const added = profile.neverDoneExercises.find(({ name }) => chosen.has(normalize(name)));
+  return [
+    ...(profile.fatigue.level === "élevée" ? ["Volume réduit : tu accumules de la fatigue."] : []),
+    ...(added ? [`${added.name} est nouveau pour toi.`] : []),
+  ];
 }

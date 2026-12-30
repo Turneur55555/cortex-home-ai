@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { Check, Moon } from "lucide-react";
-import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
+import {
+  CHOICE_OFF,
+  CHOICE_ON,
+  MAIN_BUTTON,
+  SOFT_BUTTON,
+  SOFT_TEXT,
+} from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   PLAN_GROUP_IDS,
@@ -12,9 +18,6 @@ import {
   type TemplateSummary,
 } from "@/lib/fitness/weeklyPlan";
 import { cn } from "@/lib/utils";
-
-const ON = "bg-primary-glow text-[#191204]";
-const OFF = "bg-white/[0.07] text-foreground";
 
 /**
  * Ce qui se passe un jour de la semaine, chaque semaine : une séance, de simples muscles, repos, ou
@@ -58,7 +61,7 @@ export function DayChoices({
                   onClick={() => onSave({ kind: "template", templateId: template.id })}
                   className={cn(
                     "flex min-h-12 w-full items-center gap-2 rounded-2xl px-3.5 py-2 text-left disabled:opacity-60",
-                    isChosen ? ON : OFF,
+                    isChosen ? CHOICE_ON : CHOICE_OFF,
                   )}
                 >
                   {isChosen && <Check aria-hidden className="h-4 w-4 shrink-0" strokeWidth={3} />}
@@ -85,7 +88,7 @@ export function DayChoices({
             onClick={() => toggle(group)}
             className={cn(
               "min-h-11 rounded-2xl px-1 text-[13px] font-semibold",
-              groups.includes(group) ? ON : OFF,
+              groups.includes(group) ? CHOICE_ON : CHOICE_OFF,
             )}
           >
             {PLAN_GROUP_LABELS[group]}
@@ -109,7 +112,7 @@ export function DayChoices({
           aria-pressed={plan?.kind === "rest"}
           disabled={busy}
           onClick={() => onSave({ kind: "rest" })}
-          className={cn(SOFT_BUTTON, "flex-1 gap-2", plan?.kind === "rest" && ON)}
+          className={cn(SOFT_BUTTON, "flex-1 gap-2", plan?.kind === "rest" && CHOICE_ON)}
         >
           <Moon aria-hidden className="h-4 w-4" />
           Jour de repos
