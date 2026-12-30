@@ -19,6 +19,7 @@ const holder = vi.hoisted(() => ({
   closed: new Set<string>(),
   addMeal: vi.fn(),
   opened: vi.fn(),
+  closeDay: vi.fn(),
 }));
 
 const idle = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false }));
@@ -55,8 +56,9 @@ vi.mock("@/hooks/useAutoSaveFrequentFoods", () => ({ useAutoSaveFrequentFoods: (
 vi.mock("@/hooks/use-saved-meals", () => ({ useCreateSavedMeal: idle }));
 vi.mock("@/hooks/useNutritionDayClosures", () => ({
   useClosedNutritionDates: () => holder.closed,
-  useSetNutritionDayClosed: idle,
+  useSetNutritionDayClosed: () => ({ mutate: holder.closeDay, isPending: false }),
 }));
+vi.mock("@/hooks/useNutritionData", () => ({ useNutritionPeriod: () => ({ data: undefined }) }));
 vi.mock("@/hooks/use-supplements", () => ({
   useSupplements: () => ({ data: [], isLoading: false }),
   useToggleSupplementLog: idle,
@@ -78,9 +80,6 @@ vi.mock("@/components/fitness/NutritionAnalysisSheet", () => ({
   NutritionAnalysisSheet: sheet("analyse"),
 }));
 vi.mock("@/components/fitness/WeightEditModal", () => ({ WeightEditModal: sheet("poids") }));
-vi.mock("@/components/fitness/NutritionHistorySheet", () => ({
-  NutritionHistorySheet: sheet("historique"),
-}));
 vi.mock("@/components/fitness/RecipeImportSheet", () => ({ RecipeImportSheet: sheet("import") }));
 vi.mock("@/components/fitness/RecipesListSheet", () => ({ RecipesListSheet: sheet("recettes") }));
 
@@ -254,5 +253,67 @@ describe("NutritionTab — un jour futur", () => {
     expect(find("Noter")).toBeUndefined();
     tap("Ajouter un aliment : Dîner");
     expect(holder.opened).toHaveBeenLastCalledWith("aliments", "diner");
+  });
+});
+
+describe("NutritionTab — finir une journée depuis l'historique", () => {
+  const PAST = addDaysYMD(TODAY, -5); // vendredi 18 décembre
+  const inSheet = (name: string, title = "Vendredi 18") =>
+    [...document.querySelectorAll(`[aria-label="${title}"] button`)].find((b) =>
+      (b.getAttribute("aria-label") ?? b.textContent ?? "").startsWith(name),
+    );
+  const tapIn = (name: string, title?: string) =>
+    act(() => inSheet(name, title)!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const text = () => document.body.textContent ?? "";
+
+  beforeEach(() => {
+    holder.journal.push(food(PAST, "dejeuner", "Blanc de poulet cru", 160, 35));
+    render();
+    tap("Outils nutrition");
+    tap("Dans ton assiette");
+    tap("18 décembre");
+  });
+
+  it("aujourd'hui rappelle les journées à finir, et y mène", () => {
+    tapIn("Fermer");
+    tapIn("Fermer", "Dans ton assiette");
+    expect(find("7")?.textContent).toContain("Journées à finir");
+    tap("7");
+    expect(document.querySelector('[role="dialog"][aria-label="Dans ton assiette"]')).toBeTruthy();
+  });
+
+  it("un ancien dîner se note à la date ouverte, pas à celle d'aujourd'hui", () => {
+    expect(text()).toContain("Il manque le dîner");
+    expect(text()).toContain("une journée devinée fausse tes moyennes");
+    tapIn("Noter : Saumon");
+    expect(holder.addMeal.mock.calls[0].slice(0, 2)).toEqual([PAST, "diner"]);
+  });
+
+  it("« rien d'autre ce jour-là » la boucle telle quelle", () => {
+    tapIn("Je n'ai rien mangé d'autre");
+    expect(holder.closeDay.mock.calls[0][0]).toEqual({ date: PAST, closed: true });
+  });
+
+  it("la photo s'ouvre sur le repas qui manque", () => {
+    tapIn("Photo");
+    expect(holder.opened).toHaveBeenLastCalledWith("viseur", "diner");
+  });
+
+  it("finie, elle mène à la suivante ; fermer l'historique ramène à aujourd'hui", () => {
+    holder.journal.push(food(PAST, "diner", "Thon", 300, 36));
+    render();
+    expect(text()).toContain("Journée complète");
+    expect(inSheet("Finir le 22 déc.")).toBeTruthy(); // la plus récente de celles qui restent
+
+    tapIn("Fermer");
+    tapIn("Fermer", "Dans ton assiette");
+    expect(document.querySelector('[role="dialog"][aria-label="Dans ton assiette"]')).toBeNull();
+    expect(host.querySelector("h1")?.textContent).toBe("Mercredi 23 déc.");
+  });
+
+  it("« Ouvrir la journée » quitte l'historique sur ce jour", () => {
+    tapIn("Ouvrir la journée");
+    expect(document.querySelector('[role="dialog"][aria-label="Dans ton assiette"]')).toBeNull();
+    expect(host.querySelector("h1")?.textContent).toBe("Ven. 18 déc.");
   });
 });

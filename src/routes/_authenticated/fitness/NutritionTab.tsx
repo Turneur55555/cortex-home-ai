@@ -23,6 +23,7 @@ import { useClosedNutritionDates, useSetNutritionDayClosed } from "@/hooks/useNu
 import {
   hasMainMeals,
   dayCompletion,
+  isCompleteDay,
   shouldWarnBeforeCopying,
 } from "@/lib/nutrition/dayCompletion";
 import { dinnerEntries, dinnerIdeas, type DinnerIdea } from "@/lib/nutrition/dinnerIdeas";
@@ -39,7 +40,9 @@ import { FridgeScreen } from "@/components/fitness/fridge/FridgeScreen";
 import { GoalsSheet } from "@/components/fitness/GoalsSheet";
 import { NutritionAnalysisSheet } from "@/components/fitness/NutritionAnalysisSheet";
 import { WeightEditModal } from "@/components/fitness/WeightEditModal";
-import { NutritionHistorySheet } from "@/components/fitness/NutritionHistorySheet";
+import { DaySheet } from "@/components/fitness/history/DaySheet";
+import { PlateHistory } from "@/components/fitness/history/PlateHistory";
+import { UnfinishedDays } from "@/components/fitness/history/UnfinishedDays";
 import { RecipeImportSheet } from "@/components/fitness/RecipeImportSheet";
 import { RecipesListSheet } from "@/components/fitness/RecipesListSheet";
 import { isLogged, type DayMeal } from "@/components/fitness/meals/dayMeal";
@@ -133,7 +136,9 @@ export function NutritionTab({
   const [confirmDeleteMeal, setConfirmDeleteMeal] = useState<DayMeal | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState(() => format(subDays(new Date(), 1), "yyyy-MM-dd"));
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // L'historique. `back` : la journée à retrouver en le fermant ; `dayOpen` : celle qu'il affiche, par-dessus.
+  const [history, setHistory] = useState<{ back: string } | null>(null);
+  const [dayOpen, setDayOpen] = useState(false);
   // Le frigo : `meal` présent quand on l'ouvre depuis un repas.
   const [fridge, setFridge] = useState<{ meal?: MealSlug } | null>(null);
   // Le viseur : `meal` est le repas d'où l'on vient, pré-sélectionné au lieu d'un repas deviné.
@@ -152,6 +157,18 @@ export function NutritionTab({
     setDate(target);
     setOpenedMeal(null);
   };
+  const openHistory = () => setHistory({ back: date });
+  const openHistoryDay = (target: string) => {
+    showDate(target);
+    setDayOpen(true);
+  };
+  const leaveHistory = (shown: string) => {
+    setDayOpen(false);
+    setHistory(null);
+    showDate(shown);
+  };
+  /** Le frigo ou le viseur se referme sur la journée de l'historique d'où l'on venait. */
+  const backToDay = () => setDayOpen(history !== null);
 
   const { totals, remaining } = useNutritionTotals(data, goals);
 
@@ -209,11 +226,21 @@ export function NutritionTab({
 
   const openViewfinder = (meal: MealSlug | null, startWith: "camera" | "voice") => {
     setIdeasOpen(false);
+    setDayOpen(false);
     setViewfinder({ meal, startWith });
+  };
+  const closeViewfinder = () => {
+    setViewfinder(null);
+    backToDay();
   };
   const openFridge = (slot: MealSlug | null) => {
     setIdeasOpen(false);
+    setDayOpen(false);
     setFridge(slot ? { meal: slot } : {});
+  };
+  const closeFridge = () => {
+    setFridge(null);
+    backToDay();
   };
   /** Photo, Dicter, Chercher : pour un repas précis, ou pour celui de l'heure qu'il est (`null`). */
   const quickAdd = (slot: MealSlug | null) => (
@@ -319,7 +346,7 @@ export function NutritionTab({
     else if (tool === "import-recipe") setRecipeImportOpen(true);
     else if (tool === "recipes") setRecipesListOpen(true);
     else if (tool === "analysis") setAnalysisOpen(true);
-    else if (tool === "history") setHistoryOpen(true);
+    else if (tool === "history") openHistory();
     else if (tool === "goals") setGoalsOpen(true);
     else if (tool === "supplements") {
       void navigate({ to: "/corps", search: { ouvre: "complements" } });
@@ -377,6 +404,7 @@ export function NutritionTab({
           onSetClosed={toggleDayClosed}
         />
       )}
+      {date === today && <UnfinishedDays onOpen={openHistory} />}
 
       <DinnerIdeasSheet
         open={ideasOpen && dinners.length > 0}
@@ -401,24 +429,50 @@ export function NutritionTab({
           loggedMeals={new Set((data ?? []).map((row) => row.meal))}
           left={{ calories: remainingCalories, proteins: remainingProteins }}
           pending={addingMeal}
-          onNote={(slot, entries) => addMeal(date, slot, entries, () => setFridge(null))}
+          onNote={(slot, entries) => addMeal(date, slot, entries, closeFridge)}
           onOtherWay={(way, slot) => {
             setFridge(null);
             openViewfinder(slot, way);
           }}
-          onClose={() => setFridge(null)}
+          onClose={closeFridge}
         />
       )}
       {goalsOpen && <GoalsSheet current={goals ?? null} onClose={() => setGoalsOpen(false)} />}
-      {historyOpen && <NutritionHistorySheet onClose={() => setHistoryOpen(false)} />}
+      {history && (
+        <>
+          <PlateHistory
+            goals={goals}
+            onOpenDay={openHistoryDay}
+            onClose={() => leaveHistory(history.back)}
+          />
+          <DaySheet
+            open={dayOpen}
+            date={date}
+            today={today}
+            loading={isLoading}
+            isComplete={isCompleteDay(completion)}
+            meals={meals}
+            dinners={dinners}
+            eaten={totals}
+            pending={addingMeal || setDayClosed.isPending}
+            quickAdd={quickAdd}
+            onAddDinner={addDinner}
+            onAddOffer={addOffer}
+            onNothingElse={() => toggleDayClosed(true)}
+            onOpenDay={openHistoryDay}
+            onShowPage={() => leaveHistory(date)}
+            onClose={() => setDayOpen(false)}
+          />
+        </>
+      )}
       {viewfinder && (
         <MealViewfinder
           initialMeal={viewfinder.meal}
           startWith={viewfinder.startWith}
           left={{ calories: remainingCalories, proteins: remainingProteins }}
           pending={addingMeal}
-          onNote={(slot, entries) => addMeal(date, slot, entries, () => setViewfinder(null))}
-          onClose={() => setViewfinder(null)}
+          onNote={(slot, entries) => addMeal(date, slot, entries, closeViewfinder)}
+          onClose={closeViewfinder}
         />
       )}
       {analysisOpen && <NutritionAnalysisSheet onClose={() => setAnalysisOpen(false)} />}

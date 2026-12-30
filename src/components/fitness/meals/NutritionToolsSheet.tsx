@@ -94,8 +94,8 @@ const SECTIONS: ReadonlyArray<{ title: string; tools: readonly Tool[] }> = [
       {
         key: "history",
         icon: Clock,
-        title: "Historique",
-        description: "Tes journées passées et tes moyennes.",
+        title: "Dans ton assiette",
+        description: "Ce que tu manges, tes moyennes, tes journées à finir.",
       },
       {
         key: "analysis",

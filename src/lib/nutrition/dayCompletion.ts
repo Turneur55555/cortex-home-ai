@@ -78,26 +78,6 @@ export function completeDates(
   return out;
 }
 
-/**
- * Même règle que `completeDates`, à partir d'une série déjà agrégée par jour
- * (historique : un jour = ses totaux + « déjeuner et dîner saisis »).
- */
-export function completeDatesFromSeries(
-  series: ReadonlyArray<{ date: string; calories: number; hasMainMeals: boolean }>,
-  closedDates: ReadonlySet<string>,
-): Set<string> {
-  const out = new Set<string>();
-  for (const d of series) {
-    const c = dayCompletion({
-      hasEntries: d.calories > 0,
-      hasMainMeals: d.hasMainMeals,
-      closed: closedDates.has(d.date),
-    });
-    if (isCompleteDay(c)) out.add(d.date);
-  }
-  return out;
-}
-
 /** Un jour de la série d'historique (totaux du jour). */
 export interface DayTotals {
   date: string;

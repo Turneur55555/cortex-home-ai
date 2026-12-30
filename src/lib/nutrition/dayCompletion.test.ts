@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   averageOverCompleteDays,
   completeDates,
-  completeDatesFromSeries,
   dayCompletion,
   DAY_COMPLETING_MEALS,
   isCompleteDay,
@@ -66,20 +65,6 @@ describe("completeDates", () => {
 
   it("une date bouclée sans aucun aliment n'est pas complète", () => {
     expect(completeDates(rows, new Set(["2026-10-31"])).has("2026-10-31")).toBe(false);
-  });
-
-  it("completeDatesFromSeries applique exactement la même règle sur une série agrégée", () => {
-    const series = [
-      { date: "2026-10-28", calories: 900, hasMainMeals: false },
-      { date: "2026-10-29", calories: 1750, hasMainMeals: true },
-      { date: "2026-10-30", calories: 700, hasMainMeals: false },
-      { date: "2026-10-31", calories: 0, hasMainMeals: false },
-    ];
-    const closed = new Set(["2026-10-30", "2026-10-31"]);
-    expect([...completeDatesFromSeries(series, closed)].sort()).toEqual([
-      "2026-10-29",
-      "2026-10-30",
-    ]);
   });
 });
 

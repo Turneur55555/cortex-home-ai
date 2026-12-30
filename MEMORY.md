@@ -19,6 +19,26 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — « Dans ton assiette », et les journées à finir
+
+Quatrième des six écrans (choix **5C** de Nathan, « mais avec les journées à finir se voient et se complètent »). L'historique des
+repas montre ce qu'il mange vraiment en trente jours : six aliments par poids et sa boisson, d'où viennent ses calories, un
+aliment dense comparé à un autre. Remplace `NutritionHistorySheet` et ses barres.
+
+- **`components/fitness/history/`** ; règles pures dans `lib/nutrition/plate.ts` (le panier, les sources, la comparaison) et
+  `lib/nutrition/mealMonth.ts` (chaque journée : complète, à finir, vide). Moyennes 7 et 30 jours, quatre nutriments : gardés.
+- **Finir sans quitter** : une journée s'ouvre par-dessus (`DaySheet`), le repas qui manque propose tes anciens dîners, ton
+  habitude, la photo, la voix, le frigo, ou « Je n'ai rien mangé d'autre ce jour-là » (elle se boucle). Finie, elle mène à la
+  suivante. L'écran Nutrition change de date dessous et la retrouve à la fermeture.
+- **Sous la journée d'aujourd'hui**, un rappel : combien de journées à finir, et ce qui leur manque (`UnfinishedDays`). Il lit
+  ce que l'app a déjà chargé, sans requête de plus.
+- **Une journée devinée fausse la moyenne** : c'est écrit au moment de choisir. Finir n'est pas inventer.
+- **`useNutritionPeriod`** lit trente jours au serveur et y ajoute ce qui n'est pas encore parti ; `useNutritionRange` ne lit que
+  le serveur, un dîner tout juste noté y manquait.
+- **`recharts` est désinstallé** : plus aucun écran ne s'en sert, les courbes sont dessinées par l'app (environ 110 Ko de moins
+  à charger sur Nutrition).
+- Un aliment dont une prise n'a pas de poids se compte en fois, jamais en kilos ; une canette aussi (elle se note « 100 g »).
+
 ## 2026-12-30 — « L'escalier », la fiche d'un exercice
 
 Troisième des six écrans (choix **3A** de Nathan). Une marche par charge gagnée, le geste en or posé sur celle où l'on se tient,

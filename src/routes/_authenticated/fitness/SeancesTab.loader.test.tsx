@@ -54,7 +54,7 @@ vi.mock("@/hooks/useRecoveryMap", () => ({ useRecoveryMap: () => ({ data: null }
 
 // Enfants lourds — remplacés par des marqueurs : leur rendu n'entre pas dans
 // la décision testée, et les monter réellement ferait dépendre ce test des
-// Chroniques, de recharts et du catalogue d'exercices.
+// Chroniques et du catalogue d'exercices.
 const stub = vi.hoisted(() => (name: string) => ({
   [name]: () => <div data-testid={`stub-${name}`} />,
 }));

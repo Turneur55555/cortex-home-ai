@@ -57,6 +57,43 @@ export function useNutrition(date: string) {
 }
 
 /**
+ * Le journal en détail sur une période : ce que le serveur connaît, et ce qui n'est pas encore parti. Il attend le serveur
+ * avant de répondre (l'appareil ne connaît que les jours qu'il a ouverts) ; hors connexion, l'appareil fait foi.
+ */
+export function useNutritionPeriod(from: string, to: string, enabled = true) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  return useQuery({
+    ...OFFLINE_FIRST_QUERY_OPTIONS,
+    queryKey: ["nutrition", "period", from, to],
+    enabled: enabled && !!userId,
+    staleTime: 30_000,
+    queryFn: async (): Promise<JournalEntry[]> => {
+      if (!userId) return [];
+      const read = () =>
+        fetchAllRows<JournalEntry>(
+          () =>
+            supabase
+              .from("nutrition")
+              .select("*", { count: "exact" })
+              .eq("user_id", userId)
+              .gte("date", from)
+              .lte("date", to)
+              .order("id"),
+          { label: "nutrition" },
+        );
+      await nutritionRepo.refresh(
+        userId,
+        async () => ({ data: await read(), error: null }),
+        () => false,
+      );
+      const local = await nutritionRepo.list(userId);
+      return local.filter((row) => row.date >= from && row.date <= to);
+    },
+  });
+}
+
+/**
  * Journal sur une plage de dates (inclusive) : TDEE observé (`lib/fitness/adaptiveTdee.ts`) et grille
  * des repas notés (`lib/nutrition/mealJournal.ts`). Lu au serveur, jamais dans le store local : celui-ci
  * ne contient que les jours déjà ouverts, et un sous-ensemble fausserait les deux. Huit semaines bien

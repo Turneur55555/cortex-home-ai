@@ -27,6 +27,8 @@
   étiquette, et la dictée dans la même liste. Remplace trois écrans (photo, dictée, code-barres). Règles :
   `lib/nutrition/viewfinder.ts`.
 - **Le frigo** (`components/fitness/fridge/`) : ses aliments et ses plats, sans chercher.
+- **Dans ton assiette** (`components/fitness/history/`, 30/12/2026) : trente jours de repas, d'où viennent les calories, et les
+  journées à finir, qui se complètent sur place. Règles : `lib/nutrition/plate.ts`, `lib/nutrition/mealMonth.ts`.
 
 ## Corps
 

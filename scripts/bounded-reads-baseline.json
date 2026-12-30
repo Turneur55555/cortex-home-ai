@@ -19,7 +19,6 @@
   ],
   "allowed": {
     "src/hooks/use-documents.ts::documents": 1,
-    "src/hooks/use-nutrition-history.ts::nutrition": 1,
     "src/hooks/use-supplements.ts::supplement_logs": 1,
     "src/hooks/use-supplements.ts::supplements": 1,
     "src/hooks/useBodyPhotoEstimate.ts::body_photo_analyses": 1,
