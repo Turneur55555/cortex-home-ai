@@ -57,6 +57,21 @@ function post(provider: typeof GEMINI, apiKey: string, request: AiRequest): Prom
   });
 }
 
+/** Un modèle débordé (503) répond souvent l'instant d'après : délais conseillés par Google. */
+const RETRY_DELAYS_MS = [1_000, 2_000, 4_000];
+
+/** Seule une panne du service se retente : un quota atteint ou une demande refusée se répéterait. */
+async function postUntilServed(...call: Parameters<typeof post>): Promise<Response> {
+  for (const delay of RETRY_DELAYS_MS) {
+    const res = await post(...call);
+    if (res.status < 500) return res;
+    console.error(`[ai] ${call[0].name} ${res.status}, nouvel essai dans ${delay} ms`);
+    await res.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return post(...call);
+}
+
 /** Requête brute à Gemini, pour les appelants qui traitent eux-mêmes les échecs. */
 export const postGemini = (apiKey: string, request: AiRequest) => post(GEMINI, apiKey, request);
 
@@ -72,7 +87,7 @@ async function ask(
 ): Promise<AiMessage> {
   if (!apiKey) throw new UserError("Service IA indisponible.", 500, `${provider.key} absente`);
 
-  const res = await post(provider, apiKey, request).catch((e) => {
+  const res = await postUntilServed(provider, apiKey, request).catch((e) => {
     throw e?.name === "TimeoutError"
       ? new UserError("L'analyse IA a pris trop de temps. Réessaie.", AI_TIMEOUT, e)
       : new UserError(UNAVAILABLE, 502, e);

@@ -372,7 +372,7 @@ describe("recipe-import — Instagram E2E (réseau + DB simulés)", () => {
   it("Cas 6 — échec Gemini : aucun crash, message clair, aucune donnée partielle", async () => {
     installFetchMock({
       page: () => new Response(PUBLIC_HTML, { status: 200 }),
-      gemini: () => new Response("service unavailable", { status: 503 }),
+      gemini: () => new Response("bad request", { status: 400 }),
     });
     const supa = makeFakeSupabase();
     const result = await handleRecipeImport(

@@ -463,6 +463,10 @@ présenté comme « toutes vos données ».
   `nutrition-analysis` et `food-lookup` n'y étaient pas : leur code du dépôt n'atteignait jamais
   la production.)
   → vérifié par `src/lib/edgeFunctionsDeployed.test.ts`
+- **Une panne passagère de l'IA se retente côté serveur** (`_shared/ai.ts` : trois nouveaux essais, 1, 2 puis 4 s) avant de
+  dire « indisponible ». Seulement les 5xx : un quota atteint ou une demande refusée se répéterait. (Le 30/12/2026, au
+  moins 4 appels sur 13 refusés en une heure par Google, « high demand ».)
+  → vérifié par `supabase/functions/_shared/ai.test.ts`
 - **Aucun test désactivé** hors des deux fichiers d'intégration env-gated
   (`security/rls.test.ts`, `nutrition/nutritionMealCheck.test.ts`) — la CI échoue sinon.
 - Mobile first, toujours.

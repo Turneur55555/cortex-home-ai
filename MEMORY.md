@@ -19,6 +19,13 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — L'IA débordée ne se voit plus
+
+En vérifiant les six écrans sur le vrai compte, une séance « Sur mesure » a échoué : Gemini répondait 503 (« high demand »).
+Les journaux montrent que la relecture en français d'un import échouait aussi, sans bruit, et gardait une fiche à moitié
+traduite. L'app demandait « réessaie » ; le serveur s'en charge maintenant, pour toutes les fonctions IA (`_shared/ai.ts`,
+INVARIANTS §5). Seul `generate-weekly-report` garde ses propres essais.
+
 ## 2026-12-30 — « Ton carnet », les recettes
 
 Sixième et dernier des six écrans (choix **2C** de Nathan). Une recette par page de carnet : le plat dessiné avec ses
