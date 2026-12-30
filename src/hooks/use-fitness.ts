@@ -163,11 +163,6 @@ async function hasLocalHistory(userId: string): Promise<boolean> {
  * la fenêtre borne ce qu'on RAPATRIE, elle ne supprime rien (les seules
  * suppressions locales possibles sont celles, prouvées, de la réconciliation
  * ci-dessous).
- *
- * CHANTIER 9 (E1) : `useLastExerciseSession` a QUITTÉ cette liste. Sa
- * lecture serveur n'était ni bornée ni triée — donc tronquable en silence
- * par PostgREST — et restait muette hors connexion. Elle lit désormais le
- * store local, avec la limite de fenêtre documentée dans ce hook.
  */
 
 /**

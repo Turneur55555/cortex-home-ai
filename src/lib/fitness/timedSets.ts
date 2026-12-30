@@ -73,6 +73,10 @@ export function isTimedSet(set: Effort, exerciseName: string): boolean {
 
 // ── La saisie ───────────────────────────────────────────────────────────
 
+/** Ce qu'on saisit d'un effort : ses répétitions, ou ses secondes. */
+export type EffortField = "reps" | "time";
+export const effortField = (timed: boolean): EffortField => (timed ? "time" : "reps");
+
 /** Le pas des boutons − et +, et celui de la marque suivante. */
 export const HOLD_STEP = 5;
 const FIRST_HOLD = 30;

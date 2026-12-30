@@ -8,6 +8,9 @@
 ## Séances
 - **Arène** (`/seances`) : la séance du jour, le plan de la semaine, le Pilote. Musculation seulement depuis le
   29/12/2026 ; les cours (Lagree) se notent d'un toucher depuis l'Accueil.
+- **La séance en cours, deux vues** : le Pilote (`components/fitness/pilot/`, une série à la fois) et le programme
+  (`components/fitness/program/`, 30/12/2026, toute la séance : fait, en cours, à faire). Mêmes séries, mêmes écritures ;
+  l'exercice en cours suit de l'une à l'autre. Règles : `lib/fitness/pilot.ts`, `lib/fitness/program.ts`.
 - **Chroniques** (`/chroniques`, 29/12/2026) : une barre par semaine, la semaine choisie en entier (corps allumé,
   chiffres, jours, records), ou tout depuis le départ. Règles : `lib/fitness/weekBoard.ts`. Une séance passée s'ouvre
   par-dessus (`?seance=`). « Tous les exercices » ouvre la collection : une carte par exercice déjà fait

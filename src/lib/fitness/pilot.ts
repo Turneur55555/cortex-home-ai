@@ -22,6 +22,7 @@ import { lastKnownLoad, type PastPerformance } from "@/lib/fitness/startingSets"
 import {
   HOLD_STEP,
   describeSeconds,
+  effortChange,
   effortOf,
   heldSeconds,
   type Effort,
@@ -136,6 +137,36 @@ export function proposedValues<E extends PilotExercise>(
   };
 }
 
+/** Toutes les séries d'un exercice, dans l'ordre : ce qui est fait, puis ce que chacune proposera. */
+export function proposedSets(
+  exercise: PilotExercise,
+  past: readonly PastPerformance[],
+): PerformedSet[] {
+  const sets = setsInOrder(exercise.exercise_sets);
+  const values: PerformedSet[] = [];
+  for (const [setIndex, set] of sets.entries()) {
+    const before = sets.map((s, i) => (i < setIndex ? { ...s, ...values[i], completed: true } : s));
+    const step = {
+      exercise: { ...exercise, exercise_sets: before },
+      exerciseIndex: 0,
+      set,
+      setIndex,
+    };
+    values.push(
+      set.completed ? { ...effortOf(set), weight: set.weight } : proposedValues(step, past),
+    );
+  }
+  return values;
+}
+
+/** Ce qu'il faut écrire pour que la série porte ces valeurs : ce qui change, rien d'autre. */
+export function setChange(set: PerformedSet, values: PerformedSet): Partial<PerformedSet> {
+  return {
+    ...effortChange(set, values),
+    ...(values.weight !== set.weight && { weight: values.weight }),
+  };
+}
+
 /** Le pas des boutons − et +, en kilos. Une charge hors de ce pas (6,8 kg) se saisit au clavier. */
 const WEIGHT_STEP = 2.5;
 const MAX_WEIGHT = 999;
@@ -174,8 +205,8 @@ export function describeSet(set: PerformedSet): string | null {
 
 const DAY_MS = 86_400_000;
 
-/** « Hier », « Jeudi », « Le 14 décembre » — quand cette série a été faite. */
-export function whenLabel(date: string, today: string): string {
+/** « Hier », « Jeudi », « Le 14 décembre » (« Le 14 déc. ») — quand cette série a été faite. */
+export function whenLabel(date: string, today: string, month: "long" | "short" = "long"): string {
   const days = Math.round(
     (new Date(`${today}T12:00:00`).getTime() - new Date(`${date}T12:00:00`).getTime()) / DAY_MS,
   );
@@ -184,7 +215,7 @@ export function whenLabel(date: string, today: string): string {
   if (days < 7) return DAY_NAMES[isoDayOf(date)];
   const label = new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", {
     day: "numeric",
-    month: "long",
+    month,
   });
   return `Le ${label}`;
 }

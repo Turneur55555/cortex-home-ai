@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { CameraOff, SlidersHorizontal } from "lucide-react";
 import { GoldClock } from "@/components/fitness/pilot/GoldClock";
+import { NumberPad } from "@/components/fitness/pilot/NumberPad";
 import { CornerButtons, EffortQuestion, PilotPanel } from "@/components/fitness/pilot/PilotPanel";
 import { Sheet } from "@/components/shared/FormComponents";
 import { restTimer, type useRestTimer } from "@/hooks/useRestTimer";
@@ -111,6 +113,20 @@ export function PilotRest({
 
 /** Régler le repos : la durée choisie est retenue pour cet exercice, séance après séance. */
 export function RestSettings({ clock, onClose }: { clock: RestClock; onClose: () => void }) {
+  const [isTyping, setIsTyping] = useState(false);
+  const start = (seconds: number) => {
+    restTimer.start(seconds, clock.exerciseId);
+    onClose();
+  };
+  if (isTyping)
+    return (
+      <NumberPad
+        field="time"
+        value={clock.totalSec}
+        onSubmit={start}
+        onClose={() => setIsTyping(false)}
+      />
+    );
   return (
     <Sheet title="Repos" onClose={onClose}>
       <p className="text-[15px] text-muted-foreground">Retenu pour cet exercice.</p>
@@ -120,10 +136,7 @@ export function RestSettings({ clock, onClose }: { clock: RestClock; onClose: ()
             key={seconds}
             type="button"
             aria-pressed={clock.totalSec === seconds}
-            onClick={() => {
-              restTimer.start(seconds, clock.exerciseId);
-              onClose();
-            }}
+            onClick={() => start(seconds)}
             className={cn(
               "h-14 rounded-2xl text-[16px] font-semibold active:scale-95",
               clock.totalSec === seconds
@@ -145,6 +158,13 @@ export function RestSettings({ clock, onClose }: { clock: RestClock; onClose: ()
           Pause
         </button>
       </div>
+      <button
+        type="button"
+        onClick={() => setIsTyping(true)}
+        className="mt-3 h-14 w-full rounded-2xl bg-white/[0.07] px-4 text-left text-[16px] font-semibold active:bg-white/15"
+      >
+        Une autre durée
+      </button>
       <button
         type="button"
         role="switch"

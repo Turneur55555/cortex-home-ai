@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { GhostFightPanel } from "./GhostFightPanel";
-import { GhostDuelStrip } from "@/components/fitness/exerciseCard/GhostDuelStrip";
 import type { Fight } from "@/lib/fitness/rpg/playerCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -107,23 +106,5 @@ describe("GhostFightPanel", () => {
     expect(text()).toContain("VICTOIRE");
     expect(text()).toContain("70 → 71");
     expect(text()).toContain("palier passé");
-  });
-});
-
-describe("GhostDuelStrip", () => {
-  it("affiche le fantôme, ton score et la marque à battre", () => {
-    act(() =>
-      root.render(
-        <GhostDuelStrip
-          current={[{ weight: 60, reps: 10, completed: true }]}
-          ghostSets={[{ weight: 60, reps: 10 }]}
-          ghostDate="2026-12-08"
-        />,
-      ),
-    );
-    expect(text()).toContain("Fantôme du 08/12");
-    expect(text()).toContain("Égalité");
-    expect(text()).toContain("820 pts");
-    expect(text()).toContain("60 kg × 11");
   });
 });

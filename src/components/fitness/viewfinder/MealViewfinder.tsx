@@ -39,6 +39,8 @@ const WAITING: Record<Busy, string> = {
   text: "Je lis ton repas…",
   product: "Je cherche ce produit…",
 };
+/** Sous cette confiance, l'IA hésite sur ce qu'elle voit : on le dit. */
+const DOUBTFUL = 0.7;
 /** Un produit resté devant la caméra n'est pas un second produit. */
 const SAME_PRODUCT_MS = 2500;
 /** Les boutons ronds à cheval sur le bas de l'image. */
@@ -254,7 +256,9 @@ export function MealViewfinder({
   });
 
   const count = foods.length;
-  const sure = confidence == null ? "" : `, sûr à ${Math.round(confidence * 100)} %`;
+  // L'IA se dit sûre à 100 % d'un poids estimé sur une image : ce chiffre-là ne se montre pas.
+  const isDoubtful = confidence !== null && confidence < DOUBTFUL;
+  const seen = `${count} aliment${count > 1 ? "s" : ""}`;
   const hasField = isTyping || (count === 0 && !unknownCode);
   const free = {
     top: size.top + 12,
@@ -463,7 +467,13 @@ export function MealViewfinder({
                         valeurs et prends-le en photo, je le lis.
                       </>
                     ) : count > 0 ? (
-                      `${count} aliment${count > 1 ? "s" : ""}${sure}. Touche un poids pour le corriger.`
+                      isDoubtful ? (
+                        `${seen}, mais je ne suis pas sûr de moi. Vérifie.`
+                      ) : photo ? (
+                        `${seen}, pesé${count > 1 ? "s" : ""} à l'œil. Touche pour corriger.`
+                      ) : (
+                        `${seen}. Touche un poids pour le corriger.`
+                      )
                     ) : isBlind ? (
                       "La caméra est fermée à l'app : le bouton ouvre celle de ton téléphone."
                     ) : (

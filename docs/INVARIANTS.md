@@ -246,8 +246,8 @@ construite en route n'a pas de fin connue), une durée plausible. La durée enre
 Trois issues, jamais quatre : vide → `null` assumé ; valeur exploitable → écrite normalisée ;
 saisie inexploitable → **rien n'est écrit** et le champ revient à la valeur enregistrée. Un `NaN`
 ou une valeur hors bornes partie en base devient une opération `blocked`, donc une séance retenue.
-→ `src/lib/fitness/sets.ts` (`parseSetFieldInput`)
-→ vérifié par `sets.test.ts`, `exerciseCard/ActiveExerciseCard.setInput.test.tsx`
+→ `src/lib/fitness/sets.ts` (`parseSetFieldInput`), `pilot/NumberPad.tsx` (le seul pavé de la séance)
+→ vérifié par `sets.test.ts`, `program/ProgramView.test.tsx` (« une saisie hors bornes »)
 
 ### 2.5 Une séance démarre aux charges de la dernière fois
 
@@ -362,8 +362,9 @@ L'**Accueil** montre la carte et ses jauges, sans aucune condition ; elles se li
 
 `useWorkouts` rend les 60 dernières séances : assez pour aujourd'hui et la semaine. Un total, un
 record ou un bilan passe par `useTrainingHistory`. Sur 60 séances, chaque nouvelle en efface une
-ancienne et l'app annonce de faux records. L'hydratation descend jusqu'au départ de la carte.
-→ `src/hooks/use-fitness.ts` → vérifié par `lib/fitness/progress.test.ts`
+ancienne et l'app annonce de faux records, pendant la séance aussi. L'hydratation descend jusqu'au départ de la carte.
+→ `src/hooks/use-fitness.ts`, `ActiveWorkoutView.tsx`
+→ vérifié par `lib/fitness/progress.test.ts`, `ActiveWorkoutView.record.test.tsx`
 
 ### 3.8 Une seule règle dit qu'un exercice stagne
 

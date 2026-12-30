@@ -8,8 +8,8 @@ import { createRoot, type Root } from "react-dom/client";
  * `closureBusy` DÉSACTIVE RÉELLEMENT TOUS LES DÉCLENCHEURS DE CLÔTURE.
  *
  * Il y a TROIS chemins pour clore une séance, et ils n'ont pas la même
- * visibilité : le bouton « Terminer » du bandeau, l'entrée « Annuler la
- * séance » du menu ⋮, et le bouton « Annuler » du dialogue de confirmation.
+ * visibilité : le bouton « Finir » du programme, l'entrée « Annuler la
+ * séance » de son menu, et le bouton « Annuler » du dialogue de confirmation.
  * Une clôture déjà en vol doit tous les neutraliser — en oublier un, c'est
  * exactement le scénario qui produit deux clôtures pour une même séance.
  *
@@ -51,14 +51,18 @@ vi.mock("@/hooks/use-fitness", () => ({
   }),
   useAddExerciseToActiveWorkout: emptyMutation,
   useReorderActiveExercises: emptyMutation,
+  useUpdateExerciseSet: emptyMutation,
+  useAddExerciseSet: emptyMutation,
+  useDeleteExerciseSet: emptyMutation,
+  useDeleteExercises: emptyMutation,
   useExerciseImageUrls: emptyQuery,
-  useWorkouts: emptyQuery,
+  useTrainingHistory: emptyQuery,
   useClosureDurationPreview: () => ({ data: mutations.previewMinutes }),
 }));
 
-vi.mock("@/hooks/useLastExerciseSession", () => ({ useLastExerciseSessions: () => new Map() }));
 vi.mock("@/hooks/useUserExercisePhotos", () => ({
   useUserExercisePhotos: emptyQuery,
+  useUpsertExercisePhoto: emptyMutation,
   resolveCustomExerciseMuscles: async () => undefined,
 }));
 vi.mock("@/hooks/useExerciseCatalogEntry", () => ({ useExerciseMediaForExercises: emptyQuery }));
@@ -80,22 +84,42 @@ vi.mock("./pilot/PilotView", () => ({
   ),
 }));
 // Enfants lourds hors sujet — le flux de clôture ne dépend d'aucun d'eux.
-vi.mock("./exerciseCard/ActiveExerciseCard", () => ({ ActiveExerciseCard: () => <div /> }));
 vi.mock("./ExercisePickerSheet", () => ({ ExercisePickerSheet: () => null }));
 vi.mock("./ExerciseSheet", () => ({ ExerciseSheet: () => null }));
 vi.mock("./session/SegmentAnalysisSheet", () => ({ SegmentAnalysisSheet: () => null }));
 // C13 : l'objectif de séance lit l'historique et les modèles — sans rapport avec la clôture testée ici.
-vi.mock("./session/SessionGoalBar", () => ({ SessionGoalBar: () => null }));
+vi.mock("@/hooks/useSessionGoal", () => ({ useSessionGoal: () => null }));
 
 import { ActiveWorkoutView } from "./ActiveWorkoutView";
 import type { ActiveWorkout } from "@/hooks/use-fitness";
 
-const WORKOUT: ActiveWorkout = {
+const EMPTY: ActiveWorkout = {
   id: "w-1",
   name: "Push Day",
   gym_location: "Salle Neptune",
   created_at: "2026-09-07T08:00:00Z",
   exercises: [],
+};
+
+const pushdown = (
+  ...sets: Array<
+    Omit<ActiveWorkout["exercises"][number]["exercise_sets"][number], "id" | "set_number">
+  >
+) =>
+  ({
+    id: "e-1",
+    name: "Pushdown corde",
+    image_path: null,
+    sets: null,
+    reps: null,
+    weight: null,
+    exercise_sets: sets.map((set, i) => ({ ...set, id: `s-${i + 1}`, set_number: i + 1 })),
+  }) as ActiveWorkout["exercises"][number];
+
+/** Une séance faite : rien en suspens. */
+const WORKOUT: ActiveWorkout = {
+  ...EMPTY,
+  exercises: [pushdown({ reps: 10, weight: 20, completed: true })],
 };
 
 let container: HTMLDivElement;
@@ -117,11 +141,21 @@ afterEach(() => {
   container.remove();
 });
 
+/** Une séance avec des séries s'ouvre dans le Pilote : ces tests portent sur la vue en liste. */
 function render() {
+  renderWith(WORKOUT);
+  click("vue en liste");
+}
+
+function renderWith(workout: ActiveWorkout, onFinished: (w: ActiveWorkout) => void = () => {}) {
   act(() => {
-    root.render(<ActiveWorkoutView workout={WORKOUT} onFinished={() => undefined} />);
+    root.render(
+      <ActiveWorkoutView workout={workout} onFinished={onFinished} onLeave={() => undefined} />,
+    );
   });
 }
+
+const click = (text: string) => act(() => buttonByText(text)?.click());
 
 /** Les déclencheurs vivent dans des portails : on cherche dans tout le
  *  document, pas seulement dans le conteneur monté. */
@@ -131,10 +165,9 @@ function buttonByText(text: string): HTMLButtonElement | undefined {
   );
 }
 
+/** « Finir » tant qu'il reste une série, « Finir la séance » ensuite. */
 function finishButton() {
-  return [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-    b.textContent?.includes("Terminer"),
-  );
+  return buttonByText("Finir") ?? buttonByText("Finir la séance");
 }
 
 function openMenu() {
@@ -185,10 +218,8 @@ describe("ActiveWorkoutView — verrou de clôture reflété à l'écran (AUD-09
     openCancelDialog();
     expect(buttonByText("Annuler")?.disabled).toBe(false);
 
-    act(() => {
-      mutations.finishPending = true;
-      root.render(<ActiveWorkoutView workout={WORKOUT} onFinished={() => undefined} />);
-    });
+    mutations.finishPending = true;
+    renderWith(WORKOUT);
     expect(buttonByText("Annuler")?.disabled).toBe(true);
   });
 
@@ -220,10 +251,8 @@ describe("ActiveWorkoutView — verrou de clôture reflété à l'écran (AUD-09
     render();
     openCancelDialog();
 
-    act(() => {
-      mutations.finishPending = true;
-      root.render(<ActiveWorkoutView workout={WORKOUT} onFinished={() => undefined} />);
-    });
+    mutations.finishPending = true;
+    renderWith(WORKOUT);
 
     const button = buttonByText("Annuler");
     button?.removeAttribute("disabled");
@@ -241,33 +270,16 @@ describe("ActiveWorkoutView — verrou de clôture reflété à l'écran (AUD-09
 // `lib/fitness/closureReview.ts` (testée à part) ; ici, le branchement et le reflet du verrou.
 
 const WORKOUT_WITH_SETS: ActiveWorkout = {
-  ...WORKOUT,
+  ...EMPTY,
   exercises: [
-    {
-      id: "e-1",
-      name: "Pushdown corde",
-      image_path: null,
-      sets: null,
-      reps: null,
-      weight: null,
-      exercise_sets: [
-        { id: "s-1", set_number: 1, reps: 10, weight: 20, completed: true },
-        { id: "s-2", set_number: 2, reps: 10, weight: 20, completed: false },
-        { id: "s-3", set_number: 3, reps: null, weight: null, completed: false },
-      ],
-    } as ActiveWorkout["exercises"][number],
+    pushdown(
+      { reps: 10, weight: 20, completed: true },
+      { reps: 10, weight: 20, completed: false },
+      { reps: null, weight: null, completed: false },
+    ),
   ],
 };
 
-function renderWith(workout: ActiveWorkout, onFinished: (w: ActiveWorkout) => void = () => {}) {
-  act(() => {
-    root.render(<ActiveWorkoutView workout={workout} onFinished={onFinished} />);
-  });
-}
-
-const click = (text: string) => act(() => buttonByText(text)?.click());
-
-/** Une séance avec des séries s'ouvre dans le Pilote : ces tests portent sur la vue en liste. */
 function openReview() {
   click("vue en liste");
   act(() => {
@@ -369,10 +381,8 @@ describe("ActiveWorkoutView — récap de clôture", () => {
   it("clôture en vol : les boutons du récap sont désactivés ET refusent un clic forcé", () => {
     renderWith(WORKOUT_WITH_SETS);
     openReview();
-    act(() => {
-      mutations.finishPending = true;
-      root.render(<ActiveWorkoutView workout={WORKOUT_WITH_SETS} onFinished={() => undefined} />);
-    });
+    mutations.finishPending = true;
+    renderWith(WORKOUT_WITH_SETS);
     for (const label of ["Les compter et terminer", "Terminer sans elles"]) {
       const button = buttonByText(label);
       expect(button?.disabled).toBe(true);
@@ -387,31 +397,27 @@ describe("ActiveWorkoutView — récap de clôture", () => {
 
 describe("ActiveWorkoutView — clore depuis le Pilote", () => {
   const withSets = (...completed: boolean[]): ActiveWorkout => ({
-    ...WORKOUT_WITH_SETS,
-    exercises: [
-      {
-        ...WORKOUT_WITH_SETS.exercises[0],
-        exercise_sets: completed.map((done, i) => ({
-          id: `s-${i + 1}`,
-          set_number: i + 1,
-          reps: 10,
-          weight: 20,
-          completed: done,
-        })),
-      },
-    ],
+    ...EMPTY,
+    exercises: [pushdown(...completed.map((done) => ({ reps: 10, weight: 20, completed: done })))],
   });
   const pilot = () => document.querySelector('[data-testid="pilote"]');
 
   it("s'ouvre dès qu'il y a une série à faire, et on passe de l'un à l'autre", () => {
-    renderWith(WORKOUT);
+    renderWith(EMPTY);
     expect(pilot()).toBeNull();
-    renderWith(withSets(false));
+    renderWith(withSets(true, false));
     expect(pilot()).not.toBeNull();
     click("vue en liste");
     expect(pilot()).toBeNull();
-    click("Une série à la fois");
+    click("Reprendre la série 2");
     expect(pilot()).not.toBeNull();
+  });
+
+  it("une séance vide : « Finir » propose de l'annuler, il n'y a rien à enregistrer", () => {
+    renderWith(EMPTY);
+    click("Finir");
+    expect(document.body.textContent).toContain("Annuler la séance ?");
+    expect(document.querySelector("#closure-duration")).toBeNull();
   });
 
   it("« Finir » sans aucune série faite : rien à enregistrer, on propose d'annuler", () => {

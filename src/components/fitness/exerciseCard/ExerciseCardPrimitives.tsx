@@ -1,25 +1,11 @@
 // ============================================================
-// Primitives visuelles partagées par les cartes d'exercice du module
-// Séance — ActiveExerciseCard (séance active, avec performances/historique)
-// et TemplateExerciseCard (modèle de séance sauvegardé, sans performances).
-// Objectif : une seule source de vérité pour l'apparence (carte, en-tête,
-// photo, champ chiffré, boutons) afin que les deux écrans restent
-// visuellement indiscernables sans dupliquer le markup.
+// Les pièces de la carte d'exercice d'un modèle de séance (TemplateExerciseCard) :
+// carte, en-tête, photo, champ chiffré, boutons. La séance en cours a les siennes
+// (`program/`, `pilot/`).
 // ============================================================
 
 import { useRef } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Camera,
-  Check,
-  ChevronDown,
-  Dumbbell,
-  Loader2,
-  Minus,
-  Plus,
-  type LucideIcon,
-} from "lucide-react";
+import { Camera, ChevronDown, Dumbbell, Loader2, Plus, type LucideIcon } from "lucide-react";
 
 // ─── Carte ───────────────────────────────────────────────────────────────────
 //
@@ -258,85 +244,6 @@ export function ExerciseCardConfirmDelete({
   );
 }
 
-// ─── Ligne de série ou de répétition ─────────────────────────────────────────
-
-/** Pastille de tendance par rapport à la dernière séance, dans `ExerciseCardSetIndex`. */
-export function ExerciseCardTrend({ trend }: { trend: "up" | "down" | "equal" | null }) {
-  if (!trend) return null;
-  return (
-    <span className="absolute -right-1 -top-1 rounded-full bg-background p-px">
-      {trend === "up" ? (
-        <ArrowUp className="h-3 w-3 text-success" aria-label="Progression" />
-      ) : trend === "down" ? (
-        <ArrowDown className="h-3 w-3 text-destructive" aria-label="Régression" />
-      ) : (
-        <Minus className="h-3 w-3 text-muted-foreground/50" aria-label="Identique" />
-      )}
-    </span>
-  );
-}
-
-export function ExerciseCardDoneButton({
-  done,
-  label,
-  onToggle,
-}: {
-  done: boolean;
-  label: string;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-label={label}
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-90 ${
-        done
-          ? "bg-success text-success-foreground shadow-[0_0_0_4px_rgba(34,197,94,0.12)]"
-          : "bg-white/[0.06] text-muted-foreground/40 hover:text-muted-foreground"
-      }`}
-    >
-      <Check
-        className={`h-5 w-5 transition-transform duration-200 ${done ? "scale-100" : "scale-90"}`}
-        strokeWidth={done ? 3 : 2.5}
-      />
-    </button>
-  );
-}
-
-/** Remplace la ligne le temps de confirmer sa suppression. */
-export function ExerciseCardRowDelete({
-  question,
-  onCancel,
-  onConfirm,
-}: {
-  question: string;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <li className="flex items-center justify-between gap-2 rounded-2xl bg-destructive/10 px-4 py-3 animate-in fade-in zoom-in-95 duration-150">
-      <span className="text-xs font-medium text-muted-foreground">{question}</span>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground"
-        >
-          Non
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="rounded-lg bg-destructive/20 px-2.5 py-1 text-xs font-bold text-destructive"
-        >
-          Oui
-        </button>
-      </div>
-    </li>
-  );
-}
-
 // ─── Champ chiffré tactile (kg / reps) ──────────────────────────────────────
 
 export function ExerciseCardStatField({
@@ -393,23 +300,7 @@ export function ExerciseCardSetIndex({ children }: { children: React.ReactNode }
   );
 }
 
-/** Ligne de série générique (capsule + zone de contenu + actions) — le
- *  contenu de la capsule et les actions restent fournis par l'appelant
- *  (séance active : 1RM live/tendance/validation ; modèle : rien). */
-export function ExerciseCardSetRow({
-  tone,
-  children,
-}: {
-  tone?: "success" | "warning" | null;
-  children: React.ReactNode;
-}) {
-  return (
-    <li
-      className={`group flex items-center gap-1.5 rounded-2xl py-1 pl-1 pr-1 transition-colors ${
-        tone === "success" ? "bg-success/[0.07]" : tone === "warning" ? "bg-warning/[0.06]" : ""
-      }`}
-    >
-      {children}
-    </li>
-  );
+/** Une ligne de série : la capsule, ses champs. */
+export function ExerciseCardSetRow({ children }: { children: React.ReactNode }) {
+  return <li className="flex items-center gap-1.5 rounded-2xl p-1">{children}</li>;
 }

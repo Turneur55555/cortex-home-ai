@@ -19,6 +19,29 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-30 — « Le programme », la vue en liste de la séance
+
+Deuxième des six écrans (choix **4B** de Nathan). Un fil vertical : ce qui est fait avec sa meilleure série, l'exercice en
+cours déplié, ce qui reste. Tout tient sur un écran d'iPhone, et l'heure de fin s'affiche.
+
+- **`components/fitness/program/`** remplace `ActiveExerciseCard`, `GhostDuelStrip`, `RestTimerInline` et le bandeau de
+  `ActiveWorkoutView`. Rien n'est perdu : photo, fiche, remettre les charges d'avant, monter, descendre, enlever sont dans le
+  « … » de l'exercice ; objectif, catalogue, annuler dans celui de la séance ; durée de repos libre dans les réglages du repos,
+  donc aussi dans le Pilote.
+- **Une série = une touche** : l'or se valide d'un toucher, les autres s'ouvrent. Appui long pour changer sans valider. Les
+  chiffres viennent de `proposedSets` : une charge montée suit sur toutes les séries suivantes, comme dans le Pilote.
+- **Déplacer au doigt revient, par une poignée**. L'ancien glisser (05/08/2026) partait d'un appui long sur le nom et
+  sélectionnait le texte ; ici la poignée seule (`touch-action: none`), et les flèches restent dans le menu.
+- **L'heure de fin** (`expectedEnd`) : le rythme des cinq dernières séances du même nom, puis celui du jour. Muette sans
+  historique, et une séance laissée ouverte ne la fausse pas.
+- **L'exercice en cours suit** du Pilote à la liste et retour (`startAt`). La flèche en haut mène à l'Accueil, la séance
+  reste ouverte : la barre du bas n'est plus sur cet écran.
+- **Un faux record pouvait se fêter en séance** : la séance en cours lisait les 60 dernières séances, il en a 211 depuis février
+  et deux exercices ont leur record avant. Elle lit tout l'historique (INVARIANTS §3.7), et `useLastExerciseSession`, seconde
+  règle pour « la dernière fois », disparaît : une seule, `pastPerformances`, celle du Pilote.
+- **En passant** : le site interdisait le micro (`src/start.ts`), donc la dictée dans Chrome. Et le viseur n'affiche plus
+  « sûr à 100 % » sous des poids estimés sur une photo.
+
 ## 2026-12-30 — « Un seul viseur », premier des six écrans restés à l'ancienne
 
 Choix de Nathan sur trois maquettes par écran : **1A** un seul viseur, **2C** le carnet, **3A** l'escalier, **4B** le programme,

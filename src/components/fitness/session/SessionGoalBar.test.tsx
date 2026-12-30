@@ -6,10 +6,9 @@ import { setHapticsEnabled } from "@/lib/haptics";
 import type { TodayWorkout } from "@/lib/fitness/todayCard";
 
 /**
- * L'objectif de séance dans le bandeau de la séance en cours : ce qu'il
- * AFFICHE vient de `resolveSessionGoal` (testée à part). Ici : il ne rend rien
- * sans référence, il lit bien ses données, et il ne vibre qu'à la transition
- * « pas encore battu » → « battu ».
+ * L'objectif de la séance en cours (`useSessionGoal`) et sa barre : ce qu'elle AFFICHE vient de
+ * `resolveSessionGoal` (testée à part). Ici : rien sans référence, les bonnes données, et une
+ * vibration à la seule transition « pas encore battu » → « battu ».
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -22,6 +21,7 @@ const holder = vi.hoisted(() => ({
 vi.mock("@/hooks/use-fitness", () => ({ useWorkouts: () => holder.history }));
 vi.mock("@/hooks/useWorkoutTemplates", () => ({ useWorkoutTemplates: () => holder.templates }));
 
+import { useSessionGoal } from "@/hooks/useSessionGoal";
 import { SessionGoalBar } from "./SessionGoalBar";
 
 type SetLike = { reps: number | null; weight: number | null; completed?: boolean };
@@ -84,8 +84,13 @@ afterEach(() => {
   localStorage.clear(); // le réglage « Vibrations » ne fuit pas d'un test à l'autre
 });
 
+function Goal({ name, sets }: { name: string; sets: SetLike[] }) {
+  const goal = useSessionGoal(name, [{ exercise_sets: sets }]);
+  return goal && <SessionGoalBar goal={goal} />;
+}
+
 function show(name: string, sets: SetLike[]) {
-  act(() => root.render(<SessionGoalBar name={name} exercises={[{ exercise_sets: sets }]} />));
+  act(() => root.render(<Goal name={name} sets={sets} />));
 }
 
 const bar = () => container.querySelector('[role="progressbar"]');

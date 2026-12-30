@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -91,4 +93,9 @@ describe("useDictation", () => {
     expect(onHeard).not.toHaveBeenCalled();
     root = createRoot(document.createElement("div"));
   });
+});
+
+it("le site laisse le micro à la dictée : l'en-tête qui l'interdisait la coupait dans Chrome", () => {
+  const server = readFileSync(resolve(process.cwd(), "src/start.ts"), "utf-8");
+  expect(server).toMatch(/"Permissions-Policy": "[^"]*microphone=\(self\)/);
 });

@@ -33,6 +33,7 @@ export function Row({
   value,
   tone = "plain",
   danger = false,
+  disabled = false,
   link,
   onClick,
   children,
@@ -43,6 +44,7 @@ export function Row({
   value?: ReactNode;
   tone?: RowTone;
   danger?: boolean;
+  disabled?: boolean;
   link?: LinkProps;
   onClick?: () => void;
   children?: ReactNode;
@@ -80,7 +82,12 @@ export function Row({
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={ROW}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className={cn(ROW, "disabled:opacity-50")}
+      >
         {body}
       </button>
     );

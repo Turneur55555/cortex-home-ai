@@ -26,12 +26,10 @@ vi.mock("@/hooks/use-fitness", () => ({
   useFinishWorkout: emptyMutation,
   useCancelWorkout: emptyMutation,
   useAddExerciseToActiveWorkout: emptyMutation,
-  useReorderActiveExercises: emptyMutation,
   useExerciseImageUrls: emptyQuery,
-  useWorkouts: () => ({ data: h.workouts }),
+  useTrainingHistory: () => ({ data: h.workouts }),
   useClosureDurationPreview: () => ({ data: 30 }),
 }));
-vi.mock("@/hooks/useLastExerciseSession", () => ({ useLastExerciseSessions: () => new Map() }));
 vi.mock("@/hooks/useUserExercisePhotos", () => ({
   useUserExercisePhotos: emptyQuery,
   resolveCustomExerciseMuscles: async () => undefined,
@@ -50,13 +48,10 @@ vi.mock("./pilot/PilotView", async () => {
 });
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u-live" } }) }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: vi.fn() } }));
-vi.mock("./exerciseCard/ActiveExerciseCard", () => ({
-  ActiveExerciseCard: () => null,
-}));
+vi.mock("./program/ProgramView", () => ({ ProgramView: () => null }));
 vi.mock("./ExercisePickerSheet", () => ({ ExercisePickerSheet: () => null }));
 vi.mock("./ExerciseSheet", () => ({ ExerciseSheet: () => null }));
 vi.mock("./session/SegmentAnalysisSheet", () => ({ SegmentAnalysisSheet: () => null }));
-vi.mock("./session/SessionGoalBar", () => ({ SessionGoalBar: () => null }));
 
 import { ActiveWorkoutView } from "./ActiveWorkoutView";
 import type { ActiveWorkout } from "@/hooks/use-fitness";
@@ -124,7 +119,13 @@ afterEach(() => {
 
 function render(workout: ActiveWorkout) {
   act(() => {
-    root.render(<ActiveWorkoutView workout={workout} onFinished={() => undefined} />);
+    root.render(
+      <ActiveWorkoutView
+        workout={workout}
+        onFinished={() => undefined}
+        onLeave={() => undefined}
+      />,
+    );
   });
 }
 

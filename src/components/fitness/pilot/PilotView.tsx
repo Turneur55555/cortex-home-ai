@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Portal } from "@/components/Portal";
 import { ExercisePickerSheet } from "@/components/fitness/ExercisePickerSheet";
 import type { ExercisePicture } from "@/components/fitness/pilot/ExerciseStage";
-import { NumberPad } from "@/components/fitness/pilot/NumberPad";
+import { EffortPad, NumberPad } from "@/components/fitness/pilot/NumberPad";
 import { PilotCamera } from "@/components/fitness/pilot/PilotCamera";
 import { PilotDone } from "@/components/fitness/pilot/PilotDone";
 import { PilotHold } from "@/components/fitness/pilot/PilotHold";
@@ -36,6 +36,7 @@ import {
   nextStep,
   proposedValues,
   sessionProgress,
+  setChange,
   setProfile,
   setsInOrder,
   whenLabel,
@@ -45,17 +46,18 @@ import { identityKey, type RecentExercise } from "@/lib/fitness/recentExercises"
 import { pastPerformances, type ExerciseHistory } from "@/lib/fitness/startingSets";
 import {
   effortChange,
+  effortField,
   effortOf,
   heldFor,
   heldSeconds,
   isTimedSet,
   type Effort,
+  type EffortField,
 } from "@/lib/fitness/timedSets";
 import { vibrate } from "@/lib/haptics";
 import { primeRestChime } from "@/lib/pwa/restChime";
 import { cn } from "@/lib/utils";
 
-type EffortField = "reps" | "time";
 type OpenSheet =
   | "overview"
   | "rest"
@@ -64,11 +66,6 @@ type OpenSheet =
   | `done-${EffortField}`
   | "suggestions"
   | "all-exercises";
-
-/** Le pavé d'une série : celui de ses secondes si elle se fait au temps. */
-const fieldOf = (timed: boolean): EffortField => (timed ? "time" : "reps");
-const typedEffort = (field: EffortField, value: number): Effort =>
-  field === "time" ? heldFor(value) : { reps: value };
 
 /**
  * Un écran vient d'en remplacer un autre : le doigt qui tapait encore ne déclenche rien.
@@ -104,6 +101,7 @@ export function PilotView({
   busy,
   covered,
   recentExercises,
+  startAt = null,
   onFinish,
   onClose,
   onAddExercise,
@@ -122,20 +120,23 @@ export function PilotView({
   /** Une feuille de l'écran parent est ouverte par-dessus. */
   covered: boolean;
   recentExercises: RecentExercise[];
+  /** L'exercice où la vue en liste a laissé le joueur. */
+  startAt?: string | null;
   onFinish: () => void;
   onClose: (durationMinutes: number) => void;
   onAddExercise: () => void;
   /** Ajoute cet exercice à la séance ; rejette si l'ajout a échoué. */
   onAddNamed: (name: string) => Promise<unknown>;
   onOpenStats: (exercise: ActiveExercise) => void;
-  onReduce: () => void;
+  /** Passe à la vue en liste, au même exercice. */
+  onReduce: (exerciseId: string | null) => void;
 }) {
   useBodyScrollLock();
   const clock = useRestTimer();
   const today = useLocalToday();
   const updateSet = useUpdateExerciseSet();
   const addSet = useAddExerciseSet();
-  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [currentId, setCurrentId] = useState<string | null>(startAt);
   const [drafts, setDrafts] = useState<Record<string, PerformedSet>>({});
   // L'effort prévu quand la série a été validée : les quatre choix ne bougent plus.
   const [planned, setPlanned] = useState<{ setId: string; effort: Effort } | null>(null);
@@ -237,14 +238,9 @@ export function PilotView({
     const intended = effortOf(view.draft);
     const effort = measured ?? intended;
     // Une série sans chiffre ne veut rien dire : on le demande, on ne l'invente pas.
-    if (effort.reps === null) return setSheet(fieldOf(view.timed));
+    if (effort.reps === null) return setSheet(effortField(view.timed));
     if (weight === null) return setSheet("weight");
-    updateSet.mutate({
-      id: set.id,
-      completed: true,
-      ...effortChange(set, effort),
-      ...(weight !== set.weight && { weight }),
-    });
+    updateSet.mutate({ id: set.id, completed: true, ...setChange(set, { ...effort, weight }) });
     // Un compte de la caméra se corrige à une répétition près : les quatre choix l'entourent.
     const isCounted = measured !== undefined && heldSeconds(measured) === null;
     setPlanned({ setId: set.id, effort: isCounted || intended.reps === null ? effort : intended });
@@ -307,7 +303,7 @@ export function PilotView({
     planned: planned?.setId === answered?.set.id ? planned!.effort : doneEffort,
     done: doneEffort,
   };
-  const askOther = () => setSheet(`done-${fieldOf(heldSeconds(doneEffort) !== null)}`);
+  const askOther = () => setSheet(`done-${effortField(heldSeconds(doneEffort) !== null)}`);
 
   return (
     <Portal>
@@ -453,7 +449,7 @@ export function PilotView({
             setSheet(null);
             onAddExercise();
           }}
-          onReduce={onReduce}
+          onReduce={() => onReduce(step?.exercise.id ?? null)}
           onFinish={() => {
             setSheet(null);
             onFinish();
@@ -514,33 +510,5 @@ export function PilotView({
         />
       )}
     </Portal>
-  );
-}
-
-/** Le pavé des répétitions ou du temps : l'un s'échange contre l'autre d'un toucher. */
-function EffortPad({
-  field,
-  effort,
-  onField,
-  onSubmit,
-  onClose,
-}: {
-  field: EffortField;
-  effort: Effort;
-  onField: (field: EffortField) => void;
-  onSubmit: (effort: Effort) => void;
-  onClose: () => void;
-}) {
-  const seconds = heldSeconds(effort);
-  return (
-    <NumberPad
-      key={field}
-      field={field}
-      // Une série au temps compte pour une répétition : ce « 1 » n'est pas à proposer.
-      value={field === "time" ? seconds : seconds === null ? effort.reps : null}
-      onField={onField}
-      onSubmit={(value) => onSubmit(typedEffort(field, value))}
-      onClose={onClose}
-    />
   );
 }

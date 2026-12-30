@@ -7,6 +7,7 @@ import {
   type ComponentProps,
   type ComponentType,
 } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { DeferredPart } from "@/components/shared/DeferredPart";
 import { lazyWithPreload, preloadWhenIdle } from "@/components/shared/lazyWithPreload";
 import { Loader2, AlertCircle } from "lucide-react";
@@ -97,6 +98,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // Un cours resté ouvert bloque toute nouvelle séance : il s'affiche à la place, pour être clos.
   const { data: openCourse, isLoading: openCourseLoading } = useOpenCourse();
   const recoveryMap = useRecoveryMap(data);
+  const navigate = useNavigate();
   // RECORDS de la carte récap : la même règle que les Chroniques.
   const muscuWorkouts = useMemo(
     () => (data ?? []).filter((w) => ((w.discipline as string | undefined) ?? "muscu") === "muscu"),
@@ -312,11 +314,11 @@ export function SeancesTab(props: SeancesTabProps = {}) {
       <section className="flex flex-col gap-4">
         <ActiveWorkoutView
           workout={activeWorkout}
-          recoveryMap={recoveryMap}
           onFinished={(w) =>
             finishSession(w.id, w.created_at, buildSessionRecap(w.exercises ?? []))
           }
           onOpenCatalog={() => setCatalogOpen(true)}
+          onLeave={() => void navigate({ to: "/" })}
         />
         {postClose}
         {/* Catalogue accessible aussi pendant une séance active — bibliothèque

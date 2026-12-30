@@ -257,6 +257,27 @@ describe("PilotView — le repos", () => {
     tap("Série faite");
     expect(screenText()).toContain("Repos, puis exercice 1");
   });
+
+  it("une durée au choix, retenue pour cet exercice", () => {
+    start(TWO_EXERCISES());
+    tap("Série faite");
+    tap("Repos de 1 min");
+    tap("Une autre durée");
+    type("215");
+    expect(screenText()).toContain("Repos de 2 min 15");
+    expect(restTimer.getDefaultFor("name:tirage")).toBe(135);
+  });
+});
+
+describe("PilotView — l'aller-retour avec la vue en liste", () => {
+  it("reprend à l'exercice qu'on y a choisi, et y ramène", () => {
+    const onReduce = vi.fn();
+    start(TWO_EXERCISES(), { startAt: "Face pull", onReduce });
+    expect(screenText()).toContain("Exercice 2 sur 2");
+    tap("Voir toute la séance");
+    tap("Vue en liste");
+    expect(onReduce).toHaveBeenCalledWith("Face pull");
+  });
 });
 
 describe("PilotView — un exercice au temps", () => {

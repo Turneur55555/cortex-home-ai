@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, Loader2, MoreVertical, Trophy, XCircle } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { toast } from "sonner";
 import type { ActiveExercise, ActiveWorkout } from "@/hooks/use-fitness";
 import {
@@ -7,28 +7,20 @@ import {
   useCancelWorkout,
   useExerciseImageUrls,
   useFinishWorkout,
-  useReorderActiveExercises,
-  useWorkouts,
+  useTrainingHistory,
 } from "@/hooks/use-fitness";
-import type { MuscleId } from "@/lib/fitness/muscleMapping";
-import type { MuscleRecovery } from "@/lib/fitness/recovery";
-import { WorkoutTimer } from "./WorkoutTimer";
 import { PilotView } from "./pilot/PilotView";
 import type { ExercisePicture } from "./pilot/ExerciseStage";
-import { ActiveExerciseCard } from "./exerciseCard/ActiveExerciseCard";
-import { AddExerciseButton } from "./exerciseCard/ExerciseCardPrimitives";
+import { ProgramView } from "./program/ProgramView";
 import { exerciseAnimation, exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
 import { computePRs } from "@/utils/fitness/exercise-stats";
 import { ExercisePickerSheet, type PickedExercise } from "./ExercisePickerSheet";
 import { computeRecentExercises, identityKey } from "@/lib/fitness/recentExercises";
 import { indexExerciseHistory } from "@/lib/fitness/startingSets";
-import { useLastExerciseSessions } from "@/hooks/useLastExerciseSession";
 import { ExerciseSheet } from "./ExerciseSheet";
-import { Portal } from "@/components/Portal";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useUserExercisePhotos, resolveCustomExerciseMuscles } from "@/hooks/useUserExercisePhotos";
 import { useBodyweightKg } from "@/hooks/useBodyTracking";
-import { SessionGoalBar } from "./session/SessionGoalBar";
 import { SessionClosureSheet } from "./session/SessionClosureSheet";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import { detectSessionRecord, liveBestByExercise } from "@/lib/fitness/sessionRecord";
@@ -39,22 +31,25 @@ import {
   type ClosureDecision,
 } from "@/lib/fitness/closureReview";
 
-// ─── Main view ───────────────────────────────────────────────────────────────
-
+/**
+ * LA SÉANCE EN COURS : le Pilote (une série à la fois) ou le programme (toute la séance), au même endroit, et ce
+ * qu'ils partagent : la clôture, l'annulation, l'ajout d'un exercice, sa fiche, le record fêté en route.
+ */
 export function ActiveWorkoutView({
   workout,
-  recoveryMap,
   onFinished,
   onOpenCatalog,
+  onLeave,
 }: {
   workout: ActiveWorkout;
-  recoveryMap?: Map<MuscleId, MuscleRecovery>;
   /** C2 : remonte le snapshot au parent — la fiche d'analyse IA doit survivre
    *  au démontage de cette vue (déclenché par le refetch post-clôture). */
   onFinished: (finished: ActiveWorkout) => void;
   /** Ouvre le Catalogue d'exercices (bibliothèque de référence) — optionnel,
    *  fourni par SeancesTab pour le rendre accessible même en séance active. */
   onOpenCatalog?: () => void;
+  /** Aller ailleurs dans l'app, la séance reste ouverte. */
+  onLeave: () => void;
 }) {
   // Écran allumé pendant toute la séance : sans cela, iPhone verrouillé, le minuteur de repos
   // ne sonne ni ne s'affiche (voir useScreenWakeLock).
@@ -62,63 +57,23 @@ export function ActiveWorkoutView({
   const finish = useFinishWorkout();
   const cancel = useCancelWorkout();
   const addExercise = useAddExerciseToActiveWorkout();
-  const reorderExercises = useReorderActiveExercises();
-  const { data: allWorkouts } = useWorkouts();
+  // Tout l'historique : sur les soixante dernières séances, un vieux record passerait pour neuf
+  // (INVARIANTS §3.7).
+  const { data: allWorkouts } = useTrainingHistory();
 
   const { data: userPhotos } = useUserExercisePhotos();
 
   const bodyweightKg = useBodyweightKg();
 
-  // Le Pilote (`pilot/PilotView.tsx`) prend tout l'écran dès qu'il y a une série à faire ; la vue
-  // en liste reste à deux touchers. Pas mémorisé : revenir sur Séances, c'est retrouver sa série.
+  // Le Pilote (`pilot/PilotView.tsx`) s'ouvre dès qu'il y a une série à faire ; le programme
+  // (`program/ProgramView.tsx`) reste à deux touchers. Pas mémorisé : revenir sur Séances, c'est
+  // retrouver sa série. L'exercice en cours suit de l'un à l'autre.
   const [listOpen, setListOpen] = useState(false);
-  const isPiloting =
-    !listOpen && (workout.exercises ?? []).some((ex) => ex.exercise_sets.length > 0);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const isPiloting = !listOpen && workout.exercises.some((ex) => ex.exercise_sets.length > 0);
 
-  // Menu "..." — le bandeau a `backdrop-blur-xl` + `overflow-hidden`, ce qui
-  // fait de lui le containing block de tout descendant `position: fixed`
-  // (spec CSS Filter Effects) : un menu fixed à l'intérieur serait rogné au
-  // cadre du bandeau. Portal (voir Portal.tsx) fait sortir le menu de cet
-  // arbre ; sa position est mesurée depuis le bouton pour rester ancrée.
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number } | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-
-  // CHANTIER 9 (F1) — accessibilité fonctionnelle du menu, sans redesign.
-  // Le menu vit dans un Portal : sans rôle ni gestion du focus, un lecteur
-  // d'écran ne l'annonce pas et le clavier reste sur le bouton déclencheur,
-  // hors de la liste d'actions qui vient de s'ouvrir.
-  const menuRef = useRef<HTMLDivElement>(null);
-  const closeMenu = useCallback((restoreFocus = true) => {
-    setMenuOpen(false);
-    if (restoreFocus) menuButtonRef.current?.focus();
-  }, []);
-
-  const toggleMenu = () => {
-    if (menuOpen) {
-      closeMenu();
-      return;
-    }
-    const rect = menuButtonRef.current?.getBoundingClientRect();
-    if (rect) {
-      setMenuAnchor({ top: rect.bottom + 8, right: window.innerWidth - rect.right });
-    }
-    setMenuOpen(true);
-  };
-
-  // Ouverture : le focus entre dans le menu. Échap : il en ressort et revient
-  // sur le bouton, comportement attendu de tout menu contextuel.
-  useEffect(() => {
-    if (!menuOpen) return;
-    menuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']")?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [menuOpen, closeMenu]);
 
   // PRs from history (excluding the active workout itself)
   const stats = useMemo(
@@ -151,23 +106,19 @@ export function ActiveWorkoutView({
     });
   }, [live, allWorkouts, stats]);
 
-  // Dernières séances de TOUS les exercices (groupé : fin du N+1).
-  // Étape 4.5 : identité (exercise_reference_id) transmise en plus du nom,
-  // pour une correspondance par id en priorité côté hook.
-  const lastSessions = useLastExerciseSessions(
-    (workout.exercises ?? []).map((e) => ({
-      name: e.name,
-      exerciseReferenceId: e.exercise_reference_id,
-    })),
-    workout.id,
-  );
-
   // Fiche détaillée d'un exercice (au tap sur la carte)
   const [statsTarget, setStatsTarget] = useState<{
     key: string;
     name: string;
     imageUrl: string | null;
   } | null>(null);
+
+  const openStats = (ex: ActiveExercise) =>
+    setStatsTarget({
+      key: identityKey(ex),
+      name: ex.name,
+      imageUrl: pictures.get(ex.id)?.url ?? null,
+    });
 
   // Image URLs for all exercises in this workout
   const allImagePaths = (workout.exercises ?? []).map((ex) => ex.image_path);
@@ -206,18 +157,6 @@ export function ActiveWorkoutView({
     });
   };
 
-  /** Réordonnancement par flèches ↑ ↓ — remplace le drag-and-drop (retiré,
-   *  peu fiable au tactile). Échange simplement deux positions adjacentes
-   *  et réutilise useReorderActiveExercises (même mutation, même colonne
-   *  `position`) : aucune nouvelle logique de réordonnancement. */
-  const moveExercise = (from: number, to: number) => {
-    const list = workout.exercises ?? [];
-    if (to < 0 || to >= list.length) return;
-    const orderedIds = list.map((ex) => ex.id);
-    [orderedIds[from], orderedIds[to]] = [orderedIds[to], orderedIds[from]];
-    reorderExercises.mutate(orderedIds);
-  };
-
   // CHANTIER 9 (B1/B2) — la garde qui compte est INTERNE à la mutation
   // (`runExclusiveSessionClosure`, voir use-fitness.ts) : ces deux drapeaux
   // ne font que refléter le verrou à l'écran, ils ne le remplacent pas.
@@ -231,13 +170,12 @@ export function ActiveWorkoutView({
     setClosureReviewOpen(true);
   };
 
-  /** « Finir » depuis le Pilote : sans aucune série faite, il n'y a rien à clore. */
+  /** « Finir » : sans aucune série à enregistrer, il n'y a rien à clore. */
   const requestFinish = () => {
-    if (workout.exercises.some((ex) => ex.exercise_sets.some((set) => set.completed))) {
-      openClosureReview();
-    } else if (!closureBusy) {
-      setConfirmCancel(true);
-    }
+    const sets = workout.exercises.flatMap((ex) => ex.exercise_sets);
+    // Dans la liste, une série pas cochée est souvent une série oubliée : le récap la propose.
+    if (isPiloting ? sets.some((set) => set.completed) : sets.length > 0) openClosureReview();
+    else if (!closureBusy) setConfirmCancel(true);
   };
 
   const handleFinish = async (decision: ClosureDecision, durationMinutes: number | undefined) => {
@@ -280,7 +218,7 @@ export function ActiveWorkoutView({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {isPiloting ? (
         <PilotView
           workout={workout}
@@ -290,6 +228,7 @@ export function ActiveWorkoutView({
           busy={closureBusy}
           covered={closureReviewOpen || confirmCancel || pickerOpen || statsTarget !== null}
           recentExercises={recentExercises}
+          startAt={currentId}
           onFinish={requestFinish}
           onClose={(minutes) =>
             void handleFinish(
@@ -299,161 +238,32 @@ export function ActiveWorkoutView({
           }
           onAddExercise={() => setPickerOpen(true)}
           onAddNamed={(name) => addExercise.mutateAsync({ workoutId: workout.id, name })}
-          onOpenStats={(ex) =>
-            setStatsTarget({
-              key: identityKey(ex),
-              name: ex.name,
-              imageUrl: pictures.get(ex.id)?.url ?? null,
-            })
-          }
-          onReduce={() => setListOpen(true)}
+          onOpenStats={openStats}
+          onReduce={(exerciseId) => {
+            setCurrentId(exerciseId);
+            setListOpen(true);
+          }}
         />
       ) : (
-        <>
-          {/* ── Bandeau de séance — V2 (2026-07-29) : ~45% plus bas qu'avant.
-              Uniquement statut, nom, timer, bouton Terminer, menu — les
-              cartes d'exercices doivent commencer beaucoup plus haut. ── */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/5 bg-gradient-to-b from-card/95 to-card/70 shadow-[0_6px_24px_-14px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-            <div className="relative flex items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="relative flex h-2 w-2 shrink-0">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
-                  </span>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-green-400">
-                    Séance en cours
-                  </span>
-                </div>
-                <h2 className="mt-0.5 truncate text-[15px] font-bold leading-tight tracking-tight">
-                  {workout.name}
-                </h2>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <WorkoutTimer createdAt={workout.created_at} />
-                <button
-                  type="button"
-                  onClick={openClosureReview}
-                  disabled={closureBusy}
-                  className="flex h-8 items-center gap-1.5 rounded-full bg-gradient-primary px-3 text-[12px] font-semibold text-primary-foreground shadow-glow disabled:opacity-50"
-                >
-                  {finish.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  )}
-                  Terminer
-                </button>
-                <button
-                  ref={menuButtonRef}
-                  type="button"
-                  onClick={toggleMenu}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-muted-foreground transition-all active:scale-90"
-                  aria-label="Menu séance"
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                >
-                  <MoreVertical className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-            {/* C13 — objectif de séance : ne rend rien sans référence (première fois,
-                séance libre). */}
-            <SessionGoalBar name={workout.name} exercises={workout.exercises ?? []} />
-          </div>
-
-          {menuOpen && menuAnchor && (
-            <Portal>
-              <div className="fixed inset-0 z-40" onClick={() => closeMenu()} />
-              <div
-                ref={menuRef}
-                role="menu"
-                aria-label="Actions de la séance"
-                className="fixed z-50 min-w-[180px] overflow-hidden rounded-2xl border border-border bg-card shadow-elevated animate-in fade-in zoom-in-95 duration-150"
-                style={{ top: menuAnchor.top, right: menuAnchor.right }}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={closureBusy}
-                  onClick={() => {
-                    closeMenu(false);
-                    setConfirmCancel(true);
-                  }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
-                >
-                  <XCircle className="h-4 w-4" />
-                  Annuler la séance
-                </button>
-              </div>
-            </Portal>
-          )}
-
-          {(workout.exercises ?? []).some((ex) => ex.exercise_sets.length > 0) && (
-            <button
-              type="button"
-              onClick={() => setListOpen(false)}
-              className="h-14 rounded-2xl bg-primary-bright font-card text-[24px] font-extrabold text-background active:scale-[0.99]"
-            >
-              Une série à la fois
-            </button>
-          )}
-
-          {/* ── Exercise cards ── */}
-          {(workout.exercises ?? []).length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card/50 p-8 text-center">
-              <p className="text-sm font-medium text-muted-foreground">
-                Aucun exercice — ajoutez-en un ci-dessous
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {(workout.exercises ?? []).map((ex, i) => {
-                const exImage = exerciseThumbnail(ex.name, photoOf(ex));
-                return (
-                  <ActiveExerciseCard
-                    key={ex.id}
-                    exercise={ex}
-                    imageUrl={exImage}
-                    lastSession={lastSessions.get(identityKey(ex)) ?? null}
-                    pr={stats.prByName.get(identityKey(ex)) ?? null}
-                    recoveryMap={recoveryMap}
-                    isFirst={i === 0}
-                    isLast={i === (workout.exercises ?? []).length - 1}
-                    onMoveUp={() => moveExercise(i, i - 1)}
-                    onMoveDown={() => moveExercise(i, i + 1)}
-                    onOpenStats={() =>
-                      setStatsTarget({
-                        key: identityKey(ex),
-                        name: ex.name,
-                        imageUrl: exImage,
-                      })
-                    }
-                  />
-                );
-              })}
-            </div>
-          )}
-
-          {/* ── Add exercise ── */}
-          <div className="flex gap-2">
-            <AddExerciseButton
-              onClick={() => setPickerOpen(true)}
-              disabled={addExercise.isPending}
-            />
-            {onOpenCatalog && (
-              <button
-                type="button"
-                onClick={onOpenCatalog}
-                aria-label="Ouvrir le catalogue d'exercices"
-                className="flex shrink-0 items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 text-primary transition-all active:scale-[0.99] hover:border-primary/40 hover:bg-primary/5"
-              >
-                <BookOpen className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </>
+        <ProgramView
+          workout={workout}
+          past={allWorkouts ?? []}
+          history={history}
+          records={stats.prByName}
+          imageOf={(ex) => exerciseThumbnail(ex.name, photoOf(ex))}
+          startAt={currentId}
+          busy={closureBusy}
+          onPilot={(exerciseId) => {
+            setCurrentId(exerciseId);
+            setListOpen(false);
+          }}
+          onFinish={requestFinish}
+          onCancel={() => setConfirmCancel(true)}
+          onAddExercise={() => setPickerOpen(true)}
+          onOpenCatalog={onOpenCatalog}
+          onOpenStats={openStats}
+          onLeave={onLeave}
+        />
       )}
 
       {closureReviewOpen && (
@@ -498,6 +308,6 @@ export function ActiveWorkoutView({
           onClose={() => setStatsTarget(null)}
         />
       )}
-    </div>
+    </>
   );
 }

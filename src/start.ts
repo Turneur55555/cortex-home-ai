@@ -8,7 +8,8 @@ const SECURITY_HEADERS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "X-DNS-Prefetch-Control": "off",
-  "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
+  // Le micro sert à la dictée des repas ; l'interdire la coupait dans Chrome.
+  "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
 };
 
 const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {

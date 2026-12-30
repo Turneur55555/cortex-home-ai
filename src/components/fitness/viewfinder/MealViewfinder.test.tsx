@@ -222,7 +222,7 @@ describe("une photo", () => {
     await type(LINE, "bol de tofu");
     await tap("Prendre la photo");
     expect(h.readPhoto).toHaveBeenCalledWith(expect.any(Blob), "bol de tofu");
-    expect(text()).toContain("2 aliments, sûr à 84 %");
+    expect(text()).toContain("2 aliments, pesés à l'œil. Touche pour corriger.");
     expect(text()).toContain("365 kcal, il manquera 42 g");
 
     await tap("Quantité : Tofu");
@@ -236,6 +236,14 @@ describe("une photo", () => {
     expect(onNote).toHaveBeenCalledExactlyOnceWith("diner", [
       expect.objectContaining({ name: "Tofu", calories: 340, entry_source: "ai_photo" }),
     ]);
+  });
+
+  it("quand l'IA hésite, elle le dit au lieu d'un pourcentage", async () => {
+    h.readPhoto.mockResolvedValue({ ...photo, confidence: 0.5 });
+    await open();
+    await tap("Prendre la photo");
+    expect(text()).toContain("2 aliments, mais je ne suis pas sûr de moi. Vérifie.");
+    expect(text()).not.toContain("%");
   });
 
   it("le nom et les valeurs corrigés sont ceux du poids affiché", async () => {

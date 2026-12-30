@@ -57,7 +57,7 @@ interface WorkoutLike {
  * si l'exercice n'a pas encore de référence résolue (filet de compatibilité).
  * Exportée (Étape 4.5) pour être réutilisée par tout hook de lecture ayant
  * besoin de regrouper/faire correspondre des exercices par identité plutôt
- * que par libellé — voir useLastExerciseSession.ts.
+ * que par libellé.
  */
 export function identityKey(ex: { name: string; exercise_reference_id?: string | null }): string {
   if (ex.exercise_reference_id) return `id:${ex.exercise_reference_id}`;

@@ -8,9 +8,11 @@ import {
   describeSets,
   lastDoneStep,
   nextStep,
+  proposedSets,
   proposedValues,
   repChoices,
   sessionProgress,
+  setChange,
   setProfile,
   stepReps,
   stepWeight,
@@ -141,6 +143,39 @@ describe("proposedValues — ce qui est proposé", () => {
     expect(proposedValues(step, [done24(times(3, 15, null)), done24(times(3, 15, 10))])).toEqual({
       reps: 15,
       weight: 10,
+    });
+  });
+});
+
+describe("proposedSets — toutes les séries d'un coup d'œil", () => {
+  it("la charge changée sur la première série suit sur toutes les suivantes", () => {
+    const rows = [{ weight: 85, reps: 8, done: true }, { weight: 80 }, { weight: 80 }];
+    const past = [done24([{ reps: 10, weight: 80 }])];
+    expect(proposedSets(exercise("Tirage", rows), past)).toEqual([
+      { reps: 8, weight: 85 },
+      { reps: 10, weight: 85 },
+      { reps: 10, weight: 85 },
+    ]);
+  });
+
+  it("une pyramide reste une pyramide, et ce qui est fait ne bouge pas", () => {
+    const rows = [{ weight: 60, done: true }, { weight: 70 }, { weight: 80 }];
+    const past = [done24([60, 70, 80].map((weight) => ({ reps: 10, weight })))];
+    expect(proposedSets(exercise("Tirage", rows), past).map(({ weight }) => weight)).toEqual([
+      60, 70, 80,
+    ]);
+  });
+});
+
+describe("setChange — n'écrire que ce qui change", () => {
+  it("rien, la charge, l'effort, ou l'unité", () => {
+    const set = { reps: 10, weight: 80 };
+    expect(setChange(set, set)).toEqual({});
+    expect(setChange(set, { reps: 10, weight: 82.5 })).toEqual({ weight: 82.5 });
+    expect(setChange(set, { reps: 11, weight: 80 })).toEqual({ reps: 11 });
+    expect(setChange(set, { ...heldFor(45), weight: 80 })).toEqual({
+      reps: 1,
+      duration_seconds: 45,
     });
   });
 });
