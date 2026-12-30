@@ -2068,6 +2068,8 @@ export type Database = {
           cook_minutes: number | null
           id: string
           ingredients: NonNullable<Json>
+          instructions: string | null
+          language_rule_version: number
           notes: string | null
           per_serving_calories: number
           per_serving_carbs: number
@@ -2092,6 +2094,8 @@ export type Database = {
           cook_minutes?: number | null
           id?: string
           ingredients?: NonNullable<Json>
+          instructions?: string | null
+          language_rule_version?: number
           notes?: string | null
           per_serving_calories?: number
           per_serving_carbs?: number
@@ -2115,6 +2119,8 @@ export type Database = {
           cook_minutes?: number | null
           id?: string
           ingredients?: NonNullable<Json>
+          instructions?: string | null
+          language_rule_version?: number
           notes?: string | null
           per_serving_calories?: number
           per_serving_carbs?: number
