@@ -35,9 +35,11 @@ import {
   type DocModule,
   type FitnessJournalEntry,
 } from "@/hooks/use-documents";
-import { useAddWorkout } from "@/hooks/use-fitness";
+import { useLogDoneWorkout } from "@/hooks/use-fitness";
 import type { Tables } from "@/integrations/supabase/types";
 import { localDateYMD } from "@/lib/dates";
+import { performedSets } from "@/lib/fitness/performedSets";
+import { isValidWorkoutDurationMinutes } from "@/lib/fitness/sessionDuration";
 import { cn } from "@/lib/utils";
 
 const ACCEPTED = "application/pdf,image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif";
@@ -228,20 +230,22 @@ function ReportCard({
 
 /** Une séance lue dans le fichier : jamais ajoutée sans ton accord. */
 function FoundSession({ session }: { session: FitnessJournalEntry }) {
-  const add = useAddWorkout();
+  const add = useLogDoneWorkout();
   const exercises = session.exercises ?? [];
+  const minutes = session.duration_minutes ?? null;
   const save = () =>
     add.mutate(
       {
         name: session.name,
         date: session.date ?? localDateYMD(),
-        duration_minutes: session.duration_minutes ?? null,
-        notes: session.notes ?? null,
-        exercises: exercises.map(({ name, sets, reps, weight }) => ({
-          name,
-          sets: sets ?? null,
-          reps: reps ?? null,
-          weight: weight ?? null,
+        durationMinutes:
+          minutes !== null && isValidWorkoutDurationMinutes(minutes) ? minutes : null,
+        notes: session.notes,
+        exercises: exercises.map((exercise) => ({
+          name: exercise.name,
+          imagePath: null,
+          exerciseReferenceId: null,
+          sets: performedSets(exercise),
         })),
       },
       { onSuccess: () => toast.success("Séance ajoutée à tes Chroniques") },

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTrainingHistory } from "@/hooks/use-fitness";
 import { useExerciseSetHistory } from "@/hooks/useExerciseSetHistory";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { indexExerciseHistory, pastPerformances } from "@/lib/fitness/startingSets";
 
 /** Une séance où l'exercice a été fait. */

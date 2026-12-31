@@ -8,6 +8,8 @@
 
 import { classifyExerciseFamily } from "../../../supabase/functions/_shared/rankEngine.ts";
 import type { ExerciseFamily } from "../../../supabase/functions/_shared/rankEngine.ts";
+import type { ExerciseRowLike } from "@/lib/fitness/performedSets";
+import { workoutTonnage } from "@/lib/fitness/strength";
 
 /**
  * Un même mouvement de poussée (couché ou militaire) donne la même classe :
@@ -44,11 +46,8 @@ export interface CharacterClassResult {
   breakdown: CharacterClassFamilyShare[];
 }
 
-interface WorkoutExerciseLike {
+interface WorkoutExerciseLike extends ExerciseRowLike {
   name: string;
-  weight: number | null;
-  sets: number | null;
-  reps: number | null;
 }
 
 interface WorkoutLike {
@@ -69,15 +68,10 @@ export function computeCharacterClass(
   for (const w of workouts) {
     for (const ex of w.exercises ?? []) {
       if (!ex.name) continue;
-      // Même repli que computePRs : une ligne peut stocker soit un
-      // poids explicite + reps, soit (pour le poids de corps) des séries+reps.
-      const hasExplicitWeight = ex.weight != null;
-      const reps = hasExplicitWeight ? ex.reps : (ex.sets ?? ex.reps);
-      const weight = hasExplicitWeight ? ex.weight : ex.sets != null ? ex.reps : null;
-      if (weight == null) continue;
+      const vol = workoutTonnage([ex]);
+      if (vol === 0) continue;
 
       const family = classifyExerciseFamily(ex.name);
-      const vol = (reps ?? 1) * weight;
       volumeByFamily.set(family, (volumeByFamily.get(family) ?? 0) + vol);
       totalVolume += vol;
 

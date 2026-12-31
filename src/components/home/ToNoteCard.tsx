@@ -13,6 +13,7 @@ import { useAddMealEntries } from "@/hooks/useAddMealEntries";
 import { useToNote } from "@/hooks/useToNote";
 import { writtenDay } from "@/lib/dates";
 import { foodList, mealFoods } from "@/lib/nutrition/mealFoods";
+import { capitalize } from "@/lib/utils";
 
 const DISMISSED_KEY = "cortex.toNote.dismissedOn";
 
@@ -26,8 +27,6 @@ function dismissedOn(): string | null {
 
 /** « jeudi 24 » */
 const dayLabel = (ymd: string) => writtenDay(ymd, { weekday: "long", day: "numeric" });
-
-const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase("fr-FR") + text.slice(1);
 
 /**
  * « À noter » — en tête de l'Accueil : le dîner d'hier et la pesée, réglés sans

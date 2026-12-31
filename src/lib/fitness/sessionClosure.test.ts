@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   SessionClosureConflictError,
+  forgetSessionClosure,
   resetSessionClosureLockForTests,
   runExclusiveSessionClosure,
 } from "./sessionClosure";
@@ -108,6 +109,15 @@ describe("runExclusiveSessionClosure", () => {
     await runExclusiveSessionClosure("w1", "finish", async () => undefined);
     const late = runExclusiveSessionClosure("w1", "cancel", async () => undefined);
     await expect(late).rejects.toThrow("Cette séance est déjà terminée.");
+  });
+
+  it("une séance REPRISE peut être terminée à nouveau, et elle seule", async () => {
+    const finish = (id: string) => runExclusiveSessionClosure(id, "finish", async () => "terminé");
+    await finish("w1");
+    await finish("w2");
+    forgetSessionClosure("w1");
+    await expect(finish("w1")).resolves.toBe("terminé");
+    await expect(finish("w2")).rejects.toThrow("Cette séance est déjà terminée.");
   });
 
   it("une clôture ÉCHOUÉE reste réessayable — un échec réseau ne doit pas condamner la séance", async () => {

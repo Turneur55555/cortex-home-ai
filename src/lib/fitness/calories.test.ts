@@ -1,35 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { estimateStrengthCalories, formatEstimatedKcal } from "./calories";
+import { formatEstimatedKcal, moderateKcal, strengthKcal } from "./calories";
 
-describe("estimateStrengthCalories", () => {
-  it("returns null when there is no active time (no valid sets)", () => {
-    expect(estimateStrengthCalories({ activeSeconds: 0, bodyWeightKg: 70 })).toBeNull();
-    expect(estimateStrengthCalories({ activeSeconds: -5, bodyWeightKg: 70 })).toBeNull();
-    expect(estimateStrengthCalories({ activeSeconds: NaN, bodyWeightKg: 70 })).toBeNull();
+describe("strengthKcal", () => {
+  it("une heure de musculation, repos compris : 4 MET nets", () => {
+    expect(strengthKcal(60, 22, 70)).toBe(280);
   });
 
-  it("computes kcal from active time × fixed intense MET × body weight", () => {
-    // MET intense (6.0) × 70 kg × 1h = 420 kcal
-    expect(estimateStrengthCalories({ activeSeconds: 3600, bodyWeightKg: 70 })).toBe(420);
+  it("une séance restée ouverte dix heures compte au plus 3 minutes par série", () => {
+    expect(strengthKcal(600, 20, 70)).toBe(strengthKcal(60, 20, 70));
   });
 
-  it("falls back to a conservative default body weight (70 kg) when none is provided", () => {
-    const withoutWeight = estimateStrengthCalories({ activeSeconds: 3600, bodyWeightKg: null });
-    const withDefaultWeight = estimateStrengthCalories({ activeSeconds: 3600, bodyWeightKg: 70 });
-    expect(withoutWeight).toBe(withDefaultWeight);
+  it("vingt séries cochées en une minute : on ne sait pas ce qu'elle a coûté", () => {
+    expect(strengthKcal(1, 20, 70)).toBe(0);
+    expect(strengthKcal(12, 20, 70)).toBeGreaterThan(0);
   });
 
-  it("uses the real body weight when available — never invents a 70 kg fallback if a real weight is given", () => {
-    const light = estimateStrengthCalories({ activeSeconds: 1800, bodyWeightKg: 50 });
-    const heavy = estimateStrengthCalories({ activeSeconds: 1800, bodyWeightKg: 100 });
-    expect(light).toBeLessThan(heavy!);
-    expect(heavy).toBe(Math.round(6.0 * 100 * 0.5));
+  it("sans aucune série, rien", () => {
+    expect(strengthKcal(60, 0, 70)).toBe(0);
+  });
+});
+
+describe("moderateKcal", () => {
+  it("un cours compte toute sa durée", () => {
+    expect(moderateKcal(60, 70)).toBe(350);
   });
 
-  it("never returns NaN for invalid weight", () => {
-    const kcal = estimateStrengthCalories({ activeSeconds: 1800, bodyWeightKg: NaN });
-    expect(kcal).not.toBeNull();
-    expect(Number.isNaN(kcal)).toBe(false);
+  it("sans poids connu, ou illisible : 70 kg", () => {
+    for (const weight of [null, undefined, Number.NaN, 0]) {
+      expect(moderateKcal(60, weight)).toBe(350);
+    }
   });
 });
 

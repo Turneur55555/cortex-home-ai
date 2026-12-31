@@ -19,9 +19,11 @@ import { SessionHand } from "@/components/fitness/hand/SessionHand";
 import { TemplateEditorSheet } from "@/components/fitness/templates/TemplateEditorSheet";
 import { ActiveWorkoutView } from "@/components/fitness/ActiveWorkoutView";
 import { OpenCourseCard } from "@/components/fitness/session/OpenCourseCard";
+import { DoneSessionFlow } from "@/components/fitness/session/DoneSessionFlow";
 import { SessionRewardScreen } from "@/components/fitness/session/SessionRewardScreen";
 import { SessionRecapScreen } from "@/components/fitness/session/SessionRecapScreen";
 import { ChroniquesPage } from "@/components/fitness/chronique/ChroniquesPage";
+import { OngoingSessionBar } from "@/components/fitness/chronique/OngoingSessionBar";
 import { SessionPage } from "@/components/fitness/chronique/SessionPage";
 import type { ChroniquesRouting } from "@/lib/fitness/chroniquesRouting";
 import { SeancesStageSwitch } from "@/components/fitness/SeancesStageSwitch";
@@ -33,14 +35,16 @@ import {
   useStartWorkoutFromTemplate,
   type TrainingSession,
 } from "@/hooks/use-fitness";
+import { useLocalToday } from "@/hooks/useLocalToday";
 import { useOpenCourse } from "@/hooks/useOpenCourse";
+import { useReopenWorkout } from "@/hooks/usePastSession";
 import { useRecoveryMap } from "@/hooks/useRecoveryMap";
 
 import { computePRs } from "@/utils/fitness/exercise-stats";
-import type { WorkoutTemplate } from "@/lib/fitness/engines/types";
+import { performedSets } from "@/lib/fitness/performedSets";
 import { workoutToTemplateSeed, type TemplateSeedExercise } from "@/lib/fitness/workoutTemplates";
-import { buildSessionRecap, type SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
-import { computeRecordsBySession } from "@/lib/fitness/chronicles";
+import { countRecords } from "@/lib/fitness/chronicles";
+import type { DoneSessionTarget } from "@/lib/fitness/doneSession";
 
 // ── Chargement différé (`components/shared/DeferredPart.tsx`) ─────────────────
 // Feuilles ouvertes à la demande : elles ne partent plus avec la page. Le parcours de séance
@@ -61,16 +65,14 @@ const ExerciseCatalogSheet = deferredSheet(() =>
     default: m.ExerciseCatalogSheet,
   })),
 );
-const WorkoutSheet = deferredSheet(() =>
-  import("@/components/fitness/WorkoutSheet").then((m) => ({ default: m.WorkoutSheet })),
-);
 
 /** Après le premier affichage : tout ce qui est différé est chargé pendant un temps mort (et mis
  *  en cache par le Service Worker), pour rester disponible si le réseau tombe ensuite. */
-const DEFERRED_PRELOADS: ReadonlyArray<() => Promise<unknown>> = [
-  ExerciseCatalogSheet.preload,
-  WorkoutSheet.preload,
-];
+const DEFERRED_PRELOADS: ReadonlyArray<() => Promise<unknown>> = [ExerciseCatalogSheet.preload];
+
+/** Une séance où au moins une série a été faite. */
+const hasSets = (workout: TrainingSession) =>
+  workout.exercises.some((exercise) => performedSets(exercise).length > 0);
 
 // ── Composant principal ─────────────────────────────────────────────────────────
 
@@ -95,12 +97,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   const { data: openCourse, isLoading: openCourseLoading } = useOpenCourse();
   const recoveryMap = useRecoveryMap(data);
   const navigate = useNavigate();
-  // RECORDS de la carte récap : la même règle que les Chroniques.
-  const muscuWorkouts = useMemo(
-    () => (data ?? []).filter((w) => ((w.discipline as string | undefined) ?? "muscu") === "muscu"),
-    [data],
-  );
-  const recordsBySession = useMemo(() => computeRecordsBySession(muscuWorkouts), [muscuWorkouts]);
+  const today = useLocalToday();
 
   // Chargement différé : préchargement en tâche de fond une fois la page affichée (hors tests).
   useEffect(() => {
@@ -123,21 +120,16 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     if (wanted === "coach") setCoachOpen(true);
     else setHandOpen(true);
   }, [activeLoading, openCourseLoading, activeWorkout, openCourse]);
-  const [open, setOpen] = useState(false);
   // La séance clôturée vit ici pour que sa récompense survive au démontage de la séance active.
-  const [finished, setFinished] = useState<{
-    id: string;
-    createdAt: string | null;
-    recap: SessionRecap;
-  } | null>(null);
-  // 2e écran du flow de clôture : carte récap partageable, affichée après
-  // « Continuer » sur l'écran de récompense (inchangé).
+  const [finishedId, setFinishedId] = useState<string | null>(null);
+  // 2e écran du flow de clôture : l'image à partager, affichée après « Continuer » sur l'écran de
+  // récompense.
   const [recapOpen, setRecapOpen] = useState(false);
-  const [template, setTemplate] = useState<WorkoutTemplate | null>(null);
-  // "Enregistrer comme séance sauvegardée" (menu ⋮) : ouvre l'éditeur de
-  // modèle déjà développé (Module 2) en mode CRÉATION, pré-rempli depuis la
-  // séance passée sélectionnée. Sans lien avec `template`/`open` ci-dessus,
-  // qui restent la saisie rétroactive "Enregistrer comme séance passée".
+  /** « Partager la séance », depuis son menu. */
+  const [shared, setShared] = useState<TrainingSession | null>(null);
+  /** « La noter après coup » : la séance passée, à un autre jour. */
+  const [doneTarget, setDoneTarget] = useState<DoneSessionTarget | null>(null);
+  // « En faire un modèle » : l'éditeur de modèle en mode CRÉATION, pré-rempli depuis la séance passée.
   const [templateSeed, setTemplateSeed] = useState<{
     name: string;
     exercises: TemplateSeedExercise[];
@@ -198,30 +190,26 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     if (!w || startFromTemplate.isPending) return;
     startFromTemplate.mutate({
       name: w.name,
-      gym_location: (w as { gym_location?: string | null }).gym_location ?? null,
-      exercises: w.exercises ?? [],
+      gym_location: w.gym_location,
+      // Prévu ce jour-là et laissé de côté, un exercice ne se refait pas.
+      exercises: w.exercises.filter((exercise) => performedSets(exercise).length > 0),
     });
   }, [repeatCandidate, startFromTemplate]);
 
-  // Saisie rétroactive (ancien « Refaire ») — accessible via le menu ⋮ d'une séance.
-  const openFromTemplate = useCallback((w: TrainingSession) => {
-    if (!w.id || !w.exercises) return;
-    setTemplate({
-      name: w.name || "Séance sans nom",
-      exercises: (w.exercises ?? []).map((ex) => ({
-        name: ex.name || "Exercice inconnu",
-        sets: ex.sets != null ? String(ex.sets) : "",
-        reps: ex.reps != null ? String(ex.reps) : "",
-        weight: ex.weight != null ? String(ex.weight) : "",
-        image_path: ex.image_path ?? null,
-      })),
+  // Reprendre une séance terminée trop tôt, depuis l'écran de fin ou son menu.
+  const reopen = useReopenWorkout();
+  const resume = (id: string) => {
+    if (reopen.isPending) return;
+    reopen.mutate(id, {
+      onSuccess: () => {
+        setFinishedId(null);
+        setRecapOpen(false);
+        void navigate({ to: "/seances" });
+      },
     });
-    setOpen(true);
-  }, []);
+  };
 
-  // Crée un NOUVEAU modèle réutilisable à partir d'une séance passée —
-  // accessible via le menu ⋮ d'une séance, distinct et sans impact sur
-  // openFromTemplate ci-dessus.
+  // Crée un NOUVEAU modèle réutilisable à partir d'une séance passée.
   const saveAsTemplate = useCallback((w: TrainingSession) => {
     setTemplateSeed({
       name: w.name || "",
@@ -257,31 +245,25 @@ export function SeancesTab(props: SeancesTabProps = {}) {
     );
   }
 
-  // ── Post-clôture : écran de récompense, puis carte récap partageable ───────
-  const finishSession = (id: string, createdAt: string | null, recap: SessionRecap) => {
-    setRecapOpen(false);
-    setFinished({ id, createdAt, recap });
-  };
-  const finishedRecords = finished
-    ? (recordsBySession.get(finished.id) ?? []).filter((r) => !r.isNew).length
-    : 0;
+  // ── Post-clôture : écran de récompense, puis l'image à partager ────────────
+  const finishedSession = (data ?? []).find((w) => w.id === finishedId);
   const postClose =
-    finished &&
-    (recapOpen ? (
+    finishedId &&
+    (recapOpen && finishedSession ? (
       <SessionRecapScreen
-        recap={finished.recap}
-        date={finished.createdAt ? new Date(finished.createdAt) : undefined}
-        prCount={finishedRecords}
-        onFinish={() => {
-          setFinished(null);
+        isEnd
+        session={finishedSession}
+        onClose={() => {
+          setFinishedId(null);
           setRecapOpen(false);
         }}
       />
     ) : (
       <SessionRewardScreen
-        workoutId={finished.id}
-        recordCount={finishedRecords}
+        workoutId={finishedId}
+        recordCount={countRecords(data ?? [], finishedId)}
         onContinue={() => setRecapOpen(true)}
+        onResume={() => resume(finishedId)}
       />
     ));
 
@@ -297,15 +279,18 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   }
 
   // ── VUE SÉANCE ACTIVE ──────────────────────────────────────────────────────
-  if (activeWorkout) {
+  // Les Chroniques restent ouvertes pendant une séance : une barre en haut y ramène.
+  if (activeWorkout && !routing) {
     return (
       <section className="flex flex-col gap-4">
         <ActiveWorkoutView
           workout={activeWorkout}
-          onFinished={(w) =>
-            finishSession(w.id, w.created_at, buildSessionRecap(w.exercises ?? []))
-          }
+          onFinished={({ id }) => {
+            setRecapOpen(false);
+            setFinishedId(id);
+          }}
           onOpenCatalog={() => setCatalogOpen(true)}
+          onOpenHistory={() => void navigate({ to: "/chroniques" })}
           onLeave={() => void navigate({ to: "/" })}
         />
         {postClose}
@@ -322,16 +307,8 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   // ne montrerait rien.
   const sharedSheets = (
     <>
-      {open && (
-        <WorkoutSheet
-          template={template}
-          priorPRs={stats.prByName}
-          onClose={() => {
-            setOpen(false);
-            setTemplate(null);
-          }}
-        />
-      )}
+      {doneTarget && <DoneSessionFlow target={doneTarget} onClose={() => setDoneTarget(null)} />}
+      {shared && <SessionRecapScreen session={shared} onClose={() => setShared(null)} />}
 
       {templateSeed && (
         <TemplateEditorSheet
@@ -365,17 +342,34 @@ export function SeancesTab(props: SeancesTabProps = {}) {
         </div>
       );
     }
+    const isFree = !activeWorkout && !openCourse;
+    const isDone = hasSets(openedSession);
     return (
       <>
+        {activeWorkout && <OngoingSessionBar workout={activeWorkout} />}
         <SessionPage
           key={openedSession.id}
           workout={openedSession}
           workouts={data ?? []}
           stats={stats}
-          copies={{
-            onRepeatLive: () => repeatLive(openedSession),
-            onSaveAsTemplate: () => saveAsTemplate(openedSession),
-            onLogAgain: () => openFromTemplate(openedSession),
+          gestures={{
+            onResume:
+              isFree && openedSession.status === "completed" && openedSession.date === today
+                ? () => resume(openedSession.id)
+                : null,
+            onShare: isDone ? () => setShared(openedSession) : null,
+            onRepeatLive: isFree && isDone ? () => repeatLive(openedSession) : null,
+            onSaveAsTemplate: isDone ? () => saveAsTemplate(openedSession) : null,
+            onLogAgain:
+              isFree && isDone
+                ? () =>
+                    setDoneTarget({
+                      date: today,
+                      name: openedSession.name.trim() || "Séance",
+                      templateId: null,
+                      sourceId: openedSession.id,
+                    })
+                : null,
           }}
           onBack={() => routing.onSessionClose()}
           onOpen={(id) => routing.onSessionOpen(id, "replace")}
@@ -390,6 +384,7 @@ export function SeancesTab(props: SeancesTabProps = {}) {
   if (routing) {
     return (
       <>
+        {activeWorkout && <OngoingSessionBar workout={activeWorkout} />}
         <ChroniquesPage
           routing={routing}
           stats={stats}

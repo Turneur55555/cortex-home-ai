@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   computeRecordsBySession,
+  countRecords,
   computeLegends,
   computeForgotten,
   type WorkoutLike,
@@ -33,6 +34,27 @@ describe("computeRecordsBySession", () => {
     const w2 = map.get("w2")!;
     expect(w2).toHaveLength(1); // le squat à 100 (égalité) ne compte pas
     expect(w2[0]).toMatchObject({ name: "Développé couché", weight: 90, isNew: false });
+  });
+
+  it("« Première fois » ne se dit qu'une fois, et une charge enfin notée n'est pas un record", () => {
+    const curl = (id: string, weight: number | null) => [
+      { id, name: "Curl poignet haltères", weight, sets: 3, reps: 15 },
+    ];
+    // Fait sans charge notée les 7 et 14, chargé à partir du 23.
+    const map = computeRecordsBySession([
+      w("w1", "2026-12-07", curl("a", null)),
+      w("w2", "2026-12-14", curl("b", null)),
+      w("w3", "2026-12-23", curl("c", 10)),
+      w("w4", "2026-12-24", curl("d", 12)),
+    ]);
+    expect([...map.values()].map((records) => records.map((r) => [r.weight, r.isNew]))).toEqual([
+      [[0, true]],
+      [],
+      [],
+      [[12, false]],
+    ]);
+    expect(countRecords(HISTORY, "w2")).toBe(1);
+    expect(countRecords(HISTORY, "w1")).toBe(0);
   });
 });
 

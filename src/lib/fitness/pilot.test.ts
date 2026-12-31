@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { heldFor } from "@/lib/fitness/timedSets";
 import {
   coachLine,

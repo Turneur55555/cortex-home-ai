@@ -11,10 +11,11 @@
  * cas, par une confirmation.
  *
  * ── Ce que fait ce module ──
- * 1. `buildDoneSessionDraft` pré-remplit la séance à confirmer : avec la séance prévue, à ses
- *    charges du jour (`planned_sets`, `lib/fitness/startingSets.ts`), sinon avec les séries de la
- *    DERNIÈRE séance terminée du même nom. Sans l'un ni l'autre : `null`, et le bouton n'est pas
- *    proposé — on n'invente jamais une séance.
+ * 1. `buildDoneSessionDraft` pré-remplit la séance à confirmer : avec la séance passée choisie
+ *    (« La noter après coup »), avec la séance prévue, à ses charges du jour (`planned_sets`,
+ *    `lib/fitness/startingSets.ts`), sinon avec les séries de la DERNIÈRE séance terminée du même
+ *    nom. Sans aucune des trois : `null`, et le bouton n'est pas proposé — on n'invente jamais une
+ *    séance.
  * 2. `defaultDoneSessionDuration` propose une durée tirée d'un fait (la dernière durée plausible
  *    d'une séance du même nom, sinon de n'importe quelle séance). Le joueur la confirme ou la
  *    corrige : elle n'est jamais enregistrée sans être passée sous ses yeux.
@@ -27,19 +28,19 @@
  */
 
 import { addDaysYMD } from "@/lib/dates";
+import { knownGym, usualGym } from "@/lib/fitness/gym";
 import { identityKey } from "@/lib/fitness/recentExercises";
+import {
+  performedSets,
+  type ExerciseRowLike,
+  type PerformedSet,
+} from "@/lib/fitness/performedSets";
 import { parseSetFieldInput, setsTonnage } from "@/lib/fitness/sets";
 import {
   MAX_PLAUSIBLE_SESSION_MINUTES,
   plausibleDurationMinutes,
 } from "@/lib/fitness/sessionDuration";
-import {
-  describeEffort,
-  effortOf,
-  heldFor,
-  heldSeconds,
-  type Effort,
-} from "@/lib/fitness/timedSets";
+import { describeEffort, heldFor, heldSeconds, type Effort } from "@/lib/fitness/timedSets";
 import { isCountedWorkout, type WorkoutLike } from "@/lib/fitness/weeklyPlan";
 
 // ── Entrées ─────────────────────────────────────────────────────────────
@@ -52,32 +53,22 @@ export interface DoneSessionTarget {
   name: string;
   /** La séance sauvegardée prévue ce jour-là, si c'en est une. */
   templateId: string | null;
-}
-
-/** Une série telle qu'elle est stockée. */
-interface SourceSet {
-  set_number?: number | null;
-  reps: number | null | undefined;
-  weight: number | null | undefined;
-  duration_seconds?: number | null;
-  completed?: boolean | null;
+  /** « La noter après coup » : la séance passée à reprendre telle quelle. Le jour se choisit alors. */
+  sourceId?: string;
 }
 
 /** Un exercice d'une séance de l'historique (`useWorkouts` s'y range tel quel). */
-export interface SourceExercise {
+export interface SourceExercise extends ExerciseRowLike {
   name: string | null;
   position?: number | null;
   image_path?: string | null;
   exercise_reference_id?: string | null;
-  sets?: number | null;
-  reps?: number | null;
-  weight?: number | null;
-  exercise_sets?: readonly SourceSet[] | null;
 }
 
 /** Une séance de l'historique (`useWorkouts` s'y range telle quelle). */
 export interface SourceWorkout extends WorkoutLike {
   name: string;
+  gym_location?: string | null;
   duration_minutes?: number | null;
   created_at?: string | null;
   exercises?: readonly SourceExercise[] | null;
@@ -124,6 +115,8 @@ export interface DoneExerciseDraft {
 export interface DoneSessionDraft {
   name: string;
   date: string;
+  /** Celle de la séance reprise, sinon la salle habituelle ; `null` quand rien ne le dit. */
+  gym: string | null;
   /** D'où viennent les valeurs pré-remplies — dit tel quel à l'écran. */
   source: { kind: "last-session"; date: string } | { kind: "template" };
   exercises: DoneExerciseDraft[];
@@ -142,51 +135,6 @@ function newestFirst(a: SourceWorkout, b: SourceWorkout): number {
 const toField = (value: number | null | undefined): string =>
   value == null || !Number.isFinite(value) ? "" : String(value).replace(".", ",");
 
-/** Une série faite, relue de l'historique. `weight: 0` = au poids du corps, `null` = inconnue. */
-export interface PerformedSet extends Effort {
-  weight: number | null;
-}
-
-const finiteOrNull = (value: number | null | undefined): number | null =>
-  value == null || !Number.isFinite(value) ? null : value;
-
-/**
- * Les séries d'un exercice de l'historique, dans l'ordre. Les séries COCHÉES d'abord (une
- * série saisie mais pas cochée n'a pas été faite) ; à défaut, toutes les séries détaillées ;
- * à défaut, les colonnes résumé — avec la même convention que « Refaire en live »
- * (`useStartWorkoutFromTemplate`) : sans charge, `sets` porte les répétitions et `reps` la charge
- * (format de saisie antérieur à `exercise_sets`).
- *
- * `unloaded` : ce que vaut une série COCHÉE sans charge. 0, le poids du corps, sans quoi le
- * brouillon d'une séance avec tractions ou dips serait invalide par construction (« Indique la
- * charge… » à chaque fois). `startingSets.ts` passe `null` : lui sait si l'exercice se charge.
- */
-export function performedSets(exercise: SourceExercise, unloaded: 0 | null = 0): PerformedSet[] {
-  const detailed = [...(exercise.exercise_sets ?? [])]
-    .filter((s) => typeof s.reps === "number" && s.reps > 0)
-    .sort((a, b) => (a.set_number ?? 0) - (b.set_number ?? 0));
-  const done = detailed.filter((s) => s.completed === true);
-  const chosen = done.length > 0 ? done : detailed;
-  if (chosen.length > 0) {
-    // Une série non cochée garde sa charge inconnue.
-    return chosen.map((s) => ({
-      ...effortOf({ reps: finiteOrNull(s.reps), duration_seconds: s.duration_seconds }),
-      weight: finiteOrNull(s.weight) ?? (s.completed === true ? unloaded : null),
-    }));
-  }
-  if (exercise.weight != null) {
-    const count = Math.max(1, exercise.sets ?? 1);
-    return Array.from({ length: count }, () => ({
-      reps: finiteOrNull(exercise.reps),
-      weight: finiteOrNull(exercise.weight),
-    }));
-  }
-  if (exercise.sets != null || exercise.reps != null) {
-    return [{ reps: finiteOrNull(exercise.sets), weight: finiteOrNull(exercise.reps) }];
-  }
-  return [];
-}
-
 /** Une série du brouillon, relue en chiffres. Un champ illisible vaut `null`. */
 export function readDoneSet(set: DoneSetDraft): PerformedSet {
   const weight = parseSetFieldInput("weight", set.weight);
@@ -202,9 +150,12 @@ function readEffort({ reps, seconds }: DoneSetDraft): Effort {
   return seconds === undefined ? { reps: field.value } : heldFor(field.value);
 }
 
-/** Les mêmes séries, en texte, telles que le brouillon les met dans ses champs. */
+/**
+ * Les séries faites, en texte, telles que le brouillon les met dans ses champs. Sans charge notée, c'est le
+ * poids du corps : vide, une séance avec tractions ou dips ne pourrait jamais se valider telle quelle.
+ */
 export function setsFromHistoryExercise(exercise: SourceExercise): DoneSetDraft[] {
-  return performedSets(exercise).map(toDraftSet);
+  return performedSets(exercise).map((set) => toDraftSet({ ...set, weight: set.weight ?? 0 }));
 }
 
 function toDraftSet(set: PerformedSet): DoneSetDraft {
@@ -298,8 +249,8 @@ function draftFromTemplate(template: SourceTemplate): DoneExerciseDraft[] {
 }
 
 /**
- * Le brouillon à confirmer. Priorité à la séance prévue, telle que l'écran d'avant séance la
- * montre : reprendre la dernière séance du même nom ramenait ses charges d'il y a une semaine
+ * Le brouillon à confirmer. La séance passée choisie fait foi ; sinon la séance prévue, telle que
+ * l'écran d'avant séance la montre : reprendre la dernière séance du même nom ramenait ses charges d'il y a une semaine
  * (tirage à 75 kg le lundi, alors que le jeudi était passé à 80). À défaut de modèle, la dernière
  * séance du même nom. `null` sans aucune source : on ne propose pas « Je l'ai faite » pour une
  * séance qu'on ne sait pas pré-remplir.
@@ -310,26 +261,29 @@ export function buildDoneSessionDraft(input: {
   template: SourceTemplate | null;
 }): DoneSessionDraft | null {
   const { target, workouts, template } = input;
+  const { date } = target;
   const name = target.name.trim();
   if (name === "") return null;
 
-  if (template && template.id === target.templateId) {
+  const chosen = workouts.find(({ id }) => id === target.sourceId) ?? null;
+  if (!chosen && template && template.id === target.templateId) {
     const exercises = draftFromTemplate(template);
     if (exercises.length > 0) {
-      return { name, date: target.date, source: { kind: "template" }, exercises };
+      const gym = usualGym(workouts, name, date);
+      return { name, date, gym, source: { kind: "template" }, exercises };
     }
   }
 
-  const reference = lastSameNamedWorkout(workouts, name, target.date);
+  const reference = chosen ?? lastSameNamedWorkout(workouts, name, date);
   const exercises = reference ? draftFromWorkout(reference) : [];
-  return reference && exercises.length > 0
-    ? {
-        name,
-        date: target.date,
-        source: { kind: "last-session", date: reference.date },
-        exercises,
-      }
-    : null;
+  if (!reference || exercises.length === 0) return null;
+  return {
+    name,
+    date,
+    gym: knownGym(chosen?.gym_location) ?? usualGym(workouts, name, date),
+    source: { kind: "last-session", date: reference.date },
+    exercises,
+  };
 }
 
 /**
@@ -370,17 +324,22 @@ function realDuration(workout: SourceWorkout): number | null {
 }
 
 /**
- * La durée proposée : la dernière durée RÉELLE (≥ 10 min, plausible) d'une séance du même nom
- * avant `beforeDate`, sinon celle de la dernière séance terminée. Arrondie à 5 min — c'est une
- * proposition à confirmer, pas une mesure. `null` si l'historique n'en contient aucune.
+ * La durée proposée : celle de la séance reprise (`sourceId`), sinon la dernière durée RÉELLE
+ * (≥ 10 min, plausible) d'une séance du même nom avant `beforeDate`, sinon celle de la dernière
+ * séance terminée. Arrondie à 5 min — c'est une proposition à confirmer, pas une mesure. `null` si
+ * l'historique n'en contient aucune.
  */
 export function defaultDoneSessionDuration(
   workouts: readonly SourceWorkout[],
   name: string,
   beforeDate: string,
+  sourceId?: string,
 ): DurationSuggestion | null {
   const wanted = normalizeName(name);
-  const past = workouts.filter((w) => isCountedWorkout(w) && w.date < beforeDate).sort(newestFirst);
+  const past = [
+    ...workouts.filter(({ id }) => id === sourceId),
+    ...workouts.filter((w) => isCountedWorkout(w) && w.date < beforeDate).sort(newestFirst),
+  ];
   for (const workout of past) {
     if (normalizeName(workout.name) !== wanted) continue;
     const minutes = realDuration(workout);
@@ -405,6 +364,7 @@ export const DURATION_CHOICES: readonly number[] = [30, 45, 60, 75, 90];
 export interface DoneSessionPayload {
   name: string;
   date: string;
+  gym: string | null;
   durationMinutes: number;
   exercises: {
     name: string;
@@ -508,7 +468,7 @@ export function validateDoneSession(
 
   return {
     ok: true,
-    payload: { name: draft.name, date: draft.date, durationMinutes, exercises },
+    payload: { name: draft.name, date: draft.date, gym: draft.gym, durationMinutes, exercises },
     totalSets: allSets.length,
     volumeKg: Math.round(setsTonnage(allSets)),
   };

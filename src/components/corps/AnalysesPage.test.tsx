@@ -32,7 +32,7 @@ vi.mock("@/hooks/use-documents", async (original) => ({
   useDocumentUrl: () => ({ data: "https://exemple.test/fichier", isLoading: false }),
 }));
 vi.mock("@/hooks/use-fitness", () => ({
-  useAddWorkout: () => ({ mutate: data.addWorkout, isPending: false, isSuccess: false }),
+  useLogDoneWorkout: () => ({ mutate: data.addWorkout, isPending: false, isSuccess: false }),
 }));
 
 import { AnalysisError } from "@/hooks/use-documents";
@@ -54,7 +54,16 @@ const result = {
     key_insights: [],
     alerts: [],
     detected_modules: [],
-    modules: { fitness_journal: [{ name: "Dos", exercises: [{ name: "Tirage", sets: 3 }] }] },
+    modules: {
+      fitness_journal: [
+        {
+          name: "Dos",
+          date: "2027-03-10",
+          duration_minutes: 600,
+          exercises: [{ name: "Tirage", sets: 3, reps: 10, weight: 55 }],
+        },
+      ],
+    },
   },
   report: { body: { written: [{}, {}], skipped: [{ reason: "Déjà notée" }] } },
 };
@@ -104,15 +113,22 @@ describe("Mes analyses", () => {
     expect(text()).toContain("Déjà notée");
   });
 
-  it("une séance trouvée dans le fichier ne s'ajoute que si tu le demandes", async () => {
+  it("une séance trouvée dans le fichier ne s'ajoute que si tu le demandes, avec ses vraies séries", async () => {
     data.depose.mockResolvedValue(result);
     show();
     await pick("bilan.pdf");
     expect(data.addWorkout).not.toHaveBeenCalled();
     await click("Ajouter");
-    expect(data.addWorkout.mock.calls[0][0]).toMatchObject({
+    const set = { reps: 10, weight: 55 };
+    expect(data.addWorkout.mock.calls[0][0]).toEqual({
       name: "Dos",
-      exercises: [{ name: "Tirage", sets: 3, reps: null, weight: null }],
+      date: "2027-03-10",
+      // Dix heures lues dans le fichier : une durée impossible reste inconnue.
+      durationMinutes: null,
+      notes: undefined,
+      exercises: [
+        { name: "Tirage", imagePath: null, exerciseReferenceId: null, sets: [set, set, set] },
+      ],
     });
   });
 

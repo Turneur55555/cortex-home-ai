@@ -24,7 +24,7 @@ import { useExerciseSuggestions } from "@/hooks/useExerciseSuggestions";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { restTimer, useRestTimer } from "@/hooks/useRestTimer";
 import { movementOf } from "@/lib/fitness/camera/movements";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
 import {
   coachLine,
@@ -67,16 +67,20 @@ type OpenSheet =
   | "suggestions"
   | "all-exercises";
 
+const SETTLE_MS = 500;
+/** Au dernier écran, le même endroit termine la séance : on laisse le temps de le lire. */
+const END_SETTLE_MS = 1200;
+
 /**
  * Un écran vient d'en remplacer un autre : le doigt qui tapait encore ne déclenche rien.
  * « Série faite » et « Je repars » sont au même endroit, un double toucher sautait le repos.
  */
-function useSettled(key: string): boolean {
+function useSettled(key: string, delay: number): boolean {
   const [settled, setSettled] = useState<string | null>(null);
   useEffect(() => {
-    const id = setTimeout(() => setSettled(key), 500);
+    const id = setTimeout(() => setSettled(key), delay);
     return () => clearTimeout(id);
-  }, [key]);
+  }, [key, delay]);
   return settled === key;
 }
 
@@ -158,7 +162,10 @@ export function PilotView({
     lastDoneStep(exercises, currentId) ??
     lastDoneStep(exercises, exercises[exercises.length - 1]?.id ?? null);
   const phase = !step ? "done" : rested ? "rest" : holding === step.set.id ? "hold" : "set";
-  const settled = useSettled(`${phase}:${step?.set.id ?? ""}`);
+  const settled = useSettled(
+    `${phase}:${step?.set.id ?? ""}`,
+    phase === "done" ? END_SETTLE_MS : SETTLE_MS,
+  );
 
   // Fin du repos, ou plus rien à faire : le minuteur s'efface et l'écran suivant prend la place.
   const isOver = clock.isActive && (clock.finished || step === null);
@@ -422,7 +429,9 @@ export function PilotView({
               workout={workout}
               sets={done}
               effort={question}
-              autoClose={isPlannedSession(exercises) && sheet === null && !covered}
+              // Reprise après avoir été terminée trop tôt, elle attend la suite.
+              isPlanned={isPlannedSession(exercises) && !workout.resumed}
+              covered={sheet !== null || covered}
               busy={busy}
               onEffort={correctEffort}
               onOtherEffort={askOther}

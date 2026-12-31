@@ -1,4 +1,4 @@
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { estimate1RM } from "@/lib/fitness/strength";
 import { heldSeconds } from "@/lib/fitness/timedSets";
 

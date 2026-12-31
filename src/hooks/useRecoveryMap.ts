@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import { computeRecovery, type MuscleRecovery } from "@/lib/fitness/recovery";
 import type { MuscleId } from "@/lib/fitness/muscleMapping";
 import { muscleZonesOfMetadata } from "@/lib/fitness/courses";
+import { performedSets, type ExerciseRowLike } from "@/lib/fitness/performedSets";
 
 type WorkoutInput = {
   date: string;
   metadata?: unknown;
-  exercises?: Array<{ name: string; muscle_groups?: string[] | null }> | null;
+  exercises?: Array<ExerciseRowLike & { name: string; muscle_groups?: string[] | null }> | null;
 };
 
 export function useRecoveryMap(
@@ -17,11 +18,10 @@ export function useRecoveryMap(
     return computeRecovery(
       workouts.map((w) => ({
         date: w.date,
-        exercises:
-          w.exercises?.map((ex) => ({
-            name: ex.name,
-            muscle_groups: ex.muscle_groups ?? null,
-          })) ?? null,
+        // Un exercice prévu et laissé de côté n'a fatigué personne.
+        exercises: (w.exercises ?? [])
+          .filter((ex) => performedSets(ex).length > 0)
+          .map((ex) => ({ name: ex.name, muscle_groups: ex.muscle_groups ?? null })),
         muscleZones: muscleZonesOfMetadata(w.metadata),
       })),
     );

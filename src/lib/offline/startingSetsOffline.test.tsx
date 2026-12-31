@@ -58,6 +58,7 @@ import {
   useFinishWorkout,
   useLogDoneWorkout,
   useUpdateExerciseSet,
+  useUpdateWorkoutGym,
 } from "@/hooks/use-fitness";
 import {
   useCreateWorkoutTemplate,
@@ -80,6 +81,7 @@ function useApp() {
     start: useStartWorkoutFromSavedTemplate(),
     addExercise: useAddExerciseToActiveWorkout(),
     updateSet: useUpdateExerciseSet(),
+    setGym: useUpdateWorkoutGym(),
     finish: useFinishWorkout(),
   };
 }
@@ -186,6 +188,19 @@ describe("Démarrer un modèle, hors connexion", () => {
     const [tirage, facePull] = app.templates.data![0].exercises;
     expect(tirage).toMatchObject({ default_sets: 3, default_reps: 10, default_weight: 80 });
     expect(facePull).toMatchObject({ default_sets: 2, default_reps: 10, default_weight: 27.5 });
+  });
+
+  it("la séance prend la salle habituelle ; corrigée, la suivante s'en souvient", async () => {
+    const start = () => run(() => app.start.mutateAsync(app.templates.data![0]));
+    await start();
+    expect(app.active.data?.gym_location).toBe("Salle inconnue"); // rien ne le dit encore
+    await run(() => app.setGym.mutateAsync({ id: app.active.data!.id, gym: "On Air" }));
+    expect(app.active.data?.gym_location).toBe("On Air");
+    const [first] = app.active.data!.exercises[0].exercise_sets;
+    await run(() => app.updateSet.mutateAsync({ id: first.id, completed: true }));
+    await run(() => app.finish.mutateAsync(app.active.data!));
+    await start();
+    expect(app.active.data?.gym_location).toBe("On Air");
   });
 
   it("un réglage fait ensuite dans l'éditeur est respecté", async () => {

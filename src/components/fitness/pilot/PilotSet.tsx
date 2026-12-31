@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Camera, Menu } from "lucide-react";
 import { ExerciseStage, type ExercisePicture } from "@/components/fitness/pilot/ExerciseStage";
 import { SetDials, type SetField } from "@/components/fitness/pilot/SetDials";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import type { CoachLine } from "@/lib/fitness/pilot";
 import { cn } from "@/lib/utils";
 

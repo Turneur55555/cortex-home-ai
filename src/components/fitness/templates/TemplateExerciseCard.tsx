@@ -113,7 +113,9 @@ export function TemplateExerciseCard({
       {row.default_weight.trim() !== "" && (
         <>
           <span className="text-muted-foreground/30">•</span>
-          <span className="tabular-nums text-muted-foreground/70">{row.default_weight} kg</span>
+          <span className="tabular-nums text-muted-foreground/70">
+            {row.default_weight.replace(".", ",")} kg
+          </span>
         </>
       )}
     </div>

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildSessionRecap } from "./sessionRecap";
 
-describe("buildSessionRecap — séries et tonnage de la carte récap", () => {
+describe("buildSessionRecap — séries et tonnage d'une séance", () => {
   it("compte les séries au poids du corps (charge NULL ou 0) sans les ajouter au tonnage", () => {
     // Séance « Dos » du 02/11/2026 en production : 20 séries cochées dont 2 tractions à la
-    // charge vide (NULL). La carte récap en annonçait 18.
+    // charge vide (NULL). L'écran de fin en annonçait 18.
     const recap = buildSessionRecap([
       {
         id: "tirage",
@@ -26,11 +26,6 @@ describe("buildSessionRecap — séries et tonnage de la carte récap", () => {
     ]);
     expect(recap.totalSets).toBe(5);
     expect(recap.totalVolumeKg).toBe(1200);
-    expect(recap.exercises.map((e) => [e.name, e.sets])).toEqual([
-      ["Tirage horizontal", 2],
-      ["Traction prise neutre", 2],
-      ["Dips", 1],
-    ]);
   });
 
   it("une série sans répétitions exploitables n'est pas une série", () => {
@@ -72,10 +67,6 @@ describe("buildSessionRecap — séries et tonnage de la carte récap", () => {
         ],
       },
     ]);
-    expect(recap).toEqual({
-      totalSets: 3,
-      totalVolumeKg: 0,
-      exercises: [{ id: "t", name: "Tractions", sets: 3 }],
-    });
+    expect(recap).toEqual({ totalSets: 3, totalVolumeKg: 0 });
   });
 });

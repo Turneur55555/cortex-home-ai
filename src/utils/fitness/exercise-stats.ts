@@ -1,3 +1,4 @@
+import { performedSets, type ExerciseRowLike } from "@/lib/fitness/performedSets";
 import { identityKey } from "@/lib/fitness/recentExercises";
 
 type WorkoutWithExercises = {
@@ -5,16 +6,15 @@ type WorkoutWithExercises = {
   date: string;
   name: string;
   gym_location?: string | null;
-  exercises?: Array<{
-    id: string;
-    name: string;
-    weight: number | null;
-    sets: number | null;
-    reps: number | null;
-    image_path?: string | null;
-    /** Étape 4.6 : priorité d'identité (voir identityKey), additif. */
-    exercise_reference_id?: string | null;
-  }> | null;
+  exercises?: Array<
+    ExerciseRowLike & {
+      id: string;
+      name: string;
+      image_path?: string | null;
+      /** Étape 4.6 : priorité d'identité (voir identityKey), additif. */
+      exercise_reference_id?: string | null;
+    }
+  > | null;
 };
 
 /** Records de chaque exercice, par clé d'identité (`identityKey`). */
@@ -43,10 +43,9 @@ export function computePRs(workouts: WorkoutWithExercises[]): ExerciseStats {
       // fonction que les hooks déjà migrés), filet par nom normalisé sinon.
       const key = identityKey(ex);
       if (!stats.nameByKey.has(key)) stats.nameByKey.set(key, ex.name.trim());
-      const hasExplicitWeight = ex.weight != null;
-      const weight = hasExplicitWeight ? ex.weight : ex.sets != null ? ex.reps : null;
-      if (weight == null) continue;
-
+      // Au poids du corps, il n'y a pas de charge à battre.
+      const weight = Math.max(0, ...performedSets(ex).map((set) => set.weight ?? 0));
+      if (weight === 0) continue;
       keepMax(stats.prByName, key, weight);
       if (!stats.prByGym.has(gym)) stats.prByGym.set(gym, new Map());
       keepMax(stats.prByGym.get(gym)!, key, weight);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BRAND_NAME } from "@/lib/brand";
 import { recordShareCopy, sessionShareCopy, weekShareCopy } from "@/lib/share/shareCopy";
 
+const session = { name: "Pectoraux", date: "2026-12-30", sets: 15, volumeKg: 4120 };
 const week = { weekStart: "2026-09-21", weekNumber: 39, sessions: 5, sets: 68, volumeKg: 18420 };
 const record = { exerciseName: "Squat", weight: 82.5, reps: 5 };
 
@@ -11,7 +12,7 @@ describe("shareCopy — chaque carte signe sous le même nom", () => {
   });
 
   it.each([
-    ["séance", sessionShareCopy({ totalSets: 15, totalVolumeKg: 4120 })],
+    ["séance", sessionShareCopy(session)],
     ["semaine", weekShareCopy(week)],
     ["record", recordShareCopy(record)],
   ])("%s : titre ou texte signé « Cortex », jamais l'ancienne graphie", (_name, copy) => {
@@ -22,19 +23,24 @@ describe("shareCopy — chaque carte signe sous le même nom", () => {
   });
 
   describe("séance", () => {
-    it("séries et volume, tels qu'ils sont", () => {
-      const copy = sessionShareCopy({ totalSets: 15, totalVolumeKg: 4120 });
-      expect(copy.title).toBe("Séance terminée — Cortex");
-      expect(copy.text).toBe("15 séries · 4\u00a0120 kg 💪");
-      expect(copy.filename).toBe("cortex-seance.png");
+    it("son nom, ses séries et son volume, tels qu'ils sont", () => {
+      const copy = sessionShareCopy(session);
+      expect(copy.title).toBe("Pectoraux — Cortex");
+      expect(copy.text).toBe("Pectoraux : 15 séries · 4\u00a0120 kg 💪");
+    });
+
+    it("le nom de fichier porte le jour : deux partages ne s'écrasent pas", () => {
+      expect(sessionShareCopy(session).filename).toBe("cortex-seance-2026-12-30.png");
     });
 
     it("une seule série : singulier", () => {
-      expect(sessionShareCopy({ totalSets: 1, totalVolumeKg: 60 }).text).toBe("1 série · 60 kg 💪");
+      expect(sessionShareCopy({ ...session, sets: 1, volumeKg: 60 }).text).toBe(
+        "Pectoraux : 1 série · 60 kg 💪",
+      );
     });
 
     it("un volume nul n'est jamais affiché (séance au poids du corps)", () => {
-      expect(sessionShareCopy({ totalSets: 12, totalVolumeKg: 0 }).text).toBe("12 séries 💪");
+      expect(sessionShareCopy({ ...session, volumeKg: 0 }).text).toBe("Pectoraux : 15 séries 💪");
     });
   });
 

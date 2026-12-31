@@ -22,6 +22,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useUserExercisePhotos, resolveCustomExerciseMuscles } from "@/hooks/useUserExercisePhotos";
 import { useBodyweightKg } from "@/hooks/useBodyTracking";
 import { SessionClosureSheet } from "./session/SessionClosureSheet";
+import { restTimer } from "@/hooks/useRestTimer";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import { detectSessionRecord, liveBestByExercise } from "@/lib/fitness/sessionRecord";
 import {
@@ -39,6 +40,7 @@ export function ActiveWorkoutView({
   workout,
   onFinished,
   onOpenCatalog,
+  onOpenHistory,
   onLeave,
 }: {
   workout: ActiveWorkout;
@@ -48,6 +50,8 @@ export function ActiveWorkoutView({
   /** Ouvre le Catalogue d'exercices (bibliothèque de référence) — optionnel,
    *  fourni par SeancesTab pour le rendre accessible même en séance active. */
   onOpenCatalog?: () => void;
+  /** Ses séances passées, la séance reste ouverte. */
+  onOpenHistory?: () => void;
   /** Aller ailleurs dans l'app, la séance reste ouverte. */
   onLeave: () => void;
 }) {
@@ -196,6 +200,7 @@ export function ActiveWorkoutView({
       return;
     }
     setClosureReviewOpen(false);
+    restTimer.stop();
     // Analyse muscles des exercices personnalisés en arrière-plan (silent)
     const toResolve = (snapshot.exercises ?? []).map((ex) => ({
       id: ex.id,
@@ -212,6 +217,7 @@ export function ActiveWorkoutView({
     setConfirmCancel(false);
     try {
       await cancel.mutateAsync(workout.id);
+      restTimer.stop();
     } catch {
       // Message déjà affiché par `useCancelWorkout.onError` — voir plus haut.
     }
@@ -261,6 +267,7 @@ export function ActiveWorkoutView({
           onCancel={() => setConfirmCancel(true)}
           onAddExercise={() => setPickerOpen(true)}
           onOpenCatalog={onOpenCatalog}
+          onOpenHistory={onOpenHistory}
           onOpenStats={openStats}
           onLeave={onLeave}
         />

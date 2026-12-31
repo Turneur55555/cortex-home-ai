@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Field, Sheet, SubmitButton } from "@/components/shared/FormComponents";
-import { useStartWorkout } from "@/hooks/use-fitness";
-import { GYMS, defaultWorkoutName } from "@/lib/fitness/config";
-import { cn } from "@/lib/utils";
+import { GymChoice } from "@/components/fitness/GymChoice";
+import { useStartWorkout, useTrainingHistory } from "@/hooks/use-fitness";
+import { useLocalToday } from "@/hooks/useLocalToday";
+import { defaultWorkoutName } from "@/lib/fitness/config";
+import { usualGym } from "@/lib/fitness/gym";
 
 /** Une séance vide, à remplir au fil des exercices. */
 export function StartWorkoutSheet({
@@ -14,7 +16,10 @@ export function StartWorkoutSheet({
 }) {
   const start = useStartWorkout();
   const [name, setName] = useState(defaultWorkoutName);
-  const [gym, setGym] = useState<string>("Keep Cool");
+  const { data: workouts } = useTrainingHistory();
+  const today = useLocalToday();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const gym = chosen ?? usualGym(workouts ?? [], name, today);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -34,22 +39,7 @@ export function StartWorkoutSheet({
         <Field id="free-session-name" label="Son nom" value={name} onChange={setName} required />
         <div>
           <p className="mb-1.5 text-[13px] leading-snug text-[#c3c3cf]">Où ?</p>
-          <div className="grid grid-cols-2 gap-2">
-            {GYMS.map((place) => (
-              <button
-                key={place}
-                type="button"
-                aria-pressed={gym === place}
-                onClick={() => setGym(place)}
-                className={cn(
-                  "min-h-12 rounded-2xl px-3 text-[14px] font-semibold",
-                  gym === place ? "bg-primary-glow text-[#191204]" : "bg-white/[0.07]",
-                )}
-              >
-                {place}
-              </button>
-            ))}
-          </div>
+          <GymChoice gym={gym} onChoose={setChosen} />
         </div>
         <SubmitButton pending={start.isPending} disabled={!name.trim()}>
           Démarrer la séance

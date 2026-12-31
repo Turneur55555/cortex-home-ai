@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { ChevronDown, Dumbbell } from "lucide-react";
 import { exerciseThumbnail } from "@/lib/fitness/exerciseLibrary";
+import { SetChips } from "@/components/fitness/chronique/SetChips";
 import { describeLoad, describeSets } from "@/lib/fitness/pilot";
-import { describeEffort } from "@/lib/fitness/timedSets";
 import type { ExerciseGroup } from "@/lib/fitness/workoutGrouping";
 import { cn } from "@/lib/utils";
 
-/** Les exercices d'une séance, dans l'ordre où ils ont été faits. Toucher en montre les séries. */
+/** Les exercices d'une séance, dans l'ordre où ils ont été faits. Toucher en montre les séries, à corriger. */
 export function SessionExercises({
   groups,
   imageUrls,
   records,
   gymRecordOf,
+  onEditSet,
   onOpenSheet,
   onRemove,
 }: {
@@ -21,6 +22,8 @@ export function SessionExercises({
   records: ReadonlyMap<string, "record" | "nouveau">;
   /** « Record à Keep Cool : 65 kg », quand la salle est connue. */
   gymRecordOf: (group: ExerciseGroup) => string | null;
+  /** Son rang dans l'exercice ; après la dernière, c'est une série de plus. */
+  onEditSet: (group: ExerciseGroup, index: number) => void;
   onOpenSheet: (group: ExerciseGroup) => void;
   onRemove: (group: ExerciseGroup) => void;
 }) {
@@ -70,22 +73,11 @@ export function SessionExercises({
             </button>
             {isOpen && (
               <div className="pb-4">
-                <ol className="flex flex-wrap gap-1.5">
-                  {group.series.map((set) => (
-                    <li
-                      key={`${set.sourceId}-${set.index}`}
-                      className="rounded-xl bg-white/[0.07] px-3 py-2 font-card text-[19px] font-bold leading-none"
-                    >
-                      {describeEffort(set) ?? "?"}
-                      {set.weight !== null && set.weight > 0 && (
-                        <span className="text-[#c3c3cf]">
-                          {" × "}
-                          {set.weight.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ol>
+                <SetChips
+                  sets={group.series}
+                  onEdit={(index) => onEditSet(group, index)}
+                  onAdd={() => onEditSet(group, group.series.length)}
+                />
                 {gymRecord && <p className="mt-2 text-[12.5px] text-[#a3a3b3]">{gymRecord}</p>}
                 <div className="mt-3 flex gap-2">
                   <button

@@ -56,6 +56,7 @@ export function ProgramView({
   onCancel,
   onAddExercise,
   onOpenCatalog,
+  onOpenHistory,
   onOpenStats,
   onLeave,
 }: {
@@ -76,6 +77,7 @@ export function ProgramView({
   onCancel: () => void;
   onAddExercise: () => void;
   onOpenCatalog?: () => void;
+  onOpenHistory?: () => void;
   onOpenStats: (exercise: ActiveExercise) => void;
   /** Aller ailleurs dans l'app : la séance reste ouverte. */
   onLeave: () => void;
@@ -352,6 +354,7 @@ export function ProgramView({
         busy={busy}
         onClose={() => setMenu(null)}
         onOpenCatalog={onOpenCatalog}
+        onOpenHistory={onOpenHistory}
         onCancel={onCancel}
       />
       <ExerciseMenu

@@ -48,6 +48,8 @@ vi.mock("@/hooks/use-fitness", () => ({
   useStartWorkoutFromTemplate: noopMutation,
 }));
 
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
+vi.mock("@/hooks/usePastSession", () => ({ useReopenWorkout: noopMutation }));
 vi.mock("@/hooks/useOpenCourse", () => ({ useOpenCourse: () => state.course }));
 
 vi.mock("@/hooks/useRecoveryMap", () => ({ useRecoveryMap: () => ({ data: null }) }));
@@ -60,7 +62,8 @@ const stub = vi.hoisted(() => (name: string) => ({
 }));
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
 vi.mock("@/components/fitness/RepeatLiveConfirmDialog", () => stub("RepeatLiveConfirmDialog"));
-vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
+vi.mock("@/components/fitness/session/DoneSessionFlow", () => stub("DoneSessionFlow"));
+vi.mock("@/components/fitness/chronique/OngoingSessionBar", () => stub("OngoingSessionBar"));
 vi.mock("@/components/fitness/hand/SessionHand", () => stub("SessionHand"));
 vi.mock("@/components/fitness/templates/TemplateEditorSheet", () => stub("TemplateEditorSheet"));
 vi.mock("@/components/fitness/ActiveWorkoutView", () => ({

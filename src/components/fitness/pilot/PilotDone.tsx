@@ -35,15 +35,21 @@ function useAutoClose(enabled: boolean, touches: number, onClose: () => void): n
 }
 
 /**
- * Tout est validé : l'or a rempli l'écran. La durée affichée est celle qui sera enregistrée
- * (INVARIANTS §2.3 bis) ; quand elle est douteuse (séance cochée après coup, écran resté ouvert),
- * rien ne se close tout seul, et « Terminer » passe par le récap pour la demander.
+ * Tout ce qui était prévu est validé : l'or a rempli l'écran.
+ *
+ * - Séance prévue (démarrée d'un modèle, ou refaite) : elle est finie, et se close d'elle-même. La durée
+ *   affichée est celle qui sera enregistrée (INVARIANTS §2.3 bis) ; quand elle est douteuse (séance cochée après
+ *   coup, écran resté ouvert), rien ne se close tout seul, et « Terminer » passe par le récap pour la demander.
+ * - Séance libre : seul cet exercice est fini. Le 31/12/2026, « Terminer » était le gros bouton, juste sous
+ *   « Série faite » : la séance s'est close au premier exercice. Le gros bouton mène à la suite, et terminer
+ *   passe toujours par le récap (choix de Nathan, 31/12/2026).
  */
 export function PilotDone({
   workout,
   sets,
   effort,
-  autoClose,
+  isPlanned,
+  covered,
   busy,
   onEffort,
   onOtherEffort,
@@ -57,7 +63,10 @@ export function PilotDone({
   sets: number;
   /** La dernière série validée. */
   effort: { planned: Effort; done: Effort } | null;
-  autoClose: boolean;
+  /** La séance avait un programme, et il est fini. */
+  isPlanned: boolean;
+  /** Une feuille est ouverte par-dessus : rien ne se close pendant ce temps. */
+  covered: boolean;
   busy: boolean;
   onEffort: (effort: Effort) => void;
   onOtherEffort: () => void;
@@ -74,30 +83,40 @@ export function PilotDone({
     setMinutes((known) => known ?? plausibleDurationMinutes(preview));
   }, [preview]);
   const isSure = minutes !== null && !looksLoggedAfterTheFact(minutes, sets);
-  const close = () => (isSure ? onClose(minutes) : onReview());
+  const close = () => (isPlanned && isSure ? onClose(minutes) : onReview());
 
   const [touches, setTouches] = useState(0);
-  const left = useAutoClose(autoClose && isSure && !busy, touches, close);
+  const left = useAutoClose(isPlanned && isSure && !covered && !busy, touches, close);
+  const summary = `${sets} série${sets > 1 ? "s" : ""}${isSure ? ` en ${describeMinutes(minutes)}` : ""}`;
   return (
     <div className="flex h-full flex-col" onPointerDown={() => setTouches((n) => n + 1)}>
       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center bg-gradient-to-b from-primary-glow via-primary-bright via-40% to-primary-bright px-5 pt-20 text-center text-background">
         <CornerButtons onUndo={onUndo} onOverview={onOverview} />
         <h1 className="font-card text-[clamp(72px,24vw,112px)] font-extrabold leading-[0.82] tracking-[-0.02em]">
-          C'est fait
+          {isPlanned ? (
+            "C'est fait"
+          ) : (
+            <>
+              Et
+              <br />
+              ensuite&nbsp;?
+            </>
+          )}
         </h1>
-        <button
-          type="button"
-          onClick={onReview}
-          className="mt-4 flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-full px-4 text-[18px] font-semibold active:bg-background/10"
-        >
-          <span className="whitespace-nowrap">
-            {sets} série{sets > 1 ? "s" : ""}
-            {isSure ? ` en ${describeMinutes(minutes)}` : ""}
-          </span>
-          <span className="whitespace-nowrap font-medium underline underline-offset-4">
-            {isSure ? "Corriger" : "Indiquer la durée"}
-          </span>
-        </button>
+        {isPlanned ? (
+          <button
+            type="button"
+            onClick={onReview}
+            className="mt-4 flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-full px-4 text-[18px] font-semibold active:bg-background/10"
+          >
+            <span className="whitespace-nowrap">{summary}</span>
+            <span className="whitespace-nowrap font-medium underline underline-offset-4">
+              {isSure ? "Corriger" : "Indiquer la durée"}
+            </span>
+          </button>
+        ) : (
+          <p className="mt-4 text-[18px] font-semibold">{summary}</p>
+        )}
       </div>
 
       <PilotPanel>
@@ -109,29 +128,36 @@ export function PilotDone({
             onOther={onOtherEffort}
           />
         )}
-        <p role="timer" className="min-h-5 text-center text-[15px] leading-5 text-muted-foreground">
-          {left !== null ? `S'enregistre toute seule dans ${left} s` : ""}
-        </p>
+        {isPlanned && (
+          <p
+            role="timer"
+            className="min-h-5 text-center text-[15px] leading-5 text-muted-foreground"
+          >
+            {left !== null ? `S'enregistre toute seule dans ${left} s` : ""}
+          </p>
+        )}
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={close}
+            onClick={isPlanned ? close : onAddExercise}
             disabled={busy}
             className="flex h-[clamp(58px,8.2dvh,72px)] flex-1 items-center justify-center rounded-3xl bg-foreground font-card text-[28px] font-extrabold text-background active:scale-[0.98]"
           >
             {busy ? (
               <Loader2 aria-label="Enregistrement" className="h-7 w-7 animate-spin" />
-            ) : (
+            ) : isPlanned ? (
               "Terminer"
+            ) : (
+              "Exercice suivant"
             )}
           </button>
           <button
             type="button"
-            onClick={onAddExercise}
+            onClick={isPlanned ? onAddExercise : close}
             disabled={busy}
             className="w-28 rounded-3xl border border-white/15 bg-secondary px-2 text-[14px] font-semibold leading-[18px] active:scale-[0.98]"
           >
-            Ajouter un exercice
+            {isPlanned ? "Ajouter un exercice" : "Terminer la séance"}
           </button>
         </div>
       </PilotPanel>

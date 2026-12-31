@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -142,6 +143,18 @@ afterEach(() => {
 });
 
 describe("useLogDoneWorkout — la séance saisie après coup suit le chemin d'une séance en direct", () => {
+  it("aucun autre chemin ne crée une séance : écrite déjà terminée, elle n'aurait ni série ni récompense", () => {
+    const creators = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
+      .flatMap((file) =>
+        readFileSync(`src/${file}`, "utf8")
+          .split("workoutsRepo.create(")
+          .slice(1)
+          .map(() => file),
+      );
+    expect(creators).toEqual(["hooks/use-fitness.ts"]); // `startActiveWorkout`
+  });
+
   it("en local : séance terminée à SA date, durée confirmée, séries cochées et numérotées", async () => {
     let result: { workoutId: string } | undefined;
     await act(async () => {
@@ -183,7 +196,7 @@ describe("useLogDoneWorkout — la séance saisie après coup suit le chemin d'u
     ]);
   });
 
-  it("file : create ACTIVE → exercices → séries → clôture séparée, retenue par TOUS ses enfants", async () => {
+  it("file : create ACTIVE → exercices → séries → clôture séparée, retenue par la séance et TOUS ses enfants", async () => {
     let workoutId = "";
     await act(async () => {
       workoutId = (await mutation.mutateAsync(PAYLOAD())).workoutId;
@@ -210,7 +223,7 @@ describe("useLogDoneWorkout — la séance saisie après coup suit le chemin d'u
     }
     // La barrière nomme chaque exercice et chaque série : si l'un échoue, la clôture attend.
     expect(new Set(close.dependsOnRecords?.map((d) => `${d.table}:${d.recordLocalId}`))).toEqual(
-      new Set(children.map((c) => `${c.table}:${c.recordLocalId}`)),
+      new Set([create, ...children].map((c) => `${c.table}:${c.recordLocalId}`)),
     );
   });
 

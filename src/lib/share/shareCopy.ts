@@ -25,14 +25,19 @@ interface ShareCopy {
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count > 1 ? many : one}`;
 
-/** Fin de séance (carte récap). */
-export function sessionShareCopy(recap: { totalSets: number; totalVolumeKg: number }): ShareCopy {
-  const parts = [plural(recap.totalSets, "série", "séries")];
-  if (recap.totalVolumeKg > 0) parts.push(`${formatKg(recap.totalVolumeKg)} kg`);
+/** Une séance (`lib/fitness/sessionShare.ts`). */
+export function sessionShareCopy(session: {
+  name: string;
+  date: string;
+  sets: number;
+  volumeKg: number;
+}): ShareCopy {
+  const parts = [plural(session.sets, "série", "séries")];
+  if (session.volumeKg > 0) parts.push(`${formatKg(session.volumeKg)} kg`);
   return {
-    title: `Séance terminée — ${BRAND_NAME}`,
-    text: `${parts.join(" · ")} 💪`,
-    filename: `${BRAND_NAME.toLowerCase()}-seance.png`,
+    title: `${session.name} — ${BRAND_NAME}`,
+    text: `${session.name} : ${parts.join(" · ")} 💪`,
+    filename: `${BRAND_NAME.toLowerCase()}-seance-${session.date}.png`,
   };
 }
 

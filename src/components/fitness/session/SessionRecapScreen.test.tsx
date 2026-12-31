@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
+import type { ShareableSession } from "@/lib/fitness/sessionShare";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -12,35 +12,45 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { SessionRecapScreen } from "./SessionRecapScreen";
 
-const RECAP: SessionRecap = {
-  totalSets: 15,
-  totalVolumeKg: 4120,
+const exercise = (id: string, name: string, count: number, weight: number) => ({
+  id,
+  name,
+  sets: null,
+  reps: null,
+  weight: null,
+  exercise_sets: Array.from({ length: count }, (_, i) => ({
+    id: `${id}-${i}`,
+    set_number: i + 1,
+    reps: 10,
+    weight,
+    completed: true,
+  })),
+});
+const SESSION = {
+  id: "w1",
+  name: "Épaules",
+  date: "2026-09-30",
+  gym_location: "On Air",
+  duration_minutes: 48,
+  discipline: "muscu",
   exercises: [
-    { id: "e1", name: "Développé militaire", sets: 5, imageUrl: null, volumeKg: 2000 },
-    { id: "e2", name: "Élévations latérales", sets: 10, imageUrl: null, volumeKg: 2120 },
-  ] as unknown as SessionRecap["exercises"],
-};
+    exercise("e1", "Développé militaire", 5, 40),
+    exercise("e2", "Élévations latérales", 10, 12.5),
+  ],
+} as unknown as ShareableSession;
 
 let container: HTMLDivElement;
 let root: Root;
-const onFinish = vi.fn();
+const onClose = vi.fn();
+const show = (isEnd: boolean) =>
+  act(() => root.render(<SessionRecapScreen session={SESSION} isEnd={isEnd} onClose={onClose} />));
 
 beforeEach(() => {
   shareImage.mockReset().mockResolvedValue("shared");
-  onFinish.mockReset();
+  onClose.mockReset();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() =>
-    root.render(
-      <SessionRecapScreen
-        recap={RECAP}
-        date={new Date(2026, 8, 30, 18)}
-        prCount={2}
-        onFinish={onFinish}
-      />,
-    ),
-  );
 });
 
 afterEach(() => {
@@ -48,47 +58,57 @@ afterEach(() => {
   container.remove();
 });
 
-const exportNode = () => document.body.querySelector('div[aria-hidden="true"]') as HTMLElement;
-const partager = () =>
-  [...document.body.querySelectorAll("button")].find((b) =>
-    b.textContent?.includes("Partager"),
-  ) as HTMLButtonElement;
+const plain = (raw: string | null) => (raw ?? "").replace(/[\u00a0\u202f]/g, " ");
+const exportNode = () =>
+  document.body.querySelector('div[aria-hidden="true"].pointer-events-none') as HTMLElement;
+const button = (name: string) =>
+  [...document.body.querySelectorAll("button")].find((b) => b.textContent?.includes(name));
 
-describe("SessionRecapScreen — le partage signé « Cortex » (G28)", () => {
-  it("l'image exportée est signée du mot-marque, plus d'« iCortex »", () => {
+describe("SessionRecapScreen — l'image d'une séance (G28)", () => {
+  it("la fiche dit la séance : son nom, son jour, sa salle, ses chiffres et ses exercices", () => {
+    show(true);
+    const card = plain(exportNode().textContent);
+    expect(card).toContain("Épaules");
+    expect(card).toContain("Mercredi 30 septembre, On Air");
+    expect(card).toContain("3,3 tsoulevées");
+    expect(card).toContain("15séries");
+    expect(card).toContain("48 minà la salle");
+    expect(card).toContain("Développé militaire5 × 1040 kg");
+    expect(card).toContain("Élévations latérales10 × 1012,5 kg");
+  });
+
+  it("signée du mot-marque, plus d'« iCortex » ; ni rang, ni grade, ni photo", () => {
+    show(true);
     expect(exportNode().textContent).toContain("Cortex");
     expect(document.body.textContent).not.toMatch(/icortex/i);
-  });
-
-  it("ni rang, ni grade, ni image : la carte ne porte que les faits de la séance", () => {
     expect(exportNode().querySelectorAll("img")).toHaveLength(0);
-    expect(exportNode().textContent).not.toMatch(/rang|grade|XP/i);
-    expect(exportNode().textContent).toContain("Développé militaire");
+    expect(exportNode().textContent).not.toMatch(/\brang\b|grade|\bXP\b/i);
   });
 
-  it("Partager capture le nœud 9:16 avec le texte signé et le nom de fichier", async () => {
-    await act(async () => {
-      partager().click();
-    });
+  it("« Partager » capture le nœud 9:16, avec le texte et le nom de fichier de cette séance", async () => {
+    show(false);
+    await act(async () => button("Partager")!.click());
     expect(shareImage).toHaveBeenCalledTimes(1);
     const [node, options] = shareImage.mock.calls[0];
     expect(node).toBe(exportNode().firstElementChild);
-    expect(options).toEqual({
-      title: "Séance terminée — Cortex",
-      text: "15 séries · 4\u00a0120 kg 💪",
-      filename: "cortex-seance.png",
+    expect({ ...options, text: plain(options.text) }).toEqual({
+      title: "Épaules — Cortex",
+      text: "Épaules : 15 séries · 3 250 kg 💪",
+      filename: "cortex-seance-2026-09-30.png",
       width: 540,
       height: 960,
       backgroundColor: "#050505",
     });
+    expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("« Terminer » reste indépendant du partage", () => {
-    const terminer = [...document.body.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Terminer"),
-    ) as HTMLButtonElement;
-    act(() => terminer.click());
-    expect(onFinish).toHaveBeenCalledTimes(1);
+  it.each([
+    [true, "Terminer"],
+    [false, "Fermer"],
+  ])("en fin de séance : %s, on sort par « %s », sans rien partager", (isEnd, name) => {
+    show(isEnd);
+    act(() => button(name)!.click());
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(shareImage).not.toHaveBeenCalled();
   });
 });

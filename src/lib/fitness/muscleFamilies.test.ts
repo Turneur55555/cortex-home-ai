@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeFamilyWork, familyOfExercise } from "@/lib/fitness/chronicles";
+import { playerGroupFor } from "@/lib/fitness/rpg/playerCard";
 
 const workout = (id: string, ...exercises: [name: string, weight: number][]) => ({
   id,
@@ -29,6 +30,18 @@ describe("familles musculaires : une série ne compte qu'une fois", () => {
     );
     expect(familyOfExercise("Mouvement inventé", ["quadriceps"])).toBe("jambes");
     expect(familyOfExercise("Mouvement inventé")).toBeUndefined();
+  });
+
+  it.each([
+    // 31/12/2026 : les dips comptaient pour les bras dans les Chroniques, pour les pecs sur la carte.
+    ["Dips", "Pectoraux", "pecs", "pec"],
+    ["Dips lestés", null, "pecs", "pec"],
+    ["Banc dips triceps", null, "bras", "bras"],
+    ["Haltère incliné y raise", "Épaules", "epaules", "epaules"],
+    ["Développé incliné haltères", null, "pecs", "pec"],
+  ])("« %s » : même famille dans les Chroniques et sur la carte", (name, rayon, family, group) => {
+    expect(familyOfExercise(name)).toBe(family);
+    expect(playerGroupFor(name, rayon)).toBe(group);
   });
 
   it("la somme des familles est le tonnage soulevé, pas davantage", () => {

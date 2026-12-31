@@ -27,7 +27,7 @@ describe("estimateSessionCalories", () => {
     expect(estimate).toEqual({ kcal: 310 });
   });
 
-  it("estimates strength sessions from the active time of validated sets (muscu discipline)", () => {
+  it("estimates strength sessions from their duration and their sets (muscu discipline)", () => {
     const workout: WorkoutForEAT = {
       date: TODAY,
       discipline: "muscu",
@@ -82,151 +82,46 @@ describe("estimateSessionCalories", () => {
   });
 });
 
-describe("estimateSessionCalories — musculation : moteur basé sur les séries (pas la durée)", () => {
-  it("FONDAMENTAL : deux séances muscu avec les mêmes séries mais des durée_minutes différentes produisent la MÊME estimation", () => {
-    const exercises = [
-      {
-        exercise_sets: [
-          { reps: 10, weight: 50, completed: true },
-          { reps: 8, weight: 55, completed: true },
-        ],
-      },
-      { exercise_sets: [{ reps: 12, weight: 30, completed: true }] },
-    ];
-    const short: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 60,
-      exercises,
-    };
-    const long: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 180,
-      exercises,
-    };
-    const shortEstimate = estimateSessionCalories(short, 70);
-    const longEstimate = estimateSessionCalories(long, 70);
-    expect(shortEstimate).not.toBeNull();
-    expect(shortEstimate!.kcal).toBe(longEstimate!.kcal);
+describe("estimateSessionCalories — musculation : la durée, dans la limite de ses séries", () => {
+  const strength = (duration_minutes: number, exercises: WorkoutForEAT["exercises"]) => ({
+    date: TODAY,
+    discipline: "muscu",
+    duration_minutes,
+    exercises,
+  });
+  const kcal = (workout: WorkoutForEAT, weight = 70) =>
+    estimateSessionCalories(workout, weight)?.kcal ?? null;
+  const ten = [{ sets: 10, reps: 10, weight: 50 }];
+
+  it("ce qui s'affiche sur la séance est ce qui compte dans les besoins de la journée", () => {
+    // 53 minutes de pectoraux, 18 séries : 55 kcal d'un côté, 263 de l'autre (31/12/2026).
+    const chest = strength(53, [{ sets: 18, reps: 10, weight: 60 }]);
+    expect(kcal(chest, 74.5)).toBe(263);
+    expect(averageDailyEAT([chest], 74.5, TODAY)).toBe(Math.round(263 / 28));
   });
 
-  it("sums calories across several exercises with several sets and different rep counts", () => {
-    const workout: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 45,
-      exercises: [
-        {
-          exercise_sets: [
-            { reps: 10, weight: 50, completed: true },
-            { reps: 8, weight: 55, completed: true },
-            { reps: 6, weight: 60, completed: true },
-          ],
-        },
-        {
-          exercise_sets: [
-            { reps: 12, weight: 20, completed: true },
-            { reps: 12, weight: 20, completed: true },
-          ],
-        },
-      ],
-    };
-    const estimate = estimateSessionCalories(workout, 70);
-    const singleExercise: WorkoutForEAT = { ...workout, exercises: [workout.exercises![0]] };
-    const singleEstimate = estimateSessionCalories(singleExercise, 70);
-    expect(estimate!.kcal).toBeGreaterThan(singleEstimate!.kcal);
+  it("suit la durée, jamais au-delà de 3 minutes par série faite", () => {
+    expect(kcal(strength(15, ten))).toBe(70);
+    expect(kcal(strength(30, ten))).toBe(140);
+    expect(kcal(strength(240, ten))).toBe(140);
   });
 
-  it("ignores sets that were not validated (completed: false)", () => {
-    const withExtraUnvalidatedSet: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 45,
-      exercises: [
-        {
-          exercise_sets: [
-            { reps: 10, weight: 50, completed: true },
-            { reps: 999, weight: 50, completed: false },
-          ],
-        },
-      ],
-    };
-    const withoutExtraSet: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 45,
-      exercises: [{ exercise_sets: [{ reps: 10, weight: 50, completed: true }] }],
-    };
-    expect(estimateSessionCalories(withExtraUnvalidatedSet, 70)!.kcal).toBe(
-      estimateSessionCalories(withoutExtraSet, 70)!.kcal,
-    );
+  it("ignore les séries prévues qui n'ont pas été faites", () => {
+    const set = (completed: boolean) => ({ reps: 10, weight: 50, completed });
+    const some = [{ exercise_sets: [set(true), set(true), set(false), set(false)] }];
+    expect(kcal(strength(60, some))).toBe(kcal(strength(60, [{ sets: 2, reps: 10, weight: 50 }])));
   });
 
-  it("is unaffected by a tonnage change (weight) that leaves reps unchanged", () => {
-    const lightLoad: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 45,
-      exercises: [{ exercise_sets: [{ reps: 10, weight: 20, completed: true }] }],
-    };
-    const heavyLoad: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 45,
-      exercises: [{ exercise_sets: [{ reps: 10, weight: 150, completed: true }] }],
-    };
-    expect(estimateSessionCalories(lightLoad, 70)!.kcal).toBe(
-      estimateSessionCalories(heavyLoad, 70)!.kcal,
-    );
+  it("la charge n'y change rien, le poids du corps si", () => {
+    const heavy = strength(30, [{ sets: 10, reps: 10, weight: 150 }]);
+    expect(kcal(heavy)).toBe(kcal(strength(30, ten)));
+    expect(kcal(strength(30, ten), 50)).toBeLessThan(kcal(strength(30, ten), 100)!);
   });
 
-  it("a very long session with few sets stays low; a short session with the same sets matches it exactly", () => {
-    const fewSets: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 240,
-      exercises: [{ exercise_sets: [{ reps: 8, weight: 40, completed: true }] }],
-    };
-    const sameSetsShortSession: WorkoutForEAT = { ...fewSets, duration_minutes: 20 };
-    const estimate = estimateSessionCalories(fewSets, 70)!;
-    expect(estimate.kcal).toBe(estimateSessionCalories(sameSetsShortSession, 70)!.kcal);
-    // 8 reps × 2.5s/rep = 20s actifs → très faible dépense, sans rapport avec les 240 min affichées.
-    expect(estimate.kcal).toBeLessThan(20);
-  });
-
-  it("scales with a different body weight", () => {
-    const workout: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 45,
-      exercises: [{ exercise_sets: [{ reps: 10, weight: 50, completed: true }] }],
-    };
-    const light = estimateSessionCalories(workout, 50)!;
-    const heavy = estimateSessionCalories(workout, 100)!;
-    expect(light.kcal).toBeLessThan(heavy.kcal);
-  });
-
-  it("handles partial data (exercises present but no usable reps) without crashing — conservative null rather than invented data", () => {
-    const workout: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 45,
-      exercises: [{ exercise_sets: [{ reps: null, weight: null, completed: true }] }],
-    };
-    expect(estimateSessionCalories(workout, 70)).toBeNull();
-  });
-
-  it("still computes for an old session using only legacy aggregate columns (no exercise_sets detail)", () => {
-    const legacyWorkout: WorkoutForEAT = {
-      date: TODAY,
-      discipline: "muscu",
-      duration_minutes: 50,
-      exercises: [{ sets: 3, reps: 10, weight: 60 }],
-    };
-    const estimate = estimateSessionCalories(legacyWorkout, 70);
-    expect(estimate).not.toBeNull();
-    expect(estimate!.kcal).toBeGreaterThan(0);
+  it("aucune série exploitable : rien, plutôt qu'un chiffre inventé", () => {
+    const empty = [{ exercise_sets: [{ reps: null, weight: null, completed: true }] }];
+    expect(kcal(strength(45, empty))).toBeNull();
+    expect(kcal(strength(45, []))).toBeNull();
   });
 });
 
@@ -246,9 +141,7 @@ describe("estimateSessionCalories — musculation hybride (blocs course/cardio/H
     };
     const strengthEstimate = estimateSessionCalories(strengthOnly, 70)!;
     const hybridEstimate = estimateSessionCalories(hybrid, 70)!;
-    // Le bloc ajoute strictement sa propre dépense au-dessus de la part
-    // musculation — jamais moins (pas de remplacement), jamais le double
-    // (pas de recomptage de la durée totale de la séance).
+    // Le bloc ajoute sa propre dépense à celle des séries, et ses minutes ne comptent pas deux fois.
     expect(hybridEstimate.kcal).toBeGreaterThan(strengthEstimate.kcal);
   });
 

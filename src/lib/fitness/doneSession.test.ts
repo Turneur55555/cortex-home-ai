@@ -88,12 +88,12 @@ describe("setsFromHistoryExercise — les séries qu'on reprend d'une séance pa
     ]);
   });
 
-  it("aucune série cochée : toutes les séries détaillées (séance ancienne)", () => {
+  it("aucune série cochée : l'exercice n'a pas été fait", () => {
     const rows = setsFromHistoryExercise({
       name: "X",
       exercise_sets: [{ set_number: 1, reps: 10, weight: 40, completed: false }],
     });
-    expect(rows).toEqual([{ reps: "10", weight: "40" }]);
+    expect(rows).toEqual([]);
   });
 
   it("le poids du corps (0 kg) est une vraie série", () => {
@@ -123,14 +123,6 @@ describe("setsFromHistoryExercise — les séries qu'on reprend d'une séance pa
     expect(describeDoneExercise(rows)).toBe("2 séries · poids du corps");
   });
 
-  it("série NON cochée sans charge : le champ reste vide (à compléter, jamais deviné)", () => {
-    const rows = setsFromHistoryExercise({
-      name: "X",
-      exercise_sets: [{ set_number: 1, reps: 10, weight: null, completed: false }],
-    });
-    expect(rows).toEqual([{ reps: "10", weight: "" }]);
-  });
-
   it("sans séries détaillées : les colonnes résumé (« Enregistrer comme séance passée »)", () => {
     expect(setsFromHistoryExercise({ name: "X", sets: 3, reps: 10, weight: 50 })).toEqual([
       { reps: "10", weight: "50" },
@@ -139,9 +131,10 @@ describe("setsFromHistoryExercise — les séries qu'on reprend d'une séance pa
     ]);
   });
 
-  it("format historique sans charge : même convention que « Refaire en live »", () => {
-    expect(setsFromHistoryExercise({ name: "X", sets: 12, reps: 20, weight: null })).toEqual([
-      { reps: "12", weight: "20" },
+  it("notées en résumé sans charge : des répétitions au poids du corps", () => {
+    expect(setsFromHistoryExercise({ name: "X", sets: 2, reps: 20, weight: null })).toEqual([
+      { reps: "20", weight: "0" },
+      { reps: "20", weight: "0" },
     ]);
   });
 
@@ -329,6 +322,53 @@ describe("parseDoneSet / parseDoneDuration — rien d'inexploitable n'atteint la
   });
 });
 
+describe("« La noter après coup » : la séance passée choisie", () => {
+  const older = workout(
+    "2026-10-12",
+    "Dos",
+    [{ name: "Rowing barre", exercise_sets: sets([12, 45]) }],
+    {
+      gym_location: "Fitness Park",
+      duration_minutes: 52,
+    },
+  );
+  const newer = { ...DOS_26, gym_location: "On Air", duration_minutes: 39 };
+  const target = { date: TODAY, name: "Dos", templateId: null };
+
+  it("elle fait foi, même quand une autre du même nom est plus récente : séries, salle et durée", () => {
+    const draft = buildDoneSessionDraft({
+      target: { ...target, sourceId: older.id },
+      workouts: [newer, older],
+      template: null,
+    })!;
+    expect(draft.source).toEqual({ kind: "last-session", date: "2026-10-12" });
+    expect(draft.exercises.map(({ name, sets: rows }) => [name, rows])).toEqual([
+      ["Rowing barre", [{ reps: "12", weight: "45" }]],
+    ]);
+    expect(draft.gym).toBe("Fitness Park");
+    expect(defaultDoneSessionDuration([newer, older], "Dos", TODAY, older.id)?.minutes).toBe(50);
+  });
+
+  it("le même jour aussi : on la refait telle qu'elle vient d'être notée", () => {
+    const today = { ...DOS_26, id: "w-jour", date: TODAY };
+    const draft = buildDoneSessionDraft({
+      target: { ...target, sourceId: "w-jour" },
+      workouts: [today],
+      template: null,
+    });
+    expect(draft?.exercises).toHaveLength(2);
+  });
+
+  it("sans salle connue, c'est la salle habituelle, jamais une salle par défaut", () => {
+    const nowhere = { ...older, gym_location: "Salle inconnue" };
+    const gymOf = (workouts: SourceWorkout[]) =>
+      buildDoneSessionDraft({ target: { ...target, sourceId: older.id }, workouts, template: null })
+        ?.gym;
+    expect(gymOf([newer, nowhere])).toBe("On Air");
+    expect(gymOf([DOS_26, nowhere])).toBeNull();
+  });
+});
+
 describe("validateDoneSession", () => {
   const draft = (): DoneSessionDraft =>
     buildDoneSessionDraft({
@@ -346,6 +386,7 @@ describe("validateDoneSession", () => {
       payload: {
         name: "Dos",
         date: TODAY,
+        gym: null,
         durationMinutes: 50,
         exercises: [
           {

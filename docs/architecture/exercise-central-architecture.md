@@ -85,7 +85,7 @@ Au 2026-07-13 : 0 ligne en production (fonctionnalité de live-tracking Course e
 
 ### 2.9 `workouts.metadata.segments` — persistance JSON (Cardio/HYROX/Guided/Autre)
 
-Ce n'est pas une table mais un tableau JSON stocké dans `workouts.metadata`. Chaque élément (`SessionSegment`) porte `label`, `stats` (texte formaté affiché), `metrics` (miroir numérique optionnel), et depuis l'Étape 4 : **`exerciseId?: string | null`** (additif, résolu à l'écriture par `useAddWorkout`, jamais lu par l'affichage — uniquement par la bascule de lecture historique).
+Ce n'est pas une table mais un tableau JSON stocké dans `workouts.metadata`. Chaque élément (`SessionSegment`) porte `label`, `stats` (texte formaté affiché), `metrics` (miroir numérique optionnel), et depuis l'Étape 4 : **`exerciseId?: string | null`** (additif, écrit par l'ancien `useAddWorkout`, retiré le 31/12/2026, jamais lu par l'affichage — uniquement par la bascule de lecture historique).
 
 C'est un second mécanisme de stockage, structurellement distinct de `workout_segments` (voir dette technique 10.4).
 
@@ -123,7 +123,7 @@ Point d'entrée UNIQUE pour résoudre un libellé texte vers un `exercise_id` du
 ### 4.2 `recentExercises.ts` (`src/lib/fitness/recentExercises.ts`)
 
 - **`identityKey(ex)`** — voir section 3.
-- **`computeRecentExercises(workouts, limit = 30)`** — dédoublonne une liste de séances en "exercices récents" (dernières valeurs sets/reps/weight connues), en gardant la première occurrence rencontrée par `identityKey` (les séances doivent être triées du plus récent au plus ancien, convention de `useWorkouts()`). Fonction pure, zéro dépendance React. Un seul point d'implémentation, réutilisé par `ActiveWorkoutView.tsx`, `TemplateEditorSheet.tsx`, `AddExerciseModal.tsx` et `WorkoutSheet.tsx` — aucune duplication locale ne doit être réintroduite (voir invariant 9.4).
+- **`computeRecentExercises(workouts, limit = 30)`** — dédoublonne une liste de séances en "exercices récents" (dernières valeurs sets/reps/weight connues), en gardant la première occurrence rencontrée par `identityKey` (les séances doivent être triées du plus récent au plus ancien, convention de `useWorkouts()`). Fonction pure, zéro dépendance React. Un seul point d'implémentation, réutilisé par `ActiveWorkoutView.tsx`, `TemplateEditorSheet.tsx` et `AddPastExercise.tsx` — aucune duplication locale ne doit être réintroduite (voir invariant 9.4).
 
 ### 4.3 `ENGINE_REGISTRY` (`src/lib/fitness/engines/registry.ts`)
 
@@ -137,13 +137,12 @@ Tout chemin qui écrit une occurrence d'exercice résout systématiquement son i
 
 | Chemin (fichier) | Discipline(s) | Table cible | Résolution |
 |---|---|---|---|
-| `useAddExerciseToWorkout` (`use-fitness.ts`) | muscu | `exercises` | `resolveExerciseId("muscu", name)` |
+| `useAddPastExercise` (`usePastSession.ts`) | muscu | `exercises` | `exerciseReferenceFor` : le catalogue, sinon l'id de son historique |
 | `useAddExerciseToActiveWorkout` (`use-fitness.ts`) | muscu | `exercises` | idem |
 | `useStartWorkoutFromTemplate` ("Refaire en live", `use-fitness.ts`) | muscu | `exercises` | regroupement par `identityKey` puis `resolveExerciseId` en filet seulement pour les groupes sans id connu (voir 4.6c) |
 | `useStartWorkoutFromSavedTemplate` (`useWorkoutTemplates.ts`) | muscu | `exercises` | `resolveExerciseIdsByLabel` |
 | `transferService.ts` (import bulk) | muscu | `exercises` | `resolveExerciseId` par ligne |
-| `useAddWorkout` (`use-fitness.ts`) — chemin muscu | muscu | `exercises` | `resolveExerciseIdsByLabel` sur `exercises[].name` |
-| `useAddWorkout` (`use-fitness.ts`) — chemin générique | cardio / hyrox / guided / autre | `workouts.metadata.segments[].exerciseId` | `resolveExerciseIdsByLabel` sur `segments[].label` |
+| `useLogDoneWorkout` (`use-fitness.ts`) — séance notée après coup | muscu | `exercises` | l'id de la séance reprise, sinon `tryResolveExerciseId` |
 | `useStartGenericActiveWorkout` (seed, `useGenericActiveSession.ts`) | cardio / hyrox / guided / autre | `workout_segments` | `resolveSegmentExerciseId` (wrapper non-bloquant de `resolveExerciseId`) |
 | `useAddGenericSegment` (ajout manuel, `useGenericActiveSession.ts`) | idem | `workout_segments` | idem |
 | `useUpsertExercisePhoto` (`useUserExercisePhotos.ts`) | muscu | `user_exercise_illustrations` | `resolveExerciseId("muscu", exerciseName)`, non-bloquant |
@@ -220,7 +219,7 @@ Ces usages comparent ou utilisent le texte du nom, mais ne constituent pas une l
 
 ### 10.1 `exercise_history` — table write-only
 
-Écrite (fire-and-forget) à chaque séance sauvegardée par `WorkoutSheet.tsx`, mais **jamais lue nulle part dans le dépôt**. Sa clé est `(user_id, exercise_name)`, sans aucune colonne d'identité — elle n'a jamais été conçue pour en avoir. Confirmé en production : 49 lignes écrites, 0 lecture. Acceptée comme dette documentée par Nathan (2026-07-13) : sans impact fonctionnel tant qu'aucune lecture ne l'exploite. À traiter (suppression ou migration) uniquement si un besoin de lecture apparaît.
+Écrite autrefois à chaque séance sauvegardée par `WorkoutSheet.tsx` (retiré le 31/12/2026), **jamais lue nulle part dans le dépôt** : plus rien n'y écrit. Sa clé est `(user_id, exercise_name)`, sans aucune colonne d'identité — elle n'a jamais été conçue pour en avoir. Confirmé en production : 49 lignes écrites, 0 lecture. Acceptée comme dette documentée par Nathan (2026-07-13) : sans impact fonctionnel tant qu'aucune lecture ne l'exploite. À traiter (suppression ou migration) uniquement si un besoin de lecture apparaît.
 
 ### 10.2 Filets de compatibilité nom → id
 

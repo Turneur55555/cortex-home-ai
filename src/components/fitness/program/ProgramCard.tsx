@@ -6,7 +6,7 @@ import { SetSheet } from "@/components/fitness/program/SetSheet";
 import type { ActiveExercise, ActiveSet } from "@/hooks/use-fitness";
 import { useExerciseSets } from "@/hooks/useExerciseSets";
 import { restTimer } from "@/hooks/useRestTimer";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { describeSet, setsInOrder } from "@/lib/fitness/pilot";
 import { setFigures, type markLine } from "@/lib/fitness/program";
 import { identityKey } from "@/lib/fitness/recentExercises";

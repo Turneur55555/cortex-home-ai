@@ -1,23 +1,16 @@
 import { useMemo, useState } from "react";
-import {
-  DoneSessionSheet,
-  type LoggedDoneSession,
-} from "@/components/fitness/session/DoneSessionSheet";
+import { DoneSessionSheet } from "@/components/fitness/session/DoneSessionSheet";
 import { SessionRecapScreen } from "@/components/fitness/session/SessionRecapScreen";
 import { SessionRewardScreen } from "@/components/fitness/session/SessionRewardScreen";
-import { useWorkouts } from "@/hooks/use-fitness";
-import { computeRecordsBySession } from "@/lib/fitness/chronicles";
+import { useTrainingHistory } from "@/hooks/use-fitness";
+import { countRecords } from "@/lib/fitness/chronicles";
 import type { DoneSessionTarget } from "@/lib/fitness/doneSession";
-import { buildSessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 
 /**
- * « Déjà faite », de bout en bout, depuis l'Accueil ou Séances : la feuille de confirmation, puis
- * l'écran de récompense et la carte récap — LES MÊMES qu'à la clôture d'une séance en direct
- * (`SeancesTab`). Une séance saisie après coup méritait jusqu'ici un simple toast : c'était le
- * cas de six séances sur sept.
- *
- * Les records de la carte récap viennent du système existant (`computeRecordsBySession`) —
- * jamais d'une nouvelle détection.
+ * Noter une séance après coup, de bout en bout, depuis l'Accueil, Séances ou une séance passée : la feuille de
+ * confirmation, puis l'écran de récompense et l'image à partager — LES MÊMES qu'à la clôture d'une séance en
+ * direct (`SeancesTab`). Une séance saisie après coup méritait jusqu'ici un simple toast : c'était le cas de six
+ * séances sur sept.
  */
 export function DoneSessionFlow({
   target,
@@ -26,46 +19,30 @@ export function DoneSessionFlow({
   target: DoneSessionTarget;
   onClose: () => void;
 }) {
-  const [logged, setLogged] = useState<LoggedDoneSession | null>(null);
+  const [loggedId, setLoggedId] = useState<string | null>(null);
   const [recapOpen, setRecapOpen] = useState(false);
-  const { data: workouts } = useWorkouts();
+  // Tout l'historique : sur les soixante dernières séances, un vieux record passerait pour neuf.
+  const { data: workouts } = useTrainingHistory();
+  const records = useMemo(
+    () => (loggedId ? countRecords(workouts ?? [], loggedId) : 0),
+    [workouts, loggedId],
+  );
+  const session = workouts?.find(({ id }) => id === loggedId);
 
-  const prCount = useMemo(() => {
-    if (!logged) return 0;
-    const muscu = (workouts ?? []).filter(
-      (w) => ((w.discipline as string | undefined) ?? "muscu") === "muscu",
-    );
-    return (computeRecordsBySession(muscu).get(logged.workoutId) ?? []).filter((r) => !r.isNew)
-      .length;
-  }, [logged, workouts]);
-
-  if (!logged) {
-    return <DoneSessionSheet target={target} onClose={onClose} onLogged={setLogged} />;
-  }
-
-  if (recapOpen) {
-    const recap = buildSessionRecap(
-      logged.payload.exercises.map((e, index) => ({
-        id: `${logged.workoutId}-${index}`,
-        name: e.name,
-        image_path: e.imagePath,
-        exercise_sets: e.sets,
-      })),
-    );
+  if (!loggedId) {
     return (
-      <SessionRecapScreen
-        recap={recap}
-        date={new Date(`${logged.payload.date}T12:00:00`)}
-        prCount={prCount}
-        onFinish={onClose}
+      <DoneSessionSheet
+        target={target}
+        onClose={onClose}
+        onLogged={({ workoutId }) => setLoggedId(workoutId)}
       />
     );
   }
-
+  if (recapOpen && session) return <SessionRecapScreen isEnd session={session} onClose={onClose} />;
   return (
     <SessionRewardScreen
-      workoutId={logged.workoutId}
-      recordCount={prCount}
+      workoutId={loggedId}
+      recordCount={records}
       onContinue={() => setRecapOpen(true)}
     />
   );

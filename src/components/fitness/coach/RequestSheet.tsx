@@ -13,7 +13,9 @@ import {
   isAtHome,
   type CoachRequest,
 } from "@/lib/fitness/coachRequest";
+import { localDateYMD } from "@/lib/dates";
 import { GYMS } from "@/lib/fitness/config";
+import { usualGym } from "@/lib/fitness/gym";
 import type { MuscleId } from "@/lib/fitness/muscleMapping";
 import type { MuscleRecovery } from "@/lib/fitness/recovery";
 import { describeMinutes } from "@/lib/fitness/weeklyReport";
@@ -39,9 +41,7 @@ export function RequestSheet({
   const [request, setRequest] = useState<CoachRequest>(() => ({
     muscles: [],
     minutes: 45,
-    gym:
-      workouts.map(({ gym_location }) => gym_location).find((gym) => isKnownGym(gym)) ??
-      "Keep Cool",
+    gym: usualGym(workouts, "", localDateYMD()),
     equipment: "salle complète",
   }));
   const change = (part: Partial<CoachRequest>) => setRequest((asked) => ({ ...asked, ...part }));
@@ -155,8 +155,6 @@ export function RequestSheet({
     </DragSheet>
   );
 }
-
-const isKnownGym = (gym: string | null) => (GYMS as readonly (string | null)[]).includes(gym);
 
 function Question({
   title,

@@ -233,10 +233,11 @@ joueur.
 clôture »), `ActiveWorkoutView.closure.test.tsx` (« récap de clôture »)
 
 Le Pilote clôt **seul** une séance finie, sans récap, à une condition : il ne reste rien à trancher.
-Toutes les séries validées, une séance préparée d'avance (une séance
-construite en route n'a pas de fin connue), une durée plausible. La durée enregistrée est celle
-**affichée** pendant le compte à rebours, et un toucher le repousse. Dans tout autre cas,
-« Terminer » passe par le récap.
+Toutes les séries validées, une séance préparée d'avance et jamais reprise, une durée plausible. La
+durée enregistrée est celle **affichée** pendant le compte à rebours, et un toucher le repousse. Une
+séance construite en route n'a pas de fin connue : quand ses séries sont faites, le gros bouton mène à
+l'exercice suivant, et « Terminer la séance », à côté, passe par le récap. Un bouton qui termine ne
+prend jamais la place de celui qu'on vient de toucher série après série.
 → `src/components/fitness/pilot/PilotDone.tsx`, `src/lib/fitness/pilot.ts` (`isPlannedSession`)
 → vérifié par `components/fitness/pilot/PilotView.test.tsx` (« la fin »),
 `ActiveWorkoutView.closure.test.tsx` (« clore depuis le Pilote »)
@@ -277,6 +278,37 @@ seulement `reps` et `weight` en ferait une répétition. Des secondes ne se comp
 répétitions, et rien n'impose l'unité : le premier temps saisi suffit, l'exercice y reste.
 → `src/lib/fitness/timedSets.ts`
 → vérifié par `timedSets.test.ts`, `offline/startingSetsOffline.test.tsx` (« garde son temps »)
+
+### 2.8 Une séance finie se rouvre et se corrige, sans rien perdre
+
+« Reprendre » (l'écran de fin, ou le menu de la séance, le jour même) la rend active : ses séries faites le
+restent, et son chrono repart de ce qu'elle avait duré (`metadata.resumed`). La base retire d'elle-même ce que
+la clôture avait versé (`trg_reverse_xp_on_workout_uncomplete`), la prochaine clôture le verse. Un changement
+d'état attend les précédents dans la file (`dependsOnRecords` sur la séance elle-même) : une reprise qui
+dépasserait une clôture encore en attente refermerait la séance en plein entraînement.
+Corriger une série, en ajouter une, ou ajouter un exercice oublié écrit de **vraies séries**, faites, et recale
+le résumé de l'exercice. Jamais un résumé seul : son tonnage resterait à zéro. Sans plus aucune série,
+l'exercice quitte la séance.
+→ `src/hooks/usePastSession.ts`, `src/lib/fitness/sessionDuration.ts` (`withResume`, `runningSince`)
+→ vérifié par `offline/pastSessionOffline.test.tsx`, `sessionDuration.test.ts`,
+`fitness/SeancesTab.chroniques.test.tsx` (« la fin d'une séance »)
+
+### 2.9 Les séries faites se lisent d'une seule façon
+
+`performedSets` rend les séries faites d'un exercice, et tout le reste en part : page, image, records, carte
+joueur, modèles, calories. Des séries cochées avec un effort ; à défaut, la ligne notée en résumé ; un exercice
+prévu et pas fait ne compte nulle part. Chaque écran relisait la ligne à sa façon : la même séance comptait 23,
+17, 12 ou 3 séries.
+→ `src/lib/fitness/performedSets.ts`
+→ vérifié par `performedSets.test.ts` (« une séance compte pareil partout »)
+
+### 2.10 Une salle ne s'invente pas
+
+Une séance qui démarre sans dire où prend la salle habituelle (`usualGym` : celle de la même séance, sinon la
+dernière notée, sur deux mois), jamais une salle écrite dans le code. Sans rien pour le dire, elle reste inconnue
+et s'ajoute d'un toucher : les records par salle n'ont de sens que si la salle est vraie.
+→ `src/lib/fitness/gym.ts`, `src/hooks/use-fitness.ts` (`startActiveWorkout`)
+→ vérifié par `gym.test.ts`, `offline/startingSetsOffline.test.tsx` (« la salle habituelle »)
 
 ---
 
@@ -340,10 +372,10 @@ ACTIVE sous la garde §2.1, écrit exercices et séries cochées, puis clôt par
 garantie que `useFinishWorkout`.
 Même chemin pour un cours enregistré d'un toucher (« J'y étais », `useLogCourseFromTemplate`,
 `hooks/useWorkoutTemplates.ts`) → vérifié par `offline/logCourseOffline.test.tsx`.
-**Exception connue, à migrer** : le formulaire historique « Enregistrer comme séance passée »
-(`WorkoutSheet` → `useAddWorkout`) insère encore la séance déjà terminée.
+« La noter après coup », depuis une séance passée, et une séance lue dans un document passent par là aussi.
+Seul l'import d'Apple Santé écrit des séances déjà terminées : elles n'ont ni exercice ni série.
 → `src/hooks/use-fitness.ts` (`useLogDoneWorkout`), `src/lib/fitness/doneSession.ts`
-→ vérifié par `lib/offline/logDoneWorkoutOffline.test.tsx` (ordre et forme de la file)
+→ vérifié par `lib/offline/logDoneWorkoutOffline.test.tsx` (ordre et forme de la file, « aucun autre chemin »)
 
 ### 3.6 La carte joueur ne monte pas sans progrès réel
 
@@ -501,10 +533,11 @@ elle garde une copie de la règle, dont l'équivalence avec celle du client est 
 
 La dépense qui sert à dire combien manger additionne le sport MOYEN des 28 derniers jours et la
 digestion de l'objectif du jour, jamais le sport d'aujourd'hui ni ce qui est déjà mangé : un jour de
-repos, l'app recommandait 200 kcal de moins que le bon chiffre. `estimateSessionCalories` (secondes
-sous charge) reste un plancher à afficher sur une séance, jamais une base de calcul du besoin.
-→ `src/lib/fitness/eat.ts` (`averageDailyEAT`), `src/hooks/useSanteFacts.ts`
-→ vérifié par `eat.test.ts` (« averageDailyEAT »)
+repos, l'app recommandait 200 kcal de moins que le bon chiffre. Une séance n'a qu'une estimation
+(`estimateSessionCalories`) : celle que sa page affiche est celle que la moyenne additionne. La page en montrait
+près de cinq fois moins que le besoin n'en comptait.
+→ `src/lib/fitness/eat.ts` (`averageDailyEAT`, `estimateSessionCalories`), `src/hooks/useSanteFacts.ts`
+→ vérifié par `eat.test.ts` (« averageDailyEAT », « ce qui s'affiche sur la séance »)
 
 ### 6.3 Un repas proposé d'un toucher est un repas entier, et il se montre
 

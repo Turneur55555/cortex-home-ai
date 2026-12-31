@@ -14,11 +14,12 @@
 
 import { addDaysYMD, localDateYMD } from "@/lib/dates";
 import { MUSCLE_FAMILIES, familyOfExercise, type MuscleFamilyId } from "./chronicles";
-import { UNKNOWN_GYM } from "./config";
 import { courseOfTemplate } from "./courses";
-import type { PerformedSet, SourceExercise, SourceWorkout } from "./doneSession";
+import type { SourceExercise, SourceWorkout } from "./doneSession";
 import { normalize } from "./exerciseCatalog";
+import { usualGym } from "./gym";
 import type { MuscleId } from "./muscleMapping";
+import { performedSets, type PerformedSet } from "./performedSets";
 import { dayMonth } from "./pilot";
 import { identityKey } from "./recentExercises";
 import type { MuscleRecovery } from "./recovery";
@@ -29,6 +30,7 @@ import { indexExerciseHistory, startingSets, type ExerciseHistory } from "./star
 import { heldFor, isHeldExercise } from "./timedSets";
 import { daysBetweenYMD } from "./todayCard";
 import { DAY_NAMES, isCountedWorkout, isoDayOf, type WeeklyPlan } from "./weeklyPlan";
+import { capitalize } from "@/lib/utils";
 
 /** « Deux mois », en jours. */
 const SEEN_DAYS = 56;
@@ -104,7 +106,7 @@ export interface CoachCard<T extends CoachTemplate = CoachTemplate> {
   advice: string;
   /** Les conseils écrits par l'IA, pour une séance composée à la demande. */
   notes: string | null;
-  /** La salle où elle s'enregistrera, quand la dernière fois la connaît. */
+  /** La salle où elle s'enregistrera, quand il en a une habituelle (`gym.ts`). */
   gym: string | null;
   exercises: CoachExercise[];
   body: BodyShot;
@@ -129,10 +131,10 @@ function setsByFamily(
 }
 
 const performed = ({ exercises }: CoachWorkout) =>
-  (exercises ?? []).map(({ name, sets, exercise_sets, muscle_groups }) => ({
-    name: name ?? "",
-    sets: exercise_sets?.length || sets || 1,
-    muscle_groups,
+  (exercises ?? []).map((exercise) => ({
+    name: exercise.name ?? "",
+    sets: performedSets(exercise).length,
+    muscle_groups: exercise.muscle_groups,
   }));
 
 /** « Séance du Samedi matin » : le nom que donne l'app quand on n'en choisit pas. */
@@ -160,7 +162,8 @@ function pastSession(workout: CoachWorkout, history: ExerciseHistory): CoachExer
     const key = identityKey(exercise);
     if (exercises.has(key)) continue;
     const sets = startingSets({ exercise, sessionName: workout.name, history });
-    exercises.set(key, { ...exercise, image_path, sets });
+    // Prévu ce jour-là, jamais fait : il n'y a rien à refaire.
+    if (sets.length > 0) exercises.set(key, { ...exercise, image_path, sets });
   }
   return [...exercises.values()];
 }
@@ -285,7 +288,7 @@ export function composedCard(input: {
   exercises: readonly ComposedExercise[];
   advice: string;
   notes: string | null;
-  gym: string;
+  gym: string | null;
   workouts: readonly CoachWorkout[];
   now: Date;
 }): CoachCard<never> {
@@ -352,7 +355,6 @@ const FAMILY_WORDS: Record<MuscleFamilyId, ReturnType<typeof words>> = {
   jambes: words("Jambes", "tes jambes", "es"),
   tronc: words("Abdos", "tes abdos", "s"),
 };
-const capital = (text: string) => text.charAt(0).toLocaleUpperCase("fr-FR") + text.slice(1);
 const dayName = (date: string) => DAY_NAMES[isoDayOf(date)].toLowerCase();
 
 /** « aujourd'hui », « hier », « lundi », « le 23 », « le 5 août ». */
@@ -491,7 +493,7 @@ export function coachCards<T extends CoachTemplate>({
     if (!other) return null;
     const { yours, has, them } = FAMILY_WORDS[other.family];
     const worked = pastDay(other.rest.since!, today);
-    return `${capital(yours)} ${has} travaillé ${worked}, laisse-${them} jusqu'à ${comingDay(other.rest.readyOn!, today)}.`;
+    return `${capitalize(yours)} ${has} travaillé ${worked}, laisse-${them} jusqu'à ${comingDay(other.rest.readyOn!, today)}.`;
   };
 
   const waiting = ({ family, state, rest }: Candidate): string => {
@@ -522,14 +524,14 @@ export function coachCards<T extends CoachTemplate>({
           }
         : {
             reason: `${ready} ${comingDay(rest.readyOn, today)}`,
-            advice: `${capital(yours)} ${has} travaillé ${pastDay(rest.since!, today)}. Attends ${comingDay(rest.readyOn, today)}, ou vas-y doucement.`,
+            advice: `${capitalize(yours)} ${has} travaillé ${pastDay(rest.since!, today)}. Attends ${comingDay(rest.readyOn, today)}, ou vas-y doucement.`,
           };
     }
     if (state.plannedOn && !isForToday) {
       const day = comingDay(state.plannedOn, today);
       return {
         reason: `${planned} ${day}`,
-        advice: say(`${capital(waiting(card))}.`, `Mais ton plan ${them} garde pour ${day}.`),
+        advice: say(`${capitalize(waiting(card))}.`, `Mais ton plan ${them} garde pour ${day}.`),
       };
     }
     return {
@@ -543,7 +545,7 @@ export function coachCards<T extends CoachTemplate>({
       advice: say(
         isForToday
           ? `C'est ta séance du ${dayName(today)}, et ${waiting(card)}.`
-          : `${capital(waiting(card))}.`,
+          : `${capitalize(waiting(card))}.`,
         leaveAlone(card),
       ),
     };
@@ -564,8 +566,6 @@ export function coachCards<T extends CoachTemplate>({
   return [...candidates].sort(compare).map((card) => {
     const { key, name, family, template, exercises, done } = card;
     const session = describeSession(exercises, pace);
-    // Une séance sauvegardée se lance sans dire où : la carte n'annonce pas une salle qu'elle n'écrira pas.
-    const lastGym = template ? null : done[0]?.gym_location;
     return {
       key,
       name,
@@ -573,7 +573,7 @@ export function coachCards<T extends CoachTemplate>({
       template,
       exercises,
       notes: null,
-      gym: lastGym && lastGym !== UNKNOWN_GYM ? lastGym : null,
+      gym: usualGym(workouts, name, today),
       ...session,
       minutes: usualMinutes(done.filter(({ date }) => date >= since)) ?? session.minutes,
       isResting: card.rest.readyOn !== null && !card.isForToday,

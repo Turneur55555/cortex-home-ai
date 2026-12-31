@@ -98,7 +98,7 @@ describe("l'heure de fin", () => {
     date,
     status: "completed",
     duration_minutes: minutes,
-    exercises: [{ exercise_sets: Array.from({ length: sets }, () => ({ completed: true })) }],
+    exercises: [{ sets, reps: 10, weight: 60 }],
   });
 
   it("le rythme habituel est celui de la même séance, au milieu des cinq dernières", () => {

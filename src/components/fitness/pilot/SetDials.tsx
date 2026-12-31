@@ -1,5 +1,5 @@
 import { Minus, Plus } from "lucide-react";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { formatWeight, stepReps, stepWeight } from "@/lib/fitness/pilot";
 import {
   describeSeconds,

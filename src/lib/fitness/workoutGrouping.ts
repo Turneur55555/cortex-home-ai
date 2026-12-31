@@ -1,23 +1,22 @@
 // ============================================================
-// Regroupement des séries d'une séance de musculation — logique PURE
-// (zéro import React), extraite telle quelle de WorkoutCard.tsx pour être
-// partagée sans duplication avec le module immersif Chronique
-// (ChroniquePage). Le comportement est strictement identique à l'ancien
-// code local de WorkoutCard : mêmes conventions legacy (1 ligne
-// `exercises` = 1 série, colonnes inversées quand `weight` est NULL),
-// même priorité à `exercise_sets` quand présent, même identité
-// d'exercice (identityKey). Aucune donnée métier n'est modifiée.
+// Les exercices d'une séance de musculation, chacun avec ses séries — logique PURE (zéro React).
+// Un exercice saisi en plusieurs lignes n'en fait qu'un (`identityKey`), et un exercice prévu mais
+// pas fait n'y est pas (`performedSets.ts`).
 // ============================================================
 
 import { identityKey } from "./recentExercises";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "./muscleMapping";
-import { effortOf, heldSeconds, type Effort } from "./timedSets";
+import { doneSetRows, performedSets, type PerformedSet, type SetRow } from "./performedSets";
+import { heldSeconds } from "./timedSets";
 import { groupBy } from "@/lib/groupBy";
 
-type SerieView = Effort & {
+export type SerieView = PerformedSet & {
   index: number;
-  weight: number | null;
+  /** La ligne `exercises` d'où elle vient, et son rang dans cette ligne (à partir de 0). */
   sourceId: string;
+  rank: number;
+  /** La ligne `exercise_sets` ; `null` quand l'exercice est noté en résumé, sans séries. */
+  setId: string | null;
 };
 
 export type ExerciseGroup = {
@@ -33,16 +32,7 @@ export type ExerciseGroup = {
   sourceIds: string[];
 };
 
-// Séries détaillées éventuelles (table `exercise_sets`). Source de vérité
-// quand présentes.
-type DetailedSetRow = {
-  id: string;
-  set_number: number | null;
-  reps: number | null;
-  weight: number | string | null;
-  duration_seconds?: number | null;
-  completed?: boolean | null;
-};
+type DetailedSetRow = SetRow & { id: string };
 
 /** Forme minimale d'une ligne `exercises` consommée par ce module — un
  *  sur-ensemble structurel (les lignes réelles portent plus de champs). */
@@ -58,30 +48,18 @@ export type ExerciseLike = {
   exercise_sets?: DetailedSetRow[] | null;
 };
 
-function rowToSeries(r: ExerciseLike): SerieView[] {
-  const detailed = r.exercise_sets ?? [];
-  if (detailed.length > 0) {
-    // H3 : les séries explicitement non validées ne font pas partie de la séance.
-    return [...detailed]
-      .filter((sset) => sset.completed !== false)
-      .sort((a, b) => (a.set_number ?? 0) - (b.set_number ?? 0))
-      .map((sset, i) => ({
-        index: i + 1,
-        ...effortOf(sset),
-        weight: sset.weight == null ? null : Number(sset.weight),
-        sourceId: r.id,
-      }));
-  }
-  // Legacy : 1 ligne `exercises` = 1 série. Si `weight` est NULL, la colonne `sets`
-  // contient en réalité les reps et `reps` la charge (kg).
-  const hasExplicitWeight = r.weight != null;
-  const reps = hasExplicitWeight ? r.reps : (r.sets ?? r.reps);
-  const weight = hasExplicitWeight ? r.weight : r.sets != null ? r.reps : null;
-  return [{ index: 1, reps, weight, sourceId: r.id }];
-}
-
 function expandToSeries(rows: ExerciseLike[]): SerieView[] {
-  return rows.flatMap((r) => rowToSeries(r)).map((sset, i) => ({ ...sset, index: i + 1 }));
+  return rows
+    .flatMap((row) => {
+      const ids = doneSetRows(row).map(({ id }) => id);
+      return performedSets(row).map((set, rank) => ({
+        ...set,
+        sourceId: row.id,
+        rank,
+        setId: ids[rank] ?? null,
+      }));
+    })
+    .map((set, i) => ({ ...set, index: i + 1 }));
 }
 
 export function buildGroups(rows: ExerciseLike[]): ExerciseGroup[] {
@@ -89,6 +67,7 @@ export function buildGroups(rows: ExerciseLike[]): ExerciseGroup[] {
   const named = rows.filter((r) => r.name.trim());
   for (const [key, list] of groupBy(named, identityKey)) {
     const series = expandToSeries(list);
+    if (series.length === 0) continue;
     let totalReps = 0;
     let volume = 0;
     let maxWeight: number | null = null;

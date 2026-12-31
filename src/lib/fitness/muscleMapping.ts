@@ -40,12 +40,19 @@ export const MUSCLE_META: Record<MuscleId, { label: string; recoveryHours: numbe
 // en `RegExp` directement (littéral `/développé/i`) — un accent littéral ne
 // matchera plus jamais rien une fois comparé à une chaîne désaccentuée.
 const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
-  // L'élan arrière des épaules (« reverse butterfly ») n'est pas un écarté de pectoraux.
-  { pattern: "reverse.?(butterfly|fly)", muscles: ["epaules", "trapeze"] },
+  // L'élan arrière des épaules (« reverse butterfly ») n'est pas un écarté de pectoraux, et un « y raise »
+  // sur banc incliné n'est pas un développé.
+  { pattern: "reverse.?(butterfly|fly)|\\by.?raise", muscles: ["epaules", "trapeze"] },
 
   // Pectoraux
+  // Les dips se font buste penché, comme dans la bibliothèque et sur la carte joueur ; sur un banc, ou nommés
+  // « triceps », ce sont les bras qui mènent.
   {
-    pattern: "bench press|développé.?couché|pompes?|push.?up|dips?.*pec|écarté|butterfly|chest",
+    pattern: "dips?.*(triceps?|banc|bench)|(triceps?|bench).*dips?",
+    muscles: ["triceps", "epaules", "pectoraux"],
+  },
+  {
+    pattern: "bench press|développé.?couché|pompes?|push.?up|dips?|écarté|butterfly|chest",
     muscles: ["pectoraux", "triceps", "epaules"],
   },
   { pattern: "développé.?incliné|incline", muscles: ["pectoraux", "epaules", "triceps"] },
@@ -71,7 +78,7 @@ const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
   },
   { pattern: "élévation.?latérale|lateral.?raise", muscles: ["epaules"] },
   { pattern: "élévation.?frontale|front.?raise", muscles: ["epaules"] },
-  { pattern: "oiseau|face.?pull|rear.?delt|y.?raise", muscles: ["epaules", "trapeze"] },
+  { pattern: "oiseau|face.?pull|rear.?delt", muscles: ["epaules", "trapeze"] },
   { pattern: "shrug|haussement", muscles: ["trapeze"] },
   // Avant « rotation » (obliques) : la coiffe des rotateurs n'est pas un exercice d'abdominaux.
   { pattern: "rotation.*épaule|rotation.?(interne|externe)", muscles: ["epaules"] },
@@ -81,7 +88,7 @@ const EXERCISE_TO_MUSCLES: Array<{ pattern: string; muscles: MuscleId[] }> = [
   { pattern: "leg.?curl", muscles: ["ischio"] },
   { pattern: "curl|bicep|boucle", muscles: ["biceps", "avant-bras"] },
   {
-    pattern: "extension.*triceps?|push.?down|skull.?crush|kick.?back|dips?",
+    pattern: "extension.*triceps?|push.?down|skull.?crush|kick.?back",
     muscles: ["triceps"],
   },
 

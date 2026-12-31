@@ -12,7 +12,10 @@ import { createOfflineRepository, hydrateEntitiesFromServer } from "@/lib/offlin
 import { createPendingIdResolver } from "@/lib/offline/pendingOptimisticId";
 import { logActivity } from "@/lib/activity";
 import { localDateYMD } from "@/lib/dates";
-import { resolveExerciseIds, tryResolveExerciseId } from "@/services/exerciseResolution";
+import { UNKNOWN_GYM } from "@/lib/fitness/config";
+import { knownGym, usualGym } from "@/lib/fitness/gym";
+import { performedSets, type PerformedSet } from "@/lib/fitness/performedSets";
+import { tryResolveExerciseId } from "@/services/exerciseResolution";
 import { identityKey } from "@/lib/fitness/recentExercises";
 import { OFFLINE_FIRST_QUERY_OPTIONS } from "@/lib/offline/offlineQuery";
 import { collectWorkoutSyncDependencies } from "@/lib/fitness/workoutSyncDependencies";
@@ -24,12 +27,21 @@ import {
 import { runExclusiveSessionClosure } from "@/lib/fitness/sessionClosure";
 import {
   FINISH_DURATION_CAP_MINUTES,
+  isValidWorkoutDurationMinutes,
+  readResume,
+  runningSince,
   sessionDurationOnFinish,
   validatedSetTimesForWorkout,
+  type SessionResume,
 } from "@/lib/fitness/sessionDuration";
 import type { ClosureDecision } from "@/lib/fitness/closureReview";
 import { summarizeExerciseSetsForHistory } from "@/lib/fitness/sets";
-import { indexExerciseHistory, pastPerformances, startingSets } from "@/lib/fitness/startingSets";
+import {
+  indexExerciseHistory,
+  pastPerformances,
+  startingSets,
+  type ExerciseHistory,
+} from "@/lib/fitness/startingSets";
 import { effortOf, type Effort } from "@/lib/fitness/timedSets";
 import { workoutsServerRefreshGate } from "@/lib/offline/workoutsRefreshWindow";
 import { requestSyncFlush } from "@/lib/offline/syncFlush";
@@ -393,34 +405,36 @@ async function cascadeDeleteWorkoutChildren(userId: string, workoutId: string): 
 // ---------- Écritures partagées ----------
 type NewRow<T> = Omit<T, "id" | "user_id" | "created_at" | "updated_at">;
 
-/** Ligne `workouts` complète : le store local ne connaît pas les valeurs par défaut de la base. */
-function newWorkoutRow(
-  fields: Pick<WorkoutRow, "name" | "status"> & Partial<NewRow<WorkoutRow>>,
-): NewRow<WorkoutRow> {
-  return {
-    date: localDateYMD(),
-    gym_location: "Salle inconnue",
-    discipline: "muscu",
-    metadata: {},
-    duration_minutes: null,
-    notes: null,
-    level_before: null,
-    level_after: null,
-    xp_before: null,
-    xp_after: null,
-    ...fields,
-  };
-}
-
-/** Démarre une séance active, aujourd'hui sauf date explicite. La garde « une seule à la fois » et la
- *  création forment une section critique (voir `lib/fitness/activeWorkoutStart.ts`). */
+/** Démarre une séance active, aujourd'hui sauf date explicite, dans la salle habituelle quand personne ne dit
+ *  laquelle (`lib/fitness/gym.ts`). La garde « une seule à la fois » et la création forment une section critique
+ *  (voir `lib/fitness/activeWorkoutStart.ts`). La ligne est complète : le store local ne connaît pas les valeurs
+ *  par défaut de la base. */
 export function startActiveWorkout(
   userId: string,
-  fields: Pick<WorkoutRow, "name"> & Partial<NewRow<WorkoutRow>>,
+  fields: Pick<WorkoutRow, "name"> &
+    Partial<Omit<NewRow<WorkoutRow>, "gym_location" | "status">> & { gym_location?: string | null },
 ): Promise<WorkoutRow> {
   return startActiveWorkoutExclusively(userId, async () => {
     await assertNoActiveWorkout(userId);
-    return workoutsRepo.create(userId, newWorkoutRow({ ...fields, status: "active" }));
+    const date = fields.date ?? localDateYMD();
+    const gym =
+      knownGym(fields.gym_location) ??
+      usualGym(await workoutsRepo.list(userId), fields.name, date) ??
+      UNKNOWN_GYM;
+    return workoutsRepo.create(userId, {
+      discipline: "muscu",
+      metadata: {},
+      duration_minutes: null,
+      notes: null,
+      level_before: null,
+      level_after: null,
+      xp_before: null,
+      xp_after: null,
+      ...fields,
+      date,
+      gym_location: gym,
+      status: "active",
+    });
   });
 }
 
@@ -446,7 +460,7 @@ export async function createExerciseWithSets(
   }
 }
 
-function createExerciseSet(
+export function createExerciseSet(
   userId: string,
   set: Effort & Pick<ExerciseSetRow, "exercise_id" | "set_number" | "weight" | "completed">,
 ): Promise<ExerciseSetRow> {
@@ -459,8 +473,39 @@ function createExerciseSet(
   });
 }
 
+/** Recale les colonnes résumé d'un exercice sur ses séries ; rien à écrire quand elles disent déjà vrai. */
+export async function syncExerciseSummary(
+  userId: string,
+  exercise: Pick<ExerciseRow, "id" | "sets" | "reps" | "weight">,
+  sets: readonly ExerciseSetRow[],
+): Promise<void> {
+  const summary = summarizeExerciseSetsForHistory(sets);
+  if (
+    exercise.sets === summary.sets &&
+    exercise.reps === summary.reps &&
+    exercise.weight === summary.weight
+  ) {
+    return;
+  }
+  await exercisesRepo.update(exercise.id, userId, summary);
+}
+
+/** L'identité d'un exercice choisi par son nom. Absent du catalogue commun, il garde celle de son
+ *  historique : son record le suit. */
+export async function exerciseReferenceFor(
+  name: string,
+  history: ExerciseHistory,
+): Promise<string | null> {
+  return (
+    (await tryResolveExerciseId("muscu", name)) ??
+    pastPerformances(history, { name }).find((past) => past.exerciseReferenceId)
+      ?.exerciseReferenceId ??
+    null
+  );
+}
+
 /** Position du prochain exercice ajouté à une séance : toujours en dernier. */
-async function nextExercisePosition(userId: string, workoutId: string): Promise<number> {
+export async function nextExercisePosition(userId: string, workoutId: string): Promise<number> {
   const positions = (await exercisesRepo.list(userId))
     .filter((e) => e.workout_id === workoutId)
     .map((e) => e.position);
@@ -483,7 +528,7 @@ async function readLocalSets(userId: string) {
  * - `neverMergeIntoPendingCreate` : fusionnée dans son `create` en attente, la clôture arriverait
  *   avant ses exercices et le trigger s'exécuterait sur une séance vide.
  * - `dependsOnRecords` : la file poursuit après un échec, la clôture attend donc que chaque ligne de
- *   la séance ait réussi.
+ *   la séance ait réussi, et ce qui a déjà été écrit sur la séance elle-même (une reprise).
  */
 export async function completeWorkout(
   userId: string,
@@ -500,13 +545,19 @@ export async function completeWorkout(
     { ...fields, status: "completed" },
     {
       neverMergeIntoPendingCreate: true,
-      dependsOnRecords: collectWorkoutSyncDependencies(workoutId, { ...rows, workoutSegments }),
+      dependsOnRecords: [
+        workoutRecord(workoutId),
+        ...collectWorkoutSyncDependencies(workoutId, { ...rows, workoutSegments }),
+      ],
     },
   );
 }
 
-/** Après une clôture : relit historiques, séries d'activité, et envoie la file sans
- *  attendre le balayage périodique (la récompense n'existe qu'une fois la clôture en base). */
+/** La séance elle-même, dans la file : ses changements d'état partent dans l'ordre où ils ont eu lieu. */
+export const workoutRecord = (id: string) => ({ table: "workouts", recordLocalId: id });
+
+/** Après une clôture, ou un retour sur une séance finie : relit historiques, séries d'activité, et envoie
+ *  la file sans attendre le balayage périodique (la récompense n'existe qu'une fois la clôture en base). */
 export function refreshAfterCompletion(
   qc: ReturnType<typeof useQueryClient>,
   userId: string | undefined,
@@ -602,82 +653,6 @@ function useWorkoutHistory(select: (all: WorkoutHistory) => WorkoutHistory) {
   });
 }
 
-export function useAddWorkout() {
-  return useUserMutation(
-    async (
-      userId,
-      input: {
-        name: string;
-        date: string;
-        duration_minutes?: number | null;
-        notes?: string | null;
-        gym_location?: string;
-        exercises: Array<{
-          name: string;
-          sets?: number | null;
-          reps?: number | null;
-          weight?: number | null;
-          image_path?: string | null;
-          // Séries détaillées optionnelles (set-by-set).
-          setDetails?: Array<{
-            reps: number | null;
-            weight: number | null;
-          }> | null;
-        }>;
-      },
-    ) => {
-      // `status` n'est jamais passé explicitement ici — colonne DB par
-      // défaut 'completed' (une séance enregistrée directement, pas une
-      // séance active). Offline-first : on doit le fixer nous-mêmes pour
-      // que le store local soit immédiatement cohérent, le repository
-      // n'ayant aucune connaissance des défauts de colonne serveur.
-      const workout = await workoutsRepo.create(
-        userId,
-        newWorkoutRow({
-          name: input.name,
-          date: input.date,
-          duration_minutes: input.duration_minutes ?? null,
-          notes: input.notes ?? null,
-          gym_location: input.gym_location ?? "Salle inconnue",
-          status: "completed",
-        }),
-      );
-
-      const exerciseIds = await resolveExerciseIds(
-        input.exercises.map((e) => ({ discipline: "muscu", label: e.name })),
-      );
-      for (const [position, e] of input.exercises.entries()) {
-        const valid = (e.setDetails ?? []).filter(
-          (d): d is { reps: number; weight: number } =>
-            d.reps != null && d.weight != null && d.reps > 0 && d.weight > 0,
-        );
-        const top = valid.reduce<{ reps: number; weight: number } | null>(
-          (best, d) =>
-            !best || d.weight > best.weight || (d.weight === best.weight && d.reps > best.reps)
-              ? d
-              : best,
-          null,
-        );
-        await createExerciseWithSets(
-          userId,
-          {
-            workout_id: workout.id,
-            name: e.name,
-            sets: valid.length > 0 ? valid.length : (e.sets ?? null),
-            reps: top ? top.reps : (e.reps ?? null),
-            weight: top ? top.weight : (e.weight ?? null),
-            image_path: e.image_path ?? null,
-            exercise_reference_id: exerciseIds[position],
-            position,
-          },
-          valid.map((d) => ({ reps: d.reps, weight: d.weight, completed: true })),
-        );
-      }
-    },
-    { success: "Séance enregistrée", invalidates: [WORKOUTS_KEY] },
-  );
-}
-
 export function useDeleteWorkout() {
   return useUserMutation(
     async (userId, id: string) => {
@@ -713,39 +688,27 @@ export function useUpdateWorkoutName() {
   );
 }
 
-/** Validation partagée hook/UI : durée entière strictement positive (minutes). */
-export function isValidWorkoutDurationMinutes(value: number): boolean {
-  return Number.isInteger(value) && value > 0;
+/** La salle d'une séance, en cours ou passée. */
+export function useUpdateWorkoutGym() {
+  return useUserMutation(
+    async (userId, { id, gym }: { id: string; gym: string }) => {
+      await workoutsRepo.update(id, userId, { gym_location: gym });
+    },
+    { success: (_result, { gym }) => `Salle notée : ${gym}`, invalidates: [["fitness"]] },
+  );
 }
 
-/**
- * Corrige la date et/ou la durée d'une séance déjà terminée — cas d'usage :
- * séance validée en oubliant de la clôturer, `duration_minutes` alors
- * incohérent (ex. 187 min au lieu de 62). Met à jour la ligne EN PLACE
- * (même id, mêmes exercices/séries/performances) — ne duplique jamais.
- *
- * IMPORTANT (musculation) : changer `duration_minutes` ne modifie JAMAIS les
- * calories affichées — le moteur calorique musculation (voir
- * src/lib/fitness/eat.ts → estimateSessionCalories) ne dépend que des séries
- * validées, jamais de la durée. La durée reste ici une information purement
- * descriptive/statistique.
- */
+/** Corrige la date ou la durée d'une séance finie : la même ligne, ses séries intactes. `null` : la durée
+ *  reste inconnue. */
 export function useUpdateWorkoutSchedule() {
   return useUserMutation(
     async (
       userId,
-      {
-        id,
-        date,
-        durationMinutes,
-      }: {
-        id: string;
-        date: string;
-        durationMinutes: number;
-      },
+      { id, date, durationMinutes }: { id: string; date: string; durationMinutes: number | null },
     ) => {
-      if (!isValidWorkoutDurationMinutes(durationMinutes)) {
-        throw new Error("La durée doit être un nombre entier de minutes strictement positif.");
+      if (date > localDateYMD()) throw new Error("Une séance finie ne peut pas être à venir.");
+      if (durationMinutes !== null && !isValidWorkoutDurationMinutes(durationMinutes)) {
+        throw new Error("Durée de séance invalide.");
       }
       await workoutsRepo.update(id, userId, { date, duration_minutes: durationMinutes });
     },
@@ -790,61 +753,6 @@ export function useDeleteExercises() {
   );
 }
 
-export function useAddExerciseToWorkout() {
-  return useUserMutation(
-    async (
-      userId,
-      {
-        workoutId,
-        exercise,
-      }: {
-        workoutId: string;
-        exercise: {
-          name: string;
-          sets?: number | null;
-          reps?: number | null;
-          weight?: number | null;
-        };
-      },
-    ) => {
-      await createExerciseWithSets(userId, {
-        workout_id: workoutId,
-        name: exercise.name,
-        sets: exercise.sets ?? null,
-        reps: exercise.reps ?? null,
-        weight: exercise.weight ?? null,
-        exercise_reference_id: await tryResolveExerciseId("muscu", exercise.name),
-        position: await nextExercisePosition(userId, workoutId),
-      });
-    },
-    {
-      success: "Exercice ajouté",
-      optimistic: {
-        queryKey: WORKOUTS_KEY,
-        update: (workouts: WorkoutsCache, { workoutId, exercise }) =>
-          patchExercises(workouts, (exercises, id) =>
-            id === workoutId
-              ? [
-                  ...exercises,
-                  {
-                    id: `optimistic-${crypto.randomUUID()}`,
-                    workout_id: workoutId,
-                    user_id: "optimistic",
-                    name: exercise.name,
-                    sets: exercise.sets ?? null,
-                    reps: exercise.reps ?? null,
-                    weight: exercise.weight ?? null,
-                    image_path: null,
-                    muscle_groups: null,
-                  },
-                ]
-              : exercises,
-          ),
-      },
-    },
-  );
-}
-
 // ---------- Active Workout types ----------
 /** `duration_seconds` : la série se fait au temps (`lib/fitness/timedSets.ts`). */
 export type ActiveSet = Effort & {
@@ -876,7 +784,10 @@ export type ActiveWorkout = {
   id: string;
   name: string;
   gym_location: string;
+  /** Son départ, la pause d'une reprise retirée (`runningSince`). */
   created_at: string;
+  /** Rouverte après avoir été terminée trop tôt (`useReopenWorkout`). */
+  resumed?: SessionResume | null;
   exercises: ActiveExercise[];
 };
 
@@ -933,12 +844,14 @@ export function useActiveWorkout() {
       );
       const allSets = await exerciseSetsRepo.list(userId);
       const setsByExercise = groupBy(allSets, (row) => row.exercise_id);
+      const resumed = readResume(active.metadata);
 
       return {
         id: active.id,
         name: active.name,
         gym_location: active.gym_location,
-        created_at: active.created_at,
+        created_at: runningSince(active.created_at, resumed),
+        resumed,
         // Tri explicite par `position` — départage stable par id pour les
         // rares lignes à position égale.
         exercises: exercises
@@ -954,7 +867,7 @@ export function useActiveWorkout() {
 /** Crée une nouvelle séance active (sans duration_minutes = non terminée). */
 export function useStartWorkout() {
   return useUserMutation(
-    async (userId, { name, gym_location }: { name: string; gym_location: string }) => {
+    async (userId, { name, gym_location }: { name: string; gym_location: string | null }) => {
       await startActiveWorkout(userId, { name, gym_location });
     },
     { invalidates: [ACTIVE_KEY] },
@@ -970,7 +883,9 @@ export function useStartWorkout() {
  * dans le récap, puis renvoyée telle quelle (ou corrigée) à la clôture : ce que le joueur voit
  * est ce qui est enregistré.
  */
-export function useClosureDurationPreview(workout: Pick<ActiveWorkout, "id" | "created_at">) {
+export function useClosureDurationPreview(
+  workout: Pick<ActiveWorkout, "id" | "created_at" | "resumed">,
+) {
   const { user } = useAuth();
   return useQuery({
     ...OFFLINE_FIRST_QUERY_OPTIONS,
@@ -983,6 +898,7 @@ export function useClosureDurationPreview(workout: Pick<ActiveWorkout, "id" | "c
       const { exercises, exerciseSets } = await readLocalSets(id);
       return sessionDurationOnFinish({
         startedAt: workout.created_at,
+        resumed: workout.resumed,
         now: new Date(),
         validatedSetTimes: validatedSetTimesForWorkout(workout.id, exercises, exerciseSets),
       });
@@ -1036,6 +952,7 @@ export function useFinishWorkout() {
             ? Math.min(FINISH_DURATION_CAP_MINUTES, Math.max(1, Math.round(confirmedDuration)))
             : sessionDurationOnFinish({
                 startedAt: workout.created_at,
+                resumed: workout.resumed,
                 now: new Date(),
                 validatedSetTimes: validatedSetTimesForWorkout(
                   workout.id,
@@ -1072,18 +989,8 @@ export function useFinishWorkout() {
         // `exercise_sets` (vérifié sur `award_xp_on_workout_complete`).
         const setsByExercise = groupBy(localSets, (row) => row.exercise_id);
         for (const ex of localExercises.filter((e) => e.workout_id === workout.id)) {
-          const summary = summarizeExerciseSetsForHistory(setsByExercise.get(ex.id) ?? []);
-          // Rien à corriger : on n'enfile pas d'opération de synchronisation
-          // pour réécrire les valeurs déjà en place.
-          if (
-            ex.sets === summary.sets &&
-            ex.reps === summary.reps &&
-            ex.weight === summary.weight
-          ) {
-            continue;
-          }
           try {
-            await exercisesRepo.update(ex.id, userId, summary);
+            await syncExerciseSummary(userId, ex, setsByExercise.get(ex.id) ?? []);
           } catch (e) {
             console.error("[finishWorkout] sync résumé échoué", ex.name, e);
           }
@@ -1105,7 +1012,7 @@ export function useFinishWorkout() {
  * un geste, à partir d'un brouillon confirmé (`lib/fitness/doneSession.ts`).
  *
  * Le chemin d'écriture est CELUI D'UNE SÉANCE VÉCUE EN DIRECT, jamais un INSERT déjà terminé
- * (le défaut de `useAddWorkout`, mesuré en production : séances rattrapées sans aucune série
+ * (le défaut de l'ancien formulaire, mesuré en production : séances rattrapées sans aucune série
  * détaillée, XP de record impossible puisque le trigger s'exécute avant l'arrivée des séries) :
  *   1. séance créée ACTIVE, sous la garde « une seule séance active » (INVARIANTS §2.1) ;
  *   2. exercices et séries écrits, séries COCHÉES, numérotées 1..n dans un exercice tout neuf
@@ -1125,19 +1032,22 @@ export function useLogDoneWorkout() {
       input: {
         name: string;
         date: string;
-        durationMinutes: number;
+        /** `null` : on ne sait pas (une séance lue dans un document). */
+        durationMinutes: number | null;
+        gym?: string | null;
+        notes?: string | null;
         exercises: Array<{
           name: string;
           imagePath: string | null;
           exerciseReferenceId: string | null;
-          sets: Array<{ reps: number; weight: number; duration_seconds?: number }>;
+          sets: readonly PerformedSet[];
         }>;
       },
     ): Promise<{ workoutId: string }> => {
       if (input.date > localDateYMD()) {
         throw new Error("On ne peut pas enregistrer une séance à venir.");
       }
-      if (!isValidWorkoutDurationMinutes(input.durationMinutes)) {
+      if (input.durationMinutes !== null && !isValidWorkoutDurationMinutes(input.durationMinutes)) {
         throw new Error("Durée de séance invalide.");
       }
       const exercises = input.exercises.filter((e) => e.name.trim() && e.sets.length > 0);
@@ -1146,6 +1056,8 @@ export function useLogDoneWorkout() {
       const workout = await startActiveWorkout(userId, {
         name: input.name.trim() || "Séance",
         date: input.date,
+        gym_location: input.gym,
+        notes: input.notes ?? null,
       });
 
       const exerciseIds = await Promise.all(
@@ -1231,17 +1143,16 @@ type RepeatSourceWorkout = {
 };
 
 /**
- * H1 — « Refaire en live » : crée une séance ACTIVE pré-remplie depuis une
- * séance passée (exercices + séries copiées, non validées). Convention legacy
- * gérée : si un exercice n'a pas de séries détaillées, on dérive depuis les
- * colonnes résumé (weight NULL → `sets` = reps et `reps` = charge).
+ * H1 — « Refaire en direct » : crée une séance ACTIVE pré-remplie depuis une
+ * séance passée (exercices + séries copiées, non validées). Un exercice noté
+ * en résumé, sans séries, se lit comme partout (`performedSets`).
  */
 export function useStartWorkoutFromTemplate() {
   return useUserMutation(
     async (userId, source: RepeatSourceWorkout) => {
       const workout = await startActiveWorkout(userId, {
         name: source.name || "Séance",
-        gym_location: source.gym_location ?? "Salle inconnue",
+        gym_location: source.gym_location,
       });
 
       // Etape 4.6c (2026-07-13) : deduplique par identite (identityKey -
@@ -1274,14 +1185,11 @@ export function useStartWorkoutFromTemplate() {
         const detailed = [...(ex.exercise_sets ?? [])].sort(
           (a, b) => (a.set_number ?? 0) - (b.set_number ?? 0),
         );
-        if (detailed.length > 0) {
-          for (const d of detailed) g.setRows.push({ ...effortOf(d), weight: d.weight });
-        } else if (ex.weight != null) {
-          const n = Math.max(1, ex.sets ?? 1);
-          for (let i = 0; i < n; i++) g.setRows.push({ reps: ex.reps ?? null, weight: ex.weight });
-        } else if (ex.sets != null || ex.reps != null) {
-          g.setRows.push({ reps: ex.sets ?? null, weight: ex.reps ?? null });
-        }
+        g.setRows.push(
+          ...(detailed.length > 0
+            ? detailed.map((set) => ({ ...effortOf(set), weight: set.weight }))
+            : performedSets(ex)),
+        );
       }
 
       const groupList = Array.from(groups.values());
@@ -1312,14 +1220,8 @@ export function useAddExerciseToActiveWorkout() {
   const qc = useQueryClient();
   return useUserMutation(
     async (userId, { workoutId, name }: { workoutId: string; name: string }) => {
-      const resolvedId = await tryResolveExerciseId("muscu", name);
       const history = indexExerciseHistory(await readWorkoutHistory(userId));
-      // Un nom absent du catalogue commun garde l'identité de son historique : son record le suit.
-      const exerciseReferenceId =
-        resolvedId ??
-        pastPerformances(history, { name }).find((past) => past.exerciseReferenceId)
-          ?.exerciseReferenceId ??
-        null;
+      const exerciseReferenceId = await exerciseReferenceFor(name, history);
       const cached = qc.getQueryData<ActiveWorkout | null>(ACTIVE_KEY);
       const known = startingSets({
         exercise: { name, exercise_reference_id: exerciseReferenceId },

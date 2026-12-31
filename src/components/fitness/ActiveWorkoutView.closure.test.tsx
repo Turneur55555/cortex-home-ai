@@ -55,6 +55,7 @@ vi.mock("@/hooks/use-fitness", () => ({
   useAddExerciseSet: emptyMutation,
   useDeleteExerciseSet: emptyMutation,
   useDeleteExercises: emptyMutation,
+  useUpdateWorkoutGym: emptyMutation,
   useExerciseImageUrls: emptyQuery,
   useTrainingHistory: emptyQuery,
   useClosureDurationPreview: () => ({ data: mutations.previewMinutes }),
@@ -89,9 +90,11 @@ vi.mock("./ExerciseSheet", () => ({ ExerciseSheet: () => null }));
 vi.mock("./session/SegmentAnalysisSheet", () => ({ SegmentAnalysisSheet: () => null }));
 // C13 : l'objectif de séance lit l'historique et les modèles — sans rapport avec la clôture testée ici.
 vi.mock("@/hooks/useSessionGoal", () => ({ useSessionGoal: () => null }));
+vi.mock("@/lib/pwa/restChime", () => ({ playRestChime: vi.fn(), primeRestChime: vi.fn() }));
 
 import { ActiveWorkoutView } from "./ActiveWorkoutView";
 import type { ActiveWorkout } from "@/hooks/use-fitness";
+import { restTimer } from "@/hooks/useRestTimer";
 
 const EMPTY: ActiveWorkout = {
   id: "w-1",
@@ -457,5 +460,36 @@ describe("ActiveWorkoutView — clore depuis le Pilote", () => {
     renderWith(withSets(true, true));
     await act(async () => buttonByText("clore")?.click());
     expect(mutations.finish).not.toHaveBeenCalled();
+  });
+});
+
+describe("ActiveWorkoutView — le repos s'arrête avec la séance", () => {
+  // 31/12/2026 : finie pendant un repos, la séance sonnait encore une minute plus tard, sur l'Accueil.
+  // Le repos survit à un rechargement : c'est là qu'il est noté.
+  const isResting = () =>
+    JSON.parse(localStorage.getItem("rest-timer:state:v1") ?? "{}").endAt != null;
+  beforeEach(() => restTimer.start(60, "e-1", "pushdown"));
+  afterEach(() => restTimer.stop());
+
+  it("terminée", async () => {
+    renderWith(WORKOUT);
+    expect(isResting()).toBe(true);
+    await act(async () => buttonByText("clore")?.click());
+    expect(isResting()).toBe(false);
+  });
+
+  it("annulée", async () => {
+    render();
+    openCancelDialog();
+    await act(async () => buttonByText("Annuler")?.click());
+    expect(mutations.cancel).toHaveBeenCalledTimes(1);
+    expect(isResting()).toBe(false);
+  });
+
+  it("clôture ratée : la séance continue, son repos aussi", async () => {
+    mutations.finish.mockRejectedValueOnce(new Error("hors service"));
+    renderWith(WORKOUT);
+    await act(async () => buttonByText("clore")?.click());
+    expect(isResting()).toBe(true);
   });
 });

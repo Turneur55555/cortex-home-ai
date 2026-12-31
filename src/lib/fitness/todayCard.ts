@@ -39,6 +39,7 @@ import {
 } from "@/lib/fitness/doneSession";
 import { buildSessionRecap } from "@/lib/fitness/rpg/sessionRecap";
 import { suggestSessionToRepeat } from "@/lib/fitness/sessionSuggestion";
+import { capitalize } from "@/lib/utils";
 import {
   DAY_NAMES,
   describeTemplateLoad,
@@ -144,10 +145,6 @@ export function relativeDaysLabel(dateYMD: string, todayDate: string): string {
   if (diff > 1) return `il y a ${diff} jours`;
   if (diff === -1) return "demain";
   return `dans ${-diff} jours`;
-}
-
-function capitalize(text: string): string {
-  return text.length === 0 ? text : text[0].toLocaleUpperCase("fr-FR") + text.slice(1);
 }
 
 /** « Jeudi 1er octobre » — la date longue d'un jour local. */

@@ -66,7 +66,7 @@ export function FamilySheet({
   sessions: readonly TrainingSession[];
   /** Vrai : tout depuis le départ, avec les records. Faux : la semaine seule. */
   overall: boolean;
-  /** « du 14 au 20 décembre », « depuis juin ». */
+  /** « du 14 au 20 décembre », « depuis juin », « dans cette séance ». */
   period: string;
   stats: ExerciseStats;
   onClose: () => void;
@@ -94,11 +94,12 @@ export function FamilySheet({
         onClose={onClose}
       >
         {lines.length === 0 ? (
-          <p className={`${SOFT_TEXT} pb-4`}>
-            {overall
-              ? "Fais un exercice de ce groupe au moins deux fois pour le voir ici."
-              : "Rien pour ce groupe cette semaine-là."}
-          </p>
+          // Rien dans la semaine ou la séance : le sous-titre vient de le dire.
+          overall && (
+            <p className={`${SOFT_TEXT} pb-4`}>
+              Fais un exercice de ce groupe au moins deux fois pour le voir ici.
+            </p>
+          )
         ) : (
           <ul className="pb-3">
             {lines.map((line) => (

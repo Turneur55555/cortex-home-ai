@@ -16,7 +16,7 @@
  * La charge la plus lourde de la séance. Au poids du corps, les répétitions ; au temps, les secondes.
  */
 
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { dayMonth, formatWeight } from "@/lib/fitness/pilot";
 import { HOLD_STEP, describeSeconds, heldSeconds } from "@/lib/fitness/timedSets";
 

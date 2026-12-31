@@ -41,12 +41,34 @@ describe("buildGroups", () => {
     expect(groups[0].totalReps).toBe(10);
   });
 
-  it("respecte la convention legacy colonnes inversées quand weight est NULL", () => {
-    // weight NULL → `sets` porte les reps, `reps` porte la charge.
-    const rows: ExerciseLike[] = [{ id: "l1", name: "Curl", weight: null, sets: 12, reps: 20 }];
-    const groups = buildGroups(rows);
-    expect(groups[0].series[0].reps).toBe(12);
-    expect(groups[0].series[0].weight).toBe(20);
+  it("sait d'où vient chaque série : sa ligne, son rang et son numéro en base", () => {
+    const set = (id: string, set_number: number) => ({ id, set_number, reps: 8, weight: 60 });
+    const [bench] = buildGroups([
+      { id: "a", name: "Développé couché", weight: 60, sets: 2, reps: 10 },
+      {
+        id: "b",
+        name: "Développé couché",
+        weight: null,
+        sets: null,
+        reps: null,
+        exercise_sets: [set("s2", 2), set("s1", 1)],
+      },
+    ]);
+    expect(
+      bench.series.map((serie) => [serie.index, serie.sourceId, serie.rank, serie.setId].join(" ")),
+    ).toEqual(["1 a 0 ", "2 a 1 ", "3 b 0 s1", "4 b 1 s2"]);
+  });
+
+  it("un exercice prévu et laissé de côté n'y est pas", () => {
+    const planned: ExerciseLike = {
+      id: "p",
+      name: "Curl",
+      weight: null,
+      sets: null,
+      reps: null,
+      exercise_sets: [],
+    };
+    expect(buildGroups([planned])).toEqual([]);
   });
 
   it("ignore les lignes au nom vide", () => {

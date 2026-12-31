@@ -5,7 +5,7 @@
  * de point : on ne trace pas un zéro.
  */
 
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { bestEstimated1RM, setsTonnage } from "@/lib/fitness/sets";
 import type { StairKind } from "@/lib/fitness/stairs";
 import { heldSeconds } from "@/lib/fitness/timedSets";

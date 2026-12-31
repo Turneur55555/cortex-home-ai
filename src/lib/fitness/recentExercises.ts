@@ -22,6 +22,7 @@
 // ============================================================
 
 import { normalize } from "./exerciseCatalog";
+import { heaviestSet, performedSets, type ExerciseRowLike } from "./performedSets";
 import { describeSeconds, heldSeconds } from "./timedSets";
 
 export type RecentExercise = {
@@ -33,16 +34,12 @@ export type RecentExercise = {
   lastSeconds?: number;
 };
 
-interface WorkoutExerciseLike {
+interface WorkoutExerciseLike extends ExerciseRowLike {
   name: string;
-  sets: number | null;
-  reps: number | null;
-  weight: number | null;
   /** `exercises.exercise_reference_id` — additif, absent des anciens
    *  appelants qui ne le sélectionnent pas explicitement (structurellement
    *  compatible, `useWorkouts()` le fournit déjà via `exercises(*)`). */
   exercise_reference_id?: string | null;
-  exercise_sets?: ReadonlyArray<{ duration_seconds?: number | null }> | null;
 }
 
 interface WorkoutLike {
@@ -65,40 +62,38 @@ export function identityKey(ex: { name: string; exercise_reference_id?: string |
 }
 
 /** `workouts` doit déjà être trié le plus récent en premier (comme
- *  `useWorkouts()`) — le premier exercice rencontré pour une identité
- *  donnée l'emporte. */
+ *  `useWorkouts()`) — la dernière fois où l'exercice a été FAIT l'emporte :
+ *  prévu et laissé de côté, il garde ses séries d'avant. */
 export function computeRecentExercises(
   workouts: ReadonlyArray<WorkoutLike> | undefined,
   limit = 30,
 ): RecentExercise[] {
-  if (!workouts) return [];
   const seen = new Map<string, RecentExercise>();
-  for (const w of workouts) {
-    for (const ex of w.exercises ?? []) {
-      if (!ex.name.trim()) continue;
-      const key = identityKey(ex);
-      if (!seen.has(key)) {
-        const held = Math.max(0, ...(ex.exercise_sets ?? []).map((s) => heldSeconds(s) ?? 0));
-        seen.set(key, {
-          name: ex.name,
-          lastSets: ex.sets ?? null,
-          lastReps: ex.reps ?? null,
-          lastWeight: ex.weight ?? null,
-          ...(held > 0 && { lastSeconds: held }),
-        });
-      }
-    }
+  for (const ex of (workouts ?? []).flatMap((w) => w.exercises ?? [])) {
+    if (!ex.name.trim()) continue;
+    const key = identityKey(ex);
+    if (seen.get(key)?.lastSets) continue;
+    const sets = performedSets(ex);
+    const best = heaviestSet(sets);
+    const seconds = heldSeconds(best);
+    seen.set(key, {
+      name: ex.name,
+      lastSets: sets.length || null,
+      lastReps: best?.reps ?? null,
+      lastWeight: best?.weight ?? null,
+      ...(seconds !== null && { lastSeconds: seconds }),
+    });
   }
   return Array.from(seen.values()).slice(0, limit);
 }
 
-/** La dernière fois, en une ligne : « 3×10 · 80 kg », « 3×1 min · 24 kg » ; vide si rien n'est noté. */
+/** La dernière fois, en une ligne : « 3×10 · 22,5 kg », « 3×1 min · 24 kg » ; vide si rien n'est noté. */
 export function describeRecent(recent: RecentExercise): string {
   const { lastSets, lastReps, lastSeconds, lastWeight } = recent;
   const effort = lastSeconds ? describeSeconds(lastSeconds) : lastReps;
   return [
     lastSets && effort ? `${lastSets}×${effort}` : null,
-    lastWeight ? `${lastWeight} kg` : null,
+    lastWeight ? `${lastWeight.toLocaleString("fr-FR")} kg` : null,
   ]
     .filter(Boolean)
     .join(" · ");

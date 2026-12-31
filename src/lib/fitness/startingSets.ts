@@ -28,13 +28,9 @@
  * exercice déjà chargé reprend sa dernière charge connue.
  */
 
-import {
-  performedSets,
-  type PerformedSet,
-  type SourceExercise,
-  type SourceWorkout,
-} from "@/lib/fitness/doneSession";
+import type { SourceExercise, SourceWorkout } from "@/lib/fitness/doneSession";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
+import { heaviestSet, performedSets, type PerformedSet } from "@/lib/fitness/performedSets";
 import { effortOf, heldSeconds, type Effort } from "@/lib/fitness/timedSets";
 import { isCountedWorkout } from "@/lib/fitness/weeklyPlan";
 
@@ -104,7 +100,7 @@ export function indexExerciseHistory(workouts: readonly SourceWorkout[]): Exerci
     );
     for (const exercise of ordered) {
       const name = (exercise.name ?? "").trim();
-      const sets = name === "" ? [] : performedSets(exercise, null);
+      const sets = name === "" ? [] : performedSets(exercise);
       if (sets.length === 0) continue;
       const keys = identityKeys({ name, exercise_reference_id: exercise.exercise_reference_id });
       const known = keys.map((key) => byKey.get(key)).find((entry) => entry !== undefined);
@@ -225,16 +221,6 @@ export function startingSets(input: {
           weight: last?.weight ?? load ?? template?.default_weight ?? null,
         };
   });
-}
-
-/** La série de référence d'un exercice : la plus lourde, puis la plus longue (répétitions ou temps). */
-function heaviestSet(sets: readonly StartingSet[]): StartingSet | null {
-  const length = (set: StartingSet) => heldSeconds(set) ?? set.reps ?? 0;
-  return sets.reduce<StartingSet | null>((best, set) => {
-    if (best === null) return set;
-    const delta = (set.weight ?? 0) - (best.weight ?? 0);
-    return delta > 0 || (delta === 0 && length(set) > length(best)) ? set : best;
-  }, null);
 }
 
 export type LivingTemplateExercise<E extends TemplateExerciseLike> = E & {

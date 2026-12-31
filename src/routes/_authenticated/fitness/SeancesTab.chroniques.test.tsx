@@ -14,14 +14,37 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const WORKOUT_A = { id: "w-a", name: "Jambes", date: "2026-09-28", exercises: [] };
-const WORKOUT_B = { id: "w-b", name: "Dos", date: "2026-09-30", exercises: [] };
+const done = (id: string, name: string) => ({
+  id,
+  name,
+  exercise_sets: [{ id: `${id}-1`, set_number: 1, reps: 10, weight: 60, completed: true }],
+});
+const workout = (id: string, name: string, date: string) => ({
+  id,
+  name,
+  date,
+  status: "completed",
+  gym_location: "On Air",
+  exercises: [done(`${id}-e`, "Squat barre")],
+});
+const TODAY = "2026-10-01";
+const WORKOUT_A = workout("w-a", "Jambes", "2026-09-28");
+const WORKOUT_B = workout("w-b", "Dos", "2026-09-30");
+const LIVE = { id: "w-live", name: "Push Day", created_at: `${TODAY}T08:00:00Z`, exercises: [] };
 
 const state = vi.hoisted(() => ({
   workouts: { data: [] as unknown[] | undefined, isLoading: false, error: null as Error | null },
   active: { data: null as unknown, isLoading: false },
   course: { data: null as unknown, isLoading: false },
   startFromTemplate: vi.fn(),
+  reopen: vi.fn(),
+  navigate: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => state.navigate }));
+vi.mock("@/hooks/useLocalToday", () => ({ useLocalToday: () => "2026-10-01" }));
+vi.mock("@/hooks/usePastSession", () => ({
+  useReopenWorkout: () => ({ mutate: state.reopen, isPending: false }),
 }));
 
 vi.mock("@/hooks/use-fitness", () => ({
@@ -38,12 +61,37 @@ const stub = vi.hoisted(() => (name: string) => ({
   [name]: () => <div data-testid={`stub-${name}`} />,
 }));
 vi.mock("@/components/fitness/BodyMap", () => stub("BodyMap"));
-vi.mock("@/components/fitness/WorkoutSheet", () => stub("WorkoutSheet"));
+vi.mock("@/components/fitness/session/DoneSessionFlow", () => ({
+  DoneSessionFlow: ({ target }: { target: { date: string; name: string; sourceId?: string } }) => (
+    <div data-testid="done-flow">{`${target.name} le ${target.date} (${target.sourceId})`}</div>
+  ),
+}));
+vi.mock("@/components/fitness/chronique/OngoingSessionBar", () => stub("OngoingSessionBar"));
 vi.mock("@/components/fitness/hand/SessionHand", () => stub("SessionHand"));
 vi.mock("@/components/fitness/templates/TemplateEditorSheet", () => stub("TemplateEditorSheet"));
 vi.mock("@/components/fitness/ExerciseCatalogSheet", () => stub("ExerciseCatalogSheet"));
-vi.mock("@/components/fitness/session/SessionRewardScreen", () => stub("SessionRewardScreen"));
-vi.mock("@/components/fitness/session/SessionRecapScreen", () => stub("SessionRecapScreen"));
+vi.mock("@/components/fitness/session/SessionRewardScreen", () => ({
+  SessionRewardScreen: (props: { onContinue: () => void; onResume: () => void }) => (
+    <div data-testid="reward">
+      <button onClick={props.onContinue}>continuer</button>
+      <button onClick={props.onResume}>reprendre</button>
+    </div>
+  ),
+}));
+vi.mock("@/components/fitness/session/SessionRecapScreen", () => ({
+  SessionRecapScreen: (props: {
+    session: { id: string };
+    isEnd?: boolean;
+    onClose: () => void;
+  }) => (
+    <button
+      data-testid="recap"
+      data-id={props.session.id}
+      data-end={String(props.isEnd ?? false)}
+      onClick={props.onClose}
+    />
+  ),
+}));
 vi.mock("@/components/fitness/session/OpenCourseCard", () => stub("OpenCourseCard"));
 vi.mock("@/components/fitness/pilot/PilotDay", () => stub("PilotDay"));
 vi.mock("@/components/fitness/SeancesStageSwitch", () => stub("SeancesStageSwitch"));
@@ -96,7 +144,7 @@ vi.mock("@/components/fitness/chronique/ChroniquesPage", () => ({
 vi.mock("@/components/fitness/chronique/SessionPage", () => ({
   SessionPage: (props: {
     workout: { id: string };
-    copies: { onRepeatLive: () => void };
+    gestures: SessionGestures;
     onBack: () => void;
     onOpen: (id: string) => void;
     onDeleted: () => void;
@@ -105,11 +153,19 @@ vi.mock("@/components/fitness/chronique/SessionPage", () => ({
       <button onClick={props.onBack}>retour</button>
       <button onClick={() => props.onOpen("w-b")}>suivante</button>
       <button onClick={props.onDeleted}>supprimer</button>
-      <button onClick={props.copies.onRepeatLive}>refaire</button>
+      {Object.entries(props.gestures).map(
+        ([name, act]) =>
+          act && (
+            <button key={name} onClick={act}>
+              {name}
+            </button>
+          ),
+      )}
     </div>
   ),
 }));
 
+import type { SessionGestures } from "@/components/fitness/chronique/SessionActions";
 import type { ChroniquesRouting } from "@/lib/fitness/chroniquesRouting";
 import { SeancesTab } from "./SeancesTab";
 
@@ -126,6 +182,8 @@ beforeEach(() => {
   state.active = { data: null, isLoading: false };
   state.course = { data: null, isLoading: false };
   state.startFromTemplate.mockReset();
+  state.reopen.mockReset();
+  state.navigate.mockReset();
   routing = {
     week: undefined,
     overall: false,
@@ -247,16 +305,22 @@ describe("SeancesTab — ce que les Chroniques déclenchent doit être visible (
   it("« Refaire » depuis une séance passée ouvre la confirmation (avant : 0 dialogue visible)", () => {
     render({ sessionId: "w-a" });
     expect(q("repeat-dialog")).toBeNull();
-    click(button("refaire"));
+    click(button("onRepeatLive"));
     expect(q("repeat-dialog")?.textContent).toContain("Refaire « Jambes » en live ?");
   });
 
-  it("confirmer démarre la séance refaite", () => {
+  it("confirmer démarre la séance refaite, dans sa salle, sans l'exercice qui avait été laissé de côté", () => {
+    const skipped = { id: "x", name: "Hack squat", exercise_sets: [] };
+    state.workouts.data = [{ ...WORKOUT_A, exercises: [...WORKOUT_A.exercises, skipped] }];
     render({ sessionId: "w-a" });
-    click(button("refaire"));
+    click(button("onRepeatLive"));
     click(button("confirmer"));
     expect(state.startFromTemplate).toHaveBeenCalledTimes(1);
-    expect(state.startFromTemplate.mock.calls[0][0]).toMatchObject({ name: "Jambes" });
+    expect(state.startFromTemplate.mock.calls[0][0]).toEqual({
+      name: "Jambes",
+      gym_location: "On Air",
+      exercises: WORKOUT_A.exercises,
+    });
     expect(q("repeat-dialog")).toBeNull();
   });
 
@@ -265,36 +329,117 @@ describe("SeancesTab — ce que les Chroniques déclenchent doit être visible (
     expect(q("repeat-dialog")).toBeNull(); // rien tant qu'on n'a rien demandé
   });
 
-  it("une séance terminée pendant que l'URL est /chroniques GARDE son écran de récompense", () => {
-    state.active = {
-      data: { id: "w-live", name: "Push Day", created_at: "2026-10-01T08:00:00Z", exercises: [] },
-      isLoading: false,
-    };
-    render();
-    expect(q("active-view")).not.toBeNull(); // la séance en cours prime, même sur /chroniques
-    click(q("active-view") as Element);
-    expect(q("stub-SessionRewardScreen")).not.toBeNull();
+  it("« La noter après coup » : la même séance, aujourd'hui", () => {
+    render({ sessionId: "w-a" });
+    click(button("onLogAgain"));
+    expect(q("done-flow")?.textContent).toBe(`Jambes le ${TODAY} (w-a)`);
+  });
 
-    // La séance est close : on retombe sur la vue Chroniques — la récompense doit survivre.
-    state.active = { data: null, isLoading: false };
-    render();
-    expect(q("chroniques-page")).not.toBeNull();
-    expect(q("stub-SessionRewardScreen")).not.toBeNull();
+  it("« Partager la séance » montre son image, et la referme", () => {
+    render({ sessionId: "w-a" });
+    click(button("onShare"));
+    expect(q("recap")?.getAttribute("data-id")).toBe("w-a");
+    expect(q("recap")?.getAttribute("data-end")).toBe("false");
+    click(q("recap")!);
+    expect(q("recap")).toBeNull();
   });
 });
 
-describe("SeancesTab — la séance en cours prime sur les deux étages", () => {
-  it("sur /chroniques comme sur /seances : c'est la séance qui s'affiche", () => {
-    state.active = {
-      data: { id: "w-live", name: "Push Day", created_at: "2026-10-01T08:00:00Z", exercises: [] },
-      isLoading: false,
-    };
-    render({ week: "2026-09-21" });
-    expect(q("active-view")).not.toBeNull();
-    expect(q("chroniques-page")).toBeNull();
+describe("SeancesTab — la fin d'une séance", () => {
+  /** Termine la séance en cours, puis la relit dans l'historique comme le fait l'appareil. */
+  const finish = () => {
+    state.active = { data: LIVE, isLoading: false };
+    renderArene();
+    click(q("active-view")!);
+    state.active = { data: null, isLoading: false };
+    state.workouts.data = [workout("w-live", "Push Day", TODAY), WORKOUT_A];
+    renderArene();
+  };
+
+  it("sa récompense survit à la fermeture, puis vient l'image à partager", () => {
+    finish();
+    expect(q("reward")).not.toBeNull();
+    click(button("continuer"));
+    expect(q("recap")?.getAttribute("data-id")).toBe("w-live");
+    expect(q("recap")?.getAttribute("data-end")).toBe("true");
+    click(q("recap")!);
+    expect(q("recap")).toBeNull();
+    expect(q("reward")).toBeNull();
   });
 
-  it("un cours resté ouvert s'affiche à la place, pour être gardé ou annulé", () => {
+  it("finie par erreur (31/12/2026) : « Reprendre » la rouvre, et y ramène", () => {
+    finish();
+    click(button("reprendre"));
+    const [id, { onSuccess }] = state.reopen.mock.calls[0];
+    expect(id).toBe("w-live");
+    expect(q("reward")).not.toBeNull(); // tant que ce n'est pas fait, rien ne disparaît
+    act(() => onSuccess());
+    expect(q("reward")).toBeNull();
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/seances" });
+  });
+});
+
+describe("SeancesTab — reprendre une séance finie, depuis son menu", () => {
+  const finishedToday = workout("w-t", "Séance du jeudi", TODAY);
+
+  it("celle du jour se reprend", () => {
+    state.workouts.data = [finishedToday, WORKOUT_A];
+    render({ sessionId: "w-t" });
+    click(button("onResume"));
+    expect(state.reopen.mock.calls[0][0]).toBe("w-t");
+  });
+
+  it.each([
+    ["une séance d'un autre jour", "w-a", null],
+    ["une séance pendant une autre", "w-t", LIVE],
+  ])("%s ne se reprend pas", (_name, sessionId, active) => {
+    state.workouts.data = [finishedToday, WORKOUT_A];
+    state.active = { data: active, isLoading: false };
+    render({ sessionId });
+    expect(q("session-page")).not.toBeNull();
+    expect(button("onResume")).toBeUndefined();
+  });
+
+  it("une séance où rien n'a été fait se reprend, mais n'a rien à montrer ni à refaire", () => {
+    state.workouts.data = [{ ...finishedToday, exercises: [] }];
+    render({ sessionId: "w-t" });
+    expect(button("onResume")).toBeDefined();
+    for (const name of ["onShare", "onRepeatLive", "onSaveAsTemplate", "onLogAgain"]) {
+      expect(button(name)).toBeUndefined();
+    }
+  });
+});
+
+describe("SeancesTab — pendant une séance", () => {
+  beforeEach(() => {
+    state.active = { data: LIVE, isLoading: false };
+  });
+
+  it("l'Arène, c'est elle", () => {
+    renderArene();
+    expect(q("active-view")).not.toBeNull();
+    expect(q("stub-PilotDay")).toBeNull();
+  });
+
+  it("les Chroniques restent ouvertes, avec de quoi revenir à la séance", () => {
+    render({ week: "2026-09-21" });
+    expect(q("chroniques-page")).not.toBeNull();
+    expect(q("stub-OngoingSessionBar")).not.toBeNull();
+    expect(q("active-view")).toBeNull();
+  });
+
+  it("une séance passée se lit et se partage ; rien qui en ouvrirait une seconde", () => {
+    render({ sessionId: "w-a" });
+    expect(q("stub-OngoingSessionBar")).not.toBeNull();
+    expect(button("onShare")).toBeDefined();
+    expect(button("onSaveAsTemplate")).toBeDefined();
+    expect(button("onRepeatLive")).toBeUndefined();
+    expect(button("onLogAgain")).toBeUndefined();
+  });
+});
+
+describe("SeancesTab — un cours resté ouvert", () => {
+  it("il s'affiche à la place, pour être gardé ou annulé", () => {
     state.course = { data: { id: "c-1", name: "Lagree" }, isLoading: false };
     render();
     expect(q("stub-OpenCourseCard")).not.toBeNull();

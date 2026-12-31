@@ -3,12 +3,30 @@ import {
   FINISH_DURATION_CAP_MINUTES,
   IDLE_GAP_MINUTES,
   MAX_PLAUSIBLE_SESSION_MINUTES,
+  isValidWorkoutDurationMinutes,
   plausibleDurationMinutes,
+  readResume,
+  runningSince,
   sessionDurationOnFinish,
   validatedSetTimesForWorkout,
+  withResume,
 } from "./sessionDuration";
 
 const at = (hhmm: string, day = "2026-09-16") => new Date(`${day}T${hhmm}:00Z`);
+
+describe("isValidWorkoutDurationMinutes — une durée qu'on peut écrire", () => {
+  it.each([1, 62, MAX_PLAUSIBLE_SESSION_MINUTES])("%s min : oui", (minutes) => {
+    expect(isValidWorkoutDurationMinutes(minutes)).toBe(true);
+  });
+
+  // La base accepte jusqu'à 600 ; au-delà de quatre heures, c'est une faute de frappe.
+  it.each([0, -10, 62.5, NaN, MAX_PLAUSIBLE_SESSION_MINUTES + 1, 600])(
+    "%s min : non",
+    (minutes) => {
+      expect(isValidWorkoutDurationMinutes(minutes)).toBe(false);
+    },
+  );
+});
 
 describe("sessionDurationOnFinish — à la clôture", () => {
   it("séance ordinaire : du début à maintenant", () => {
@@ -120,6 +138,40 @@ describe("sessionDurationOnFinish — à la clôture", () => {
         validatedSetTimes: ["2026-09-16T18:10:00Z"],
       }),
     ).toBe(40);
+  });
+});
+
+describe("une séance reprise après une fermeture par erreur", () => {
+  // Commencée à 10 h, close par erreur à 12 h, reprise à 15 h : la pause n'est pas de l'entraînement.
+  const metadata = withResume({ muscleZones: ["dos"] }, { at: at("15:00"), minutes: 120 });
+  const resumed = readResume(metadata);
+
+  it("garde ce que la séance portait déjà, et se relit", () => {
+    expect(metadata).toMatchObject({ muscleZones: ["dos"] });
+    expect(resumed).toEqual({ at: at("15:00").toISOString(), minutes: 120 });
+    expect(readResume(withResume(null, { at: at("15:00"), minutes: null }))?.minutes).toBe(0);
+  });
+
+  it("une séance jamais reprise, ou des données illisibles : rien", () => {
+    for (const other of [null, undefined, {}, { resumed: null }, { resumed: { at: "hier" } }]) {
+      expect(readResume(other)).toBeNull();
+    }
+    expect(readResume({ resumed: { at: "hier", minutes: 3 } })).toBeNull();
+  });
+
+  it("le chrono repart de ce qu'elle avait duré", () => {
+    expect(runningSince(at("10:00").toISOString(), resumed)).toBe(at("13:00").toISOString());
+    expect(runningSince("2026-09-16T10:00:00Z", null)).toBe("2026-09-16T10:00:00Z");
+  });
+
+  it("à la clôture, la suite s'ajoute à ce qu'elle avait duré, sans la pause", () => {
+    const finish = (now: Date, sets: Date[]) =>
+      sessionDurationOnFinish({ startedAt: at("13:00"), resumed, now, validatedSetTimes: sets });
+    expect(finish(at("15:25"), [at("10:05"), at("11:50"), at("15:08")])).toBe(145);
+    // « Terminer » oublié : seul le temps d'après la reprise se rogne.
+    expect(finish(at("21:00"), [at("15:10")])).toBe(130);
+    // Aussitôt refermée : rien de plus.
+    expect(finish(at("15:00"), [])).toBe(120);
   });
 });
 

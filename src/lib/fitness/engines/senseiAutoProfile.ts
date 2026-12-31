@@ -7,8 +7,8 @@
 //
 // - Aucun seuil binaire « assez / pas assez de séances » : chaque signal se dégrade seul (une seule
 //   séance suivie → tendance « nouveau », trop peu de muscles comparables → tous « équilibre »).
-// - Séances antérieures au set-by-set (avant le 13/06/2026) : repli sur les colonnes résumé
-//   exercises.reps/weight/sets.
+// - Les séries faites se lisent comme partout (`performedSets.ts`), séances d'avant le 13/06/2026
+//   comprises.
 // - Aucun ressenti d'effort : seulement ce qui a été réellement soulevé.
 // - Un exercice est identifié par `identityKey` (exercise_reference_id, à défaut nom normalisé) ; les
 //   sorties sont toujours de VRAIS noms. Seule exception : « jamais pratiqué » compare des noms,
@@ -18,7 +18,13 @@
 import { normalize, EXERCISE_CATALOG } from "@/lib/fitness/exerciseCatalog";
 import { exerciseToMuscles, MUSCLE_META, type MuscleId } from "@/lib/fitness/muscleMapping";
 import { identityKey } from "@/lib/fitness/recentExercises";
-import { heldSeconds, type Effort } from "@/lib/fitness/timedSets";
+import {
+  doneSetRows,
+  performedSets,
+  type ExerciseRowLike,
+  type SetRow,
+} from "@/lib/fitness/performedSets";
+import { heldSeconds } from "@/lib/fitness/timedSets";
 import { groupBy } from "@/lib/groupBy";
 
 type AutoLevel = "débutant" | "intermédiaire" | "avancé";
@@ -28,20 +34,9 @@ type ExercisePace = "rapide" | "normale";
 type MuscleTrainingStatus = "neglige" | "sous-entraine" | "equilibre" | "surentraine";
 type FatigueLevel = "faible" | "modérée" | "élevée";
 
-interface AutoProfileSet extends Effort {
-  weight: number | null;
-  completed?: boolean | null;
-  rest_seconds?: number | null;
-}
-
-interface AutoProfileExercise {
+interface AutoProfileExercise extends ExerciseRowLike {
   name: string;
-  exercise_sets?: AutoProfileSet[] | null;
-  /** Colonnes résumé (pré set-by-set) — repli uniquement si `exercise_sets`
-   *  est vide, voir en-tête de fichier. */
-  reps?: number | null;
-  weight?: number | null;
-  sets?: number | null;
+  exercise_sets?: ReadonlyArray<SetRow & { rest_seconds?: number | null }> | null;
   /** Étape 4.6b : identité par exercise_reference_id en priorité (voir
    *  identityKey, en-tête de fichier) — additif, optionnel. */
   exercise_reference_id?: string | null;
@@ -266,22 +261,19 @@ interface Performance {
 }
 
 function readPerformance(date: string, ex: AutoProfileExercise): Performance {
-  const detailed = (ex.exercise_sets ?? []).filter(
-    (s) => s.completed !== false && s.reps != null && s.reps > 0,
+  const rests = doneSetRows(ex).map((set) => set.rest_seconds ?? 0);
+  const sets = performedSets(ex).flatMap((set, i) =>
+    set.reps === null
+      ? []
+      : [
+          {
+            reps: set.reps,
+            weight: set.weight ?? 0,
+            rest: rests[i] ?? 0,
+            held: heldSeconds(set) !== null,
+          },
+        ],
   );
-  const summary = { reps: ex.reps, weight: ex.weight ?? null };
-  const sets = (
-    detailed.length > 0
-      ? detailed
-      : ex.reps != null && ex.reps > 0
-        ? Array<AutoProfileSet>(Math.max(1, ex.sets ?? 1)).fill({ ...summary, reps: ex.reps })
-        : []
-  ).map((s) => ({
-    reps: s.reps!,
-    weight: s.weight ?? 0,
-    rest: s.rest_seconds ?? 0,
-    held: heldSeconds(s) !== null,
-  }));
   const loaded = sets.filter((s) => s.weight > 0);
   return {
     key: identityKey(ex),

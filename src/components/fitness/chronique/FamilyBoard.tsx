@@ -12,9 +12,20 @@ const HEAT_BACKGROUND: Record<Heat, string> = {
   4: "bg-heat-4",
 };
 
-/** Le travail d'une famille en deux mots : des tonnes, ou des séries quand rien n'est chargé. */
-const describeWork = ({ volume, sets }: HeatedFamily) =>
-  volume > 0 ? shortTonnage(volume) : sets > 0 ? `${sets} série${sets > 1 ? "s" : ""}` : "0";
+/** Le travail d'une famille en deux mots : des tonnes, ou des séries quand rien n'est chargé. L'unité des
+ *  séries s'écrit en petit : à côté, le nom de la famille doit tenir. */
+function Work({ family: { volume, sets } }: { family: HeatedFamily }) {
+  if (volume > 0) return shortTonnage(volume);
+  if (sets === 0) return "0";
+  return (
+    <>
+      {sets}
+      <span className="ml-1 font-sans text-[11px] font-semibold text-[#c3c3cf]">
+        série{sets > 1 ? "s" : ""}
+      </span>
+    </>
+  );
+}
 
 /** Le corps allumé, et à côté les six familles en chiffres. Toucher l'un ou l'autre ouvre le détail. */
 export function FamilyBoard({
@@ -49,7 +60,7 @@ export function FamilyBoard({
                   family.sets > 0 ? "text-foreground" : "text-[#6d6d7c]",
                 )}
               >
-                {describeWork(family)}
+                <Work family={family} />
               </span>
             </button>
           </li>

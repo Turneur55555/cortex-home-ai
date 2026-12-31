@@ -57,10 +57,15 @@ afterEach(() => {
   container.remove();
 });
 
-const render = (recordCount = 0) =>
+const render = (recordCount = 0, onResume?: () => void) =>
   act(() =>
     root.render(
-      <SessionRewardScreen workoutId="w1" recordCount={recordCount} onContinue={onContinue} />,
+      <SessionRewardScreen
+        workoutId="w1"
+        recordCount={recordCount}
+        onContinue={onContinue}
+        onResume={onResume}
+      />,
     ),
   );
 const text = () => document.body.textContent ?? "";
@@ -89,5 +94,20 @@ describe("SessionRewardScreen — la fin de séance, sans attendre le serveur", 
     expect(text()).not.toContain("Séance terminée");
     act(() => document.body.querySelector("button")!.click());
     expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("terminée par erreur (31/12/2026) : « Reprendre la séance » est là, sous « Continuer »", () => {
+    const onResume = vi.fn();
+    render(0, onResume);
+    const resume = [...document.body.querySelectorAll("button")].at(-1)!;
+    expect(resume.textContent).toContain("Pas fini ? Reprendre la séance");
+    act(() => resume.click());
+    expect(onResume).toHaveBeenCalledTimes(1);
+    expect(onContinue).not.toHaveBeenCalled();
+  });
+
+  it("notée après coup : rien à reprendre", () => {
+    render();
+    expect(text()).not.toContain("Reprendre");
   });
 });

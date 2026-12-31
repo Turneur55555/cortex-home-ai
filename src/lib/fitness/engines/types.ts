@@ -11,15 +11,3 @@
 
 /** Valeurs de `workouts.discipline` en base. */
 export type DisciplineId = "muscu" | "hyrox" | "course" | "cardio" | "guided" | "autre";
-
-/** Une séance recopiée, relue dans WorkoutSheet avant enregistrement. */
-export interface WorkoutTemplate {
-  name: string;
-  exercises: {
-    name: string;
-    sets: string;
-    reps: string;
-    weight: string;
-    image_path: string | null;
-  }[];
-}

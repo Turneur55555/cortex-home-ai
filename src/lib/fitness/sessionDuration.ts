@@ -16,6 +16,8 @@
  *     validé de série ; si le temps écoulé AVANT la première série validée, ou APRÈS la dernière,
  *     dépasse `IDLE_GAP_MINUTES`, ce temps n'est pas de l'entraînement et n'est pas compté.
  *     Sans aucune série validée, rien ne permet de rogner : on garde `now − début` (inchangé).
+ *     Une séance REPRISE après une fermeture par erreur repart de ce qu'elle avait déjà duré : la
+ *     pause entre la fermeture et la reprise n'est pas de l'entraînement non plus.
  *  2. À L'AFFICHAGE (`plausibleDurationMinutes`) : une durée supérieure à
  *     `MAX_PLAUSIBLE_SESSION_MINUTES` — dont toutes les séances déjà enregistrées au plafond — est
  *     INCONNUE, jamais affichée comme un fait. La donnée stockée n'est pas réécrite : la règle est
@@ -24,6 +26,10 @@
 
 /** Au-delà, une séance de musculation n'est plus plausible : on n'en affiche pas la durée. */
 export const MAX_PLAUSIBLE_SESSION_MINUTES = 240;
+
+/** Une durée qu'on peut noter à la main : des minutes entières, plausibles. */
+export const isValidWorkoutDurationMinutes = (minutes: number): boolean =>
+  Number.isInteger(minutes) && minutes > 0 && minutes <= MAX_PLAUSIBLE_SESSION_MINUTES;
 
 /** Plafond historique de la clôture (conservé : c'est la borne du stockage, pas une valeur à afficher). */
 export const FINISH_DURATION_CAP_MINUTES = 600;
@@ -44,9 +50,37 @@ function toMs(value: string | number | Date | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/** Une séance reprise : l'heure où elle est repartie, et ce qu'elle avait déjà duré. */
+export interface SessionResume {
+  at: string;
+  minutes: number;
+}
+
+/** Ce que la reprise note dans `workouts.metadata`, à côté de ce qui s'y trouve déjà. */
+export function withResume(
+  metadata: unknown,
+  { at, minutes }: { at: Date; minutes: number | null },
+): Record<string, unknown> {
+  const resumed: SessionResume = { at: at.toISOString(), minutes: minutes ?? 0 };
+  return { ...(metadata as Record<string, unknown> | null), resumed };
+}
+
+export function readResume(metadata: unknown): SessionResume | null {
+  const resumed = (metadata as { resumed?: Partial<SessionResume> } | null)?.resumed;
+  if (typeof resumed?.minutes !== "number" || toMs(resumed.at) === null) return null;
+  return { at: resumed.at!, minutes: resumed.minutes };
+}
+
+/** Le départ d'une séance en cours, tel que le chrono le compte : la pause d'une reprise retirée. */
+export function runningSince(startedAt: string, resumed: SessionResume | null): string {
+  if (!resumed) return startedAt;
+  return new Date(toMs(resumed.at)! - resumed.minutes * MS_PER_MINUTE).toISOString();
+}
+
 interface FinishDurationInput {
   /** Début de la séance (`created_at`). */
   startedAt: string | number | Date;
+  resumed?: SessionResume | null;
   /** Maintenant — l'instant de la clôture. */
   now: string | number | Date;
   /** Horodatages de validation des séries VALIDÉES de la séance (jamais celles non cochées). */
@@ -55,7 +89,7 @@ interface FinishDurationInput {
 
 /** Durée à enregistrer à la clôture, en minutes entières, entre 1 et 600. */
 export function sessionDurationOnFinish(input: FinishDurationInput): number {
-  const startMs = toMs(input.startedAt);
+  const startMs = toMs(input.resumed?.at ?? input.startedAt);
   const nowMs = toMs(input.now);
   if (startMs === null || nowMs === null) return 1;
 
@@ -75,7 +109,7 @@ export function sessionDurationOnFinish(input: FinishDurationInput): number {
     if (nowMs - lastSet > idleMs) to = lastSet;
   }
 
-  const minutes = Math.round((to - from) / MS_PER_MINUTE);
+  const minutes = (input.resumed?.minutes ?? 0) + Math.round((to - from) / MS_PER_MINUTE);
   return Math.min(FINISH_DURATION_CAP_MINUTES, Math.max(1, minutes));
 }
 

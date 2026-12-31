@@ -5,7 +5,7 @@
 // Réutilise les primitives de sets.ts (tonnage, 1RM, top set).
 // ============================================================
 
-import type { PerformedSet } from "../doneSession";
+import type { PerformedSet } from "../performedSets";
 import { bestEstimated1RM, setsTonnage, topSet } from "../sets";
 import type { ComparisonReport, MetricComparison, ProgressState, Trend } from "./types";
 

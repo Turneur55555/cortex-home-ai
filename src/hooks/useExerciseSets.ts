@@ -6,7 +6,7 @@ import {
   type ActiveExercise,
   type ActiveSet,
 } from "@/hooks/use-fitness";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { setChange, setsInOrder } from "@/lib/fitness/pilot";
 import type { PastPerformance } from "@/lib/fitness/startingSets";
 import { effortOf } from "@/lib/fitness/timedSets";

@@ -4,12 +4,15 @@ import {
   Camera,
   ChevronDown,
   ChevronUp,
+  History,
   Info,
+  MapPin,
   RotateCcw,
   Trash2,
   XCircle,
 } from "lucide-react";
 import { shortDate } from "@/components/corps/chartAxis";
+import { GymSheet } from "@/components/fitness/chronique/GymSheet";
 import { SessionGoalBar } from "@/components/fitness/session/SessionGoalBar";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DragSheet } from "@/components/shared/DragSheet";
@@ -17,12 +20,13 @@ import { Row, Rows } from "@/components/shared/Rows";
 import { useDeleteExercises, type ActiveExercise, type ActiveWorkout } from "@/hooks/use-fitness";
 import { useExerciseSets } from "@/hooks/useExerciseSets";
 import { useUpsertExercisePhoto } from "@/hooks/useUserExercisePhotos";
+import { knownGym } from "@/lib/fitness/gym";
 import { formatWeight } from "@/lib/fitness/pilot";
 import { hourLabel } from "@/lib/fitness/program";
 import type { SessionGoal } from "@/lib/fitness/sessionGoal";
 import type { PastPerformance } from "@/lib/fitness/startingSets";
 
-/** « … » de la séance : l'objectif, le catalogue, annuler. */
+/** « … » de la séance : l'objectif, le catalogue, la salle, les séances passées, annuler. */
 export function SessionMenu({
   open,
   workout,
@@ -30,6 +34,7 @@ export function SessionMenu({
   busy,
   onClose,
   onOpenCatalog,
+  onOpenHistory,
   onCancel,
 }: {
   open: boolean;
@@ -39,46 +44,65 @@ export function SessionMenu({
   busy: boolean;
   onClose: () => void;
   onOpenCatalog?: () => void;
+  onOpenHistory?: () => void;
   onCancel: () => void;
 }) {
+  const [gymOpen, setGymOpen] = useState(false);
+  const gym = knownGym(workout.gym_location);
   const startedAt = new Date(workout.created_at);
   const minutes = Math.max(0, Math.round((Date.now() - startedAt.getTime()) / 60_000));
+  const since = workout.resumed
+    ? `Reprise à ${hourLabel(new Date(workout.resumed.at))}, ${minutes} min de séance`
+    : `Démarrée à ${hourLabel(startedAt)}, il y a ${minutes} min`;
   const then = (action: () => void) => () => {
     onClose();
     action();
   };
   return (
-    <DragSheet
-      open={open}
-      title={workout.name}
-      subtitle={
-        Number.isNaN(minutes)
-          ? undefined
-          : `Démarrée à ${hourLabel(startedAt)}, il y a ${minutes} min`
-      }
-      onClose={onClose}
-    >
-      <div className="flex flex-col gap-3 pb-4">
-        {goal && <SessionGoalBar goal={goal} />}
-        <Rows>
-          {onOpenCatalog && (
+    <>
+      <DragSheet
+        open={open}
+        title={workout.name}
+        subtitle={Number.isNaN(minutes) ? undefined : since}
+        onClose={onClose}
+      >
+        <div className="flex flex-col gap-3 pb-4">
+          {goal && <SessionGoalBar goal={goal} />}
+          <Rows>
+            {onOpenCatalog && (
+              <Row
+                icon={BookOpen}
+                title="Catalogue d'exercices"
+                detail="Voir un mouvement, trouver une variante"
+                onClick={then(onOpenCatalog)}
+              />
+            )}
+            {onOpenHistory && (
+              <Row
+                icon={History}
+                title="Mes séances passées"
+                detail="Celle-ci reste ouverte"
+                onClick={then(onOpenHistory)}
+              />
+            )}
             <Row
-              icon={BookOpen}
-              title="Catalogue d'exercices"
-              detail="Voir un mouvement, trouver une variante"
-              onClick={then(onOpenCatalog)}
+              icon={MapPin}
+              title={gym ? "Changer la salle" : "Ajouter la salle"}
+              detail={gym ?? undefined}
+              onClick={then(() => setGymOpen(true))}
             />
-          )}
-          <Row
-            icon={XCircle}
-            title="Annuler la séance"
-            danger
-            disabled={busy}
-            onClick={then(onCancel)}
-          />
-        </Rows>
-      </div>
-    </DragSheet>
+            <Row
+              icon={XCircle}
+              title="Annuler la séance"
+              danger
+              disabled={busy}
+              onClick={then(onCancel)}
+            />
+          </Rows>
+        </div>
+      </DragSheet>
+      <GymSheet open={gymOpen} workout={workout} onClose={() => setGymOpen(false)} />
+    </>
   );
 }
 

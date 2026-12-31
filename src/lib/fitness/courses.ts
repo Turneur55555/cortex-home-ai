@@ -114,11 +114,12 @@ export function muscleZonesOfMetadata(metadata: unknown): MuscleId[] {
  */
 export function templateSessionShape(template: { course_key?: string | null }): {
   discipline: "muscu" | "guided";
-  gymLocation: string;
+  /** `null` : c'est à la séance de dire où (`lib/fitness/gym.ts`). */
+  gymLocation: string | null;
   metadata: Record<string, unknown>;
 } {
   const course = courseOfTemplate(template);
-  if (!course) return { discipline: "muscu", gymLocation: "Salle inconnue", metadata: {} };
+  if (!course) return { discipline: "muscu", gymLocation: null, metadata: {} };
   return {
     discipline: "guided",
     gymLocation: course.location,

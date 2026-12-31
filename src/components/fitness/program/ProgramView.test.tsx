@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   added: [] as Record<string, unknown>[],
   removed: [] as unknown[],
   orders: [] as string[][],
+  gyms: [] as unknown[],
   apply: (_write: Record<string, unknown>) => {},
   goal: null as unknown,
 }));
@@ -30,6 +31,7 @@ vi.mock("@/hooks/use-fitness", () => ({
   useDeleteExerciseSet: () => ({ mutate: (id: string) => h.removed.push(id) }),
   useDeleteExercises: () => ({ mutate: (ids: string[]) => h.removed.push(ids) }),
   useReorderActiveExercises: () => ({ mutate: (order: string[]) => h.orders.push(order) }),
+  useUpdateWorkoutGym: () => ({ mutate: (change: Write) => h.gyms.push(change) }),
 }));
 vi.mock("@/hooks/useUserExercisePhotos", () => ({
   useUpsertExercisePhoto: () => ({ mutate: () => undefined, isPending: false }),
@@ -79,7 +81,11 @@ const onLeave = vi.fn();
 let container: HTMLDivElement;
 let root: Root;
 
-function Harness({ initial, ...props }: { initial: ActiveExercise[] } & Record<string, unknown>) {
+function Harness({
+  initial,
+  session = {},
+  ...props
+}: { initial: ActiveExercise[]; session?: Partial<ActiveWorkout> } & Record<string, unknown>) {
   const [exercises, setExercises] = useState(initial);
   h.apply = ({ id, ...fields }) =>
     setExercises((all) =>
@@ -91,7 +97,14 @@ function Harness({ initial, ...props }: { initial: ActiveExercise[] } & Record<s
   return (
     <ProgramView
       workout={
-        { id: "w", name: "Pecs", gym_location: "", created_at: "", exercises } as ActiveWorkout
+        {
+          id: "w",
+          name: "Pecs",
+          gym_location: "",
+          created_at: "",
+          exercises,
+          ...session,
+        } as ActiveWorkout
       }
       past={[]}
       history={historyOf(["Poulie", twice([20, 10])])}
@@ -156,6 +169,7 @@ beforeEach(() => {
   h.added = [];
   h.removed = [];
   h.orders = [];
+  h.gyms = [];
   h.goal = null;
   vi.clearAllMocks();
   restTimer.stop();
@@ -383,5 +397,39 @@ describe("passer d'un exercice à l'autre", () => {
     expect(h.removed).toEqual([]);
     await tap("Enlever");
     expect(h.removed).toEqual([["Poulie"]]);
+  });
+});
+
+describe("« … » de la séance", () => {
+  const menuRow = (title: string) => {
+    const rows = [...document.querySelectorAll<HTMLButtonElement>("button")];
+    const found = rows.find((b) => b.textContent?.startsWith(title));
+    if (!found) throw new Error(`« ${title} » introuvable dans : ${screenText()}`);
+    return found;
+  };
+
+  it("les séances passées se lisent sans la fermer", async () => {
+    const onOpenHistory = vi.fn();
+    start(THREE(), { onOpenHistory });
+    await tap("Menu séance");
+    await act(async () => menuRow("Mes séances passées").click());
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("la salle se dit en pleine séance", async () => {
+    start(THREE());
+    await tap("Menu séance");
+    await act(async () => menuRow("Ajouter la salle").click());
+    await tap("On Air");
+    expect(h.gyms).toEqual([{ id: "w", gym: "On Air" }]);
+  });
+
+  it("une séance reprise dit quand, et ce qu'elle a duré sans la pause", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-30T15:10:00"), toFake: ["Date"] });
+    const at = new Date("2026-12-30T15:00:00").toISOString();
+    const created_at = new Date("2026-12-30T14:15:00").toISOString();
+    start(THREE(), { session: { created_at, resumed: { at, minutes: 45 } } });
+    await tap("Menu séance");
+    expect(screenText()).toContain("Reprise à 15 h, 55 min de séance");
   });
 });

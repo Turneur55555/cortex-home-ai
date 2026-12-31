@@ -4,21 +4,19 @@
 // pas un moteur d'analyse.
 // ============================================================
 
+import { heaviestSet, performedSets, type ExerciseRowLike } from "./performedSets";
+import { normalize } from "./exerciseCatalog";
 import { heldSeconds } from "./timedSets";
+import { groupBy } from "@/lib/groupBy";
 
 interface SupersetGroupable {
   supersetWithPrevious: boolean;
 }
 
 /** Ligne d'exercice telle qu'issue d'une séance passée (table `exercises`). */
-interface PastWorkoutExerciseLike {
+interface PastWorkoutExerciseLike extends ExerciseRowLike {
   name: string;
-  sets: number | null;
-  reps: number | null;
-  weight: number | null;
   notes?: string | null;
-  /** Séries détaillées : elles seules disent si l'exercice se fait au temps (`timedSets.ts`). */
-  exercise_sets?: ReadonlyArray<{ duration_seconds?: number | null }> | null;
 }
 
 /** Valeurs par défaut dérivées pour un exercice de modèle. */
@@ -31,58 +29,29 @@ export interface TemplateSeedExercise {
   notes: string | null;
 }
 
-function normalizeKey(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
-}
-
-/** Convertit les exercices d'une séance PASSÉE en valeurs de départ pour un
- *  nouveau modèle réutilisable — regroupe par nom (insensible aux accents),
- *  compte les séries réellement effectuées, retient la charge la plus
- *  lourde et les reps de la dernière série comme valeurs par défaut (de
- *  simples PLACEHOLDERS, ajustables dans l'éditeur avant création). */
+/**
+ * Les exercices faits dans une séance, prêts pour un nouveau modèle : autant de séries qu'il en a fait, à sa
+ * série la plus lourde. De simples valeurs de départ, qui se règlent dans l'éditeur avant d'enregistrer.
+ */
 export function workoutToTemplateSeed(
   rows: ReadonlyArray<PastWorkoutExerciseLike>,
 ): TemplateSeedExercise[] {
-  const order: string[] = [];
-  const byKey = new Map<string, { name: string; rows: PastWorkoutExerciseLike[] }>();
-  for (const r of rows) {
-    const name = r.name?.trim();
-    if (!name) continue;
-    const key = normalizeKey(name);
-    if (!byKey.has(key)) {
-      byKey.set(key, { name, rows: [] });
-      order.push(key);
-    }
-    byKey.get(key)!.rows.push(r);
-  }
-  return order.map((key) => {
-    const { name, rows: group } = byKey.get(key)!;
-    let sets = 0;
-    let maxWeight: number | null = null;
-    let lastReps: number | null = null;
-    let notes: string | null = null;
-    let seconds: number | null = null;
-    for (const r of group) {
-      sets += 1;
-      if (r.weight != null) {
-        maxWeight = maxWeight == null ? r.weight : Math.max(maxWeight, r.weight);
-      }
-      if (r.reps != null) lastReps = r.reps;
-      for (const set of r.exercise_sets ?? []) seconds = heldSeconds(set) ?? seconds;
-      if (!notes && r.notes) notes = r.notes;
-    }
-    return {
-      name,
-      default_sets: sets > 0 ? sets : null,
-      default_reps: lastReps,
-      default_weight: maxWeight,
-      ...(seconds !== null && { default_duration_seconds: seconds }),
-      notes,
-    };
+  const named = rows.filter(({ name }) => name?.trim());
+  return [...groupBy(named, ({ name }) => normalize(name)).values()].flatMap((group) => {
+    const sets = group.flatMap(performedSets);
+    const best = heaviestSet(sets);
+    if (!best) return [];
+    const seconds = heldSeconds(best);
+    return [
+      {
+        name: group[0].name.trim(),
+        default_sets: sets.length,
+        default_reps: best.reps,
+        default_weight: best.weight,
+        ...(seconds !== null && { default_duration_seconds: seconds }),
+        notes: group.find(({ notes }) => notes)?.notes ?? null,
+      },
+    ];
   });
 }
 

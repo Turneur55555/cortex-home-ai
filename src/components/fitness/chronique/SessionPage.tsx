@@ -1,14 +1,19 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { AddExerciseModal } from "@/components/fitness/AddExerciseModal";
 import { ExerciseSheet } from "@/components/fitness/ExerciseSheet";
+import { AddPastExercise } from "@/components/fitness/chronique/AddPastExercise";
 import { BigFacts, type BigFact } from "@/components/fitness/chronique/BigFacts";
 import { FamilyBoard } from "@/components/fitness/chronique/FamilyBoard";
 import { FamilySheet } from "@/components/fitness/chronique/FamilySheet";
+import { GymSheet } from "@/components/fitness/chronique/GymSheet";
 import { RecordRows } from "@/components/fitness/chronique/RecordRows";
 import { SameSessions } from "@/components/fitness/chronique/SameSessions";
-import { SessionActions, type SessionCopies } from "@/components/fitness/chronique/SessionActions";
+import {
+  SessionActions,
+  type SessionGestures,
+} from "@/components/fitness/chronique/SessionActions";
 import { SessionExercises } from "@/components/fitness/chronique/SessionExercises";
+import { SetEditor } from "@/components/fitness/chronique/SetEditor";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   useDeleteExercises,
@@ -16,6 +21,7 @@ import {
   type TrainingSession,
 } from "@/hooks/use-fitness";
 import { useLatestBodyWeight } from "@/hooks/useLatestBodyWeight";
+import { useChangePastSet } from "@/hooks/usePastSession";
 import { writtenDay } from "@/lib/dates";
 import { formatEstimatedKcal } from "@/lib/fitness/calories";
 import {
@@ -23,9 +29,9 @@ import {
   computeRecordsBySession,
   type MuscleFamilyId,
 } from "@/lib/fitness/chronicles";
-import { UNKNOWN_GYM } from "@/lib/fitness/config";
 import { muscleZonesOfMetadata } from "@/lib/fitness/courses";
 import { estimateSessionCalories } from "@/lib/fitness/eat";
+import { knownGym } from "@/lib/fitness/gym";
 import { MUSCLE_META } from "@/lib/fitness/muscleMapping";
 import { pastSessionBlocks, pastSessionFacts } from "@/lib/fitness/pastSession";
 import { sameSessions } from "@/lib/fitness/progress";
@@ -34,7 +40,9 @@ import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
 import { shortTonnage, workoutTonnage } from "@/lib/fitness/strength";
 import { heatFamilies } from "@/lib/fitness/weekBoard";
 import { describeMinutes } from "@/lib/fitness/weeklyReport";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { buildGroups, type ExerciseGroup } from "@/lib/fitness/workoutGrouping";
+import { UNKNOWN_GYM } from "@/lib/fitness/config";
 import type { ExerciseStats } from "@/utils/fitness/exercise-stats";
 
 const isMuscu = (w: { discipline?: string | null }) => (w.discipline ?? "muscu") === "muscu";
@@ -45,7 +53,7 @@ interface SessionPageProps {
   /** Tout l'historique, la plus récente d'abord. */
   workouts: TrainingSession[];
   stats: ExerciseStats;
-  copies: SessionCopies;
+  gestures: SessionGestures;
   onBack: () => void;
   onOpen: (id: string) => void;
   onDeleted: () => void;
@@ -56,9 +64,11 @@ interface SessionPageProps {
  * exercices et leurs séries. Que des faits : une durée inconnue ou une séance sans exercice le disent.
  */
 export function SessionPage(props: SessionPageProps) {
-  const { workout, workouts, copies, onBack, onOpen, onDeleted } = props;
+  const { workout, workouts, gestures, onBack, onOpen, onDeleted } = props;
   const muscu = isMuscu(workout);
-  const gym = workout.gym_location;
+  // « Salle inconnue » n'en est pas une ; une séance importée dit d'où elle vient.
+  const gym = workout.gym_location === UNKNOWN_GYM ? null : workout.gym_location;
+  const [gymOpen, setGymOpen] = useState(false);
 
   const past = useMemo(() => workouts.filter((w) => w.status === "completed"), [workouts]);
   const position = past.findIndex((w) => w.id === workout.id);
@@ -76,18 +86,31 @@ export function SessionPage(props: SessionPageProps) {
         >
           <ChevronLeft aria-hidden className="h-[22px] w-[22px]" />
         </button>
-        <p className="min-w-0 text-center text-[14px] leading-5 text-[#c3c3cf]">
-          <span className="block first-letter:uppercase">
+        <div className="min-w-0 text-center text-[14px] leading-5 text-[#c3c3cf]">
+          <p className="first-letter:uppercase">
             {sessionDateLabel(workout.date, workout.created_at)}
-          </span>
-          {gym && gym !== UNKNOWN_GYM && <span className="block text-[12.5px]">{gym}</span>}
-        </p>
+          </p>
+          {gym ? (
+            <p className="text-[12.5px]">{gym}</p>
+          ) : (
+            muscu && (
+              <button
+                type="button"
+                onClick={() => setGymOpen(true)}
+                className="-my-2.5 h-11 px-3 text-[12.5px] font-semibold text-primary-glow active:opacity-70"
+              >
+                Ajouter la salle
+              </button>
+            )
+          )}
+        </div>
         <SessionActions
           workout={workout}
-          copies={muscu && (workout.exercises ?? []).length > 0 ? copies : null}
+          gestures={muscu ? gestures : null}
           onDeleted={onDeleted}
         />
       </div>
+      <GymSheet open={gymOpen} workout={workout} onClose={() => setGymOpen(false)} />
 
       <h1 className="mt-3 text-balance text-center font-card text-[clamp(40px,13vw,54px)] font-black leading-[0.92]">
         {workout.name.trim() || "Séance"}
@@ -112,6 +135,7 @@ export function SessionPage(props: SessionPageProps) {
 
 function Muscu({ workout, workouts, stats, onOpen }: SessionPageProps) {
   const removeExercises = useDeleteExercises();
+  const changeSet = useChangePastSet();
   const { data: bodyWeightKg } = useLatestBodyWeight();
   const exercises = useMemo(() => workout.exercises ?? [], [workout.exercises]);
   const { data: imageUrls } = useExerciseImageUrls(exercises.map((ex) => ex.image_path));
@@ -119,6 +143,8 @@ function Muscu({ workout, workouts, stats, onOpen }: SessionPageProps) {
   const [familyId, setFamilyId] = useState<MuscleFamilyId | null>(null);
   const [opened, setOpened] = useState<{ key: string; name: string } | null>(null);
   const [toRemove, setToRemove] = useState<ExerciseGroup | null>(null);
+  /** La série ouverte, par son rang ; après la dernière, c'est une série de plus. */
+  const [edited, setEdited] = useState<{ group: ExerciseGroup; index: number } | null>(null);
   const [adding, setAdding] = useState(false);
 
   const groups = useMemo(() => buildGroups(exercises), [exercises]);
@@ -144,9 +170,22 @@ function Muscu({ workout, workouts, stats, onOpen }: SessionPageProps) {
     ...(calories !== null ? [{ value: formatEstimatedKcal(calories), label: "kcal" }] : []),
   ];
 
-  const gym = workout.gym_location;
+  const saveSet = (values: PerformedSet | null) => {
+    if (!edited) return;
+    const { series } = edited.group;
+    const set = series[edited.index];
+    // Une série de plus se range après la dernière, dans la même ligne qu'elle.
+    const last = series[series.length - 1];
+    const place = set ?? { sourceId: last.sourceId, setId: null, rank: last.rank + 1 };
+    changeSet.mutate(
+      { exerciseId: place.sourceId, setId: place.setId, rank: place.rank, values },
+      { onSuccess: () => setEdited(null) },
+    );
+  };
+
+  const gym = knownGym(workout.gym_location);
   const gymRecordOf = ({ key }: ExerciseGroup) => {
-    if (!gym || gym === UNKNOWN_GYM) return null;
+    if (!gym) return null;
     const record = stats.prByGym.get(gym)?.get(key);
     return record ? `Record à ${gym} : ${kg(record)}` : null;
   };
@@ -181,6 +220,7 @@ function Muscu({ workout, workouts, stats, onOpen }: SessionPageProps) {
           imageUrls={imageUrls}
           records={marks}
           gymRecordOf={gymRecordOf}
+          onEditSet={(group, index) => setEdited({ group, index })}
           onOpenSheet={setOpened}
           onRemove={setToRemove}
         />
@@ -231,7 +271,27 @@ function Muscu({ workout, workouts, stats, onOpen }: SessionPageProps) {
           onCancel={() => setToRemove(null)}
         />
       )}
-      {adding && <AddExerciseModal workoutId={workout.id} onClose={() => setAdding(false)} />}
+      {edited && (
+        <SetEditor
+          title={
+            edited.index < edited.group.series.length
+              ? `Série ${edited.index + 1} sur ${edited.group.series.length}`
+              : "Nouvelle série"
+          }
+          exerciseName={edited.group.name}
+          initial={edited.group.series[edited.index] ?? edited.group.series.at(-1)!}
+          busy={changeSet.isPending}
+          removal={
+            edited.group.series.length > 1
+              ? "Elle disparaît de cette séance."
+              : `C'est la seule : « ${edited.group.name} » quitte la séance avec elle.`
+          }
+          onSave={saveSet}
+          onRemove={edited.index < edited.group.series.length ? () => saveSet(null) : undefined}
+          onClose={() => setEdited(null)}
+        />
+      )}
+      {adding && <AddPastExercise workout={workout} onClose={() => setAdding(false)} />}
     </>
   );
 }

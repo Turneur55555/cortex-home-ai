@@ -114,7 +114,7 @@ function rememberSettled(workoutId: string, kind: SessionClosureKind): void {
  *
  * Un ÉCHEC de `task` libère le verrou : une clôture qui a réellement échoué
  * (« Non authentifié », écriture locale impossible…) doit rester réessayable.
- * Seule une clôture ABOUTIE est définitive.
+ * Seule une clôture ABOUTIE est définitive, jusqu'à une reprise (`forgetSessionClosure`).
  */
 export async function runExclusiveSessionClosure<T>(
   workoutId: string,
@@ -135,6 +135,11 @@ export async function runExclusiveSessionClosure<T>(
   } finally {
     inFlight.delete(workoutId);
   }
+}
+
+/** La séance est reprise : elle pourra être terminée, ou annulée, une nouvelle fois. */
+export function forgetSessionClosure(workoutId: string): void {
+  settled.delete(workoutId);
 }
 
 /** Remet le verrou à zéro — réservé aux tests (aucun appelant applicatif). */

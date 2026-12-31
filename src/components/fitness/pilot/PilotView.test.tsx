@@ -84,7 +84,11 @@ const onFinish = vi.fn();
 let container: HTMLDivElement;
 let root: Root;
 
-function Harness({ initial, ...props }: { initial: ActiveExercise[] } & Record<string, unknown>) {
+function Harness({
+  initial,
+  more,
+  ...props
+}: { initial: ActiveExercise[]; more?: Partial<ActiveWorkout> } & Record<string, unknown>) {
   const [exercises, setExercises] = useState(initial);
   h.apply = ({ id, ...fields }) =>
     setExercises((all) =>
@@ -96,7 +100,14 @@ function Harness({ initial, ...props }: { initial: ActiveExercise[] } & Record<s
   return (
     <PilotView
       workout={
-        { id: "w", name: "Dos", gym_location: "", created_at: "", exercises } as ActiveWorkout
+        {
+          id: "w",
+          name: "Dos",
+          gym_location: "",
+          created_at: "",
+          ...more,
+          exercises,
+        } as ActiveWorkout
       }
       history={HISTORY}
       bodyweightKg={73}
@@ -475,16 +486,43 @@ describe("PilotView — la fin", () => {
     expect(onClose).toHaveBeenCalledExactlyOnceWith(58);
   });
 
-  it.each([
-    ["séance construite en route", lastSet(["2026-12-28T17:00:00Z", "2026-12-28T17:20:00Z"]), {}],
-    ["une feuille ouverte par-dessus", lastSet(), { covered: true }],
-  ])("%s : jamais de clôture toute seule", (_label, exercises, props) => {
-    start(exercises, props);
+  it("une feuille ouverte par-dessus : jamais de clôture toute seule", () => {
+    start(lastSet(), { covered: true });
     tap("Série faite");
     wait(120);
     expect(onClose).not.toHaveBeenCalled();
     tap("Terminer");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // 31/12/2026 : trois séries d'épaules, un toucher de trop sur « Terminer », et la séance était close.
+  const inRoute = () => lastSet(["2026-12-28T17:00:00Z", "2026-12-28T17:20:00Z"]);
+  it.each([
+    ["construite en route", inRoute(), {}],
+    ["reprise après une fermeture par erreur", lastSet(), { resumed: { at: "", minutes: 12 } }],
+  ])("séance %s : la suite d'abord, terminer passe par le récap", (_label, exercises, more) => {
+    const onAddExercise = vi.fn();
+    start(exercises, { more, onAddExercise });
+    tap("Série faite");
+    expect(screenText()).toContain("ensuite\u00a0?2 séries en 58 min");
+    wait(120);
+    tap("Exercice suivant");
+    expect(onAddExercise).toHaveBeenCalledTimes(1);
+    tap("Terminer la séance");
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("le doigt qui tapait encore « Série faite » ne termine rien", () => {
+    const isReady = () => document.querySelector(".pointer-events-none") === null;
+    start(lastSet());
+    wait(1);
+    expect(isReady()).toBe(true);
+    tap("Série faite");
+    wait(1);
+    expect(isReady()).toBe(false);
+    wait(0.3);
+    expect(isReady()).toBe(true);
   });
 
   it("tout coché en une minute : la durée est douteuse, « Terminer » passe par le récap", () => {

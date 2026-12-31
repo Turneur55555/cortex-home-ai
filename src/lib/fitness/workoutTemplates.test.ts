@@ -55,18 +55,29 @@ describe("computeSupersetGroups", () => {
 });
 
 describe("workoutToTemplateSeed", () => {
-  it("regroupe les séries d'un même exercice : compte les sets, garde la charge max et les reps de la dernière série", () => {
+  it("reprend toutes les séries faites, à la plus lourde", () => {
     const rows = [
       { name: "Développé couché", sets: 1, reps: 10, weight: 60, notes: null },
-      { name: "Développé couché", sets: 1, reps: 8, weight: 70, notes: null },
-      { name: "Développé couché", sets: 1, reps: 6, weight: 65, notes: "Pause 2s" },
+      {
+        name: "Développé couché",
+        sets: 1,
+        reps: 6,
+        weight: 65,
+        notes: "Pause 2s",
+        // Pectoraux du 30/12/2026 : 18 séries faites, le modèle n'en gardait que 8, une par ligne.
+        exercise_sets: [
+          { reps: 8, weight: 70, completed: true },
+          { reps: 6, weight: 65, completed: true },
+          { reps: 6, weight: 80, completed: false },
+        ],
+      },
     ];
     const seed = workoutToTemplateSeed(rows);
     expect(seed).toEqual([
       {
         name: "Développé couché",
         default_sets: 3,
-        default_reps: 6,
+        default_reps: 8,
         default_weight: 70,
         notes: "Pause 2s",
       },
@@ -74,11 +85,18 @@ describe("workoutToTemplateSeed", () => {
   });
 
   it("un exercice au temps garde son temps", () => {
-    const exercise_sets = [{ duration_seconds: 60 }, { duration_seconds: 45 }];
-    const [seed] = workoutToTemplateSeed([
-      { name: "Farmer’s Carry", sets: 2, reps: 1, weight: 24, exercise_sets },
-    ]);
-    expect(seed).toMatchObject({ default_reps: 1, default_duration_seconds: 45 });
+    const exercise_sets = [60, 45].map((duration_seconds) => ({
+      reps: 1,
+      weight: 24,
+      duration_seconds,
+    }));
+    const [seed] = workoutToTemplateSeed([{ name: "Farmer’s Carry", exercise_sets }]);
+    expect(seed).toMatchObject({
+      default_sets: 2,
+      default_reps: 1,
+      default_weight: 24,
+      default_duration_seconds: 60,
+    });
   });
 
   it("préserve l'ordre de première apparition entre exercices distincts", () => {
@@ -112,12 +130,11 @@ describe("workoutToTemplateSeed", () => {
     ).toEqual([]);
   });
 
-  it("renvoie null pour sets/reps/weight/notes jamais renseignés", () => {
+  it("un exercice prévu et laissé de côté n'entre pas dans le modèle", () => {
     const seed = workoutToTemplateSeed([
       { name: "Gainage", sets: null, reps: null, weight: null, notes: null },
+      { name: "Squat", sets: 3, reps: 5, weight: 100, notes: null },
     ]);
-    expect(seed).toEqual([
-      { name: "Gainage", default_sets: 1, default_reps: null, default_weight: null, notes: null },
-    ]);
+    expect(seed.map((exercise) => exercise.name)).toEqual(["Squat"]);
   });
 });

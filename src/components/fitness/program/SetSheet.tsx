@@ -5,7 +5,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DragSheet } from "@/components/shared/DragSheet";
 import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import type { ActiveSet } from "@/hooks/use-fitness";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { describeSet, formatWeight } from "@/lib/fitness/pilot";
 import { estimate1RM } from "@/lib/fitness/strength";
 import { effortField, effortOf, heldSeconds, isTimedSet } from "@/lib/fitness/timedSets";

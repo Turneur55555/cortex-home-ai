@@ -7,7 +7,11 @@
  * à viser), ce qui reste. Et une heure de fin, tirée du rythme habituel puis de celui du jour.
  */
 
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import {
+  performedSets,
+  type ExerciseRowLike,
+  type PerformedSet,
+} from "@/lib/fitness/performedSets";
 import { describeLoad, describeSets, formatWeight, whenLabel } from "@/lib/fitness/pilot";
 import { bestSet, liveDuel } from "@/lib/fitness/rpg/playerCard";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
@@ -80,9 +84,7 @@ interface PastSession {
   date: string;
   status: string;
   duration_minutes?: number | null;
-  exercises?: ReadonlyArray<{
-    exercise_sets?: ReadonlyArray<{ completed?: boolean | null }> | null;
-  }> | null;
+  exercises?: readonly ExerciseRowLike[] | null;
 }
 
 const PACE_SESSIONS = 5;
@@ -98,9 +100,7 @@ export function usualPace(past: readonly PastSession[], name: string): number | 
     .sort((a, b) => b.date.localeCompare(a.date))
     .flatMap((session) => {
       const minutes = plausibleDurationMinutes(session.duration_minutes);
-      const sets = (session.exercises ?? [])
-        .flatMap((exercise) => exercise.exercise_sets ?? [])
-        .filter((set) => set.completed !== false).length;
+      const sets = (session.exercises ?? []).flatMap(performedSets).length;
       return minutes === null || sets < MIN_SETS ? [] : [{ session, pace: minutes / sets }];
     });
   const own = paces.filter(({ session }) => sameName(session.name, name));

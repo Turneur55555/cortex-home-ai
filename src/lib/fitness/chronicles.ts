@@ -4,6 +4,7 @@
 import { buildGroups, sessionMuscleActivation } from "./workoutGrouping";
 import type { ExerciseLike } from "./workoutGrouping";
 import { exerciseToMuscles, type MuscleId } from "./muscleMapping";
+import { performedSets } from "./performedSets";
 import { workoutTonnage } from "./strength";
 
 /** Forme minimale d'une séance consommée par ce module (sur-ensemble
@@ -38,30 +39,45 @@ function sortAsc(workouts: WorkoutLike[]): WorkoutLike[] {
 export type SessionRecord = {
   key: string;
   name: string;
+  /** 0 au poids du corps. */
   weight: number;
+  /** La toute première fois. */
   isNew: boolean;
   /** Charge battue ; `null` pour un exercice jamais vu. */
   previousWeight: number | null;
 };
 
-/** Un exercice jamais vu est « nouveau » ; une charge max strictement supérieure au passé, un record. */
+/**
+ * Un exercice jamais vu est « nouveau » ; une charge strictement supérieure au passé, un record. Un exercice déjà
+ * fait dont la charge est notée pour la première fois n'est ni l'un ni l'autre : rien ne dit ce qu'il portait.
+ */
 export function computeRecordsBySession(
   muscuWorkouts: WorkoutLike[],
 ): Map<string, SessionRecord[]> {
-  const best = new Map<string, number>();
+  /** Chaque exercice déjà vu, et sa plus lourde charge connue. */
+  const best = new Map<string, number | null>();
   const bySession = new Map<string, SessionRecord[]>();
   for (const w of sortAsc(muscuWorkouts)) {
     const records: SessionRecord[] = [];
-    for (const { key, name, maxWeight: weight } of buildGroups(w.exercises ?? [])) {
+    for (const { key, name, maxWeight } of buildGroups(w.exercises ?? [])) {
+      const weight = maxWeight ?? 0;
+      const isNew = !best.has(key);
       const previousWeight = best.get(key) ?? null;
-      if (weight == null || (previousWeight != null && weight <= previousWeight)) continue;
-      best.set(key, weight);
-      records.push({ key, name, weight, isNew: previousWeight == null, previousWeight });
+      if (isNew || (previousWeight !== null && weight > previousWeight)) {
+        records.push({ key, name, weight, isNew, previousWeight });
+      }
+      best.set(key, weight > (previousWeight ?? 0) ? weight : previousWeight);
     }
     bySession.set(w.id, records);
   }
   return bySession;
 }
+
+/** Combien de records une séance a battus. Une première fois n'en est pas un. */
+export const countRecords = (workouts: readonly WorkoutLike[], workoutId: string): number =>
+  (computeRecordsBySession(workouts.filter(isMuscu)).get(workoutId) ?? []).filter(
+    ({ isNew }) => !isNew,
+  ).length;
 
 // ─── Parcours d'un exercice ───────────────────────────────────────────────────
 
@@ -185,10 +201,8 @@ export function computeFamilyWork(workouts: readonly WorkoutLike[]): FamilyWork[
       const family = familyOfExercise(row.name, row.muscle_groups);
       if (!family) continue;
       const entry = totals.get(family) ?? { volume: 0, sets: 0 };
-      // Le même calcul que Progrès : les deux écrans annoncent le même total.
       entry.volume += workoutTonnage([row]);
-      const detailed = (row.exercise_sets ?? []).filter((set) => set.completed !== false).length;
-      entry.sets += row.exercise_sets?.length ? detailed : Math.max(1, row.sets ?? 1);
+      entry.sets += performedSets(row).length;
       totals.set(family, entry);
     }
   }

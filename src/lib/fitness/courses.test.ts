@@ -68,10 +68,10 @@ describe("cours — démarrage et clôture", () => {
     expect(shape.metadata.muscleZones).toEqual(COURSES.lagree.zones);
   });
 
-  it("un modèle de musculation est inchangé", () => {
+  it("un modèle de musculation ne dit pas où : c'est la salle habituelle qui le dira (gym.ts)", () => {
     expect(templateSessionShape({ course_key: null })).toEqual({
       discipline: "muscu",
-      gymLocation: "Salle inconnue",
+      gymLocation: null,
       metadata: {},
     });
   });

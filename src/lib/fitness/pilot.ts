@@ -17,7 +17,7 @@
  */
 
 import { writtenDay } from "@/lib/dates";
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { bestSet, setPoints } from "@/lib/fitness/rpg/playerCard";
 import { lastKnownLoad, type PastPerformance } from "@/lib/fitness/startingSets";
 import {

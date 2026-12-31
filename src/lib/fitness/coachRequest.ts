@@ -49,8 +49,8 @@ export interface CoachRequest {
   /** Des `id` de `MUSCLE_CHOICES`, un au moins. */
   muscles: string[];
   minutes: number;
-  /** Une des salles de `GYMS`. */
-  gym: string;
+  /** Une des salles de `GYMS` ; `null` tant que rien ne dit laquelle. */
+  gym: string | null;
   equipment: (typeof GYM_EQUIPMENT)[number]["value"];
 }
 

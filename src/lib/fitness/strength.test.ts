@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  estimate1RM,
-  exerciseActiveSeconds,
-  formatTonnage,
-  setTonnage,
-  workoutActiveSeconds,
-} from "./strength";
-
-const SEC_PER_REP = 2.5;
+import { estimate1RM, formatTonnage, workoutTonnage } from "./strength";
 
 describe("estimate1RM", () => {
   it("returns weight unchanged for a single rep", () => {
@@ -20,75 +12,26 @@ describe("estimate1RM", () => {
   });
 });
 
-describe("setTonnage", () => {
-  it("multiplies sets × reps × weight", () => {
-    expect(setTonnage(4, 10, 50)).toBe(2000);
+describe("workoutTonnage", () => {
+  const set = (reps: number | null, weight: number | string | null, completed = true) => ({
+    reps,
+    weight,
+    completed,
   });
 
-  it("returns 0 when any input is missing or invalid", () => {
-    expect(setTonnage(null, 10, 50)).toBe(0);
-    expect(setTonnage(4, 0, 50)).toBe(0);
-  });
-});
-
-describe("workoutActiveSeconds", () => {
-  it("sums active time from detailed sets, using reps × conservative seconds/rep", () => {
-    const exercises = [
-      {
-        exercise_sets: [
-          { reps: 10, completed: true },
-          { reps: 8, completed: true },
-        ],
-      },
-    ];
-    expect(workoutActiveSeconds(exercises, SEC_PER_REP)).toBe((10 + 8) * SEC_PER_REP);
+  it("additionne charge × répétitions des séries faites, détaillées ou notées en résumé", () => {
+    expect(
+      workoutTonnage([
+        { exercise_sets: [set(10, 60), set(8, "62.5"), set(6, 65, false)] },
+        { sets: 4, reps: 10, weight: 50 },
+      ]),
+    ).toBe(600 + 500 + 2000);
   });
 
-  it("ignores sets explicitly marked as not completed", () => {
-    const exercises = [
-      {
-        exercise_sets: [
-          { reps: 10, completed: true },
-          { reps: 20, completed: false },
-        ],
-      },
-    ];
-    expect(workoutActiveSeconds(exercises, SEC_PER_REP)).toBe(10 * SEC_PER_REP);
-  });
-
-  it("counts a set with no explicit completed flag (legacy rows)", () => {
-    const exercises = [{ exercise_sets: [{ reps: 10 }] }];
-    expect(workoutActiveSeconds(exercises, SEC_PER_REP)).toBe(10 * SEC_PER_REP);
-  });
-
-  it("is unaffected by weight — only reps drive active time", () => {
-    const withLightWeight = [{ exercise_sets: [{ reps: 10, weight: 20, completed: true }] }];
-    const withHeavyWeight = [{ exercise_sets: [{ reps: 10, weight: 120, completed: true }] }];
-    expect(exerciseActiveSeconds(withLightWeight[0], SEC_PER_REP)).toBe(
-      exerciseActiveSeconds(withHeavyWeight[0], SEC_PER_REP),
-    );
-  });
-
-  it("uses an explicit duration_seconds when present, for time-based exercises", () => {
-    const exercises = [{ exercise_sets: [{ duration_seconds: 45, reps: null, completed: true }] }];
-    expect(workoutActiveSeconds(exercises, SEC_PER_REP)).toBe(45);
-  });
-
-  it("falls back to legacy aggregate sets × reps columns when no detailed sets exist", () => {
-    const exercises = [{ sets: 4, reps: 10, exercise_sets: [] }];
-    expect(workoutActiveSeconds(exercises, SEC_PER_REP)).toBe(4 * 10 * SEC_PER_REP);
-  });
-
-  it("returns 0 for an exercise with no usable data", () => {
-    expect(exerciseActiveSeconds({}, SEC_PER_REP)).toBe(0);
-  });
-
-  it("sums across multiple exercises", () => {
-    const exercises = [
-      { exercise_sets: [{ reps: 10, completed: true }] },
-      { exercise_sets: [{ reps: 8, completed: true }] },
-    ];
-    expect(workoutActiveSeconds(exercises, SEC_PER_REP)).toBe((10 + 8) * SEC_PER_REP);
+  it("le poids du corps et une charge pas notée ne pèsent rien", () => {
+    expect(workoutTonnage([{ exercise_sets: [set(12, 0), set(10, null)] }])).toBe(0);
+    expect(workoutTonnage([{ sets: 1, reps: 8, weight: null }])).toBe(0);
+    expect(workoutTonnage([])).toBe(0);
   });
 });
 

@@ -2,89 +2,93 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Loader2, Share2 } from "lucide-react";
 import { Portal } from "@/components/Portal";
-import { SessionRecapCard } from "@/components/fitness/session/SessionRecapCard";
-import { EXPORT_HEIGHT, EXPORT_WIDTH, ShareExportFrame } from "@/components/share/ShareExportFrame";
+import { SessionShareCard } from "@/components/fitness/session/SessionShareCard";
+import {
+  EXPORT_HEIGHT,
+  EXPORT_WIDTH,
+  ShareExportFrame,
+  SharePreview,
+} from "@/components/share/ShareExportFrame";
 import { useShareImage } from "@/components/share/useShareImage";
-import { formatRecapDate, type SessionRecap } from "@/lib/fitness/rpg/sessionRecap";
+import { sessionShareFacts, type ShareableSession } from "@/lib/fitness/sessionShare";
 import { sessionShareCopy } from "@/lib/share/shareCopy";
+import { cn } from "@/lib/utils";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const BUTTON =
+  "flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl text-sm font-semibold active:scale-[0.98] disabled:opacity-60";
+const GOLD = "bg-gradient-primary text-primary-foreground shadow-glow";
+const SOFT = "border border-white/15 bg-white/[0.06] text-white";
 
 /**
- * 2e écran du flow de fin de séance (après l'écran de résultat) : la carte récap partageable, puis
- * « Terminer ». Le récap vient du snapshot de la séance déjà en mémoire (`buildSessionRecap`).
+ * L'image d'une séance, et son bouton « Partager » : le second écran de la fin de séance (`isEnd`), et
+ * « Partager la séance » dans le menu d'une séance passée.
  *
- * Partage : on capture UNIQUEMENT un nœud dédié 9:16 (1080×1920 après pixelRatio 2), rendu hors écran
- * — jamais une capture de l'écran. Repli en téléchargement si le partage natif de fichiers est
- * indisponible (`lib/share/shareImage.ts`). Le pied signé « Cortex » est ajouté par le cadre d'export.
+ * On capture UNIQUEMENT un nœud dédié 9:16 (1080×1920 après pixelRatio 2), rendu hors écran — jamais une capture
+ * de l'écran. Repli en téléchargement si le partage natif de fichiers est indisponible
+ * (`lib/share/shareImage.ts`).
  */
 export function SessionRecapScreen({
-  recap,
-  date,
-  prCount,
-  onFinish,
+  session,
+  isEnd = false,
+  onClose,
 }: {
-  recap: SessionRecap;
-  /** Date de la séance (défaut : aujourd'hui). */
-  date?: Date;
-  /** Nombre de records personnels battus pendant CETTE séance (système
-   *  existant `computeRecordsBySession`, cf. SeancesTab.tsx). */
-  prCount: number;
-  onFinish: () => void;
+  session: ShareableSession;
+  isEnd?: boolean;
+  onClose: () => void;
 }) {
   const { exportRef, busy, run } = useShareImage();
-
-  const dateLabel = useMemo(() => formatRecapDate(date ?? new Date()), [date]);
-
-  const cardProps = {
-    recap,
-    dateLabel,
-    prCount,
-  };
-
-  function handleShare() {
-    void run({ ...sessionShareCopy(recap), width: EXPORT_WIDTH, height: EXPORT_HEIGHT });
-  }
+  const facts = useMemo(() => sessionShareFacts(session), [session]);
+  const share = () =>
+    void run({ ...sessionShareCopy(facts), width: EXPORT_WIDTH, height: EXPORT_HEIGHT });
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-sm">
-        <motion.div
-          initial={{ opacity: 0, y: 24, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.45, ease: EASE }}
-          className="w-full max-w-sm"
-          style={{ paddingBottom: "max(0px, env(safe-area-inset-bottom))" }}
+      <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/85 backdrop-blur-sm">
+        <div
+          className="flex min-h-full items-center justify-center px-4"
+          style={{
+            paddingTop: "max(1rem, env(safe-area-inset-top))",
+            paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
+          }}
         >
-          <SessionRecapCard {...cardProps} />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Image de la séance ${facts.name}`}
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.45, ease: EASE }}
+            className="w-full max-w-sm"
+          >
+            <SharePreview>
+              <SessionShareCard facts={facts} />
+            </SharePreview>
 
-          <div className="mt-4 flex gap-3">
-            <button
-              type="button"
-              onClick={handleShare}
-              disabled={busy !== null}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-3 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {busy !== null ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Share2 className="h-4 w-4" />
-              )}
-              Partager
-            </button>
-            <button
-              type="button"
-              onClick={onFinish}
-              className="flex-1 rounded-xl bg-gradient-primary py-3 text-sm font-semibold text-primary-foreground shadow-glow"
-            >
-              Terminer
-            </button>
-          </div>
-        </motion.div>
+            {/* Le bouton doré est à droite : terminer en fin de séance, partager quand on est venu pour ça. */}
+            <div className={cn("mt-4 flex gap-3", !isEnd && "flex-row-reverse")}>
+              <button
+                type="button"
+                onClick={share}
+                disabled={busy !== null}
+                className={cn(BUTTON, isEnd ? SOFT : GOLD)}
+              >
+                {busy !== null ? (
+                  <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Share2 aria-hidden className="h-4 w-4" />
+                )}
+                Partager
+              </button>
+              <button type="button" onClick={onClose} className={cn(BUTTON, isEnd ? GOLD : SOFT)}>
+                {isEnd ? "Terminer" : "Fermer"}
+              </button>
+            </div>
+          </motion.div>
+        </div>
 
-        {/* Nœud d'export 9:16 — hors écran, capturé seul (jamais l'écran) */}
         <ShareExportFrame exportRef={exportRef}>
-          <SessionRecapCard {...cardProps} variant="export" />
+          <SessionShareCard facts={facts} />
         </ShareExportFrame>
       </div>
     </Portal>

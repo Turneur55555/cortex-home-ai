@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Trophy } from "lucide-react";
+import { Trophy, Undo2 } from "lucide-react";
 import { Confetti } from "@/components/fitness/session/WorkoutCelebration";
 import { GhostFightPanel, StatChanges } from "@/components/fitness/session/GhostFightPanel";
 import { Portal } from "@/components/Portal";
@@ -33,11 +33,14 @@ export function SessionRewardScreen({
   workoutId,
   recordCount,
   onContinue,
+  onResume,
 }: {
   workoutId: string;
   /** Records personnels battus pendant CETTE séance (`computeRecordsBySession`). */
   recordCount: number;
   onContinue: () => void;
+  /** Terminée trop tôt : elle repart où elle en était. Absent pour une séance notée après coup. */
+  onResume?: () => void;
 }) {
   const { user } = useAuth();
   const { ready, fight, changes } = useSessionFight(workoutId);
@@ -114,6 +117,16 @@ export function SessionRewardScreen({
             >
               Continuer
             </button>
+            {onResume && (
+              <button
+                type="button"
+                onClick={onResume}
+                className="-mb-2 mt-1 flex h-12 w-full items-center justify-center gap-2 text-[14.5px] font-semibold text-white/85 active:opacity-70"
+              >
+                <Undo2 aria-hidden className="h-4 w-4 text-primary-glow" />
+                Pas fini ? Reprendre la séance
+              </button>
+            )}
           </Section>
         </motion.div>
       </div>

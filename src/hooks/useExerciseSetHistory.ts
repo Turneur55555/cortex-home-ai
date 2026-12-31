@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows, fetchAllRowsForIds } from "@/lib/supabase/pagedRead";
 import { useAuth } from "@/hooks/use-auth";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
-import { effortOf, type Effort } from "@/lib/fitness/timedSets";
+import { performedSets, type PerformedSet } from "@/lib/fitness/performedSets";
+import { effortOf } from "@/lib/fitness/timedSets";
 
 /**
  * Historique des séries détaillées (exercise_sets) d'un exercice, agrégé par séance.
@@ -24,9 +25,8 @@ import { effortOf, type Effort } from "@/lib/fitness/timedSets";
  * Sert la fiche d'un exercice (`useExercisePast`).
  */
 
-interface ExerciseSessionSet extends Effort {
+interface ExerciseSessionSet extends PerformedSet {
   set_number: number;
-  weight: number | null;
 }
 
 interface ExerciseSession {
@@ -217,18 +217,13 @@ export async function fetchExerciseSessions(
     byWorkout.set(wid, list);
   }
 
-  // 4bis. Repli sur le résumé agrégé (exercises.weight/reps/sets) pour les
-  // instances sans aucune série détaillée validée — mêmes colonnes que
-  // celles utilisées par computePRs, pour ne jamais faire disparaître un
-  // exercice réellement pratiqué de la progression RPG.
+  // 4bis. Une instance notée en résumé, sans aucune série : elle se lit comme partout (`performedSets`).
   for (const ex of exs) {
     if (exWithDetailedSets.has(ex.id)) continue;
-    if (ex.reps == null || ex.reps <= 0) continue;
+    const performed = performedSets(ex);
+    if (performed.length === 0) continue;
     const list = byWorkout.get(ex.workout_id) ?? [];
-    const count = Math.max(1, ex.sets ?? 1);
-    for (let i = 0; i < count; i++) {
-      list.push({ set_number: i + 1, reps: ex.reps, weight: ex.weight });
-    }
+    list.push(...performed.map((set, i) => ({ set_number: i + 1, ...set })));
     byWorkout.set(ex.workout_id, list);
   }
 

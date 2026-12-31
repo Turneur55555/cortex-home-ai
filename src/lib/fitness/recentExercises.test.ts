@@ -18,19 +18,40 @@ describe("computeRecentExercises", () => {
   });
 
   it("dit la dernière fois en une ligne, au temps comme en répétitions", () => {
-    const exercise_sets = [{ duration_seconds: 45 }, { duration_seconds: 60 }];
+    const exercise_sets = [45, 60].map((duration_seconds) => ({
+      reps: 1,
+      weight: 24,
+      duration_seconds,
+    }));
     const [bench, carry, never] = computeRecentExercises([
       {
         exercises: [
-          { name: "Développé couché", sets: 4, reps: 8, weight: 80 },
-          { name: "Farmer’s Carry", sets: 2, reps: 1, weight: 24, exercise_sets },
+          { name: "Développé couché", sets: 4, reps: 8, weight: 82.5 },
+          { name: "Farmer’s Carry", sets: null, reps: null, weight: null, exercise_sets },
           { name: "Dips", sets: null, reps: null, weight: null },
         ],
       },
     ]);
-    expect(describeRecent(bench)).toBe("4×8 · 80 kg");
+    expect(describeRecent(bench)).toBe("4×8 · 82,5 kg");
     expect(describeRecent(carry)).toBe("2×1 min · 24 kg");
     expect(describeRecent(never)).toBe("");
+  });
+
+  it("prévu et laissé de côté, un exercice garde les séries de la fois d'avant", () => {
+    const curl = (more: object) => ({
+      name: "Curl",
+      sets: null,
+      reps: null,
+      weight: null,
+      ...more,
+    });
+    const squat = { name: "Squat", sets: 1, reps: 5, weight: 100 };
+    const recent = computeRecentExercises([
+      { exercises: [curl({}), squat] },
+      { exercises: [curl({ sets: 3, reps: 12, weight: 14 })] },
+      { exercises: [curl({ sets: 5, reps: 5, weight: 20 })] },
+    ]);
+    expect(recent.map(describeRecent)).toEqual(["3×12 · 14 kg", "1×5 · 100 kg"]);
   });
 
   it("ignore les noms vides", () => {

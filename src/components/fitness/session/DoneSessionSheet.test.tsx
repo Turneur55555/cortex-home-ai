@@ -29,6 +29,7 @@ vi.mock("@/hooks/useWorkoutTemplates", () => ({
 }));
 vi.mock("@/hooks/useLocalToday", () => ({ useLocalToday: () => TODAY }));
 
+import type { DoneSessionTarget } from "@/lib/fitness/doneSession";
 import { DoneSessionSheet } from "./DoneSessionSheet";
 
 const DOS = {
@@ -92,11 +93,11 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-async function render() {
+async function render(target: Partial<DoneSessionTarget> = {}) {
   await act(async () => {
     root.render(
       <DoneSessionSheet
-        target={{ date: TODAY, name: "Dos", templateId: null }}
+        target={{ date: TODAY, name: "Dos", templateId: null, ...target }}
         onClose={onClose as unknown as () => void}
         onLogged={onLogged as unknown as (logged: unknown) => void}
       />,
@@ -143,6 +144,7 @@ describe("DoneSessionSheet", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       name: "Dos",
       date: TODAY,
+      gym: null, // aucune salle notée : on ne l'invente pas
       durationMinutes: 40,
       exercises: [
         {
@@ -165,6 +167,25 @@ describe("DoneSessionSheet", () => {
     expect(onLogged).toHaveBeenCalledWith(
       expect.objectContaining({ workoutId: "w-new", payload: expect.any(Object) }),
     );
+  });
+
+  it("la salle habituelle est déjà choisie, et se change d'un toucher", async () => {
+    holder.workouts = [{ ...DOS, gym_location: "On Air" }, PECS_LIVE];
+    await render();
+    expect(buttonByText("On Air")?.getAttribute("aria-pressed")).toBe("true");
+    await click(buttonByText("Maison"));
+    await click(buttonByText("Valider la séance"));
+    expect(mutateAsync.mock.calls[0][0].gym).toBe("Maison");
+  });
+
+  it("le jour ne se demande que pour une séance passée reprise : aujourd'hui, hier, ou avant", async () => {
+    await render();
+    expect(document.body.textContent).not.toContain("Quel jour ?");
+    await render({ sourceId: "w-dos" });
+    expect(buttonByText("Aujourd'hui")?.getAttribute("aria-pressed")).toBe("true");
+    await click(buttonByText("Hier"));
+    await click(buttonByText("Valider la séance"));
+    expect(mutateAsync.mock.calls[0][0].date).toBe("2026-10-28");
   });
 
   it("un exercice décoché (« pas fait cette fois ») n'est pas enregistré ; une durée choisie l'est", async () => {

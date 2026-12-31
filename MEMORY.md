@@ -19,6 +19,37 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2026-12-31 — Le bloc Séance : on peut revenir en arrière, et tout compte pareil
+
+Nathan finit une série, touche trois fois le même endroit, et sa séance se ferme : « Série faite », « Je repars » et
+« Terminer » se suivaient sous le pouce. Impossible de la reprendre ni de la partager ; ses exercices ajoutés ensuite un par
+un ne laissaient aucune vraie série. Tout le bloc a été relu, ses choix faits sur maquettes : l'image **A**, la fin
+d'exercice **A**.
+
+- **La fin d'un exercice, en séance libre** : « Et ensuite ? », et le gros bouton mène à l'exercice suivant. « Terminer la
+  séance » est à côté, et passe par le récap (INVARIANTS §2.3 bis). Une séance préparée garde sa clôture d'office.
+- **Reprendre** une séance finie, depuis l'écran de fin ou son menu, le jour même (INVARIANTS §2.8). La base savait déjà
+  retirer la récompense ; il manquait l'ordre dans la file, et un chrono qui ne compte pas la pause.
+- **Partager** n'importe quelle séance, en fin de séance ou depuis son menu : « la fiche », le nom, le corps allumé, les
+  chiffres, les exercices (`lib/fitness/sessionShare.ts`). Remplace `SessionRecapCard`.
+- **Corriger une série** au pavé, en ajouter une, en enlever une ; un exercice oublié s'ajoute avec ses séries de la fois
+  d'avant (`hooks/usePastSession.ts`).
+- **Une seule façon de lire les séries** (`performedSets.ts`, INVARIANTS §2.9). Chaque écran avait la sienne : un exercice
+  prévu et pas fait valait une série, « En faire un modèle » en perdait, d'anciennes lignes sans charge se lisaient à
+  l'envers et donnaient de faux records. Quelques séances passées affichent donc un autre nombre de séries qu'hier : le vrai.
+- **Une seule estimation de calories par séance** : 3 minutes au plus par série faite, la durée si elle est plus courte
+  (INVARIANTS §6.2). Une séance cochée en une minute n'en montre plus.
+- **La salle** : presque aucune séance ne la disait, et rien ne permettait de l'ajouter. Elle se choisit dans l'en-tête, dans
+  le menu, pendant la séance, et la suivante s'en souvient (INVARIANTS §2.10).
+- **La noter après coup** passe par la même feuille que l'Accueil, avec le jour et la salle. `WorkoutSheet`,
+  `AddExerciseModal`, `useAddWorkout` et `useAddExerciseToWorkout` sont partis : c'était le dernier formulaire à écrire
+  une séance déjà terminée (INVARIANTS §3.5).
+- **Date et durée** : plus de séance à venir, ni de dix heures. Une durée inconnue peut le rester.
+- **Pendant une séance**, les Chroniques s'ouvrent : une barre dorée y ramène. Le repos s'arrête avec la séance, il ne sonne
+  plus après elle.
+- **Détails** : les dips sont des pecs partout, « Jambes » n'est plus coupé, « Première fois » ne se dit qu'une fois, une
+  charge s'écrit avec une virgule dans l'éditeur de modèle.
+
 ## 2026-12-30 — L'IA débordée ne se voit plus
 
 En vérifiant les six écrans sur le vrai compte, une séance « Sur mesure » a échoué : Gemini répondait 503 (« high demand »).

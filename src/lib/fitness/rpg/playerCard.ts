@@ -10,8 +10,8 @@
  * Points d'une série = 1RM estimé (Epley, `estimate1RM`) × 10. 60 kg × 10 → 800 pts ;
  * 60 kg × 11 → 820 pts. Au poids du corps (charge vide) : répétitions × 10. Les points ne se
  * comparent QU'au sein d'un même exercice (un round), jamais entre deux exercices.
- * Une série au temps (`timedSets.ts`) convertit ses secondes en répétitions, au rythme du moteur de
- * calories. Des secondes ne se comparent pas à des répétitions : un exercice fait des deux façons a
+ * Une série au temps (`timedSets.ts`) convertit ses secondes en répétitions, à `SECONDS_PER_REP`
+ * chacune. Des secondes ne se comparent pas à des répétitions : un exercice fait des deux façons a
  * deux marques.
  *
  * ── La jauge et les paliers (règle « ça monte, mais ça se mérite », choix de Nathan, 26/12/2026) ──
@@ -30,9 +30,9 @@
  * score de points. Plus de rounds gagnés que perdus = victoire ; l'inverse = défaite ; sinon nul.
  */
 
-import { CONSERVATIVE_SECONDS_PER_REP } from "@/lib/fitness/calories";
 import { estimate1RM } from "@/lib/fitness/strength";
 import { normalize } from "@/lib/fitness/exerciseCatalog";
+import { performedSets, type ExerciseRowLike } from "@/lib/fitness/performedSets";
 import { identityKey } from "@/lib/fitness/recentExercises";
 import {
   HOLD_STEP,
@@ -161,13 +161,16 @@ export function gaugeNeed(value: number): number {
 
 // ── Points ──────────────────────────────────────────────────────────────
 
+/** Le rythme d'une répétition contrôlée, sans pause. */
+const SECONDS_PER_REP = 2.5;
+
 /** Points d'une série ; `null` si elle n'est pas exploitable. */
 export function setPoints(
   weight: number | null | undefined,
   effort: number | null | undefined,
   seconds: number | null = null,
 ): number | null {
-  const reps = seconds === null ? effort : seconds / CONSERVATIVE_SECONDS_PER_REP;
+  const reps = seconds === null ? effort : seconds / SECONDS_PER_REP;
   if (typeof reps !== "number" || !Number.isFinite(reps) || reps <= 0) return null;
   if (typeof weight === "number" && Number.isFinite(weight) && weight > 0) {
     const orm = estimate1RM(weight, reps);
@@ -237,7 +240,7 @@ export interface PlayerWorkout {
   created_at?: string | null;
 }
 
-export interface PlayerExercise {
+export interface PlayerExercise extends Omit<ExerciseRowLike, "exercise_sets"> {
   id: string;
   workout_id: string;
   name: string;
@@ -323,10 +326,8 @@ function prepare(input: PlayerCardInput, extraIds: ReadonlySet<string> = new Set
     const w = byWorkout.get(ex.workout_id);
     if (!w || !isMuscu(w) || !ex.name?.trim()) continue;
     const refId = ex.exercise_reference_id ?? null;
-    const sets = (setsByExercise.get(ex.id) ?? [])
-      .filter((s) => s.completed === true && typeof s.reps === "number" && s.reps > 0)
-      .sort((a, b) => (a.set_number ?? 0) - (b.set_number ?? 0));
-    const best = bestSet(sets);
+    const sets = performedSets({ ...ex, exercise_sets: setsByExercise.get(ex.id) });
+    const best = bestSet(sets, { requireCompleted: false });
     const identity = identityKey({ name: ex.name, exercise_reference_id: refId });
     const key = heldSeconds(best) === null ? identity : `${identity}|temps`;
     const entry: SessionExercise = {

@@ -16,9 +16,9 @@ import { courseOfTemplate } from "@/lib/fitness/courses";
 import {
   defaultDoneSessionDuration,
   type DoneSessionTarget,
-  type PerformedSet,
   type SourceWorkout,
 } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { plausibleDurationMinutes } from "@/lib/fitness/sessionDuration";
 import { sessionMarks, type SessionMark } from "@/lib/fitness/sessionMarks";
 import { indexExerciseHistory, pastPerformances } from "@/lib/fitness/startingSets";

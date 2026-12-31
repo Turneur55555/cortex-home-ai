@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Minus, Plus } from "lucide-react";
+import { GymChoice } from "@/components/fitness/GymChoice";
 import { AppSheet } from "@/components/profile/AppSheet";
+import { CHOICE_OFF, CHOICE_ON } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogDoneWorkout, useTrainingHistory } from "@/hooks/use-fitness";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useWorkoutTemplates } from "@/hooks/useWorkoutTemplates";
+import { addDaysYMD } from "@/lib/dates";
 import { formatKg, longDayLabel, relativeDaysLabel } from "@/lib/fitness/todayCard";
 import {
   DURATION_CHOICES,
@@ -24,7 +27,7 @@ import { formatWeight } from "@/lib/fitness/pilot";
 import { sessionMarks, type SessionMark } from "@/lib/fitness/sessionMarks";
 import { indexExerciseHistory } from "@/lib/fitness/startingSets";
 import { HOLD_STEP } from "@/lib/fitness/timedSets";
-import { cn } from "@/lib/utils";
+import { capitalize, cn } from "@/lib/utils";
 
 export interface LoggedDoneSession {
   workoutId: string;
@@ -67,8 +70,15 @@ export function DoneSessionSheet({
 
   const suggestion = useMemo(
     () =>
-      ready ? defaultDoneSessionDuration(workoutsQuery.data ?? [], target.name, target.date) : null,
-    [ready, workoutsQuery.data, target.name, target.date],
+      ready
+        ? defaultDoneSessionDuration(
+            workoutsQuery.data ?? [],
+            target.name,
+            target.date,
+            target.sourceId,
+          )
+        : null,
+    [ready, workoutsQuery.data, target.name, target.date, target.sourceId],
   );
 
   // Le brouillon est construit UNE fois, dès que les sources sont lues : une relecture des
@@ -99,6 +109,10 @@ export function DoneSessionSheet({
     [draft, duration, today],
   );
 
+  const change = (part: Partial<Pick<DoneSessionDraft, "date" | "gym">>) => {
+    setError(null);
+    setDraft((d) => d && { ...d, ...part });
+  };
   const updateExercise = (key: string, update: (e: DoneExerciseDraft) => DoneExerciseDraft) => {
     setError(null);
     setDraft((d) =>
@@ -120,7 +134,8 @@ export function DoneSessionSheet({
     }
   };
 
-  const dayLabel = `${capitalizeFirst(relativeDaysLabel(target.date, today))} · ${longDayLabel(target.date)}`;
+  const date = draft?.date ?? target.date;
+  const dayLabel = `${capitalize(relativeDaysLabel(date, today))} · ${longDayLabel(date)}`;
   const durationMinutes = parseDoneDuration(duration);
 
   return (
@@ -153,6 +168,10 @@ export function DoneSessionSheet({
               ? `Comme ta séance du ${longDayLabel(draft.source.date).toLocaleLowerCase("fr-FR")} — corrige seulement ce qui a changé.`
               : "Avec tes dernières charges — corrige seulement ce qui a changé."}
           </p>
+
+          {target.sourceId && (
+            <DayQuestion date={date} today={today} onChange={(day) => change({ date: day })} />
+          )}
 
           <MarksQuestion
             marks={marks}
@@ -232,6 +251,11 @@ export function DoneSessionSheet({
             )}
           </section>
 
+          <section className="mt-5" aria-label="La salle">
+            <h4 className="mb-2 text-[13px] font-semibold text-foreground">Où ?</h4>
+            <GymChoice gym={draft.gym} onChoose={(gym) => change({ gym })} />
+          </section>
+
           <div className="sticky bottom-0 -mx-6 mt-5 bg-gradient-to-t from-background via-background/95 to-transparent px-6 pb-1 pt-4">
             {error && (
               <p
@@ -262,6 +286,55 @@ export function DoneSessionSheet({
         </div>
       )}
     </AppSheet>
+  );
+}
+
+/** « Quel jour ? » : aujourd'hui, hier, ou un jour plus ancien. Jamais un jour à venir. */
+function DayQuestion({
+  date,
+  today,
+  onChange,
+}: {
+  date: string;
+  today: string;
+  onChange: (date: string) => void;
+}) {
+  const yesterday = addDaysYMD(today, -1);
+  const isOlder = date < yesterday;
+  const choice = "flex min-h-[44px] items-center rounded-full px-3.5 text-[13px] font-semibold";
+  return (
+    <section className="mt-4" aria-label="Le jour">
+      <h4 className="mb-2 text-[13px] font-semibold text-foreground">Quel jour ?</h4>
+      <div className="flex flex-wrap gap-2">
+        {[
+          [today, "Aujourd'hui"],
+          [yesterday, "Hier"],
+        ].map(([day, label]) => (
+          <button
+            key={day}
+            type="button"
+            aria-pressed={date === day}
+            onClick={() => onChange(day)}
+            className={cn(choice, "active:scale-95", date === day ? CHOICE_ON : CHOICE_OFF)}
+          >
+            {label}
+          </button>
+        ))}
+        <label className={cn(choice, "gap-2", isOlder ? CHOICE_ON : CHOICE_OFF)}>
+          Avant
+          <input
+            type="date"
+            aria-label="Un jour plus ancien"
+            max={today}
+            value={isOlder ? date : ""}
+            onChange={(event) => {
+              if (event.target.value) onChange(event.target.value);
+            }}
+            className="bg-transparent text-[16px] font-semibold outline-none [color-scheme:dark]"
+          />
+        </label>
+      </div>
+    </section>
   );
 }
 
@@ -326,10 +399,6 @@ function MarksQuestion({
       })}
     </section>
   );
-}
-
-function capitalizeFirst(text: string): string {
-  return text.length === 0 ? text : text[0].toLocaleUpperCase("fr-FR") + text.slice(1);
 }
 
 function ExerciseRow({

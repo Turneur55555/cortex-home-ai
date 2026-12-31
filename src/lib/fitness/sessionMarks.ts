@@ -19,7 +19,7 @@
  *   et le joueur dit s'il l'a passée. Sinon l'app inventerait un record.
  */
 
-import type { PerformedSet } from "@/lib/fitness/doneSession";
+import type { PerformedSet } from "@/lib/fitness/performedSets";
 import { PLATEAU_SHOWN, plateau } from "@/lib/fitness/pilot";
 import { bestSet, nextTarget } from "@/lib/fitness/rpg/playerCard";
 import { pastPerformances, type ExerciseHistory } from "@/lib/fitness/startingSets";
