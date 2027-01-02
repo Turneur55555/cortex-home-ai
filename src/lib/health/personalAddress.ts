@@ -1,10 +1,10 @@
-// Les adresses personnelles où l'iPhone envoie une pesée ou un scan, par l'app Raccourcis. Chacune porte
+// Les adresses personnelles où l'iPhone envoie une pesée, un scan ou son activité, par l'app Raccourcis. Chacune porte
 // une clé qui ne permet que d'ajouter ; la base n'en garde que l'empreinte.
 
 import { SUPABASE_URL } from "@/config/supabase-project";
 
 /** La fonction serveur qui reçoit : chacune a ses propres adresses. */
-type Receiver = "receive-weigh-in" | "receive-scan";
+type Receiver = "receive-weigh-in" | "receive-scan" | "receive-activity";
 
 export interface PersonalAddress {
   address: string;

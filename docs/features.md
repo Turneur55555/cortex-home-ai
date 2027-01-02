@@ -82,4 +82,7 @@
 - **Scans par raccourci** (02/01/2027) : feuille de partage de l'iPhone → raccourci « Scan vers Icortex » → `receive-scan` →
   le PDF est gardé et rangé comme depuis l'app. Réglage dans Corps, roue, « Scans par raccourci » (`ScanLinkCard.tsx`), qui
   copie le texte à coller dans « Décrire un raccourci » (`lib/health/scanShortcut.ts`).
+- **Pouls et pas automatiques** (02/01/2027) : app Santé → raccourci « Activité vers Icortex » à 9 h, 12 h, 14 h, 20 h et
+  23 h 30 → `receive-activity` → `daily_activity`. Réglage dans Corps, roue, « Pouls et pas automatiques »
+  (`ActivityLinkCard.tsx`), texte à coller dans `lib/health/activityShortcut.ts`.
 - **Abandonnés** : comparaison communauté, périodisation adaptative, RPE, Saisons.

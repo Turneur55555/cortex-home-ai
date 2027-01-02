@@ -44,6 +44,7 @@ jobs:
             book-recommendations \
             receive-weigh-in \
             receive-scan \
+            receive-activity \
             --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

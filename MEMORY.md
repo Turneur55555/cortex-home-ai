@@ -19,6 +19,19 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2027-01-02 — Le pouls, les pas et la variabilité arrivent tout seuls
+
+Nathan les tapait à la main dans « Aujourd'hui » ; il veut cinq envois par jour (9 h, 12 h, 14 h, 20 h, 23 h 30), réglés comme
+les deux autres raccourcis. Dernier relevé venu de Santé : le 6 août 2026, par import. Aucune variabilité en base avant ce jour.
+
+- **Le chemin** : Santé → raccourci → `receive-activity` → la ligne `apple_health` du jour dans `daily_activity`. La saisie à la
+  main a sa propre ligne et passe devant (`mergeDailyActivityRows`, inchangé). Règles : INVARIANTS §8.4.
+- **Trois jours à chaque envoi** : iOS ferme Santé quand l'iPhone est verrouillé, et Raccourcis n'a pas de déclencheur « au
+  déverrouillage ». Un envoi manqué se rattrape au suivant ; les pas d'après 23 h 30 arrivent le lendemain.
+- **Commun** : `useShortcutLink` et `PromptShortcutCard` servent aux scans et à l'activité (remplacent `useScanLink`) ;
+  `_shared/shortcut.ts` lit les dates et les listes de l'iPhone, pour les pesées aussi.
+- **Pas encore essayé sur un vrai iPhone** : les actions que Raccourcis crée à partir du texte, et le total des pas groupés.
+
 ## 2027-01-02 — « Mes scans », et plus aucun PDF refusé
 
 Nathan envoie le PDF de son scanner corporel (Visbody) : la lecture réussit, l'app n'enregistre rien. La balance avait déjà

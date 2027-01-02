@@ -3,14 +3,8 @@
 // Un raccourci n'a pas de session : l'adresse appelée porte une clé personnelle, dont la base ne garde
 // que l'empreinte (`weigh_in_links`). Cette clé ne permet que d'ajouter une pesée, jamais d'en lire.
 import { addressKeyHash, adminClient, readBody, serve, UserError } from "../_shared/edge.ts";
-import {
-  BadShortcut,
-  parseKg,
-  parsePercent,
-  readSamples,
-  summary,
-  weighInsToAdd,
-} from "./samples.ts";
+import { parseKg, parsePercent, readSamples, summary, weighInsToAdd } from "./samples.ts";
+import { BadShortcut } from "../_shared/shortcut.ts";
 
 interface Link {
   user_id: string;

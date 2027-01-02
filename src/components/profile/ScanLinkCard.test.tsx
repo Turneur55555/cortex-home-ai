@@ -12,8 +12,8 @@ const holder = vi.hoisted(() => ({
   create: vi.fn(),
   remove: vi.fn(),
 }));
-vi.mock("@/hooks/useScanLink", () => ({
-  useScanLink: () => ({
+vi.mock("@/hooks/useShortcutLink", () => ({
+  useShortcutLink: () => ({
     isLoading: false,
     create: { mutate: holder.create, isPending: false },
     remove: { mutate: holder.remove, isPending: false },

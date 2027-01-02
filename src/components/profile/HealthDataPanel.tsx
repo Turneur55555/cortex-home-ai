@@ -4,6 +4,7 @@ import {
   Download,
   FileJson,
   FileSpreadsheet,
+  Footprints,
   HeartPulse,
   Loader2,
   Scale,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { ActivityLinkCard } from "@/components/profile/ActivityLinkCard";
 import { AppSheet } from "@/components/profile/AppSheet";
 import { ScanLinkCard } from "@/components/profile/ScanLinkCard";
 import { SyncStatusCard } from "@/components/profile/SyncStatusCard";
@@ -20,7 +22,7 @@ import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteSty
 import { Row, Rows } from "@/components/shared/Rows";
 import { useAuth } from "@/hooks/use-auth";
 import { useLastBackup } from "@/hooks/useLastBackup";
-import { useScanLink } from "@/hooks/useScanLink";
+import { useShortcutLink } from "@/hooks/useShortcutLink";
 import { useWeighInLink } from "@/hooks/useWeighInLink";
 import { freshnessLabel } from "@/lib/dates";
 import { parseAppleHealthZip, type ParseResult } from "@/lib/health/appleHealth";
@@ -29,13 +31,26 @@ import { importAppleHealth } from "@/lib/health/importAppleHealth";
 
 /** Réglages › Tes données : ce qui arrive, ce qui est à l'abri, ce qui peut sortir. */
 export function HealthDataPanel() {
-  const [sheet, setSheet] = useState<"weigh-ins" | "scans" | "import" | "export" | null>(null);
+  const [sheet, setSheet] = useState<
+    "weigh-ins" | "activity" | "scans" | "import" | "export" | null
+  >(null);
   const close = () => setSheet(null);
   return (
     <>
       <Rows title="Tes données">
         <WeighInRow onOpen={() => setSheet("weigh-ins")} />
-        <ScanRow onOpen={() => setSheet("scans")} />
+        <LinkRow
+          icon={Footprints}
+          title="Pouls et pas automatiques"
+          receiver="receive-activity"
+          onOpen={() => setSheet("activity")}
+        />
+        <LinkRow
+          icon={ScanLine}
+          title="Scans par raccourci"
+          receiver="receive-scan"
+          onOpen={() => setSheet("scans")}
+        />
         <SyncStatusCard />
         <BackupRow />
         <Row
@@ -53,6 +68,9 @@ export function HealthDataPanel() {
 
       <AppSheet open={sheet === "weigh-ins"} onOpenChange={close} title="Pesées automatiques">
         <WeighInLinkCard />
+      </AppSheet>
+      <AppSheet open={sheet === "activity"} onOpenChange={close} title="Pouls et pas automatiques">
+        <ActivityLinkCard />
       </AppSheet>
       <AppSheet open={sheet === "scans"} onOpenChange={close} title="Scans par raccourci">
         <ScanLinkCard />
@@ -92,17 +110,18 @@ function WeighInRow({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function ScanRow({ onOpen }: { onOpen: () => void }) {
-  const { isLoading, isSet, last } = useScanLink();
+function LinkRow({
+  receiver,
+  ...row
+}: {
+  icon: LucideIcon;
+  title: string;
+  receiver: Parameters<typeof useShortcutLink>[0];
+  onOpen: () => void;
+}) {
+  const { isLoading, isSet, last } = useShortcutLink(receiver);
   return (
-    <ShortcutRow
-      icon={ScanLine}
-      title="Scans par raccourci"
-      isLoading={isLoading}
-      isSet={isSet}
-      receivedAt={last?.last_received_at}
-      onOpen={onOpen}
-    />
+    <ShortcutRow {...row} isLoading={isLoading} isSet={isSet} receivedAt={last?.last_received_at} />
   );
 }
 

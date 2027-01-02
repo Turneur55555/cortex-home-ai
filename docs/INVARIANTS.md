@@ -600,7 +600,7 @@ changent en mesurant (`docs/architecture/camera-seance.md`), jamais à l'œil.
 
 ---
 
-## 8. Pesées et scans envoyés par l'iPhone
+## 8. Pesées, scans et activité envoyés par l'iPhone
 
 ### 8.1 Une mesure n'entre qu'une fois, et ne passe jamais devant toi
 
@@ -615,8 +615,8 @@ qu'un. Une mesure illisible se dit, elle ne se devine pas : une autre unité que
 
 Un raccourci n'a pas de session : l'adresse appelée porte une clé, dont la base ne garde que
 l'empreinte. Elle ne donne rien à lire. Une nouvelle adresse de pesée annule la précédente ; une adresse
-de scan n'en éteint aucune, pour qu'un raccourci installé ne s'arrête jamais sans prévenir.
-→ `src/lib/health/personalAddress.ts`, tables `weigh_in_links` et `scan_links` (RLS : chacun les siennes)
+de scan ou d'activité n'en éteint aucune, pour qu'un raccourci installé ne s'arrête jamais sans prévenir.
+→ `src/lib/health/personalAddress.ts`, tables `weigh_in_links`, `scan_links` et `activity_links` (RLS : chacun les siennes)
 → vérifié par `personalAddress.test.ts`, `supabase/functions/_shared/edge.test.ts` et
   `scripts/document-deposit.test.mjs` (« un compte peut en avoir plusieurs »)
 
@@ -625,6 +625,13 @@ de scan n'en éteint aucune, pour qu'un raccourci installé ne s'arrête jamais 
 L'app disait « une pesée par semaine suffit », et le calcul des calories refusait ce rythme. Se peser
 quand « À noter » le demande doit toujours suffire à `computeAdaptiveTdee`.
 → `src/lib/home/toNote.ts` (`WEIGH_IN_EVERY_DAYS`) → vérifié par `toNote.test.ts`
+
+### 8.4 Un envoi d'activité complète, il n'efface jamais
+
+iOS ferme Santé quand l'iPhone est verrouillé : chaque envoi porte 3 jours, et rattrape ceux qui ont
+manqué. Un champ vide laisse la valeur connue, le total de pas d'un jour ne redescend pas, et des pas non
+groupés par jour sont refusés, jamais additionnés. La saisie à la main garde sa ligne et passe devant.
+→ `supabase/functions/receive-activity/activity.ts` → vérifié par `activity.test.ts`
 
 ---
 

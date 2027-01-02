@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { newPersonalAddress } from "./personalAddress";
 
 describe("newPersonalAddress", () => {
-  it.each(["receive-weigh-in", "receive-scan"] as const)(
+  it.each(["receive-weigh-in", "receive-scan", "receive-activity"] as const)(
     "%s : l'empreinte est celle de la clé que porte l'adresse",
     async (receiver) => {
       const { address, keyHash } = await newPersonalAddress(receiver);

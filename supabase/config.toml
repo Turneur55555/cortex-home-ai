@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.receive-scan]
 verify_jwt = false
+
+[functions.receive-activity]
+verify_jwt = false

@@ -2,6 +2,7 @@
 //
 // Raccourcis envoie du texte, une mesure par ligne, dans le format de l'iPhone : « 74,3 »,
 // « 74.30000305 kg », « 26 déc. 2026 à 07:12 », « 2026-12-26T07:12:00+01:00 ».
+import { BadShortcut, linesOf, parseMoment } from "../_shared/shortcut.ts";
 
 /** Les bornes de la saisie à la main : `src/lib/fitness/weightLog.ts`, qu'on ne peut pas importer. */
 export const WEIGHT_MIN_KG = 30;
@@ -22,9 +23,6 @@ export interface WeighIn {
   body_fat?: number;
 }
 
-/** Un envoi mal réglé : le message dit quoi corriger dans le raccourci. */
-export class BadShortcut extends Error {}
-
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const within = (n: number, min: number, max: number) => (n >= min && n <= max ? n : null);
 
@@ -43,23 +41,6 @@ export function parsePercent(text: string): number | null {
   return within(round1(value <= 1 ? value * 100 : value), 1, 70);
 }
 
-/** Mois français et anglais, sans accents. */
-const MONTHS = [
-  /^jan/,
-  /^fe[vb]/,
-  /^mar/,
-  /^a[vp]r/,
-  /^ma[iy]/,
-  /^jui?n/,
-  /^jui?l/,
-  /^a(ou|ug)/,
-  /^sep/,
-  /^oct/,
-  /^nov/,
-  /^dec/,
-];
-const monthOf = (word: string) => MONTHS.findIndex((start) => start.test(word)) + 1;
-
 /** Le jour d'un instant dans un fuseau (AAAA-MM-JJ). */
 const dayIn = (at: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", {
@@ -68,68 +49,6 @@ const dayIn = (at: Date, timeZone: string) =>
     month: "2-digit",
     day: "2-digit",
   }).format(at);
-
-/** Avance du fuseau sur l'heure universelle, à cet instant. */
-function offsetMs(at: number, timeZone: string): number {
-  const read = (timeZone: string) =>
-    new Date(at).toLocaleString("en-US", { timeZone, hourCycle: "h23" });
-  return Date.parse(read(timeZone)) - Date.parse(read("UTC"));
-}
-
-/** Année, mois, jour, et le morceau de texte qui les portait. */
-function readDay(text: string): { ymd: [number, number, number]; found: string } | null {
-  let m = text.match(/(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return { ymd: [Number(m[1]), Number(m[2]), Number(m[3])], found: m[0] };
-  // « 26 déc. 2026 », « 1er janvier 2027 »
-  m = text.match(/(\d{1,2})(?:er)? ([a-z]+)\.? (\d{4})/);
-  if (m) return { ymd: [Number(m[3]), monthOf(m[2]), Number(m[1])], found: m[0] };
-  // « Dec 26, 2026 »
-  m = text.match(/([a-z]+)\.? (\d{1,2}),? (\d{4})/);
-  if (m) return { ymd: [Number(m[3]), monthOf(m[1]), Number(m[2])], found: m[0] };
-  // « 26/12/2026 »
-  m = text.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) return { ymd: [Number(m[3]), Number(m[2]), Number(m[1])], found: m[0] };
-  return null;
-}
-
-/** Une date écrite par l'iPhone → l'instant exact ; sans heure, midi. Illisible : `null`. */
-export function parseMoment(raw: string, timeZone: string): Date | null {
-  const text = raw
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-  const day = readDay(text);
-  if (!day) return null;
-  const [y, m, d] = day.ymd;
-  const clock = text
-    .replace(day.found, "")
-    .match(/(\d{1,2}) ?[:h] ?(\d{2})(?::(\d{2})(?:\.\d+)?)? ?([ap]m|z|[+-]\d{2}:?\d{2})?/);
-  const [, h = "12", min = "0", s = "0", suffix = ""] = clock ?? [];
-  const hour = /^[ap]m$/.test(suffix) ? (Number(h) % 12) + (suffix === "pm" ? 12 : 0) : Number(h);
-
-  const wall = Date.UTC(y, m - 1, d, hour, Number(min), Number(s));
-  // Le 31 février ou un mois inconnu glisseraient sur une autre date.
-  if (new Date(Date.UTC(y, m - 1, d)).getUTCDate() !== d || m < 1 || m > 12) return null;
-  if (suffix === "z") return new Date(wall);
-  const zone = suffix.match(/^([+-])(\d{2}):?(\d{2})$/);
-  if (zone) {
-    const minutes = Number(zone[2]) * 60 + Number(zone[3]);
-    return new Date(wall - (zone[1] === "-" ? -1 : 1) * minutes * 60_000);
-  }
-  // Deux passes : la nuit du changement d'heure, l'avance n'est pas la même avant et après.
-  return new Date(wall - offsetMs(wall - offsetMs(wall, timeZone), timeZone));
-}
-
-/** Un champ reçu, une mesure par ligne : texte, nombre ou liste. */
-function linesOf(field: unknown): string[] {
-  if (Array.isArray(field)) return field.flatMap(linesOf);
-  if (typeof field !== "string" && typeof field !== "number") return [];
-  return String(field)
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
 
 /**
  * Les mesures d'un champ, chacune avec sa date. Une ligne aberrante (une valise pesée) est laissée de

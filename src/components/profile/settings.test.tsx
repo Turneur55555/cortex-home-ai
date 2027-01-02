@@ -28,8 +28,8 @@ vi.mock("@/hooks/useUserPreferences", () => ({
 vi.mock("@/hooks/useWeighInLink", () => ({
   useWeighInLink: () => ({ link: holder.link, isLoading: false }),
 }));
-vi.mock("@/hooks/useScanLink", () => ({
-  useScanLink: () => ({ ...holder.scans, isLoading: false }),
+vi.mock("@/hooks/useShortcutLink", () => ({
+  useShortcutLink: () => ({ ...holder.scans, isLoading: false }),
 }));
 vi.mock("@/hooks/useLastBackup", () => ({ useLastBackup: () => ({ data: holder.backup }) }));
 vi.mock("@/components/profile/ProfilePhoto", () => ({ ProfilePhoto: () => null }));
@@ -111,17 +111,17 @@ describe("Réglages › Toi", () => {
 describe("Réglages › Tes données", () => {
   const show = () => act(() => root.render(<HealthDataPanel />));
 
-  it("les pesées et les scans des raccourcis disent où ils en sont", () => {
+  it("les trois raccourcis de l'iPhone disent où ils en sont", () => {
     const states = () =>
-      ["Pesées automatiques", "Scans par raccourci"].map((title) =>
+      ["Pesées automatiques", "Pouls et pas automatiques", "Scans par raccourci"].map((title) =>
         row(title)?.textContent?.replace(title, ""),
       );
     show();
-    expect(states()).toEqual(["À régler", "À régler"]);
+    expect(states()).toEqual(Array(3).fill("À régler"));
     holder.link = { last_received_at: null };
     holder.scans = { isSet: true, last: null };
     show();
-    expect(states()).toEqual(["En attente", "En attente"]);
+    expect(states()).toEqual(Array(3).fill("En attente"));
     const now = { last_received_at: new Date().toISOString() };
     holder.link = now;
     holder.scans = { isSet: true, last: now };

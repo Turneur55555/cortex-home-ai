@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as manual from "../../../src/lib/fitness/weightLog";
 import {
-  BadShortcut,
   parseKg,
-  parseMoment,
   parsePercent,
   readSamples,
   summary,
@@ -11,13 +9,13 @@ import {
   WEIGHT_MIN_KG,
   weighInsToAdd,
 } from "./samples.ts";
+import { BadShortcut, parseMoment } from "../_shared/shortcut.ts";
 
 const PARIS = "Europe/Paris";
 /** 26/12/2026, 07:12 à Paris. */
 const MORNING = "2026-12-26T06:12:00.000Z";
 
-const read = (body: Record<string, unknown>) =>
-  readSamples(body, "poids", "date", parseKg, PARIS);
+const read = (body: Record<string, unknown>) => readSamples(body, "poids", "date", parseKg, PARIS);
 
 describe("lire ce que l'iPhone envoie", () => {
   it("un poids, virgule ou point, au dixième", () => {
@@ -94,7 +92,9 @@ describe("lire ce que l'iPhone envoie", () => {
 
   it("un raccourci mal réglé dit quoi corriger", () => {
     expect(() => read({ poids: "74,3" })).toThrow(BadShortcut);
-    expect(() => read({ poids: "74,3" })).toThrow("1 valeur(s) dans « poids » mais 0 dans « date »");
+    expect(() => read({ poids: "74,3" })).toThrow(
+      "1 valeur(s) dans « poids » mais 0 dans « date »",
+    );
     expect(() => read({ poids: "Poids", date: "26/12/2026" })).toThrow("« Poids »");
     expect(read({})).toEqual([]);
   });
@@ -163,7 +163,10 @@ describe("weighInsToAdd", () => {
 
   it("ni une mesure trop vieille, ni la date de demain que la base refuse", () => {
     const { rows } = pick({
-      weights: [at("2026-08-01T06:00:00Z", 73), { ...at("2026-12-26T23:30:00Z", 74), date: "2026-12-27" }],
+      weights: [
+        at("2026-08-01T06:00:00Z", 73),
+        { ...at("2026-12-26T23:30:00Z", 74), date: "2026-12-27" },
+      ],
     });
     expect(rows).toEqual([]);
   });
