@@ -47,6 +47,8 @@ type AnalysisResult = {
   alerts: string[];
   detected_modules: DocModule[];
   modules: {
+    /** Un rapport du scanner corporel, lu chiffre par chiffre, sans IA. */
+    scan?: Array<{ taken_at: string; figures: Record<string, number>; spots: object }>;
     body?: Array<Record<string, unknown>>;
     nutrition?: Array<Record<string, unknown>>;
     supplements?: Array<Record<string, unknown>>;
@@ -61,14 +63,17 @@ type ModuleDepositReport = {
   written: Array<Record<string, unknown>>;
   skipped: Array<Record<string, unknown>>;
 };
-type DepositReport = Partial<
-  Record<"body" | "nutrition" | "supplements" | "fitness_template", ModuleDepositReport>
->;
+const DEPOSIT_MODULES = ["scan", "body", "nutrition", "supplements", "fitness_template"] as const;
+type DepositReport = Partial<Record<(typeof DEPOSIT_MODULES)[number], ModuleDepositReport>>;
 
 export type DepositResult = {
   analysis: AnalysisResult;
   report: DepositReport;
 };
+
+/** Combien de chiffres un rapport du scanner a donnés ; 0 pour un autre document. */
+export const scanFigureCount = ({ modules }: AnalysisResult) =>
+  Object.keys(modules?.scan?.[0]?.figures ?? {}).length;
 
 /** Le fichier est déposé, mais son analyse a échoué : il reste dans la liste, prêt à être relancé. */
 export class AnalysisError extends Error {}
@@ -76,16 +81,19 @@ export class AnalysisError extends Error {}
 /** Déposé, mais l'analyse n'est jamais allée au bout (échec, réseau coupé, application fermée). */
 export const wasNeverAnalyzed = (doc: Pick<Tables<"documents">, "summary">) => doc.summary === null;
 
+/** Un document, et le scan qu'il a donné à « Mes scans » s'il en est un. */
+export type StoredDocument = Tables<"documents"> & { body_scans: Array<{ id: string }> };
+
 export function useDocuments() {
   return useQuery({
     queryKey: ["documents"],
-    queryFn: async () => {
+    queryFn: async (): Promise<StoredDocument[]> => {
       const { data, error } = await supabase
         .from("documents")
-        .select("*")
+        .select("*, body_scans(id)")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data as Tables<"documents">[];
+      return data;
     },
   });
 }
@@ -146,8 +154,6 @@ async function withTimeout<T>(work: PromiseLike<T>, ms: number, label: string): 
     clearTimeout(timer);
   }
 }
-
-const DEPOSIT_MODULES = ["body", "nutrition", "supplements", "fitness_template"] as const;
 
 type Step = <T>(name: string, seconds: number, work: PromiseLike<T>) => Promise<T>;
 
@@ -236,9 +242,17 @@ function useDepositMutation<TInput>(run: (input: TInput) => Promise<DepositResul
   return useMutation({
     mutationFn: run,
     onSuccess: ({ report, analysis }) => {
+      const figures = scanFigureCount(analysis);
       const modulesLabel = analysis.detected_modules?.map((m) => MODULE_LABELS[m] ?? m).join(", ");
-      toast.success(modulesLabel ? `Document analysé — ${modulesLabel}` : "Document analysé");
+      if (figures > 0) {
+        toast.success(`Scan lu : ${figures} chiffres rangés`, {
+          description: report.body?.skipped.map(({ reason }) => String(reason)).join(" "),
+        });
+      } else {
+        toast.success(modulesLabel ? `Document analysé — ${modulesLabel}` : "Document analysé");
+      }
       qc.invalidateQueries({ queryKey: ["documents"] });
+      if (report.scan) qc.invalidateQueries({ queryKey: ["body_scans"] });
       if (report.body) qc.invalidateQueries({ queryKey: ["body_tracking"] });
       if (report.nutrition) qc.invalidateQueries({ queryKey: ["nutrition"] });
       if (report.supplements) qc.invalidateQueries({ queryKey: ["supplements"] });
@@ -319,6 +333,6 @@ export function useDeleteDocument() {
         .eq("user_id", userId);
       if (error) throw error;
     },
-    { success: "Document supprimé", invalidates: [["documents"]] },
+    { success: "Document supprimé", invalidates: [["documents"], ["body_scans"]] },
   );
 }

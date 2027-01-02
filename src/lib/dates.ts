@@ -29,6 +29,10 @@ export function writtenDay(day: string | Date, options: Intl.DateTimeFormatOptio
     .replace(/(^|\s)1(?=\s\p{L}|$)/u, (_, before: string) => `${before}1er`);
 }
 
+/** « 2 janvier à 11:20 » : quand quelque chose est arrivé. */
+export const writtenMoment = (iso: string) =>
+  writtenDay(new Date(iso), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
 /** « Ce matin », « Aujourd'hui », « Hier », « 23 déc. » : la fraîcheur d'une donnée, en un mot. */
 export function freshnessLabel(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);

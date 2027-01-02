@@ -53,6 +53,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from "sonner";
 import {
   AnalysisError,
   useAnalyzeDocument,
@@ -118,6 +119,20 @@ describe("dépôt d'un document", () => {
       p_document_id: "doc-1",
       p_modules: { body: ANALYSIS.modules.body },
     });
+  });
+
+  it("un scan part en entier vers la base, et le message compte ses chiffres", async () => {
+    server.row = { id: "doc-1", name: "scan.pdf", storage_path: "u1/scan.pdf", summary: null };
+    const modules = {
+      scan: [{ taken_at: "2026-03-02 11:00:00", figures: { waist: 90, neck: 38 }, spots: {} }],
+      body: [{ date: "2026-03-02", waist: 90, neck: 38 }],
+    };
+    server.analysis = { ...ANALYSIS, modules };
+    await act(async () => {
+      await analyze.mutateAsync({ id: "doc-1", name: "scan.pdf", storage_path: "u1/scan.pdf" });
+    });
+    expect(server.deposited).toHaveBeenCalledWith({ p_document_id: "doc-1", p_modules: modules });
+    expect(vi.mocked(toast.success).mock.lastCall?.[0]).toBe("Scan lu : 2 chiffres rangés");
   });
 
   it("une relance ratée laisse le document en place", async () => {

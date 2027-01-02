@@ -1,7 +1,8 @@
-// Analyse IA d'un document (PDF ou image) via Gemini 2.5 Flash — pipeline
-// unique pour le module Documents. Fusionne l'ancienne fonction analyze-image
-// (OpenAI GPT-4o, retirée) : un seul provider (GEMINI_API_KEY), un seul bucket
-// (pdf-documents), un seul chemin de code pour PDF et image.
+// Analyse d'un document (PDF ou image) — pipeline unique pour le module
+// Documents. Un rapport Visbody se lit chiffre par chiffre, sans IA
+// (`_shared/visbody.ts`) ; tout le reste passe par Gemini 2.5 Flash. Fusionne
+// l'ancienne fonction analyze-image (OpenAI GPT-4o, retirée) : un seul provider
+// (GEMINI_API_KEY), un seul bucket (pdf-documents), un seul chemin de code.
 //
 // Contrat : classification multi-label (`detected_modules`) + extraction
 // structurée par module cible (`modules`). Cette fonction reste "pure analyse"
@@ -20,6 +21,7 @@ import {
 } from "../_shared/edge.ts";
 import { getCachedResult, setCachedResult } from "../_shared/ai-cache.ts";
 import { MEAL_SLUGS } from "../_shared/meals.ts";
+import { readScan, scanAnalysis } from "../_shared/visbody.ts";
 
 const HEIC_BRANDS = ["heic", "heif", "heix", "mif1", "msf1", "avif"];
 
@@ -61,6 +63,7 @@ const BODY_ITEM_SCHEMA = {
     chest: { type: "number" },
     waist: { type: "number" },
     hips: { type: "number" },
+    neck: { type: "number" },
     left_arm: { type: "number" },
     right_arm: { type: "number" },
     left_thigh: { type: "number" },
@@ -189,7 +192,7 @@ const SYSTEM_PROMPT = `Tu es un analyste expert qui classe et extrait les donné
 Étape 1 — Classification : détermine TOUS les modules concernés parmi ${CLASSIFICATION_LABELS.join(", ")}. Un document peut en cumuler plusieurs.
 
 Étape 2 — Extraction ciblée, uniquement vers les modules qui ont une vraie table de destination :
-- "body" (mesures corporelles) → tableau "body" : une entrée par relevé daté.
+- "body" (mesures corporelles) → tableau "body" : une entrée par relevé daté. Les points d'une courbe d'évolution ne sont PAS des relevés : ne les extrais jamais.
 - "nutrition" (repas/aliments) → tableau "nutrition" : une entrée par aliment/repas daté. "meal" doit être l'un de : ${MEAL_SLUGS.join(", ")}.
 - Compléments/médicaments AVEC un dosage clairement identifiable → tableau "supplements". Un compte-rendu médical, une analyse de sang, une ordonnance complexe SANS dosage de complément clair NE DOIVENT PAS remplir ce tableau — laisse "supplements" absent, le document reste classé "pharmacie" mais archivé sans donnée forcée.
 - "fitness" : distingue impérativement un PROGRAMME/PLAN à suivre (→ tableau "fitness_template", avec ses exercices) d'un JOURNAL/COMPTE-RENDU d'une séance déjà réalisée (→ tableau "fitness_journal", jamais inséré automatiquement, seulement proposé). Une simple fiche de référence sans plan ni séance réalisée ne remplit ni l'un ni l'autre.
@@ -205,21 +208,23 @@ const MAX_FILE_MB = 10;
 
 serve("analyze-pdf", { crash: "Erreur inattendue lors de l'analyse. Réessaie." }, async (req) => {
   const { supa, userId } = await requireUser(req);
-  const countUse = await limitPerHour(supa, userId, "analyze_pdf", 20);
-
   const { storage_path: path, name } = await readBody(req);
   if (typeof path !== "string" || !path) throw new UserError("Paramètres invalides");
   if (path.includes("..") || !path.startsWith(`${userId}/`)) {
     throw new UserError("Accès non autorisé", 403, `path=${path} user=${userId}`);
   }
 
-  const cacheKey = `analyze-pdf:${path}`;
-  const cached = await getCachedResult(supa, cacheKey);
-  if (cached) return cached;
-
   const { data: file, error } = await supa.storage.from("pdf-documents").download(path);
   if (error || !file) throw new UserError("Document introuvable", 404, error);
   const bytes = new Uint8Array(await file.arrayBuffer());
+
+  const scan = await readScan(bytes);
+  if (scan) return scanAnalysis(scan);
+
+  const countUse = await limitPerHour(supa, userId, "analyze_pdf", 20);
+  const cacheKey = `analyze-pdf:${path}`;
+  const cached = await getCachedResult(supa, cacheKey);
+  if (cached) return cached;
   if (bytes.length > MAX_FILE_MB * 1024 * 1024) {
     throw new UserError(
       `Fichier trop volumineux pour l'analyse (max ${MAX_FILE_MB} Mo après compression). Réduis la taille de l'image.`,

@@ -39,6 +39,10 @@ const SESSION_MIN_TAPES = 3;
 /** On compare à la plus ancienne séance des trois mois d'avant : d'une semaine à l'autre, rien ne bouge. */
 const COMPARE_DAYS = 90;
 
+/** Entre deux mesures, une cuisse ne change pas d'autant : c'est un short large qui a été mesuré. */
+const LOOSE_SHORTS_CM = 4;
+export const isLooseShorts = (cm: number, other: number) => cm - other > LOOSE_SHORTS_CM;
+
 type TapeRow = { date: string; created_at?: string | null } & {
   [K in TapeField]?: number | null;
 };
@@ -76,8 +80,11 @@ export function buildTapeBoard(rows: ReadonlyArray<TapeRow>): TapeBoard {
     const last = values.at(-1);
     if (!last) return null;
     const reference = values.find((value) => value.date === since);
-    const comparable = reference && last.date > reference.date;
-    return { ...last, delta: comparable ? round1(last.value - reference.value) : null };
+    if (!reference || last.date <= reference.date) return { ...last, delta: null };
+    const isDressed =
+      field.endsWith("thigh") &&
+      (isLooseShorts(last.value, reference.value) || isLooseShorts(reference.value, last.value));
+    return { ...last, delta: isDressed ? null : round1(last.value - reference.value) };
   };
   return {
     date,

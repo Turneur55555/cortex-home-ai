@@ -40,29 +40,38 @@ const SAME_SESSION_DAYS = 7;
 
 /**
  * « Sur la balance » (choix de Nathan sur maquette, 29/12/2026) : le corps au centre, chaque mesure à sa
- * place, le poids sous les pieds. Tout se touche pour voir l'historique et noter.
+ * place, le poids sous les pieds. Une mesure se touche pour voir son historique et la noter, le corps
+ * pour voir les derniers scans.
  */
 export function Statue({
   tape,
   lastWeighIn,
   today,
   onMeasure,
+  onScans,
 }: {
   tape: TapeBoard;
   lastWeighIn: WeighIn | null;
   today: string;
   onMeasure: (field: MeasureField) => void;
+  onScans: () => void;
 }) {
+  const body = { left: x(BODY.x), top: y(BODY.y), width: x(100 * BODY.scale) };
   return (
     <div className="relative -mx-5 mt-1.5 aspect-[402/512]">
       <Stage />
-      <div
-        className="absolute"
-        style={{ left: x(BODY.x), top: y(BODY.y), width: x(100 * BODY.scale) }}
-      >
+      <div className="absolute" style={body}>
         <GoldBody id="statue-gold" />
       </div>
       <Pointers />
+      {/* Sous les mesures, qui se touchent d'abord. */}
+      <button
+        type="button"
+        aria-label="Mes scans"
+        onClick={onScans}
+        className="absolute"
+        style={{ ...body, height: y(200 * BODY.scale) }}
+      />
       {CALLOUTS.map(({ field, name, side, top }) => (
         <Callout
           key={field}

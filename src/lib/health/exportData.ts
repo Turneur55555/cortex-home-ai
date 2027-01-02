@@ -12,6 +12,7 @@ type Row = Record<string, unknown>;
  */
 export const EXPORTED_TABLES = {
   body_photo_analyses: "id",
+  body_scans: "id",
   body_tracking: "id",
   books: "id",
   calorie_goal_adjustments: "id",
@@ -60,12 +61,13 @@ export const EXPORTED_TABLES = {
   xp_events: "id",
 } as const;
 
-/** Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresse qui reçoit les pesées. */
+/** Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresses des raccourcis de l'iPhone. */
 export const NOT_EXPORTED = [
   "ai_cache",
   "data_backups",
   "error_logs",
   "rate_limits",
+  "scan_links",
   "weigh_in_links",
 ] as const;
 

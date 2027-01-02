@@ -91,6 +91,9 @@ vi.mock("@/components/corps/GoalSheet", () => ({
       </button>
     ) : null,
 }));
+vi.mock("@/components/corps/ScansSheet", () => ({
+  ScansSheet: ({ open }: { open: boolean }) => (open ? <div data-testid="scans" /> : null),
+}));
 vi.mock("@/components/corps/MealJournalSheet", () => ({ MealJournalSheet: () => null }));
 vi.mock("@/components/corps/CompositionSheet", () => ({ CompositionSheet: () => null }));
 vi.mock("@/components/fitness/MetabolicProfileSheet", () => ({
@@ -245,6 +248,15 @@ describe("Corps — ce que la page montre", () => {
     expect(nameOf(button(/cuisse droite/))).toBe("?cuisse droite");
     expect(nameOf(button(/^Poids/))).toBe("Poids : 81 kg, aujourd'hui");
     expect(nameOf(button(/pouls/))).toBe("52 bpmpouls, 28 mars");
+  });
+
+  it("toucher le corps ouvre les scans, toucher une mesure ouvre son historique", async () => {
+    show();
+    await click("Mes scans");
+    expect(document.querySelector('[data-testid="scans"]')).not.toBeNull();
+    await click(/taille/);
+    expect(document.querySelector('[data-testid="scans"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')?.getAttribute("aria-label")).toBe("Taille");
   });
 
   it("l'année : le chemin fait, et ce qui a été repris depuis le creux", () => {
@@ -417,6 +429,11 @@ describe("Corps — les liens", () => {
     show("objectif");
     await click("Fermer l'objectif");
     expect(onDoorClosed).toHaveBeenCalledOnce();
+  });
+
+  it("`?ouvre=scans` ouvre les scans", () => {
+    show("scans");
+    expect(document.querySelector('[data-testid="scans"]')).not.toBeNull();
   });
 
   it("`?ouvre=complements` mène à « Tes 7 derniers jours », sans rien ouvrir", () => {

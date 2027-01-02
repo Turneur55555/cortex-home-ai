@@ -600,7 +600,7 @@ changent en mesurant (`docs/architecture/camera-seance.md`), jamais à l'œil.
 
 ---
 
-## 8. Pesées automatiques
+## 8. Pesées et scans envoyés par l'iPhone
 
 ### 8.1 Une mesure n'entre qu'une fois, et ne passe jamais devant toi
 
@@ -611,12 +611,14 @@ qu'un. Une mesure illisible se dit, elle ne se devine pas : une autre unité que
 → `supabase/functions/receive-weigh-in/` (`weighInsToAdd`, réservation avant écriture)
 → vérifié par `samples.test.ts`
 
-### 8.2 L'adresse ne permet que d'ajouter une pesée
+### 8.2 Une adresse ne permet que d'ajouter
 
 Un raccourci n'a pas de session : l'adresse appelée porte une clé, dont la base ne garde que
-l'empreinte. Elle ne donne rien à lire. En créer une autre annule la précédente.
-→ `src/lib/health/weighInLink.ts`, table `weigh_in_links` (RLS : chacun la sienne)
-→ vérifié par `weighInLink.test.ts`
+l'empreinte. Elle ne donne rien à lire. Une nouvelle adresse de pesée annule la précédente ; une adresse
+de scan n'en éteint aucune, pour qu'un raccourci installé ne s'arrête jamais sans prévenir.
+→ `src/lib/health/personalAddress.ts`, tables `weigh_in_links` et `scan_links` (RLS : chacun les siennes)
+→ vérifié par `personalAddress.test.ts`, `supabase/functions/_shared/edge.test.ts` et
+  `scripts/document-deposit.test.mjs` (« un compte peut en avoir plusieurs »)
 
 ### 8.3 Le rappel de pesée suit ce que le calcul exige
 
@@ -652,6 +654,24 @@ Une fenêtre glissante lâche ses pesées une à une : à minuit, la troisième 
 jusqu'à trois mois en arrière, et la carte dit depuis quand.
 → `src/lib/fitness/bodyBoard.ts` (`intakeFromBalance`)
 → vérifié par `bodyBoard.test.ts` (« ne fait pas disparaître le chiffre du jour au lendemain »)
+
+### 9.4 Un rapport du scanner ne se refuse jamais
+
+Toute mesure déjà notée ce jour-là faisait écarter le PDF entier, donc chaque PDF du matin depuis que la balance
+envoie ses pesées. Maintenant la journée se complète, et seul le poids du rapport cède la place à celui de la balance,
+même si elle arrive après. Tous les chiffres restent dans « Mes scans ». Relire un PDF ne double rien et garde une
+correction faite à la main.
+→ `deposit_document_analysis` (migration `20270102130000_body_scans.sql`), `receive-weigh-in` (`weighInsToAdd`)
+→ vérifié par `scripts/document-deposit.test.mjs`, sur un vrai Postgres, et par `samples.test.ts`
+
+### 9.5 Un chiffre de scan se lit, il ne se devine pas
+
+Un rapport Visbody est lu dans le texte du PDF, chaque chiffre à l'endroit où il est imprimé, sans IA : elle avait pris
+un point de la courbe d'historique pour une mesure. Introuvable ou imprimé deux fois, un chiffre manque. Chacun
+garde sa place dans la page, et se revoit dans le PDF. Son taux de gras reste dans « Mes scans » : le scanner et la
+balance ne trouvent pas le même, la courbe sauterait d'un appareil à l'autre.
+→ `supabase/functions/_shared/pdf-text.ts`, `visbody.ts`
+→ vérifié par `visbody.test.ts`, sur un faux rapport (le dépôt est public : jamais un vrai)
 
 ---
 

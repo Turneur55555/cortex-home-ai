@@ -1,18 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Copy } from "lucide-react";
 import { toast } from "sonner";
+import { B, Step } from "@/components/profile/ShortcutStep";
 import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWeighInLink } from "@/hooks/useWeighInLink";
-import { writtenDay } from "@/lib/dates";
-
-const when = (iso: string) =>
-  writtenDay(new Date(iso), {
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+import { writtenMoment } from "@/lib/dates";
 
 /**
  * Le contenu de « Pesées automatiques » (Réglages) : la balance RENPHO écrit dans Santé, un raccourci de l'iPhone envoie le
@@ -52,7 +45,7 @@ export function WeighInLinkCard() {
       <div role="status">
         <h3 className="text-base font-bold leading-snug">
           {link.last_received_at
-            ? `Dernier envoi le ${when(link.last_received_at)}`
+            ? `Dernier envoi le ${writtenMoment(link.last_received_at)}`
             : "En attente de ta première pesée"}
         </h3>
         <p className={`mt-0.5 ${SOFT_TEXT}`}>
@@ -156,32 +149,11 @@ export function WeighInLinkCard() {
   );
 }
 
-const B = ({ children }: { children: ReactNode }) => (
-  <strong className="font-semibold text-foreground">{children}</strong>
-);
-
 const Code = ({ children }: { children: ReactNode }) => (
   <code className="rounded bg-white/[0.09] px-1.5 py-0.5 font-mono text-[12px] text-foreground">
     {children}
   </code>
 );
-
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.09] text-xs font-bold tabular-nums text-primary-bright"
-      >
-        {n}
-      </span>
-      <div className="min-w-0 flex-1">
-        <h4 className="text-[13.5px] font-bold leading-6">{title}</h4>
-        <div className={SOFT_TEXT}>{children}</div>
-      </div>
-    </li>
-  );
-}
 
 const Field = ({ name, children }: { name: string; children: ReactNode }) => (
   <p className="mt-1">

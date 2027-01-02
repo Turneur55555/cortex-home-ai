@@ -174,14 +174,15 @@ function latestByDay(samples: readonly Sample[]): Map<string, Sample> {
 
 /**
  * Ce qu'il faut ajouter : la dernière mesure de chaque jour, si elle est plus récente que la dernière
- * déjà traitée et que tout poids déjà enregistré ce jour-là. `newest` devient la nouvelle limite :
- * une mesure corrigée ou supprimée dans l'app ne revient pas.
+ * déjà traitée et que tout poids déjà enregistré ce jour-là. Celui d'un document ne compte pas : la
+ * balance passe devant un scan, même arrivé le premier. `newest` devient la nouvelle limite : une mesure
+ * corrigée ou supprimée dans l'app ne revient pas.
  */
 export function weighInsToAdd(input: {
   weights: readonly Sample[];
   fats: readonly Sample[];
-  /** Les poids déjà enregistrés, avec leur heure de saisie. */
-  known: ReadonlyArray<{ date: string; created_at: string }>;
+  /** Les poids déjà enregistrés, avec leur heure de saisie, et le document dont ils viennent. */
+  known: ReadonlyArray<{ date: string; created_at: string; source_document_id: string | null }>;
   lastSampleAt: Date | null;
   now: Date;
 }): { rows: WeighIn[]; newest: Date | null } {
@@ -197,10 +198,9 @@ export function weighInsToAdd(input: {
   if (fresh.length === 0) return { rows: [], newest: null };
 
   const fats = latestByDay(input.fats);
+  const noted = input.known.filter((row) => row.source_document_id === null);
   const rows = [...latestByDay(fresh).values()]
-    .filter(
-      (s) => !input.known.some((row) => row.date === s.date && new Date(row.created_at) >= s.at),
-    )
+    .filter((s) => !noted.some((row) => row.date === s.date && new Date(row.created_at) >= s.at))
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((s) => {
       const fat = fats.get(s.date);

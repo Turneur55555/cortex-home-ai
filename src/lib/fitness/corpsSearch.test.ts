@@ -3,7 +3,7 @@ import { corpsSearchSchema, doorOfLegacyTab } from "./corpsSearch";
 
 describe("corpsSearchSchema — `?ouvre=`", () => {
   it("accepte chaque porte de Corps", () => {
-    for (const ouvre of ["poids", "point", "objectif", "mesures", "complements"]) {
+    for (const ouvre of ["poids", "point", "objectif", "mesures", "scans", "complements"]) {
       expect(corpsSearchSchema.parse({ ouvre }).ouvre).toBe(ouvre);
     }
   });

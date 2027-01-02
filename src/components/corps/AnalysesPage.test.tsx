@@ -16,8 +16,17 @@ const data = vi.hoisted(() => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
-    <a href={to} {...rest}>
+  Link: ({
+    to,
+    search,
+    children,
+    ...rest
+  }: {
+    to: string;
+    search?: { ouvre: string };
+    children: ReactNode;
+  }) => (
+    <a href={search ? `${to}?ouvre=${search.ouvre}` : to} {...rest}>
       {children}
     </a>
   ),
@@ -38,7 +47,7 @@ vi.mock("@/hooks/use-fitness", () => ({
 import { AnalysisError } from "@/hooks/use-documents";
 import { AnalysesPage } from "./AnalysesPage";
 
-const doc = (id: string, summary: string | null) => ({
+const doc = (id: string, summary: string | null, body_scans: object[] = []) => ({
   id,
   name: `${id}.pdf`,
   storage_path: `u1/${id}.pdf`,
@@ -47,7 +56,25 @@ const doc = (id: string, summary: string | null) => ({
   summary,
   key_insights: ["Tour de taille en baisse"],
   alerts: [],
+  body_scans,
 });
+/** Un rapport du scanner : tout est rangé, seul son poids cède la place à la balance. */
+const scanResult = {
+  analysis: {
+    summary: "Scan du 12 mars 2027, 3 chiffres lus.",
+    key_insights: [],
+    alerts: [],
+    detected_modules: ["body"],
+    modules: { scan: [{ taken_at: "2027-03-12", figures: { waist: 90, neck: 38, bmi: 25 } }] },
+  },
+  report: {
+    scan: { written: [{}], skipped: [] },
+    body: {
+      written: [{ count: 2 }],
+      skipped: [{ reason: "Poids lu (80,4 kg) mis de côté : tu as déjà 80 kg ce jour-là." }],
+    },
+  },
+};
 const result = {
   analysis: {
     summary: "Un bilan de mars.",
@@ -113,6 +140,16 @@ describe("Mes analyses", () => {
     expect(text()).toContain("Déjà notée");
   });
 
+  it("un scan dit combien de chiffres il donne, où les voir, et que seul son poids attend", async () => {
+    data.depose.mockResolvedValue(scanResult);
+    show();
+    await pick("scan.pdf");
+    expect(text()).toContain("Mes scans : 3 chiffres");
+    expect(container.querySelector('a[href="/corps?ouvre=scans"]')).not.toBeNull();
+    expect(text()).toContain("Mesures : 2 chiffres ajoutés");
+    expect(text()).toContain("Poids lu (80,4 kg) mis de côté : tu as déjà 80 kg ce jour-là.");
+  });
+
   it("une séance trouvée dans le fichier ne s'ajoute que si tu le demandes, avec ses vraies séries", async () => {
     data.depose.mockResolvedValue(result);
     show();
@@ -147,6 +184,23 @@ describe("Mes analyses", () => {
     expect(text()).toContain("à relancer");
     await click("Relancer la lecture");
     expect(data.analyze.mock.calls[0][0]).toMatchObject({ id: "aout" });
+  });
+
+  it("un document déjà lu se relit, et le résultat s'affiche", async () => {
+    data.analyze.mockImplementation((_doc, { onSuccess }) => onSuccess(scanResult));
+    show();
+    await click("mars.pdf");
+    await click("Relire");
+    expect(data.analyze.mock.calls[0][0]).toMatchObject({ id: "mars" });
+    expect(text()).toContain("Scan du 12 mars 2027, 3 chiffres lus.");
+  });
+
+  it("supprimer le PDF d'un scan prévient qu'il quitte le tableau", async () => {
+    data.docs = [doc("mars", "Lu", [{ id: "s1" }])];
+    show();
+    await click("mars.pdf");
+    await click("Supprimer");
+    expect(text()).toContain("son scan quitte « Mes scans »");
   });
 
   it("supprimer demande confirmation", async () => {

@@ -23,6 +23,7 @@ import { GoalSheet } from "@/components/corps/GoalSheet";
 import { MealJournalSheet } from "@/components/corps/MealJournalSheet";
 import { MeasureSheet } from "@/components/corps/MeasureSheet";
 import { MeasuresHistorySheet } from "@/components/corps/MeasuresHistorySheet";
+import { ScansSheet } from "@/components/corps/ScansSheet";
 import { SevenDaysCard } from "@/components/corps/SevenDaysCard";
 import { Statue } from "@/components/corps/Statue";
 import { SupplementSheet } from "@/components/corps/SupplementSheet";
@@ -57,7 +58,8 @@ type Panel =
         | "history"
         | "meals"
         | "measures"
-        | "profile";
+        | "profile"
+        | "scans";
     }
   | { name: "measure"; field: MeasureField }
   | { name: "supplement"; id: string | null };
@@ -67,6 +69,7 @@ const DOORS: Record<Exclude<CorpsDoor, "complements">, Panel> = {
   point: { name: "point" },
   objectif: { name: "goal" },
   mesures: { name: "history" },
+  scans: { name: "scans" },
 };
 
 /** Le mètre se ressort toutes les deux semaines ; avant, « Faire le point » s'efface. */
@@ -142,7 +145,13 @@ export function CorpsPage({
       ) : (
         <>
           <TapeDate corps={corps} />
-          <Statue tape={tape} lastWeighIn={lastWeighIn} today={today} onMeasure={openMeasure} />
+          <Statue
+            tape={tape}
+            lastWeighIn={lastWeighIn}
+            today={today}
+            onMeasure={openMeasure}
+            onScans={open("scans")}
+          />
           <Vitals
             corps={corps}
             onFat={open("fat")}
@@ -230,6 +239,7 @@ export function CorpsPage({
       <ActivitySheet open={panel?.name === "activity"} facts={facts} onClose={close} />
       <GoalSheet open={panel?.name === "goal"} corps={corps} onClose={close} />
       <MeasuresHistorySheet open={panel?.name === "history"} rows={rows} onClose={close} />
+      <ScansSheet open={panel?.name === "scans"} onClose={close} />
       <SupplementSheet
         target={panel?.name === "supplement" ? { id: panel.id } : undefined}
         onClose={close}

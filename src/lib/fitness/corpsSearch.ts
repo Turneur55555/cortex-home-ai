@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 /** `?ouvre=` : une feuille, ou « Tes 7 derniers jours » pour les compléments. */
-const CORPS_DOORS = ["poids", "point", "objectif", "mesures", "complements"] as const;
+const CORPS_DOORS = ["poids", "point", "objectif", "mesures", "scans", "complements"] as const;
 export type CorpsDoor = (typeof CORPS_DOORS)[number];
 
 /** Une valeur invalide est ignorée. `onglet` est l'ancien paramètre (Objectif, Mesures, Santé). */

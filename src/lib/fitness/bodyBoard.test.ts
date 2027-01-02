@@ -64,6 +64,15 @@ describe("buildTapeBoard — les tours de mètre", () => {
     expect(board.measures.right_arm).toBeNull();
   });
 
+  it("une cuisse mesurée en short large ne se compare pas", () => {
+    const board = buildTapeBoard([
+      { date: "2027-02-01", ...tapes, left_thigh: 68, right_thigh: 62 },
+      { date: "2027-03-20", ...tapes, left_thigh: 60, right_thigh: 60 },
+    ]);
+    expect(board.measures.left_thigh).toEqual({ date: "2027-03-20", value: 60, delta: null });
+    expect(board.measures.right_thigh?.delta).toBe(-2);
+  });
+
   it("aucune mesure : tout est inconnu", () => {
     const board = buildTapeBoard([]);
     expect(board).toMatchObject({ date: null, since: null });

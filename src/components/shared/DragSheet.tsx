@@ -12,6 +12,7 @@ export function DragSheet({
   open,
   title,
   subtitle,
+  action,
   above = false,
   onClose,
   children,
@@ -19,6 +20,8 @@ export function DragSheet({
   open: boolean;
   title: string;
   subtitle?: string;
+  /** Un bouton, à gauche de la croix. */
+  action?: ReactNode;
   /** Ouverte depuis la fiche d'un exercice, elle-même au-dessus du catalogue. */
   above?: boolean;
   onClose: () => void;
@@ -78,14 +81,17 @@ export function DragSheet({
                       <p className="mt-1 text-sm leading-5 text-[#c3c3cf]">{subtitle}</p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Fermer"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.09] active:scale-95"
-                  >
-                    <X aria-hidden className="h-4 w-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {action}
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      aria-label="Fermer"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.09] active:scale-95"
+                    >
+                      <X aria-hidden className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
               <div

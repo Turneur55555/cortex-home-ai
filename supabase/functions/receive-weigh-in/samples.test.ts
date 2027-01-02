@@ -107,6 +107,11 @@ describe("weighInsToAdd", () => {
     at: new Date(iso),
     date: iso.slice(0, 10),
   });
+  const typed = {
+    date: "2026-12-26",
+    created_at: "2026-12-26T10:11:24.686187+00:00",
+    source_document_id: null,
+  };
   const pick = (over: Partial<Parameters<typeof weighInsToAdd>[0]>) =>
     weighInsToAdd({ weights: [], fats: [], known: [], lastSampleAt: null, now, ...over });
 
@@ -146,9 +151,14 @@ describe("weighInsToAdd", () => {
   });
 
   it("un poids saisi à la main après la mesure est gardé ; une mesure plus tardive s'ajoute", () => {
-    const known = [{ date: "2026-12-26", created_at: "2026-12-26T10:11:24.686187+00:00" }];
+    const known = [typed];
     expect(pick({ weights: [at("2026-12-26T06:12:00Z", 74.4)], known }).rows).toEqual([]);
     expect(pick({ weights: [at("2026-12-26T18:00:00Z", 75)], known }).rows).toHaveLength(1);
+  });
+
+  it("le poids d'un scan ne retient pas la balance, même quand le PDF est arrivé le premier", () => {
+    const known = [{ ...typed, source_document_id: "doc" }];
+    expect(pick({ weights: [at("2026-12-26T06:12:00Z", 74.4)], known }).rows).toHaveLength(1);
   });
 
   it("ni une mesure trop vieille, ni la date de demain que la base refuse", () => {

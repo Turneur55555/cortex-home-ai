@@ -7,16 +7,20 @@ import {
   HeartPulse,
   Loader2,
   Scale,
+  ScanLine,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppSheet } from "@/components/profile/AppSheet";
+import { ScanLinkCard } from "@/components/profile/ScanLinkCard";
 import { SyncStatusCard } from "@/components/profile/SyncStatusCard";
 import { WeighInLinkCard } from "@/components/profile/WeighInLinkCard";
 import { MAIN_BUTTON, SOFT_BUTTON, SOFT_TEXT } from "@/components/shared/noteStyles";
 import { Row, Rows } from "@/components/shared/Rows";
 import { useAuth } from "@/hooks/use-auth";
 import { useLastBackup } from "@/hooks/useLastBackup";
+import { useScanLink } from "@/hooks/useScanLink";
 import { useWeighInLink } from "@/hooks/useWeighInLink";
 import { freshnessLabel } from "@/lib/dates";
 import { parseAppleHealthZip, type ParseResult } from "@/lib/health/appleHealth";
@@ -25,12 +29,13 @@ import { importAppleHealth } from "@/lib/health/importAppleHealth";
 
 /** Réglages › Tes données : ce qui arrive, ce qui est à l'abri, ce qui peut sortir. */
 export function HealthDataPanel() {
-  const [sheet, setSheet] = useState<"weigh-ins" | "import" | "export" | null>(null);
+  const [sheet, setSheet] = useState<"weigh-ins" | "scans" | "import" | "export" | null>(null);
   const close = () => setSheet(null);
   return (
     <>
       <Rows title="Tes données">
         <WeighInRow onOpen={() => setSheet("weigh-ins")} />
+        <ScanRow onOpen={() => setSheet("scans")} />
         <SyncStatusCard />
         <BackupRow />
         <Row
@@ -48,6 +53,9 @@ export function HealthDataPanel() {
 
       <AppSheet open={sheet === "weigh-ins"} onOpenChange={close} title="Pesées automatiques">
         <WeighInLinkCard />
+      </AppSheet>
+      <AppSheet open={sheet === "scans"} onOpenChange={close} title="Scans par raccourci">
+        <ScanLinkCard />
       </AppSheet>
       <AppSheet
         open={sheet === "import"}
@@ -72,15 +80,56 @@ export function HealthDataPanel() {
 
 function WeighInRow({ onOpen }: { onOpen: () => void }) {
   const { link, isLoading } = useWeighInLink();
-  const received = link?.last_received_at;
   return (
-    <Row
+    <ShortcutRow
       icon={Scale}
       title="Pesées automatiques"
-      value={
-        isLoading ? null : received ? freshnessLabel(received) : link ? "En attente" : "À régler"
-      }
-      tone={received ? "ok" : "plain"}
+      isLoading={isLoading}
+      isSet={link !== null}
+      receivedAt={link?.last_received_at}
+      onOpen={onOpen}
+    />
+  );
+}
+
+function ScanRow({ onOpen }: { onOpen: () => void }) {
+  const { isLoading, isSet, last } = useScanLink();
+  return (
+    <ShortcutRow
+      icon={ScanLine}
+      title="Scans par raccourci"
+      isLoading={isLoading}
+      isSet={isSet}
+      receivedAt={last?.last_received_at}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** Ce qu'un raccourci de l'iPhone envoie : réglé ou non, et de quand date le dernier envoi. */
+function ShortcutRow({
+  icon,
+  title,
+  isLoading,
+  isSet,
+  receivedAt,
+  onOpen,
+}: {
+  icon: LucideIcon;
+  title: string;
+  isLoading: boolean;
+  isSet: boolean;
+  receivedAt: string | null | undefined;
+  onOpen: () => void;
+}) {
+  let value = isSet ? "En attente" : "À régler";
+  if (receivedAt) value = freshnessLabel(receivedAt);
+  return (
+    <Row
+      icon={icon}
+      title={title}
+      value={isLoading ? null : value}
+      tone={receivedAt ? "ok" : "plain"}
       onClick={onOpen}
     />
   );

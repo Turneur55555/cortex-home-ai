@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserMutation } from "@/hooks/useUserMutation";
 import { supabase } from "@/integrations/supabase/client";
-import { newWeighInAddress } from "@/lib/health/weighInLink";
+import { newPersonalAddress, type PersonalAddress } from "@/lib/health/personalAddress";
 import { readLastKnown, writeLastKnown } from "@/lib/lastKnown";
 
 const QUERY_KEY = ["weigh_in_link"];
@@ -37,16 +37,16 @@ export function useWeighInLink() {
 
   const create = useUserMutation(
     async (userId) => {
-      const { address, keyHash } = await newWeighInAddress();
+      const personal = await newPersonalAddress("receive-weigh-in");
       const { error } = await supabase.from("weigh_in_links").upsert({
         user_id: userId,
-        key_hash: keyHash,
+        key_hash: personal.keyHash,
         time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         last_received_at: null,
         last_message: null,
       });
       if (error) throw error;
-      writeLastKnown(userId, STORED, { address, keyHash });
+      writeLastKnown(userId, STORED, personal);
     },
     { errorMessage: OFFLINE, invalidates: [QUERY_KEY] },
   );
@@ -64,7 +64,7 @@ export function useWeighInLink() {
   );
 
   // La base ne connaît que l'empreinte : l'adresse ne se relit que sur l'appareil qui l'a créée.
-  const stored = readLastKnown<{ address: string; keyHash: string }>(userId, STORED)?.data;
+  const stored = readLastKnown<PersonalAddress>(userId, STORED)?.data;
   return {
     link: link ?? null,
     isLoading,

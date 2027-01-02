@@ -35,9 +35,11 @@ interface ServeOptions {
   alwaysOk?: boolean;
   /** Champs joints à toute réponse d'erreur. */
   errorFields?: Record<string, unknown>;
+  /** Répond une phrase au lieu de JSON : un raccourci de l'iPhone l'affiche telle quelle. */
+  asText?: boolean;
 }
 
-/** Démarre la fonction : `handler` renvoie le corps JSON de la réponse, ou lève une `UserError`. */
+/** Démarre la fonction : `handler` renvoie le corps de la réponse, ou lève une `UserError`. */
 export function serve(
   name: string,
   options: ServeOptions,
@@ -46,18 +48,24 @@ export function serve(
   Deno.serve(async (req) => {
     const headers = corsHeaders(req);
     if (req.method === "OPTIONS") return new Response(null, { headers });
+    const sentence = (text: unknown, status = 200) =>
+      new Response(String(text), {
+        headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+        status,
+      });
     try {
-      return Response.json(await handler(req), { headers });
+      const body = await handler(req);
+      return options.asText ? sentence(body) : Response.json(body, { headers });
     } catch (e) {
       const known = e instanceof UserError;
       const message = known
         ? e.message
         : (options.crash ?? (e instanceof Error ? e.message : "Erreur inconnue"));
       console.error(`[${name}]`, message, known ? (e.detail ?? "") : e);
-      return Response.json(
-        { ...options.errorFields, error: message },
-        { headers, status: options.alwaysOk ? 200 : known ? e.status : 500 },
-      );
+      const status = options.alwaysOk ? 200 : known ? e.status : 500;
+      return options.asText
+        ? sentence(message, status)
+        : Response.json({ ...options.errorFields, error: message }, { headers, status });
     }
   });
 }
@@ -81,6 +89,16 @@ export async function requireUser(
 /** Client service_role : contourne la RLS, réservé aux écritures que l'utilisateur n'a pas le droit de faire. */
 export function adminClient(): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+
+/**
+ * L'empreinte de la clé que porte l'adresse appelée par un raccourci de l'iPhone, qui n'a pas de session.
+ * La base ne connaît qu'elle (`weigh_in_links`, `scan_links`).
+ */
+export async function addressKeyHash(req: Request): Promise<string> {
+  const key = new URL(req.url).pathname.split("/").pop() ?? "";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Corps JSON de la requête. */

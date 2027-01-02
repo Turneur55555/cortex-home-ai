@@ -19,6 +19,31 @@
 > Les documents ponctuels et clos (rapports d'audit datés, briefs, points d'architecture) sont
 > regroupés sous [`docs/archive/`](docs/archive/).
 
+## 2027-01-02 — « Mes scans », et plus aucun PDF refusé
+
+Nathan envoie le PDF de son scanner corporel (Visbody) : la lecture réussit, l'app n'enregistre rien. La balance avait déjà
+écrit une pesée le matin même, et le rangement écartait tout document dont la date avait déjà une mesure. Depuis les pesées
+automatiques, chaque PDF du matin était perdu, sans que l'écran le dise clairement. Ses choix, sur trois maquettes : garder la
+statue, **B** (le tableau) quand on la touche, les **trois derniers scans** seulement, et « plus de rejet, seulement la pesée ».
+
+- **Lu sans IA** : les PDF de Visbody viennent de Chromium, leur texte a une place exacte. `_shared/pdf-text.ts` rend chaque
+  morceau et sa boîte, `_shared/visbody.ts` prend les 53 chiffres d'après leur libellé et leur colonne, en français ou en
+  anglais (INVARIANTS §9.5). Un dixième de seconde, aucun quota. Vérifié contre une lecture à l'œil et la colonne « Dernière
+  mesure » des rapports suivants. L'IA en gardait dix au plus, et avait pris un point de la courbe d'historique pour une mesure.
+- **Rangé en entier** : `body_scans` garde tous les chiffres et leur place dans la page ; la page Corps reçoit les tours, le cou,
+  le muscle. Seul le poids du rapport cède à la balance (INVARIANTS §9.4). Le rangement vit en SQL, où rien ne le testait :
+  `scripts/document-deposit.test.mjs` le joue sur un Postgres en mémoire (`@electric-sql/pglite`).
+- **Mes scans** (`ScansSheet`, `ScanProof`) : toucher un chiffre redessine la ligne du PDF avec pdf.js, chargé à ce
+  moment-là seulement. Sur la statue, le corps se touche ; rien ne change à l'œil.
+- **Les vêtements faussent la cuisse** : un short large ajoute 6 à 11 cm. Plus de 4 cm d'écart : la case est hachurée, et la
+  statue ne montre pas d'écart. Le rapport demande lui-même des vêtements ajustés.
+- **Un raccourci pour envoyer** : sur iPhone, une app web n'apparaît pas dans la feuille de partage (bug WebKit 194593, toujours
+  ouvert). `receive-scan` reçoit le PDF, répond une phrase que l'iPhone affiche, et ne garde qu'une fois un scan partagé deux
+  fois. Plusieurs adresses par compte : créer une adresse de pesée éteignait celle du raccourci installé, sans le dire.
+- **Un document se relit** (« Relire » dans Mes analyses) : les anciens rapports profitent de la nouvelle lecture. Effacer un
+  PDF retire son scan du tableau, pas les mesures.
+- `weighInLink.ts` devient `personalAddress.ts`, commun aux deux raccourcis.
+
 ## 2026-12-31 — Le bloc Séance : on peut revenir en arrière, et tout compte pareil
 
 Nathan finit une série, touche trois fois le même endroit, et sa séance se ferme : « Série faite », « Je repars » et

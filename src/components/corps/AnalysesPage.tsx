@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronRight,
   FileImage,
   FileText,
   Loader2,
@@ -25,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   AnalysisError,
   MODULE_LABELS,
+  scanFigureCount,
   useAnalyzeDocument,
   useDeleteDocument,
   useDeposeDocument,
@@ -34,9 +36,9 @@ import {
   type DepositResult,
   type DocModule,
   type FitnessJournalEntry,
+  type StoredDocument,
 } from "@/hooks/use-documents";
 import { useLogDoneWorkout } from "@/hooks/use-fitness";
-import type { Tables } from "@/integrations/supabase/types";
 import { localDateYMD } from "@/lib/dates";
 import { performedSets } from "@/lib/fitness/performedSets";
 import { isValidWorkoutDurationMinutes } from "@/lib/fitness/sessionDuration";
@@ -45,7 +47,6 @@ import { cn } from "@/lib/utils";
 const ACCEPTED = "application/pdf,image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif";
 const IMAGE = /\.(jpe?g|png|webp|heic|heif)$/i;
 
-type Doc = Tables<"documents">;
 interface Report {
   fileName: string;
   result: DepositResult;
@@ -177,6 +178,17 @@ const STORED_IN: Record<string, string> = {
   fitness_template: "Modèles de séance",
 };
 
+/** « 9 chiffres ajoutés » pour les mesures d'une même journée, « 2 lignes ajoutées » ailleurs. */
+function addedCount(name: string, written: ReadonlyArray<{ count?: unknown }>): string {
+  if (written.length === 0) return "rien de nouveau";
+  const figures = written.reduce((sum, { count }) => sum + Number(count ?? 0), 0);
+  const [total, word] =
+    name === "body" && figures > 0
+      ? [figures, "chiffre ajouté"]
+      : [written.length, "ligne ajoutée"];
+  return `${total} ${total > 1 ? word.replace(/(\S+) (\S+)/, "$1s $2s") : word}`;
+}
+
 function ReportCard({
   report: { fileName, result },
   onDismiss,
@@ -185,7 +197,8 @@ function ReportCard({
   onDismiss: () => void;
 }) {
   const { analysis, report } = result;
-  const stored = Object.entries(report).filter(([, part]) => part);
+  const figures = scanFigureCount(analysis);
+  const stored = Object.entries(report).filter(([name, part]) => part && name !== "scan");
   const sessions = analysis.modules?.fitness_journal ?? [];
   return (
     <section aria-label={`Résultat de ${fileName}`} className={NOTE_CARD}>
@@ -203,14 +216,27 @@ function ReportCard({
       <p className="text-[14px] leading-[1.45]">{analysis.summary}</p>
       <Points items={analysis.key_insights} />
       <Points items={analysis.alerts} alert />
+      {figures > 0 && (
+        <Link
+          to="/corps"
+          search={{ ouvre: "scans" }}
+          className={cn(
+            SOFT_TEXT,
+            "mt-2.5 flex min-h-[44px] items-center border-t border-white/[0.09] pt-2",
+          )}
+        >
+          <span className="flex-1">
+            <b className="text-foreground">Mes scans :</b> {figures} chiffres
+          </span>
+          <ChevronRight aria-hidden className="h-4 w-4 text-[#a9a9b8]" />
+        </Link>
+      )}
       {stored.map(([name, part]) => (
         <p key={name} className={`mt-2.5 border-t border-white/[0.09] pt-2.5 ${SOFT_TEXT}`}>
           <b className="text-foreground">{STORED_IN[name] ?? name} :</b>{" "}
-          {part.written.length > 0
-            ? `${part.written.length} ligne${part.written.length > 1 ? "s" : ""} ajoutée${part.written.length > 1 ? "s" : ""}`
-            : "rien de nouveau"}
+          {addedCount(name, part.written)}
           {part.skipped.map((skipped, index) => (
-            <span key={index} className="block text-warning">
+            <span key={index} className="block">
               {String(skipped.reason)}
             </span>
           ))}
@@ -301,7 +327,7 @@ function DocRow({
   isAnalyzing,
   onAnalyze,
 }: {
-  doc: Doc;
+  doc: StoredDocument;
   isAnalyzing: boolean;
   onAnalyze: () => void;
 }) {
@@ -352,12 +378,23 @@ function DocRow({
           {isAnalyzing ? "Lecture en cours" : "Relancer la lecture"}
         </button>
       )}
-      {open && <DocDetail doc={doc} />}
+      {open && (
+        <DocDetail doc={doc} isAnalyzing={isAnalyzing} onAnalyze={neverRead ? null : onAnalyze} />
+      )}
     </li>
   );
 }
 
-function DocDetail({ doc }: { doc: Doc }) {
+function DocDetail({
+  doc,
+  isAnalyzing,
+  onAnalyze,
+}: {
+  doc: StoredDocument;
+  isAnalyzing: boolean;
+  /** `null` : jamais lu, le bouton est déjà sur la ligne. */
+  onAnalyze: (() => void) | null;
+}) {
   const file = useDocumentUrl(doc.storage_path);
   const remove = useDeleteDocument();
   const [confirming, setConfirming] = useState(false);
@@ -385,6 +422,17 @@ function DocDetail({ doc }: { doc: Doc }) {
       <Points items={texts(doc.alerts)} alert />
       <div className="mt-3 flex gap-2">
         {original}
+        {onAnalyze && (
+          <button
+            type="button"
+            disabled={isAnalyzing}
+            onClick={onAnalyze}
+            className={cn(SOFT_BUTTON, "flex-1 gap-2")}
+          >
+            {isAnalyzing && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+            {isAnalyzing ? "Lecture" : "Relire"}
+          </button>
+        )}
         <button
           type="button"
           disabled={remove.isPending}
@@ -397,7 +445,11 @@ function DocDetail({ doc }: { doc: Doc }) {
       {confirming && (
         <ConfirmDialog
           title={`Supprimer « ${doc.name} » ?`}
-          message="Le fichier est effacé. Les chiffres déjà rangés restent."
+          message={
+            doc.body_scans.length > 0
+              ? "Le fichier est effacé, et son scan quitte « Mes scans ». Les mesures déjà rangées restent."
+              : "Le fichier est effacé. Les chiffres déjà rangés restent."
+          }
           confirmLabel="Supprimer"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {

@@ -35,11 +35,15 @@
 - **« Sur la balance »** (`/corps`, 29/12/2026) : le corps et ses mesures, l'année de poids, l'énergie, les sept derniers
   jours, compléments compris. Remplace Profil, Objectif, Mesures, Santé et Compléments, dont les adresses mènent ici.
   Règles : `lib/fitness/bodyBoard.ts`, `sevenDays.ts`. Un lien ouvre une feuille : `?ouvre=poids`, `point`, `objectif`,
-  `mesures`, `complements`.
+  `mesures`, `scans`, `complements`.
+- **Mes scans** (`ScansSheet.tsx`, 02/01/2027) : toucher le corps ouvre les trois derniers rapports du scanner Visbody, côte à
+  côte (l'essentiel, puis 28 chiffres de composition, 14 tours, 11 de posture). Toucher un chiffre montre la ligne du PDF.
+  Table `body_scans`. Règles : `lib/fitness/bodyScans.ts`.
 - **Faire le point** (`lib/fitness/checkIn.ts`) : le poids et les tours, une mesure à la fois, en une seule ligne.
 - **Objectif et calories** : le prévu contre la balance (`lib/fitness/goalCap.ts`), le rythme, les macros.
-- **Mes analyses** (`/documents`) : un PDF ou une photo, l'IA range les chiffres.
-- **Réglages** (`/reglages`, derrière la roue) : pesées automatiques, synchronisation, sauvegarde, import et export,
+- **Mes analyses** (`/documents`) : un PDF ou une photo, l'app range les chiffres. Un rapport Visbody se lit sans IA ; le
+  reste passe par elle. Un document déjà lu peut se relire.
+- **Réglages** (`/reglages`, derrière la roue) : pesées automatiques, scans par raccourci, synchronisation, sauvegarde, import et export,
   photo et nom, taille, compte, crédits, et Mes sagas.
 - **Mes sagas** (`/sagas`) : livres, séries, films et jeux, chacun sur son chemin (fait, en cours, à suivre, annoncé). Recherche en ligne sans clé, une note, un avis, une photo, des idées de lecture par IA. Table `books` (`kind`, `saga_ref`), hors connexion, sans XP.
 - Authentification Supabase
@@ -75,4 +79,7 @@
 - **Pesées automatiques** (27/12/2026) : balance RENPHO → app Santé → raccourci iPhone → fonction serveur
   `receive-weigh-in` → `body_tracking`. Réglage dans Corps, roue, « Pesées automatiques » (`WeighInLinkCard.tsx`). Le raccourci envoie du
   JSON : `poids` et `date`, plus `graisse` et `date_graisse` si on veut la masse grasse, une mesure par ligne.
+- **Scans par raccourci** (02/01/2027) : feuille de partage de l'iPhone → raccourci « Scan vers Icortex » → `receive-scan` →
+  le PDF est gardé et rangé comme depuis l'app. Réglage dans Corps, roue, « Scans par raccourci » (`ScanLinkCard.tsx`), qui
+  copie le texte à coller dans « Décrire un raccourci » (`lib/health/scanShortcut.ts`).
 - **Abandonnés** : comparaison communauté, périodisation adaptative, RPE, Saisons.

@@ -2,7 +2,7 @@
 //
 // Un raccourci n'a pas de session : l'adresse appelée porte une clé personnelle, dont la base ne garde
 // que l'empreinte (`weigh_in_links`). Cette clé ne permet que d'ajouter une pesée, jamais d'en lire.
-import { adminClient, readBody, serve, UserError } from "../_shared/edge.ts";
+import { addressKeyHash, adminClient, readBody, serve, UserError } from "../_shared/edge.ts";
 import {
   BadShortcut,
   parseKg,
@@ -11,11 +11,6 @@ import {
   summary,
   weighInsToAdd,
 } from "./samples.ts";
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 interface Link {
   user_id: string;
@@ -33,7 +28,7 @@ async function receive(db: Db, link: Link, body: Record<string, unknown>): Promi
 
   const { data: known, error } = await db
     .from("body_tracking")
-    .select("date, created_at")
+    .select("date, created_at, source_document_id")
     .eq("user_id", link.user_id)
     .in("date", [...new Set(weights.map((s) => s.date))])
     .not("weight", "is", null);
@@ -85,11 +80,10 @@ serve(
       throw new UserError("Adresse réservée au raccourci de ton iPhone (méthode POST).", 405);
     }
     const db = adminClient();
-    const key = new URL(req.url).pathname.split("/").pop() ?? "";
     const { data: link, error } = await db
       .from("weigh_in_links")
       .select("user_id, time_zone, last_sample_at")
-      .eq("key_hash", await sha256Hex(key))
+      .eq("key_hash", await addressKeyHash(req))
       .maybeSingle();
     if (error) throw error;
     if (!link) throw new UserError("Adresse remplacée ou inconnue. Copie celle d'Icortex.", 401);
