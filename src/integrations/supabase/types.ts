@@ -102,6 +102,45 @@ export type Database = {
           },
         ]
       }
+      body_scans: {
+        Row: {
+          created_at: string
+          document_id: string
+          figures: NonNullable<Json>
+          id: string
+          spots: NonNullable<Json>
+          taken_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_id: string
+          figures: NonNullable<Json>
+          id?: string
+          spots: NonNullable<Json>
+          taken_at: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          figures?: NonNullable<Json>
+          id?: string
+          spots?: NonNullable<Json>
+          taken_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "body_scans_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       body_tracking: {
         Row: {
           body_fat: number | null
@@ -2487,6 +2526,31 @@ export type Database = {
           name?: string
           sort_order?: number
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      scan_links: {
+        Row: {
+          created_at: string
+          key_hash: string
+          last_message: string | null
+          last_received_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          key_hash: string
+          last_message?: string | null
+          last_received_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          key_hash?: string
+          last_message?: string | null
+          last_received_at?: string | null
           user_id?: string
         }
         Relationships: []
