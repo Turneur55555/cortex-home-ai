@@ -63,6 +63,7 @@ export const EXPORTED_TABLES = {
 
 /** Technique : caches, compteurs, journal d'erreurs, sauvegardes, adresses des raccourcis de l'iPhone. */
 export const NOT_EXPORTED = [
+  "activity_links",
   "ai_cache",
   "data_backups",
   "error_logs",
