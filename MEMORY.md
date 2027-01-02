@@ -43,6 +43,10 @@ statue, **B** (le tableau) quand on la touche, les **trois derniers scans** seul
 - **Un document se relit** (« Relire » dans Mes analyses) : les anciens rapports profitent de la nouvelle lecture. Effacer un
   PDF retire son scan du tableau, pas les mesures.
 - `weighInLink.ts` devient `personalAddress.ts`, commun aux deux raccourcis.
+- **En base** : les anciens rapports ont été relus le jour même, et la mesure inventée par l'IA est effacée, après contrôle du
+  rapport. L'état d'avant est dans `data_backups` (`kind` : `avant_relecture_des_scans`).
+- **Essayé en ligne**, du PDF au tableau, par une adresse retirée ensuite. Pas encore sur un vrai iPhone. Dans le volet du
+  navigateur, caché, une feuille reste en bas tant qu'aucune capture ne relance l'animation : ce n'est pas un défaut.
 
 ## 2026-12-31 — Le bloc Séance : on peut revenir en arrière, et tout compte pareil
 
